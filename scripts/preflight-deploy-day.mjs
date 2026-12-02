@@ -10,6 +10,7 @@ import { createRequire } from "node:module";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { functionsChangedSince } from "./deploy-day-functions.mjs";
 
 // Update these two lines when the plan changes (they are checked against the files on disk).
 const expectedPendingMigrations = []; // 2026-11-24: nothing pending. 300 (manual launch mode) was applied in run #302 and verified by run #303. Put a file name here only when a new migration is promoted and not yet applied.
@@ -33,9 +34,11 @@ const files = fs.readdirSync("supabase/migrations").filter((f) => /^\d{3}_.+\.sq
 const pending = files.filter((f) => Number(f.slice(0, 3)) > lastAppliedMigration);
 ok(`pending migrations are exactly what the owner expects (${expectedPendingMigrations.length ? expectedPendingMigrations.map((f) => f.slice(0, 3)).join(" + ") : "none: staging is up to date through 300"})`, JSON.stringify(pending) === JSON.stringify(expectedPendingMigrations), `found: ${pending.join(", ") || "none"}`);
 
-// 3. functions
-const changed = run("git", ["log", `${lastFunctionsDeploy}..HEAD`, "--format=%h %s", "--", "supabase/functions"]).stdout.trim().split("\n").filter(Boolean);
-console.log(changed.length ? `INFO  ${changed.length} commit(s) touched supabase/functions since the last functions deploy (${lastFunctionsDeploy}), so deploy_functions IS needed:\n        ${changed.map((l) => l.slice(0, 100)).join("\n        ")}` : "INFO  no Edge function changed since the last functions deploy, so deploy_functions can be skipped");
+// 3. functions (three answers: none, changed, or UNKNOWN; unknown is a failure, never a silent "nothing changed": see scripts/deploy-day-functions.mjs)
+const functionsState = functionsChangedSince(lastFunctionsDeploy, run);
+ok("it can tell whether any Edge function changed since the last functions deploy", functionsState.state !== "unknown", functionsState.reason);
+if (functionsState.state === "changed") console.log(`INFO  ${functionsState.commits.length} commit(s) touched supabase/functions since the last functions deploy (${lastFunctionsDeploy}), so deploy_functions IS needed unless every change is an unused helper (read the list):\n        ${functionsState.commits.map((l) => l.slice(0, 100)).join("\n        ")}`);
+if (functionsState.state === "none") console.log("INFO  no Edge function changed since the last functions deploy, so deploy_functions can be skipped");
 
 // 4. production-style rehearsal
 const pw = process.env.PW_FROM || "/node-tools/node_modules/";

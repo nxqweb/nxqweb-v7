@@ -1,13 +1,13 @@
 // One command for deploy day: `npm run ready`. Runs the local safety checks in order and prints ONE verdict. Read-only: it edits nothing, deploys nothing, applies nothing.
 //   1. npm run preflight      (branch safe, origin tip equals this checkout, clean tree, pending migrations exactly as expected, production-style rehearsal)
-//   2. npm run test:ci-parity (the exact commands GitHub CI runs, 66 of them, including the store tests, lint and the build)
+//   2. npm run test:ci-parity (the exact commands GitHub CI runs, 74 of them, including the store tests, lint and the build)
 // It cannot check the things only a person can: Netlify credits, the Stripe/Supabase dashboards, or the candle client. Those are printed as a reminder list at the end.
 // `node scripts/deploy-day-ready.mjs --plan` only prints what it would run (used by the offline test).
 import { spawnSync } from "node:child_process";
 
 export const steps = [
   { name: "preflight (git, migrations, production rehearsal)", cmd: "npm", args: ["run", "preflight"] },
-  { name: "CI parity (the same 66 commands GitHub runs)", cmd: "npm", args: ["run", "test:ci-parity"] },
+  { name: "CI parity (the same 74 commands GitHub runs)", cmd: "npm", args: ["run", "test:ci-parity"] },
 ];
 export const reminders = [
   "Netlify credits: open the Netlify team page and write the number down (docs/OCT22_DEPLOY_DAY_CHECKLIST.md 0.1/0.2).",

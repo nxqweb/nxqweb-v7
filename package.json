@@ -78,6 +78,8 @@
     "test:static-seo-control": "node scripts/control-static-seo.mjs",
     "test:dispatch-lanes": "node scripts/test-dispatch-lanes.mjs",
     "test:dispatch-lanes-control": "node scripts/control-dispatch-lanes.mjs",
+    "test:deploy-day-plan": "node scripts/test-deploy-day-plan.mjs",
+    "test:deploy-day-plan-control": "node scripts/control-deploy-day-plan.mjs",
     "test:rewards-page": "node scripts/test-rewards-page.mjs",
     "test:info-pages": "node scripts/test-info-pages.mjs",
     "test:owner-billing-safety": "node scripts/test-owner-billing-safety.mjs",
