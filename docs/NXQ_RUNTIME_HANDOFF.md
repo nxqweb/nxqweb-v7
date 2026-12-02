@@ -10,6 +10,12 @@ state. Update this file, not a new one, at every handoff.
 > "below" about one of those headings, look there. The run ledger, canonical launch checklist, staging
 > preflight plan, decisions, blockers, next tasks and setup sections stay in this file.
 
+## TIER PROMISE AND PREMIUM AUDIT DONE 2026-12-02 (read-only; nothing changed)
+
+- Report: `docs/TIER_PROMISE_AUDIT_2026-12.md` (supersedes the October audit's status). Top findings: F1 the template is one page, so "1-3 pages" (Starter) and "up to 5 core pages" (Growth) are not delivered as worded and the database limits (5/12/25) disagree with the wording; F3 the saved HTML has placeholder title and description until JavaScript runs (share previews and non-JS crawlers); F4 every "automatic" promise rests on a staging-only GitHub schedule, a production dispatcher is needed before launch; F5 premium is clean but templated (no logo slot, no hero photo, no reviews section, fixed filler text on the two hero cards, phone card overlap measured at 67 px, one industry with hand-written copy).
+- Pending owner decisions: page promise (Option A reword now, B real multi-page template, C polish the single page first), production scheduler, AI key priority.
+- Free local work waiting for the owner's pick: planner order fix (F2), template polish as a parked patch (F5), build-time HTML title and description (F3, source and test only).
+
 ## TASK B STARTED 2026-12-02: AI receptionist plan written (plan only, nothing built, bought or applied)
 
 - Plan: `docs/AI_RECEPTIONIST_PLAN.md` (call flow, what a call records, how it links to leads, booking requests and the portal, safety rules, eight layers of off switches and spend caps, three provider options with no choice made, what gets built as a parked draft, gates, open owner decisions). It reuses `client_leads`, `booking_appointment_requests`, the platform cost cap (migration 246) and the site assistant answers.

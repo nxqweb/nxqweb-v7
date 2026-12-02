@@ -1,5 +1,7 @@
 # Promise audit: what the public site says vs. what the code delivers
 
+> **Refreshed 2026-12-02: see `docs/TIER_PROMISE_AUDIT_2026-12.md`** (page promise, saved-HTML SEO, scheduler and premium-quality findings). The table below is the October version.
+
 Written 2026-10-05 from a read of the repo (not from live client data). "In code" means a page, table or
 function exists; it does NOT mean it is proven with real clients. That proof is the 10 clean external QA runs.
 Rule going forward: nothing goes on the public site unless a row here says "In code", and a row marked
