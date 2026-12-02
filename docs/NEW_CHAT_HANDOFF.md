@@ -1,8 +1,8 @@
-# NXQX-Web: new-chat handoff (written 2026-11-12, refreshed 2026-11-26, upload this file to the new chat)
+# NXQX-Web: new-chat handoff (written 2026-11-12, refreshed 2026-12-02, upload this file to the new chat)
 
-**First message to paste into the new chat:** "Read CLAUDE.md and docs/NEW_CHAT_HANDOFF.md in the nxqweb-v7 repo, check git against origin, ask me whether Netlify builds are ON or OFF before any push, then read the 'HANDOFF 2026-11-26' block at the top of docs/NXQ_RUNTIME_HANDOFF.md and continue with the next safe task."
+**First message to paste into the new chat:** "Read CLAUDE.md and docs/NEW_CHAT_HANDOFF.md in the nxqweb-v7 repo, check git against origin, ask me whether Netlify builds are ON or OFF before any push, then read the 'HANDOFF 2026-12-02' block at the top of docs/NXQ_RUNTIME_HANDOFF.md and continue with the next safe task."
 
-**READ FIRST (2026-11-26):** the owner's end goal, what exists today, the checks, the blockers and the next three safe tasks are in the "HANDOFF 2026-11-26" block at the top of `docs/NXQ_RUNTIME_HANDOFF.md`. In short: NXQX should run a business's whole digital life as one ecosystem (website, AI receptionist for calls, commerce, excellent portals), built so that only Stripe and the AI keys remain to plug in before launch (Jun 16, 2027). The AI receptionist is NOT built yet (home-page "Coming soon" card only), and NXQX does not yet create Stripe customers or checkouts through the Stripe API. The sections below are older notes from 2026-11-12; where they disagree with the 2026-11-26 block, the 2026-11-26 block wins.
+**READ FIRST (2026-12-02):** the newest state is the "HANDOFF 2026-12-02" block at the top of `docs/NXQ_RUNTIME_HANDOFF.md` (deploy day 2 plan written and rehearsed, nothing deployed or applied, owner decisions D1 to D5 open, branch `safe/checkpoint-autonomy-wave35-sales`). The 2026-11-26 text that follows still holds for the end goal. The owner's end goal, what exists today, the checks, the blockers and the next three safe tasks are in the "HANDOFF 2026-11-26" block at the top of `docs/NXQ_RUNTIME_HANDOFF.md`. In short: NXQX should run a business's whole digital life as one ecosystem (website, AI receptionist for calls, commerce, excellent portals), built so that only Stripe and the AI keys remain to plug in before launch (Jun 16, 2027). The AI receptionist is NOT built yet (home-page "Coming soon" card only), and NXQX does not yet create Stripe customers or checkouts through the Stripe API. The sections below are older notes from 2026-11-12; where they disagree with the 2026-11-26 block, the 2026-11-26 block wins.
 
 ## Do this first (every session)
 1. `git fetch`, then compare `git rev-parse HEAD` with `git ls-remote origin refs/heads/safe/checkpoint-autonomy-wave35-sales`. Branch: `safe/checkpoint-autonomy-wave35-sales`. Never work on `main`. Never trust a SHA written in a document.
@@ -25,7 +25,7 @@
 1. Stripe, ready to plug in (build the missing billing piece against a pretend Stripe; owner picks the billing model first).
 2. AI receptionist: plan and a safe, parked foundation (nothing paid, no provider yet).
 3. Portal and storefront polish pass, batched into one commit for the next deploy.
-Details and the exact next-session instruction are in the "HANDOFF 2026-11-26" block in `docs/NXQ_RUNTIME_HANDOFF.md`.
+Details and the exact next-session instruction are in the "HANDOFF 2026-12-02" block in `docs/NXQ_RUNTIME_HANDOFF.md`.
 
 ## Rules in force
 - Stop-and-ask gates are in `CLAUDE.md` (workflows, migrations, external services, secrets, deploys, payments, destructive actions). Mutations need the owner's typed `APPLY-NXQ-SUPABASE-STAGING` and the owner's own click on Review deployments -> nxq-staging -> Approve and deploy. Claude may start the guarded workflow through the GitHub tool only for an action the owner approved in the current chat, then gives the run link and a three-field form card.
