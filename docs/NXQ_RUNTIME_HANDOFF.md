@@ -10,6 +10,16 @@ state. Update this file, not a new one, at every handoff.
 > "below" about one of those headings, look there. The run ledger, canonical launch checklist, staging
 > preflight plan, decisions, blockers, next tasks and setup sections stay in this file.
 
+## HANDOFF 2026-12-02 (end of chat; owner asked for a new chat). READ THIS FIRST.
+
+- **Branch / HEAD:** `safe/checkpoint-autonomy-wave35-sales` at the commit that contains this block (the one after `19d8e47`); working tree clean. Verify against origin with `git fetch` and `git ls-remote origin refs/heads/safe/checkpoint-autonomy-wave35-sales` before starting.
+- **Completed this chat:** Stripe A1 checkout drafts; AI receptionist plan and parked build; tier promise audit; Option A page wording; logo and background drafts (migration 15, builder patch, portal patch); audit fixes F2, F3, F9 as parked patches; scheduler plan; Deploy day 2 plan; Phase 1 rehearsal script (`scripts/rehearse-deploy-day-phase1.mjs`, 14 of 14 green).
+- **Checks:** `npm run test:ci-parity` 74/74; rehearsal harness 69/69; both brand controls green. Nothing deployed, applied or switched on; Netlify builds are OFF.
+- **Hard rules in force:** never `main`; nothing gated (workflows, migrations, deploys, secrets, Stripe or any external service) without the owner's explicit approval; public-repo writing rule; run `npm ci` then `npm run test:ci-parity` before every push.
+- **Blockers / open owner decisions:** D1 to D5 in `docs/DEPLOY_DAY_PLAN.md`; three confirmations (how an existing client's site is rebuilt, whether a dashboard scheduler wakes `apply-business-change-request` and `build-business-location-pages`, the value of `NXQ_AUTOMATION_SOURCE_REF`); production scheduler option (A/B/C); AI key priority.
+- **Next 3 safe tasks:** (1) once the owner answers D1 to D5, run the rehearsal again and walk Phase 1 for real; (2) F5 template polish as a parked patch (reviews section, more industry looks); (3) write the north-star doc (public-safe repo version; private note goes to the owner in chat).
+- **Next session:** read `CLAUDE.md` and this file, inspect live git state against `origin`, then resume with task (1) or whichever the owner picks.
+
 ## DEPLOY DAY 2 PLAN WRITTEN 2026-12-03 (owner chose Option A; plan only: NOTHING in it has been done)
 
 - `docs/DEPLOY_DAY_PLAN.md` now starts with "Deploy day 2" (every parked piece with an IN or NOT-in-this-deploy decision and a reason, five decisions D1 to D5, seven phases, rollbacks, stop conditions, known unknowns); deploy day 1 (stores, migrations 296 to 300, done) is kept below it as the record. IN: plans-page wording, draft 05 (recommended), draft 15 (logo and background), the builder patch, the static-SEO patch, the page-order patch, the portal card patch, the two-line dispatcher patch. NOT in: drafts 13 and 14 and their functions (no Stripe key, no provider), the picture maker, the older drafts, the production scheduler.
