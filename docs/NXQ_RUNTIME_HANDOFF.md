@@ -13,7 +13,12 @@ state. Update this file, not a new one, at every handoff.
 ## TASK B STARTED 2026-12-02: AI receptionist plan written (plan only, nothing built, bought or applied)
 
 - Plan: `docs/AI_RECEPTIONIST_PLAN.md` (call flow, what a call records, how it links to leads, booking requests and the portal, safety rules, eight layers of off switches and spend caps, three provider options with no choice made, what gets built as a parked draft, gates, open owner decisions). It reuses `client_leads`, `booking_appointment_requests`, the platform cost cap (migration 246) and the site assistant answers.
-- Next in Task B (after the owner's go on the plan): parked draft migration 14, the draft `receptionist-call-webhook` function with a provider-neutral adapter and a PRETEND provider, tests, and a control run. No provider account, number or spend.
+- DONE 2026-12-02 (owner chose Option A, build the parked draft): draft migration `docs/drafts/migrations/14_ai_receptionist.sql` (+ sidecar test, local full-schema 69/69) and draft function `docs/drafts/functions/receptionist-call-webhook/` (README beside it: decisions made, adoption steps, what is not built). Provider-neutral adapter with a PRETEND provider only; no vendor named, no account, number, key or spend. Nothing applied, deployed or switched on.
+- Tests: `npm run test:receptionist` (also in `npm run test:store`); control run `npm run test:receptionist-control` (24 deliberately broken rules, each turned the test red with a named FAIL line); eight SQL control runs on the harness (live-call limit, minute cap, QA-only guard, billing clamp, idempotent finish, client self-enable, flood limit, plan gate).
+- Building found and fixed: the minute ledger was NOT append-only for the service role (Supabase grants it full rights on new tables by default; now revoked first); the plan said a stuck call's cost reservation is released, changed to HELD (safe side).
+- Decisions made while building (change any): plan gate for now is `client_feature_access(client, 'lead_capture')`; a refused platform cost cap gives a fixed message, not a forward; no transcript or audio stored; a booking REQUEST is created only with exactly one booking workspace and a future time.
+- NOT built: the "My calls" portal page and owner health row (parked until the function is adopted), the real vendor adapter, transcripts, texting, outbound calls.
+- Open owner decisions: plan section 11 (provider direction, fair-use minutes, transcripts, hand-off behaviour, which plan includes it, first test client).
 
 ## TASK A DONE 2026-11-26: Stripe "hosted checkout link" (billing model A1), built against a pretend Stripe, PARKED as drafts (nothing deployed, nothing applied)
 

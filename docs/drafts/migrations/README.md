@@ -16,6 +16,7 @@ gate: it needs the owner's explicit approval and the guarded staging workflow.
 | `04_addon_packs.sql` | Add-on packs: catalog (seeded pack INACTIVE), per-client row, append-only events, one owner-only switch; billing stays manual (added 2026-11-04) | `docs/BUSINESS_SUITE_PLAN.md` |
 | `05_ten_run_check_follows_strict_count.sql` | Stops the ten-run launch check flickering: the guard from migration 181 derives the status from the strict counter instead of forcing unknown (added 2026-11-24; would become migration 301; NOT applied; local harness 65/65 with a control run) | `docs/FINAL_MONTH_RUNBOOK.md` |
 | `13_stripe_checkout_links.sql` | Attempts table and five service-role-only functions for hosted Stripe checkout links (billing model A1); amount from the database, QA-only and already-subscribed clients refused (added 2026-11-26; NOT applied; local harness 67/67 with two control runs) | `docs/drafts/functions/create-client-checkout-link/README.md` |
+| `14_ai_receptionist.sql` | AI receptionist: global and per-client settings (all OFF, minute cap 0 until the owner sets it), numbers, calls, append-only minute ledger, one locked gate-and-insert step, finish-to-lead (and booking request), stuck-call sweep, owner and client functions (added 2026-12-02; NOT applied; local harness 69/69 with eight SQL control runs) | `docs/AI_RECEPTIONIST_PLAN.md` |
 
 Note: the pgcrypto search_path repair was promoted from a draft to real migration 257 on 2026-10-05
 (approved by the owner; not yet applied to staging). Its regression test lives in

@@ -1,0 +1,41 @@
+# Draft: AI receptionist call webhook (plan: `docs/AI_RECEPTIONIST_PLAN.md`)
+
+Finished, tested source that is NOT deployed and NOT in `supabase/functions`. It has never talked to a phone network or an AI provider. It is the NXQX side of the receptionist,
+built behind a provider-neutral adapter so the owner's provider choice (plan section 8) stays open. A PRETEND provider proves every rule offline.
+
+## What it does
+1. The voice provider sends a signed event to one webhook. The signature is verified BEFORE the body is parsed; old and future timestamps are refused; the body size is capped.
+2. **Call started:** code switch, cost estimate configured, then the database gate and insert in ONE locked step (owner permission, plan and billing, minute cap, live-call limit, flood limit),
+   then the platform cost cap (`nxq_reserve_platform_usage`). Only if every step says yes does the AI get its instructions: the disclosure first (fixed, cannot be switched off), the fixed rules,
+   the business's saved answers as a marked block of information, the time limit and the emergency words. Any "no" answers a fixed message; "minute cap used up" and "busy" forward to the business's own number.
+3. **Call ended:** the call is recorded (lead, optional booking REQUEST, minutes ledger) and only then is the cost settled, never above what was reserved. Overruns, unknown costs and missing reservations raise owner alerts with ids and numbers only.
+4. **Stuck calls** (worker token): calls with no end event are closed and the owner is alerted; their cost reservation is deliberately left held until the owner checks the provider's usage page.
+
+## Files
+| File | Purpose |
+|---|---|
+| `provider.ts` | The adapter interface, the PRETEND provider (HMAC signature, replay window) and the registry (only `pretend` can be selected today) |
+| `core.ts` | All the rules, pure, with every outside call passed in |
+| `index.ts` | The thin Edge handler. 503 unless `NXQ_RECEPTIONIST_ENABLED` is `true` |
+| `docs/drafts/migrations/14_ai_receptionist.sql` (+ `.test.sql`) | Settings, numbers, calls, append-only minute ledger and the service-role, owner and client functions |
+
+Tests: `npm run test:receptionist` (`scripts/test-receptionist.mjs`, also in `npm run test:store`), the control run `npm run test:receptionist-control`, and the database test inside `npm run test:local-full-schema`.
+
+## Decisions made while building (change any of them)
+- **Plan gate for now:** `client_feature_access(client, 'lead_capture')`, the same gate the site assistant uses. A real `ai_receptionist` entitlement needs its own migration and a plan decision (plan section 11, item 5).
+- **Cost refused means a fixed message, not a forward.** Forwarding still costs phone minutes, and the cost cap exists to stop spending.
+- **Stuck calls keep their cost reservation** (the plan first said "release"; holding is the safe side because the provider may have charged).
+- **No transcript and no audio are stored in this draft.** Transcripts stay off until the owner decides retention (plan section 4).
+- **Booking:** a REQUEST is created only when the client has exactly one booking workspace and a future time was asked for; otherwise the lead carries the requested time in a note.
+- Caller numbers are not stored on the call row (only a one-way digest used for flood limits); the number lives once, on the lead.
+
+## Adopting (every step is gated: needs the owner's explicit go in chat)
+1. Owner decisions (plan section 11) and the lawyer read of the disclosure wording and retention.
+2. Promote draft 14 to a real migration (number on approval; drafts 05 and 13 are waiting too); guarded staging apply (validate first; the owner types the phrase and clicks Approve).
+3. Copy this folder to `supabase/functions/receptionist-call-webhook/` (without test-only files), add the manifest entry and `[functions.receptionist-call-webhook]` with `verify_jwt = false` (the provider signs the request instead), write the real provider adapter, flip the "still a draft" checks, run `npm run test:ci-parity`.
+4. Guarded deploy.
+5. Plug in (owner, by hand, test or demo mode only): the provider account and its OWN spending limit, function secrets `NXQ_RECEPTIONIST_WEBHOOK_SECRET` and the provider key, settings `NXQ_RECEPTIONIST_ENABLED`, `NXQ_RECEPTIONIST_PROVIDER`, `NXQ_RECEPTIONIST_ESTIMATED_CENTS_PER_MINUTE`; then the owner switch, one number, one test client, a minute cap. No value goes in chat, files or logs.
+6. Demo-minutes test on a non-QA staging client; read the call record, the ledger and the cost reconciliation. Roll back by switching the code switch or the owner switch off.
+
+## NOT built
+The owner and client portal screens ("My calls", health row; they would call functions that exist only in the draft, so they wait as a parked patch), the real vendor adapter, outbound calls, texting, transcripts. Nothing here is deployed or switched on.

@@ -31,7 +31,7 @@ confirming a booking as final (booking stays request-only, like the booking scaf
 5. It collects: name, callback number, reason, urgency, and (optional) a preferred time. It reads back what it heard and asks the caller to confirm.
 6. The call ends (hang-up, hand-off, or hard time limit). The provider sends a final event with duration and cost.
 7. NXQX records the call, adds the minutes to the client's counter, finalizes the platform cost reservation with the real cost, creates the lead (and the booking REQUEST if one was asked for), and shows it in the portal.
-8. A reconciliation worker closes calls that never sent a final event (releases the reservation, marks the call "unknown end", alerts the owner).
+8. A reconciliation worker closes calls that never sent a final event (marks the call "unknown end" and alerts the owner). Its cost reservation is deliberately left HELD, not released, because the provider may have charged; the owner settles it after reading the provider's usage page. (Changed while building, 2026-12-02: the first draft of this plan said "release".)
 
 ## 4. What a call records (draft data model, one new table family)
 - **Settings per client** (starts OFF, fails closed): enabled, greeting name, hand-off number, business hours rule, monthly minute cap, per-call time limit, urgent keywords, language. Edited in the portal; the minute cap can only be RAISED by the owner.
