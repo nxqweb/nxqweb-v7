@@ -10,6 +10,11 @@ state. Update this file, not a new one, at every handoff.
 > "below" about one of those headings, look there. The run ledger, canonical launch checklist, staging
 > preflight plan, decisions, blockers, next tasks and setup sections stay in this file.
 
+## TASK B STARTED 2026-12-02: AI receptionist plan written (plan only, nothing built, bought or applied)
+
+- Plan: `docs/AI_RECEPTIONIST_PLAN.md` (call flow, what a call records, how it links to leads, booking requests and the portal, safety rules, eight layers of off switches and spend caps, three provider options with no choice made, what gets built as a parked draft, gates, open owner decisions). It reuses `client_leads`, `booking_appointment_requests`, the platform cost cap (migration 246) and the site assistant answers.
+- Next in Task B (after the owner's go on the plan): parked draft migration 14, the draft `receptionist-call-webhook` function with a provider-neutral adapter and a PRETEND provider, tests, and a control run. No provider account, number or spend.
+
 ## TASK A DONE 2026-11-26: Stripe "hosted checkout link" (billing model A1), built against a pretend Stripe, PARKED as drafts (nothing deployed, nothing applied)
 
 - Owner chose Option A1 (NXQX creates a hosted checkout link) on 2026-11-26; builds are OFF; no gated action was taken (no workflow, migration apply, deploy, secret or Stripe call).
