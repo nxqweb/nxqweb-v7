@@ -34,7 +34,7 @@ const mutants = [
 ];
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "nxq-site-brand-control-"));
-function stage(dir) { for (const rel of copy) { const to = path.join(dir, rel); fs.mkdirSync(path.dirname(to), { recursive: true }); fs.copyFileSync(rel, to); } fs.mkdirSync(path.join(dir, "supabase/migrations"), { recursive: true }); }
+function stage(dir) { for (const rel of copy.filter((r) => fs.existsSync(r))) { const to = path.join(dir, rel); fs.mkdirSync(path.dirname(to), { recursive: true }); fs.copyFileSync(rel, to); } fs.mkdirSync(path.join(dir, "supabase/migrations"), { recursive: true }); }
 const run = (dir) => spawnSync("node", ["scripts/test-site-brand.mjs"], { cwd: dir, encoding: "utf8", timeout: 120000 });
 
 let bad = 0;

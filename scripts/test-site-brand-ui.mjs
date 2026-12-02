@@ -66,14 +66,16 @@ check("the saved messages say the picture is checked first and shows after the n
 
 // ---- it is still a parked patch ----
 const patchPath = "docs/drafts/patches/15_portal_brand.patch";
-check("the lib does not call the database or storage, and no page in src uses the card yet", (() => {
+// Parked: no page uses the card and the patch exists. Adopted (deploy day): the patch was applied and removed, so pages use the card and the patch file is gone.
+const adoptedUi = fs.existsSync("src/pages") && !fs.existsSync(patchPath);
+check("the lib does not call the database or storage, and no page in src uses the card yet (unless the portal patch was adopted)", (() => {
   const lib = fs.readFileSync("src/lib/siteBrand.ts", "utf8");
   const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? walk(`${dir}/${e.name}`) : /\.tsx?$/.test(e.name) ? [`${dir}/${e.name}`] : []);
   const users = walk("src").filter((f) => f !== "src/lib/siteBrand.ts" && /siteBrand|ClientSiteBrand|list_my_site_brand|save_my_site_brand/.test(fs.readFileSync(f, "utf8")));
   const code = lib.replace(/\/\/.*$/gm, ""); // comments may mention the words; only the code counts
-  return !/\.rpc\(|\.storage\b|supabase|fetch\(|console\./.test(code) && users.length === 0;
+  return !/\.rpc\(|\.storage\b|supabase|fetch\(|console\./.test(code) && (adoptedUi ? users.length > 0 : users.length === 0);
 })());
-check("the portal patch exists and still applies cleanly to today's pages (checked, not applied)", fs.existsSync(patchPath) && (await import("node:child_process")).spawnSync("git", ["apply", "--check", patchPath], { encoding: "utf8" }).status === 0);
+check("the portal patch exists and still applies cleanly to today's pages (checked, not applied) - or it was adopted", adoptedUi || fs.existsSync(patchPath) && (await import("node:child_process")).spawnSync("git", ["apply", "--check", patchPath], { encoding: "utf8" }).status === 0);
 
 console.log(failures ? `\n${failures} check(s) failed.` : "\nAll site brand portal-rule checks passed (offline).");
 process.exit(failures ? 1 : 0);

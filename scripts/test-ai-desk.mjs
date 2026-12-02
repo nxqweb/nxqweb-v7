@@ -157,6 +157,8 @@ check("reply parsing: rejects empty and garbage", parseDeskReply("").ok === fals
 // Drift guard: the checker must say the same things the Edge functions say.
 const gen = fs.readFileSync("supabase/functions/generate-business-build-plan/index.ts", "utf8");
 const prep = fs.readFileSync("supabase/functions/prepare-build-plan/index.ts", "utf8");
+// The page rule lives in the planner itself today, and in supabase/functions/_shared/page-plan.mjs once the page-order patch is adopted (audit F2); the drift guard reads both so it holds in either state.
+const pageRuleSource = prep + "\n" + (fs.existsSync("supabase/functions/_shared/page-plan.mjs") ? fs.readFileSync("supabase/functions/_shared/page-plan.mjs", "utf8") : "");
 for (const [i, rule] of DESK_RULES.entries()) check(`drift: rule ${i + 1} is word-for-word in generate-business-build-plan`, gen.includes(JSON.stringify(rule)));
 check("drift: top-level keys match", gen.includes(`"${DESK_TOP_LEVEL_KEYS}"`));
 check("drift: minimum confidence matches", prep.includes(`minimumConfidence = ${DESK_MINIMUM_CONFIDENCE}`));
@@ -174,9 +176,9 @@ for (const [path, a, b, c] of LIST_LIMITS) {
 check("drift: service description and page objective limits", prep.includes(`\`service_descriptions[\${index}].description\`, ${SERVICE_DESCRIPTION_LIMITS.join(", ")})`)
   && prep.includes(`\`page_strategy[\${index}].objective\`, ${PAGE_OBJECTIVE_LIMITS.join(", ")})`)
   && prep.includes(`\`page_strategy[\${index}].sections\`, ${PAGE_SECTION_LIMITS.join(", ")})`));
-check("drift: page rule and list splitting match the worker", prep.includes('const pages = ["Home", "About", "Services", "Contact"];')
-  && prep.includes("if (services.length >= 4) pages.splice(3, 0, \"Service Areas\");")
-  && prep.includes("/roof|tree|hvac|plumb|electric|contract|detail|auto|landscap|clean/i")
+check("drift: page rule and list splitting match the worker", pageRuleSource.includes('const pages = ["Home", "About", "Services", "Contact"];')
+  && pageRuleSource.includes("if (services.length >= 4) pages.splice(3, 0, \"Service Areas\");")
+  && pageRuleSource.includes("/roof|tree|hvac|plumb|electric|contract|detail|auto|landscap|clean/i")
   && prep.includes(".split(/\\n|,|;|\\u2022|\\|/g)"));
 // Control: the drift guard really notices a changed limit.
 check("control: drift guard notices a changed limit", !prep.includes('"positioning", 20, 301)') && textCalls.get("positioning")[1] === 300);

@@ -24,6 +24,7 @@ export function brandFileName(role, mimeType) {
 export function selectBrandFiles(payload) {
   const value = payload && typeof payload === "object" && !Array.isArray(payload) ? payload : {};
   const rows = Array.isArray(value.files) ? value.files : [];
+  /** @type {Record<string, any>} */
   const selected = {};
   const skipped = [];
   for (const row of rows) {

@@ -37,7 +37,9 @@ check("the older draft folders (waitlist, ui) and the production scheduler are a
 
 // ---- every file the plan points at exists ----
 const refs = [...day2.matchAll(/`((?:docs|scripts|src|supabase|templates|\.github)\/[A-Za-z0-9_./-]+?)`/g)].map((m) => m[1]).filter((p) => !/[<>*]/.test(p) && !p.endsWith("/") ? true : !p.includes("<") && !p.includes("*"));
-const dead = [...new Set(refs)].filter((p) => !p.includes("...") && !fs.existsSync(p.replace(/\/$/, "")));
+// Phase 1 applies the four parked patches and deletes the patch files, so once that has happened the plan may still name them (it is a record of the day). Only these four may be absent.
+const consumedByPhase1 = new Set(["docs/drafts/patches/15_builder_brand.patch", "docs/drafts/patches/15_portal_brand.patch", "docs/drafts/function-patches/build-business-website.static-seo.patch", "docs/drafts/function-patches/prepare-build-plan.page-order.patch"]);
+const dead = [...new Set(refs)].filter((p) => !p.includes("...") && !fs.existsSync(p.replace(/\/$/, "")) && !consumedByPhase1.has(p));
 check(`every file the plan points at exists (${new Set(refs).size} checked)`, dead.length === 0, dead.join(", "));
 
 // ---- the plan agrees with the scripts ----
@@ -59,6 +61,8 @@ const fake = (map) => (cmd, args) => map(args.join(" "));
 check("an unresolvable last-deploy commit is reported as UNKNOWN, never as 'nothing changed' (the shallow-clone bug)", (() => { const r = functionsChangedSince("deadbeef", fake((a) => (a.startsWith("cat-file") ? { status: 128, stdout: "" } : { status: 128, stdout: "" }))); return r.state === "unknown" && /shallow/.test(r.reason) && /--unshallow/.test(r.reason); })());
 check("a failing git log is also UNKNOWN (its empty output must not be read as 'nothing changed')", functionsChangedSince("abc", fake((a) => (a.startsWith("cat-file") ? { status: 0, stdout: "" } : { status: 128, stdout: "" }))).state === "unknown");
 check("the three honest answers: none, changed (with the commits listed), unknown", (() => { const none = functionsChangedSince("abc", fake((a) => ({ status: 0, stdout: "" }))); const changed = functionsChangedSince("abc", fake((a) => ({ status: 0, stdout: a.startsWith("log") ? "7eae348 a\n0bab073 b\n" : "" }))); return none.state === "none" && changed.state === "changed" && changed.commits.length === 2; })());
+check("the plan names the repeatable rehearsal script, the script exists, and the plan no longer claims 'no older test needs editing' as fact", /rehearse-deploy-day-phase1\.mjs/.test(day2) && fs.existsSync("scripts/rehearse-deploy-day-phase1.mjs") && /was WRONG/.test(day2) && !/Verified on 2026-12-02: no older test needs editing/.test(day2));
+check("the plan expects harness 69/69 after the promotions (not the older 71)", /69\/69/.test(day2) && !/71\/71/.test(day2));
 check("the preflight uses it and FAILS on unknown (the old inline version is gone)", /functionsChangedSince\(lastFunctionsDeploy, run\)/.test(preflight) && /functionsState\.state !== "unknown"/.test(preflight) && !/const changed = run\("git", \["log"/.test(preflight));
 
 console.log(failures ? `\n${failures} check(s) failed.` : "\nAll deploy day plan checks passed (offline).");

@@ -58,7 +58,7 @@ const wiring = {
   "the plan worker carries the options on every plan (reused or new), before the plan is saved": (w) => w.indexOf("buildPlan = { ...buildPlan, site_options: siteOptionsFromReport(") > 0 && w.indexOf("buildPlan = { ...buildPlan, site_options: siteOptionsFromReport(") < w.indexOf('admin.from("projects").update({') && w.includes("setupField(setupFields, label)"),
   "the options do not change the AI fingerprint (changing them never needs a new AI answer)": (w) => !/fingerprintInput = \{[^}]*site_options/.test(w),
   "the builder normalizes the plan's options before use": (_w, b) => b.includes("normalizeSiteOptions(buildPlan.site_options)"),
-  "the builder writes the static options into index.html while syncing the template": (_w, b) => b.includes('const content = file === "index.html" ? applyStaticOptionsToBase64(fetched, pageOptions) : fetched;') && b.includes("normalizeSiteOptions((projectRes.data.build_plan as JsonRecord).site_options)"),
+  "the builder writes the static options into index.html while syncing the template": (_w, b) => (b.includes('const content = file === "index.html" ? applyStaticOptionsToBase64(fetched, pageOptions) : fetched;') || b.includes('applyStaticSeoToBase64(applyStaticOptionsToBase64(fetched, pageOptions), staticFacts)')) && b.includes("normalizeSiteOptions((projectRes.data.build_plan as JsonRecord).site_options)"),
   "the builder writes colour mode, smooth scrolling and SEO into the site config": (_w, b) => b.includes("colorMode: resolveColourMode(siteOptions.color_mode)") && b.includes("smoothScroll: siteOptions.smooth_scroll") && b.includes("enabled: siteOptions.seo"),
 };
 for (const [name, test] of Object.entries(wiring)) check(name, test(worker, builder));
@@ -66,7 +66,8 @@ const plantW = (name, from, to, key) => check(`control: ${name}`, worker.include
 const plantB = (name, from, to, key) => check(`control: ${name}`, builder.includes(from) && !wiring[key](worker, builder.split(from).join(to)));
 plantW("saving the plan before the options are added is noticed", "buildPlan = { ...buildPlan, site_options: siteOptionsFromReport(", "buildPlan = { ...buildPlan, xsite_options: siteOptionsFromReport(", "the plan worker carries the options on every plan (reused or new), before the plan is saved");
 plantB("using raw plan data in the builder is noticed", "normalizeSiteOptions(buildPlan.site_options)", "buildPlan.site_options", "the builder normalizes the plan's options before use");
-plantB("not applying the static options to index.html is noticed", 'file === "index.html" ? applyStaticOptionsToBase64(fetched, pageOptions) : fetched', "fetched", "the builder writes the static options into index.html while syncing the template");
+// The builder's loop is either the original one-line form or (after the static-SEO patch, audit F3) a block that calls the options step first and the real-text step second; break whichever is there.
+plantB("not applying the static options to index.html is noticed", builder.includes('file === "index.html" ? applyStaticOptionsToBase64(fetched, pageOptions) : fetched') ? 'file === "index.html" ? applyStaticOptionsToBase64(fetched, pageOptions) : fetched' : 'applyStaticOptionsToBase64(fetched, pageOptions)', "fetched", "the builder writes the static options into index.html while syncing the template");
 plantB("dropping the SEO switch from the config is noticed", "enabled: siteOptions.seo", "enabled: true", "the builder writes colour mode, smooth scrolling and SEO into the site config");
 
 // ---- template safety and coverage

@@ -94,9 +94,11 @@ check("the helper never logs, reads the environment or calls the network", !/con
 const patchPath = "docs/drafts/patches/15_builder_brand.patch";
 const patch = fs.existsSync(patchPath) ? fs.readFileSync(patchPath, "utf8") : "";
 const builder = fs.readFileSync("supabase/functions/build-business-website/index.ts", "utf8");
-check("the parked builder patch exists, touches only the builder, and applies cleanly to today's builder (checked, not applied)", patch.length > 0 && (patch.match(/^diff --git/gm) || []).length === 1 && /^diff --git a\/supabase\/functions\/build-business-website\/index\.ts/m.test(patch) && spawnSync("git", ["apply", "--check", patchPath], { encoding: "utf8" }).status === 0);
-check("today's builder does NOT call the draft database function yet (it only exists in a draft migration)", !builder.includes("get_site_brand_for_build") && !builder.includes("site-brand.mjs"));
-const added = patch.split("\n").filter((l) => l.startsWith("+") && !l.startsWith("+++")).map((l) => l.slice(1)).join("\n");
+// Two states are valid: PARKED (the patch file exists and today's builder does not call the database function) and ADOPTED (the patch was applied on deploy day and removed; the builder itself carries the code).
+const adopted = builder.includes("get_site_brand_for_build");
+check("the parked builder patch exists, touches only the builder, and applies cleanly to today's builder (checked, not applied) - or it was adopted", adopted || patch.length > 0 && (patch.match(/^diff --git/gm) || []).length === 1 && /^diff --git a\/supabase\/functions\/build-business-website\/index\.ts/m.test(patch) && spawnSync("git", ["apply", "--check", patchPath], { encoding: "utf8" }).status === 0);
+check("the builder either does NOT call the draft database function yet (parked), or calls it AND the patch file is gone (adopted)", adopted ? builder.includes("site-brand.mjs") && !fs.existsSync(patchPath) : !builder.includes("site-brand.mjs"));
+const added = adopted ? builder : patch.split("\n").filter((l) => l.startsWith("+") && !l.startsWith("+++")).map((l) => l.slice(1)).join("\n");
 const publisher = added.slice(added.indexOf("async function publishBrandPictures"), added.indexOf("async function processBuild") > 0 ? added.indexOf("async function processBuild") : undefined);
 check("the patch reads through the draft function and treats 'function missing' as no pictures but any other error as a retry", /rpc\("get_site_brand_for_build"/.test(added) && /isMissingBrandFunction\(brandRes\.error\)\) return none/.test(added) && /could not be read, so the build will retry/.test(added));
 check("every download and every delete is preceded by the pause and kill-switch check", (publisher.match(/await assertProviderMutationAllowed\(admin, job\)/g) || []).length >= 2 && publisher.indexOf("assertProviderMutationAllowed") < publisher.indexOf(".download(") && /for \(const stale of existing[\s\S]*assertProviderMutationAllowed[\s\S]*deleteRepoFile/.test(publisher));
@@ -105,12 +107,14 @@ check("the real type and the safety-check fingerprint are verified before anythi
 check("files are committed only under brand/ and only with names from the helper; stale files are found only by the helper", /brand\/\$\{name\}/.test(publisher) && /const name = brandFileName\(role, kind\)/.test(publisher) && /staleBrandFiles\(\[file\.name\], Object\.values\(published\)\)/.test(publisher) && !/gallery\//.test(publisher));
 check("the cleanup runs AFTER the loop, so an error in the loop can never delete a live picture", publisher.indexOf("listRepoDirectory") > publisher.indexOf("published[role] = name"));
 check("both places that build the site config get the brand fields, and the step output reports them", (added.match(/applyBrandConfig\(buildSiteConfig\(/g) || []).length === 2 && /brand_pictures: brand\.published, brand_skipped: brand\.skipped/.test(added) && /const brand = await publishBrandPictures\(/.test(added));
-check("the patch only adds code (no existing line of the builder is removed except the two config calls and the step output it extends)", (patch.split("\n").filter((l) => l.startsWith("-") && !l.startsWith("---")).length) <= 3);
+check("the patch only adds code (no existing line of the builder is removed except the two config calls and the step output it extends)", adopted || (patch.split("\n").filter((l) => l.startsWith("-") && !l.startsWith("---")).length) <= 3);
 
 // ---- the draft migration and README the patch waits for ----
-const sql = fs.existsSync("docs/drafts/migrations/15_site_brand.sql") ? fs.readFileSync("docs/drafts/migrations/15_site_brand.sql", "utf8") : "";
-check("the draft migration defines the builder's read as service-role only, and the migration is not a real migration yet", /create or replace function public\.get_site_brand_for_build\(/.test(sql) && /grant execute on function public\.get_site_brand_for_build\(uuid\) to service_role;/.test(sql) && !/get_site_brand_for_build\(uuid\)[^;]*to authenticated/.test(sql)
-  && !fs.readdirSync("supabase/migrations").some((f) => /site_brand/.test(f)));
+const promotedSql = fs.readdirSync("supabase/migrations").filter((f) => /site_brand/.test(f));
+const sqlPath = fs.existsSync("docs/drafts/migrations/15_site_brand.sql") ? "docs/drafts/migrations/15_site_brand.sql" : promotedSql.length ? `supabase/migrations/${promotedSql[0]}` : "";
+const sql = sqlPath ? fs.readFileSync(sqlPath, "utf8") : "";
+check("the draft migration defines the builder's read as service-role only, and the migration is a real migration only once the builder is adopted", /create or replace function public\.get_site_brand_for_build\(/.test(sql) && /grant execute on function public\.get_site_brand_for_build\(uuid\) to service_role;/.test(sql) && !/get_site_brand_for_build\(uuid\)[^;]*to authenticated/.test(sql)
+  && (adopted ? promotedSql.length === 1 : promotedSql.length === 0));
 check("the plan document says the builder, database and upload screen are NOT live", /NOT live/.test(fs.readFileSync("docs/BUSINESS_SITE_BRAND_PLAN.md", "utf8")));
 
 console.log(failures ? `\n${failures} check(s) failed.` : "\nAll site brand builder checks passed (offline).");
