@@ -81,6 +81,8 @@ jobs:
           wake reconcile-domain 2
           wake scan-client-file 2
           wake run-website-maintenance 2
+          wake apply-business-change-request 2
+          wake build-business-location-pages 1
           wake dispatch-notifications 2
           wake process-data-subject-request 2
           wake check-provider-health 2

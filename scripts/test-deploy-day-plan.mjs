@@ -37,8 +37,8 @@ check("the older draft folders (waitlist, ui) and the production scheduler are a
 
 // ---- every file the plan points at exists ----
 const refs = [...day2.matchAll(/`((?:docs|scripts|src|supabase|templates|\.github)\/[A-Za-z0-9_./-]+?)`/g)].map((m) => m[1]).filter((p) => !/[<>*]/.test(p) && !p.endsWith("/") ? true : !p.includes("<") && !p.includes("*"));
-// Phase 1 applies the four parked patches and deletes the patch files, so once that has happened the plan may still name them (it is a record of the day). Only these four may be absent.
-const consumedByPhase1 = new Set(["docs/drafts/patches/15_builder_brand.patch", "docs/drafts/patches/15_portal_brand.patch", "docs/drafts/function-patches/build-business-website.static-seo.patch", "docs/drafts/function-patches/prepare-build-plan.page-order.patch"]);
+// Phase 1 applies the four parked patches and Phase 4 the dispatcher patch, and each deletes its patch file, so once that has happened the plan may still name them (it is a record of the day). Only these five may be absent.
+const consumedByPhase1 = new Set(["docs/drafts/function-patches/dispatcher-add-missing-lanes.patch", "docs/drafts/patches/15_builder_brand.patch", "docs/drafts/patches/15_portal_brand.patch", "docs/drafts/function-patches/build-business-website.static-seo.patch", "docs/drafts/function-patches/prepare-build-plan.page-order.patch"]);
 const dead = [...new Set(refs)].filter((p) => !p.includes("...") && !fs.existsSync(p.replace(/\/$/, "")) && !consumedByPhase1.has(p));
 check(`every file the plan points at exists (${new Set(refs).size} checked)`, dead.length === 0, dead.join(", "));
 

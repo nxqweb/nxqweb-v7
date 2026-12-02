@@ -21,7 +21,7 @@ Background work in NXQX is done by Edge functions ("lanes") that claim queued jo
 | `provision-storefront` | A new store is never set up |
 
 ## 2. What exists today (verified in the repo 2026-12-03)
-- **The Edge lanes are woken by one GitHub Actions schedule**, "NXQ Staging Worker Dispatcher" (`.github/workflows/runtime-worker-dispatch.yml`), every 5 minutes. It uses the `nxq-staging` environment's secrets, so it is a STAGING tool. Per run it makes **40 wake calls** across 14 lanes (4 lanes five times, one three times, eight twice, one once). That is 480 calls an hour.
+- **The Edge lanes are woken by one GitHub Actions schedule**, "NXQ Staging Worker Dispatcher" (`.github/workflows/runtime-worker-dispatch.yml`), every 5 minutes. It uses the `nxq-staging` environment's secrets, so it is a STAGING tool. Per run it makes **43 wake calls** across 16 lanes (4 lanes five times, one three times, nine twice, two once). The last two lanes (`apply-business-change-request`, `build-business-location-pages`) were added 2026-12-02 when the owner approved the dispatcher patch; before that it was 40 calls across 14 lanes. That is 480 calls an hour.
 - **The database has its own small job**, `nxq-automation-worker-every-5-minutes` (`pg_cron`), which runs only the "backend" kind of job inside the database (migration 097 and 118). It does not wake any Edge function.
 - **The manual "dispatch workers" action** wakes only four lanes (project, plan, build, promote). It is a hand tool, not a schedule.
 - The runtime handoff records that the scheduled run on `main` fails today and the owner wakes workers by hand.
@@ -56,12 +56,12 @@ Background work in NXQX is done by Edge functions ("lanes") that claim queued jo
 
 ## 7. Unverified facts (read the provider's current documentation before relying on any of these)
 - Whether the HTTP extension and the vault are available, and their limits, on the plan the production project will use.
-- The monthly Edge function invocation allowance on that plan. For scale: 40 calls every 5 minutes is about 345,600 calls a month, and about 372,000 with the two missing lanes added, before any real traffic. That is why "wake only what has work" matters.
+- The monthly Edge function invocation allowance on that plan. For scale: 43 calls every 5 minutes is about 371,520 calls a month (it was 40 calls, about 345,600 a month, before the two lanes were added on 2026-12-02), before any real traffic. That is why "wake only what has work" matters.
 - GitHub's current rules for scheduled workflows (delays, and pausing on inactive repositories).
 
 ## 8. What is built now
 - `scripts/test-dispatch-lanes.mjs` (in CI): reads the dispatcher and the function manifest and demands that every worker-capable function is a lane, exempt with a written reason, or a known gap. A new unscheduled worker turns it red. The two known gaps are listed in it with their reasons.
-- `docs/drafts/function-patches/dispatcher-add-missing-lanes.patch`: adds the two missing lanes to the STAGING dispatcher (a workflow file is a gated file type, so it is parked for the owner's approval). It is two lines.
+- Adopted 2026-12-02 (owner approval, deploy day 2 D3 = A): the two lines that add the two formerly missing lanes to the STAGING dispatcher; the patch file was removed. Run the dispatcher manually once to prove them.
 - Nothing else. The production scheduler itself is NOT live and NOT built.
 
 ## 9. Owner decisions

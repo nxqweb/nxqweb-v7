@@ -25,10 +25,7 @@ const EXEMPT = {
   "prepare-commerce-reference-build-context": "no job queue: called on demand with the worker token (owner to confirm how it is triggered before launch)",
 };
 // Worker-capable functions that SHOULD be scheduled but are not today. Each has queued jobs that nothing processes. The fix is parked in docs/drafts/function-patches.
-const KNOWN_GAPS = {
-  "apply-business-change-request": "claims website_apply_change_request jobs that a database trigger queues for low-risk structured changes (phone, email, about text, add or remove services); nothing wakes it",
-  "build-business-location-pages": "claims website_location_seo_refresh jobs queued when a multi-location (Enterprise) client changes locations; nothing wakes it",
-};
+const KNOWN_GAPS = {}; // 2026-12-02: the two former gaps (apply-business-change-request, build-business-location-pages) became lanes when the owner approved the dispatcher patch (deploy day 2, D3 = A).
 
 check("the dispatcher's lane list was read (the workflow file still has 'wake <function> <count>' lines)", lanes.length >= 10, `${lanes.length} lanes`);
 check("every lane is a real function folder and is in the function manifest", lanes.every((l) => functionDirs.includes(l.name) && entries.some((e) => e.name === l.name)), lanes.filter((l) => !functionDirs.includes(l.name) || !entries.some((e) => e.name === l.name)).map((l) => l.name).join(","));

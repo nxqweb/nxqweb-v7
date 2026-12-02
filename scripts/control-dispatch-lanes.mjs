@@ -1,4 +1,4 @@
-// CONTROL RUN for scripts/test-dispatch-lanes.mjs (2026-12-03). A test that cannot fail proves nothing, so this copies the dispatcher, the function manifest, the parked patch and the plan to a throwaway
+// CONTROL RUN for scripts/test-dispatch-lanes.mjs (2026-12-03). A test that cannot fail proves nothing, so this copies the dispatcher, the function manifest, the plan to a throwaway
 // folder, breaks ONE rule at a time, and demands the test goes red for each. The untouched copy must stay green. The repo is never changed.
 import fs from "node:fs";
 import os from "node:os";
@@ -7,17 +7,17 @@ import { spawnSync } from "node:child_process";
 
 const workflow = ".github/workflows/runtime-worker-dispatch.yml";
 const manifest = "scripts/edge-function-manifest.mjs";
-const patch = "docs/drafts/function-patches/dispatcher-add-missing-lanes.patch";
 const plan = "docs/PRODUCTION_SCHEDULER_PLAN.md";
-const copy = ["scripts/test-dispatch-lanes.mjs", workflow, manifest, patch, plan];
+const copy = ["scripts/test-dispatch-lanes.mjs", workflow, manifest, plan];
 const mutants = [
   ["a NEW worker is added that nothing wakes (the exact mistake this guard exists for)", manifest, `entry("scan-client-file", false, "worker-token"),`, `entry("scan-client-file", false, "worker-token"),\n  entry("brand-new-worker-nobody-wakes", false, "worker-token"),`],
   ["an existing lane is removed from the dispatcher (its jobs would silently stop)", workflow, `          wake scan-client-file 2\n`, ``],
   ["a lane is added for a function that only the owner can call", workflow, `          wake run-website-maintenance 2\n`, `          wake run-website-maintenance 2\n          wake secure-owner-file-access 1\n`],
   ["a lane is listed twice", workflow, `          wake reconcile-domain 2\n`, `          wake reconcile-domain 2\n          wake reconcile-domain 2\n`],
-  ["a known gap is fixed in the workflow but still listed as a gap", workflow, `          wake run-website-maintenance 2\n`, `          wake run-website-maintenance 2\n          wake apply-business-change-request 2\n`],
-  ["the parked patch also echoes a secret", patch, `+          wake build-business-location-pages 1`, `+          wake build-business-location-pages 1\n+          echo "$NXQ_AUTOMATION_WORKER_TOKEN"`],
-  ["the parked patch forgets one of the two missing lanes", patch, `+          wake build-business-location-pages 1\n`, ``],
+  ["a lane added on deploy day 2 is removed again (the worker would silently stop being woken)", workflow, `          wake apply-business-change-request 2
+`, ``],
+  ["the other lane added on deploy day 2 is removed again", workflow, `          wake build-business-location-pages 1
+`, ``],
   ["the plan stops saying it is only a plan", plan, `**Plan only:`, `**Done:`],
 ];
 
@@ -43,7 +43,7 @@ try {
     fs.writeFileSync(target, text.replace(from, () => to));
     const result = run(dir);
     const fails = result.stdout.split("\n").filter((l) => l.startsWith("FAIL"));
-    const caught = result.status !== 0 && (file === patch ? fails.some((l) => !/applies cleanly/.test(l)) : fails.length > 0);
+    const caught = result.status !== 0 && fails.length > 0;
     if (!caught) bad += 1;
     console.log(`${caught ? "PASS" : "FAIL"}  test goes red when: ${name}`);
   });
