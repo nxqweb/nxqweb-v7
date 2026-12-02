@@ -355,7 +355,7 @@ export const productTiers: ProductTierDefinition[] = [
     badge: "Best entry",
     outcome: "Professional presence",
     features: [
-      "Premium 1–3 page website",
+      "Premium one-page website: services, about, photos and contact",
       "Mobile-first responsive design",
       "Hosting, SSL, and baseline maintenance",
       "Basic SEO foundation",
@@ -372,8 +372,7 @@ export const productTiers: ProductTierDefinition[] = [
     outcome: "Get found + get leads",
     features: [
       "Everything in Starter",
-      "Up to 5 core pages",
-      "Service-area and local SEO structure",
+      "Service-area details and local-business search markup",
       "Lead tracking, stronger calls to action, and page, click and scroll summaries",
       "Automatic monthly report once your site is live: health, visits, inquiries and plain suggestions",
       "Content updates on request, handled by your NXQX team",

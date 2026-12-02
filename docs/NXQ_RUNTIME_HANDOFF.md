@@ -10,6 +10,15 @@ state. Update this file, not a new one, at every handoff.
 > "below" about one of those headings, look there. The run ledger, canonical launch checklist, staging
 > preflight plan, decisions, blockers, next tasks and setup sections stay in this file.
 
+## OPTION A APPLIED + LOGO/BACKGROUND SUPPORT IN THE TEMPLATE 2026-12-02 (source only, NOT deployed, NOT live)
+
+- Owner chose Option A (reword the page promise) and asked for a logo spot and a background (uploaded, or made for them). Plan and honest status: `docs/BUSINESS_SITE_BRAND_PLAN.md`.
+- Public wording changed in `src/lib/productCatalog.ts` (goes live with the next site deploy): Starter "Premium one-page website: services, about, photos and contact"; Growth's "Up to 5 core pages" removed and the SEO line reworded. Logo and background upload are NOT promised anywhere until the pieces below are live.
+- Template (`templates/business-v1` index.html, styles.css, app.js only): optional `brand.logo` and `design.background` config fields; logo in header and hero on an automatic light or dark plate; background picture dimmed automatically for the softest text (re-fit on light/dark switch) or three built-in CSS styles; letter mark is the business's own letter; hero cards show the business's own services and no longer overlap on phones.
+- Proof: `npm run test:business-template-brand` (CI, offline); `scripts/manual/business-brand-e2e.mjs` (real browser, 44 printed checks, template CSP enforced); `scripts/control-business-brand.mjs` (15 broken rules each turned the browser test red). A pixel check caught a real bug before commit (the page body hid the background layer).
+- NOT live, each needs the owner's go: builder copy of the pictures into `./brand/` (function change), database roles `logo` and `background` (migration), portal upload slots (parked patch), AI-made backgrounds (provider and key). Still open from the audit: F2 (Contact dropped from the Starter plan list), F3 (placeholder title in saved HTML), F4 (production scheduler).
+- Owner decisions for the next step are listed at the end of the plan doc (background approval, default look, SVG logos).
+
 ## TIER PROMISE AND PREMIUM AUDIT DONE 2026-12-02 (read-only; nothing changed)
 
 - Report: `docs/TIER_PROMISE_AUDIT_2026-12.md` (supersedes the October audit's status). Top findings: F1 the template is one page, so "1-3 pages" (Starter) and "up to 5 core pages" (Growth) are not delivered as worded and the database limits (5/12/25) disagree with the wording; F3 the saved HTML has placeholder title and description until JavaScript runs (share previews and non-JS crawlers); F4 every "automatic" promise rests on a staging-only GitHub schedule, a production dispatcher is needed before launch; F5 premium is clean but templated (no logo slot, no hero photo, no reviews section, fixed filler text on the two hero cards, phone card overlap measured at 67 px, one industry with hand-written copy).

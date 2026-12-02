@@ -55,6 +55,9 @@ Every "automatic" promise (monthly report, maintenance, build queue) rests on th
 ## The one-form journey (what is proven and what is not)
 Signup, intake form, owner review, build plan, build, preview, approve, promote: proven end to end by the ten clean QA runs on staging. Not proven: a real client's own photos and logo flowing into the site (no logo slot, F5), AI-written copy (no key), and automatic scheduling in production (F4).
 
+## Update 2026-12-02 (same day): Option A applied
+The public page wording was changed to match what exists and the logo and background support was started; see `docs/BUSINESS_SITE_BRAND_PLAN.md`. F1 is resolved for the wording (the single-page template is now described honestly); F5 is partly addressed (letter mark, hero cards, logo and background slots in the template). F2, F3 and F4 are still open.
+
 ## Decisions needed (owner)
 1. **Page promise (F1).** Option A (recommended now): reword the public promise to what exists (one polished page with the sections you choose, plus legal pages) and keep "more pages" as a Growth or Intelligence upgrade that is built later; zero code, fully honest. Option B: build a real multi-page template (Home, About, Services, Reviews, Service Areas, Contact) and enforce 3 / 5 / more per tier; the biggest piece of work and it needs a new QA round. Option C: first make the single page excellent (F5), then add a second template for multi-page, so launch is not blocked.
 2. **Scheduler (F4).** Which production dispatcher, and when the production project exists.

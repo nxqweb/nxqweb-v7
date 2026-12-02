@@ -11,12 +11,14 @@
   </head>
   <body>
     <a class="sr-only" href="#main-content">Skip to content</a>
+    <div class="site-bg" id="site-bg" aria-hidden="true" hidden></div>
     <div class="ambient ambient-one"></div>
     <div class="ambient ambient-two"></div>
 
     <header class="site-header">
       <a class="brand" href="#top">
-        <span class="brand-mark" aria-hidden="true">N</span>
+        <span class="brand-logo-plate" id="brand-logo-plate" hidden><img class="brand-logo" id="brand-logo" alt="" /></span>
+        <span class="brand-mark" id="brand-mark" aria-hidden="true">N</span>
         <span id="brand-name">Your Business</span>
       </a>
       <nav aria-label="Primary navigation">
@@ -47,8 +49,9 @@
         </div>
         <div class="hero-visual" aria-hidden="true">
           <div class="visual-grid"></div>
-          <div class="visual-card visual-card-main"><span>01</span><strong>Clear services</strong><small>Plain, modern, easy-to-scan presentation.</small></div>
-          <div class="visual-card visual-card-alt"><span>02</span><strong>Simple next steps</strong><small>Easy paths from interest to contact.</small></div>
+          <div class="hero-logo-plate" id="hero-logo-plate" hidden><img class="hero-logo" id="hero-logo" alt="" /></div>
+          <div class="visual-card visual-card-main" id="hero-card-main"><span>01</span><strong>Clear services</strong><small>Plain, modern, easy-to-scan presentation.</small></div>
+          <div class="visual-card visual-card-alt" id="hero-card-alt"><span>02</span><strong>Simple next steps</strong><small>Easy paths from interest to contact.</small></div>
         </div>
       </section>
 
@@ -81,7 +84,7 @@
       </dialog>
 
       <section class="section-shell about-section" id="about">
-        <div class="about-number">NXQX-Web</div>
+        <div class="about-number" id="about-mark" aria-hidden="true">NXQX-Web</div>
         <div class="about-copy">
           <p class="eyebrow">About</p>
           <h2 id="about-heading">About the business</h2>

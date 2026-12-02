@@ -10,6 +10,11 @@ function safeTel(value = '') {
 // ---- Options the client chose in their website brief (see docs/CLIENT_FLOW_V2_PLAN.md) ----
 const MODE_KEY = 'nxq-site-mode';
 const GALLERY_SRC = /^\.\/gallery\/[a-z0-9][a-z0-9._-]{0,80}\.(?:jpe?g|png|webp)$/i;
+// Brand pictures live under ./brand/ with names WE choose (logo.png, background.webp ...). Nothing else is ever loaded as a logo or background.
+const LOGO_SRC = /^\.\/brand\/logo\.(?:png|webp|jpe?g)$/i;
+const BACKGROUND_SRC = /^\.\/brand\/background\.(?:png|webp|jpe?g)$/i;
+const BACKGROUND_STYLES = new Set(['ambient', 'aurora', 'grid', 'spotlight']);
+const DEFAULT_BACKGROUND_DIM = 0.6;
 
 function readStoredMode() {
   try { const value = window.localStorage.getItem(MODE_KEY); return value === 'light' || value === 'dark' ? value : ''; } catch { return ''; }
@@ -28,6 +33,7 @@ function applyColorMode(design) {
   const themeColor = document.querySelector('meta[name="theme-color"]');
   const set = (mode) => {
     document.documentElement.dataset.mode = mode;
+    document.dispatchEvent(new Event('nxq-mode-change'));
     if (themeColor) themeColor.setAttribute('content', mode === 'light' ? '#f5f6fa' : '#070b12');
     if (toggle) {
       toggle.textContent = mode === 'light' ? 'Dark mode' : 'Light mode';
@@ -127,6 +133,160 @@ function renderGallery(gallery) {
   section.hidden = false;
 }
 
+// ---- Brand: the client's logo, background and a hero that uses their real services (2026-12-02) ----
+function firstLetter(name) {
+  const match = String(name || '').match(/[\p{L}\p{N}]/u);
+  return match ? match[0].toUpperCase() : 'N';
+}
+
+function shorten(value, max) {
+  const flat = String(value || '').replace(/\s+/g, ' ').trim();
+  if (flat.length <= max) return flat;
+  const cut = flat.slice(0, max);
+  const space = cut.lastIndexOf(' ');
+  return `${(space > 40 ? cut.slice(0, space) : cut).replace(/[,.;:\s]+$/, '')}\u2026`;
+}
+
+// A logo sits on a small plate whose colour is chosen so the logo stays readable: a dark logo gets a light plate, a light logo a dark one,
+// and a logo that comes with its own solid background (a JPG, a PNG with no see-through area) gets a light plate. If anything goes wrong the neutral plate stays.
+function chooseTone(image, plates) {
+  try {
+    const size = 24;
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const context = canvas.getContext('2d', { willReadFrequently: true });
+    context.drawImage(image, 0, 0, size, size);
+    const { data } = context.getImageData(0, 0, size, size);
+    let solid = 0;
+    let light = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i + 3] < 128) continue;
+      solid += 1;
+      light += 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2];
+    }
+    if (solid === 0) return;
+    const opaque = solid / (size * size) > 0.95;
+    const tone = opaque || light / solid / 255 < 0.5 ? 'light' : 'dark';
+    plates.forEach((plate) => { if (plate) plate.dataset.tone = tone; });
+  } catch { /* leave the neutral plate */ }
+}
+
+function renderLogo(business, brand) {
+  const mark = firstLetter(business.name);
+  text('brand-mark', mark);
+  text('about-mark', mark);
+  const logo = brand?.logo;
+  if (!logo || typeof logo.src !== 'string' || !LOGO_SRC.test(logo.src)) return;
+  const headerPlate = $('brand-logo-plate');
+  const heroPlate = $('hero-logo-plate');
+  const headerImage = $('brand-logo');
+  const heroImage = $('hero-logo');
+  if (!headerPlate || !heroPlate || !headerImage || !heroImage) return;
+  // The logo is only shown once the picture has really loaded; a missing or broken file leaves the letter mark and the normal hero as they were.
+  const probe = new Image();
+  probe.onload = () => {
+    headerImage.src = logo.src;
+    heroImage.src = logo.src;
+    chooseTone(probe, [headerPlate, heroPlate]);
+    headerPlate.hidden = false;
+    heroPlate.hidden = false;
+    const mark = $('brand-mark');
+    if (mark) mark.hidden = true;
+    document.querySelector('.hero-visual')?.classList.add('has-logo');
+    // With showName off the name stays in the page for screen readers and search engines, but is not drawn next to a logo that already spells it.
+    if (logo.showName === false) $('brand-name')?.classList.add('sr-only');
+  };
+  probe.src = logo.src;
+}
+
+function parseHex(value) {
+  const match = String(value || '').trim().match(/^#([0-9a-f]{6})$/i);
+  return match ? [0, 2, 4].map((i) => parseInt(match[1].slice(i, i + 2), 16)) : null;
+}
+function luminance([r, g, b]) {
+  const channel = (v) => { const x = v / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; };
+  return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
+}
+function contrastRatio(a, b) {
+  const x = luminance(a);
+  const y = luminance(b);
+  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+}
+
+// The least dimming that keeps the page's SOFTEST text comfortably readable (contrast 5 or more, the minimum being 4.5) on THIS picture and THIS colour mode, never less than the dimming asked for.
+// It looks at the picture's brightest areas on a dark page and its darkest areas on a light page, because that is where text is hardest to read.
+function readableDim(image, asked) {
+  try {
+    const styles = getComputedStyle(document.documentElement);
+    const page = parseHex(styles.getPropertyValue('--bg'));
+    const soft = parseHex(styles.getPropertyValue('--muted'));
+    if (!page || !soft) return asked;
+    const size = 24;
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const context = canvas.getContext('2d', { willReadFrequently: true });
+    context.drawImage(image, 0, 0, size, size);
+    const { data } = context.getImageData(0, 0, size, size);
+    const grays = [];
+    for (let i = 0; i < data.length; i += 4) grays.push(0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2]);
+    grays.sort((a, b) => a - b);
+    const darkPage = luminance(page) < 0.5;
+    const gray = Math.round(grays[Math.min(grays.length - 1, Math.max(0, Math.floor(grays.length * (darkPage ? 0.9 : 0.1))))]);
+    for (let step = 0; step <= 40; step += 1) {
+      const dim = Math.round((asked + step * 0.01) * 100) / 100;
+      if (dim > 0.85) break;
+      const mixed = page.map((channel) => Math.round(gray * (1 - dim) + channel * dim));
+      // Aim a little above the 4.5 minimum: real pictures are uneven, so a flat estimate needs some margin.
+      if (contrastRatio(mixed, soft) >= 5) return dim;
+    }
+    return 0.85;
+  } catch { return asked; }
+}
+
+function renderBackground(background) {
+  const layer = $('site-bg');
+  if (!layer || !background || typeof background !== 'object') return;
+  const root = document.documentElement;
+  if (background.type === 'image' && typeof background.src === 'string' && BACKGROUND_SRC.test(background.src)) {
+    const asked = Number(background.dim);
+    const dim = Math.min(0.85, Math.max(0, Number.isFinite(asked) && background.dim !== null && background.dim !== '' ? asked : DEFAULT_BACKGROUND_DIM));
+    const probe = new Image();
+    // Only a picture that really loads is used; the path was checked above, so it can only be a file under ./brand/.
+    probe.onload = () => {
+      const fit = () => root.style.setProperty('--site-bg-dim', String(readableDim(probe, dim)));
+      root.style.setProperty('--site-bg-image', `url("${background.src}")`);
+      fit();
+      // A visitor who switches between light and dark gets the dimming worked out again for the other palette.
+      document.addEventListener('nxq-mode-change', fit);
+      root.dataset.bg = 'image';
+      layer.hidden = false;
+    };
+    probe.src = background.src;
+    return;
+  }
+  if (background.type === 'style' && BACKGROUND_STYLES.has(background.style) && background.style !== 'ambient') {
+    root.dataset.bg = background.style;
+    layer.hidden = false;
+  }
+}
+
+// The two hero cards show the business's own first two services (instead of the same words on every site); with one service the second card is hidden.
+function renderHeroCards(services) {
+  const list = (Array.isArray(services) ? services : []).filter((service) => service && service.title);
+  [['hero-card-main', list[0], '01'], ['hero-card-alt', list[1], '02']].forEach(([id, service, number]) => {
+    const card = $(id);
+    if (!card) return;
+    if (!service) { if (list.length > 0) card.hidden = true; return; }
+    const parts = card.querySelectorAll('span, strong, small');
+    if (parts.length < 3) return;
+    parts[0].textContent = number;
+    parts[1].textContent = shorten(service.title, 40);
+    parts[2].textContent = shorten(service.description, 90);
+  });
+}
+
 function render() {
   const { business, brand, services = [], trust, about, seo, design, site, gallery } = siteConfig;
   applyColorMode(design);
@@ -140,6 +300,9 @@ function render() {
   if (description) description.setAttribute('content', seo?.description || brand.subheadline || '');
 
   text('brand-name', business.name);
+  renderLogo(business, brand);
+  renderBackground(design?.background);
+  renderHeroCards(services);
   text('footer-name', business.name);
   text('contact-business-name', business.name);
   text('business-type', business.type);

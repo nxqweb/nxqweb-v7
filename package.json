@@ -67,6 +67,7 @@
     "test:checkout-link-control": "node scripts/control-client-checkout-link.mjs",
     "test:receptionist": "node scripts/test-receptionist.mjs",
     "test:receptionist-control": "node scripts/control-receptionist.mjs",
+    "test:business-template-brand": "node scripts/test-business-template-brand.mjs",
     "test:rewards-page": "node scripts/test-rewards-page.mjs",
     "test:info-pages": "node scripts/test-info-pages.mjs",
     "test:owner-billing-safety": "node scripts/test-owner-billing-safety.mjs",
