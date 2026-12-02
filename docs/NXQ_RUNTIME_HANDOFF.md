@@ -10,6 +10,16 @@ state. Update this file, not a new one, at every handoff.
 > "below" about one of those headings, look there. The run ledger, canonical launch checklist, staging
 > preflight plan, decisions, blockers, next tasks and setup sections stay in this file.
 
+## AUDIT FIXES F2, F3, F9 + SCHEDULER PLAN 2026-12-03 (owner chose Option A; everything parked, nothing deployed or applied)
+
+- Patches (all in `docs/drafts/function-patches/`, README beside them): `prepare-build-plan.page-order.patch` (F2), `build-business-website.static-seo.patch` (F3), `dispatcher-add-missing-lanes.patch` (F9, a WORKFLOW file: gated). Shared helpers already in the repo and unused until wired: `_shared/page-plan.mjs`, `_shared/static-seo.mjs`. Template change committed: `app.js` adds no second copy of share tags or structured data; the line "built from the approved NXQX-Web intake" was removed from the page every visitor sees; public example sites regenerated.
+- NEW FINDING F9 (high): two workers that have queued jobs are woken by NOTHING in the repo: `apply-business-change-request` (low-risk structured change requests: phone, email, about text, services) and `build-business-location-pages` (Enterprise multi-location). The dispatcher makes 40 wake calls per 5-minute run, not the 37 first guessed. Owner should confirm no dashboard-side scheduler exists.
+- Guard added to CI: `npm run test:dispatch-lanes` demands every worker-capable function is a lane, exempt with a reason, or a known gap. A new unscheduled worker turns it red.
+- Plan only: `docs/PRODUCTION_SCHEDULER_PLAN.md` (options A GitHub, B database `pg_cron`, C outside cron; recommendation B; unverified facts listed). Production scheduling is NOT built.
+- Tests with control runs: `test:page-plan` (+ control, 9 broken rules), `test:static-seo` (+ control, 13 rules and one real-browser case; plus `scripts/manual/static-seo-e2e.mjs`, 18 checks), `test:dispatch-lanes` (+ control, 8 rules).
+- Found while testing: the old planner cut really dropped Contact (reproduced); two of my own tests were too weak and the control runs caught them.
+- Open owner decisions: approve the 2-line staging dispatcher patch; choose the production scheduler option; confirm no dashboard scheduler; confirm how `prepare-commerce-reference-build-context` is triggered; adoption of the F2 and F3 patches (guarded deploy plus QA run). Still open from the audit: F5, F6, F7.
+
 ## LOGO AND BACKGROUND: PARKED DRAFTS BUILT 2026-12-02 (owner chose Option A, "build the parked drafts"; nothing applied, deployed or switched on)
 
 - Full status and the exact adoption steps: `docs/BUSINESS_SITE_BRAND_PLAN.md`. Draft migration `docs/drafts/migrations/15_site_brand.sql` (+ test, local full-schema 71/71, eight SQL control runs); builder helper `supabase/functions/_shared/site-brand.mjs` + parked patch `docs/drafts/patches/15_builder_brand.patch`; portal rules `src/lib/siteBrand.ts` + parked patch `docs/drafts/patches/15_portal_brand.patch` (the card, its connection, wiring, a harness and a real-browser test).

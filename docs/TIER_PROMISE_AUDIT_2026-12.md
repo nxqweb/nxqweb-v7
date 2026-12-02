@@ -55,6 +55,13 @@ Every "automatic" promise (monthly report, maintenance, build queue) rests on th
 ## The one-form journey (what is proven and what is not)
 Signup, intake form, owner review, build plan, build, preview, approve, promote: proven end to end by the ten clean QA runs on staging. Not proven: a real client's own photos and logo flowing into the site (no logo slot, F5), AI-written copy (no key), and automatic scheduling in production (F4).
 
+## Update 2026-12-03: F2, F3 and the scheduler findings worked on (all parked, nothing deployed)
+- **F2 (Contact page dropped from the Starter plan list):** fixed as a parked patch with a test that first reproduces the bug (`prepare-build-plan.page-order.patch`, `_shared/page-plan.mjs`).
+- **F3 (placeholder title and description in the saved page):** fixed as a parked patch (`build-business-website.static-seo.patch`, `_shared/static-seo.mjs`). The template's own script was changed (committed) so it never adds a second copy of the share tags or structured data. Proven in a real browser with scripts on and off. The template also lost the line "built from the approved NXQX-Web intake", which every visitor of every client site could read.
+- **F9 (NEW, high): two background workers are never woken by anything** (`apply-business-change-request`, `build-business-location-pages`). Details, the guard test and the parked two-line fix: `docs/PRODUCTION_SCHEDULER_PLAN.md`.
+- **F4 (production scheduler):** a plan with options and a recommendation, `docs/PRODUCTION_SCHEDULER_PLAN.md`. Needs the owner's decisions; not built.
+- Still open: F5 (more premium: reviews section, more industry presets), F6 (tier differences), F7 (prove the monthly report on a live site).
+
 ## Update 2026-12-02 (same day): Option A applied
 The public page wording was changed to match what exists and the logo and background support was started; see `docs/BUSINESS_SITE_BRAND_PLAN.md`. F1 is resolved for the wording (the single-page template is now described honestly); F5 is partly addressed (letter mark, hero cards, logo and background slots in the template). F2, F3 and F4 are still open.
 

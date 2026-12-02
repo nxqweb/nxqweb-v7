@@ -1,0 +1,13 @@
+diff --git a/.github/workflows/runtime-worker-dispatch.yml b/.github/workflows/runtime-worker-dispatch.yml
+index a757372..7873f5a 100644
+--- a/.github/workflows/runtime-worker-dispatch.yml
++++ b/.github/workflows/runtime-worker-dispatch.yml
+@@ -81,6 +81,8 @@ jobs:
+           wake reconcile-domain 2
+           wake scan-client-file 2
+           wake run-website-maintenance 2
++          wake apply-business-change-request 2
++          wake build-business-location-pages 1
+           wake dispatch-notifications 2
+           wake process-data-subject-request 2
+           wake check-provider-health 2

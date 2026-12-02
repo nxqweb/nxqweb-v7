@@ -72,9 +72,12 @@ function applySeo(business, seo) {
   }
   const title = seo?.title || business.name;
   const description = seo?.description || '';
-  addMeta('property', 'og:type', 'website');
-  addMeta('property', 'og:title', title);
-  if (description) addMeta('property', 'og:description', description);
+  // A build can write these tags (and the structured data) into the saved page itself, so share cards and crawlers that do not run scripts see them; never add a second copy.
+  const present = (selector) => Boolean(document.head.querySelector(selector));
+  if (!present('meta[property="og:type"]')) addMeta('property', 'og:type', 'website');
+  if (!present('meta[property="og:title"]')) addMeta('property', 'og:title', title);
+  if (description && !present('meta[property="og:description"]')) addMeta('property', 'og:description', description);
+  if (present('script#nxq-ld')) return;
   const data = { '@context': 'https://schema.org', '@type': 'LocalBusiness', name: business.name };
   if (description) data.description = description;
   if (business.phone) data.telephone = business.phone;
@@ -82,6 +85,7 @@ function applySeo(business, seo) {
   if (business.serviceArea) data.areaServed = business.serviceArea;
   const script = document.createElement('script');
   script.type = 'application/ld+json';
+  script.id = 'nxq-ld';
   script.textContent = JSON.stringify(data);
   document.head.append(script);
 }
