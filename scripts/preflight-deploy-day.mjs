@@ -13,8 +13,8 @@ import path from "node:path";
 import { functionsChangedSince } from "./deploy-day-functions.mjs";
 
 // Update these two lines when the plan changes (they are checked against the files on disk).
-const expectedPendingMigrations = ["301_ten_run_check_follows_strict_count.sql","302_site_brand.sql"]; // 2026-11-24: nothing pending. 300 (manual launch mode) was applied in run #302 and verified by run #303. Put a file name here only when a new migration is promoted and not yet applied.
-const lastAppliedMigration = 300; // applied to staging 2026-11-24 (run #302: 300 only, log read, no error; run #303 validate_foundation: "Remote database is up to date."); 296 to 299 in run #298; 288 to 295 on 2026-11-18 (run #291)
+const expectedPendingMigrations = []; // 2026-11-24: nothing pending. 300 (manual launch mode) was applied in run #302 and verified by run #303. Put a file name here only when a new migration is promoted and not yet applied.
+const lastAppliedMigration = 302; // 2026-12-02: 301 and 302 applied in run #305 (log read, two Applying lines, no error), verified by run #306 "Remote database is up to date." Earlier: 300 in run #302; // applied to staging 2026-11-24 (run #302: 300 only, log read, no error; run #303 validate_foundation: "Remote database is up to date."); 296 to 299 in run #298; 288 to 295 on 2026-11-18 (run #291)
 const lastFunctionsDeploy = "3ce313e"; // run #293 (2026-11-18, owner-run, all 45 functions deployed from this commit, coverage check passed); anything under supabase/functions after this commit is not deployed yet
 
 let failures = 0;
@@ -32,7 +32,7 @@ ok("the working tree is clean", run("git", ["status", "--porcelain"]).stdout.tri
 // 2. migrations
 const files = fs.readdirSync("supabase/migrations").filter((f) => /^\d{3}_.+\.sql$/.test(f)).sort();
 const pending = files.filter((f) => Number(f.slice(0, 3)) > lastAppliedMigration);
-ok(`pending migrations are exactly what the owner expects (${expectedPendingMigrations.length ? expectedPendingMigrations.map((f) => f.slice(0, 3)).join(" + ") : "none: staging is up to date through 300"})`, JSON.stringify(pending) === JSON.stringify(expectedPendingMigrations), `found: ${pending.join(", ") || "none"}`);
+ok(`pending migrations are exactly what the owner expects (${expectedPendingMigrations.length ? expectedPendingMigrations.map((f) => f.slice(0, 3)).join(" + ") : `none: staging is up to date through ${lastAppliedMigration}`})`, JSON.stringify(pending) === JSON.stringify(expectedPendingMigrations), `found: ${pending.join(", ") || "none"}`);
 
 // 3. functions (three answers: none, changed, or UNKNOWN; unknown is a failure, never a silent "nothing changed": see scripts/deploy-day-functions.mjs)
 const functionsState = functionsChangedSince(lastFunctionsDeploy, run);
