@@ -32,6 +32,8 @@ It turns on, in a safe order, the things that are finished and parked: the logo 
 **D4. The proof client (Phase 6).** A) An existing disposable Business test client whose site already exists (the Starter test client from `docs/TIER_TEST_SHEET.md`), using a redesign request (cheapest). B) A fresh disposable Business test client through setup (the full path; a new site can cost more credits, like a QA run). Never a real client, never the candle client's store.
 **D5. Date and time.** Pick about two hours. Read the Netlify credits first and write the number down; the handoff recorded 179.7 of 300 on 2026-11-23 with an expiry of 2026-12-22 (check the dashboard: it lags).
 
+**Owner answers (2026-12-02):** D1 = A (everything marked IN), D2 = A (include draft 05), D3 = A (approve the two-line dispatcher patch; it still needs the guarded apply), D4 = A (existing Starter test client, redesign request). D5 (date, time and the Netlify credit reading) is still open. Nothing has been applied or deployed.
+
 ## 3. The order, and why
 0. Decisions. 1. Claude prepares everything in source. 2. Database. 3. Functions. 4. Staging dispatcher. 5. Site deploy. 6. Proof with a test client. 7. Smoke test.
 Why this order: the database first, because the builder and the portal card call database functions; the builder tolerates the database function being missing (it treats that as "no pictures"), but the card does not. The functions before the site, so by the time a client can see the card, a picture they upload will actually be published. The dispatcher before the proof, because the safety scan and change requests are woken by it. The site last, because it is the only step that costs credits and the only one clients see.
