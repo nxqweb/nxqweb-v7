@@ -10,6 +10,15 @@ state. Update this file, not a new one, at every handoff.
 > "below" about one of those headings, look there. The run ledger, canonical launch checklist, staging
 > preflight plan, decisions, blockers, next tasks and setup sections stay in this file.
 
+## LOGO AND BACKGROUND: PARKED DRAFTS BUILT 2026-12-02 (owner chose Option A, "build the parked drafts"; nothing applied, deployed or switched on)
+
+- Full status and the exact adoption steps: `docs/BUSINESS_SITE_BRAND_PLAN.md`. Draft migration `docs/drafts/migrations/15_site_brand.sql` (+ test, local full-schema 71/71, eight SQL control runs); builder helper `supabase/functions/_shared/site-brand.mjs` + parked patch `docs/drafts/patches/15_builder_brand.patch`; portal rules `src/lib/siteBrand.ts` + parked patch `docs/drafts/patches/15_portal_brand.patch` (the card, its connection, wiring, a harness and a real-browser test).
+- Owner decision recorded: uploaded pictures go live automatically after the malware scan and automatic dimming; the owner can hide one with `owner_set_site_brand_hidden` (no owner screen built yet).
+- Tests: `test:site-brand` (37) + control (17 broken rules), `test:site-brand-ui` + control (10), `scripts/manual/site-brand-e2e.mjs` (40 printed checks, from the applied patch), all store tests (91 files) pass. Both patches were applied to a clean tree, lint, type-check and build checked, then reversed.
+- Found and fixed while building: the store's 10 MB rule would have refused normal 14 MB phone photos (now: original up to 25 MB, shrunk result at most 8 MB); the store's logo rules accept SVG, so the Business card has its own explicit refusal. Two older tests (`test-logo-rules`, `test-background-upload-and-generator`) now name `lib/siteBrand.ts` as a legitimate user of the rules.
+- To go live (all gated): promote and apply draft 15; apply the builder patch and deploy functions; apply the portal patch and deploy the site; confirm which ref the builder reads the template from; one QA run; only then mention logo and background in the public promises.
+- Still open from the audit: F2 (Contact dropped from the Starter plan list), F3 (placeholder title in the saved HTML), F4 (production scheduler). Open owner question: notify the owner when a client uploads a background?
+
 ## OPTION A APPLIED + LOGO/BACKGROUND SUPPORT IN THE TEMPLATE 2026-12-02 (source only, NOT deployed, NOT live)
 
 - Owner chose Option A (reword the page promise) and asked for a logo spot and a background (uploaded, or made for them). Plan and honest status: `docs/BUSINESS_SITE_BRAND_PLAN.md`.

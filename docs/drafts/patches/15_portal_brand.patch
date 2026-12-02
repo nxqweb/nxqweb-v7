@@ -1,0 +1,617 @@
+diff --git a/scripts/manual/harness/site-brand.html b/scripts/manual/harness/site-brand.html
+new file mode 100644
+index 0000000..48b4531
+--- /dev/null
++++ b/scripts/manual/harness/site-brand.html
+@@ -0,0 +1,5 @@
++<!doctype html>
++<html lang="en">
++  <head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" /><title>Site brand harness (manual testing only)</title></head>
++  <body><div id="root"></div><script type="module" src="/scripts/manual/harness/site-brand.tsx"></script></body>
++</html>
+diff --git a/scripts/manual/harness/site-brand.tsx b/scripts/manual/harness/site-brand.tsx
+new file mode 100644
+index 0000000..af6a164
+--- /dev/null
++++ b/scripts/manual/harness/site-brand.tsx
+@@ -0,0 +1,84 @@
++// Manual-testing harness (never part of the production build): mounts the logo and background card with an in-memory fake of the brand functions and of the uploader,
++// no login, no network. The fake copies the database rules (kinds, one file one role, own folder, mode needs a picture). The test drives scan results and failures
++// through window.brandSim.
++import { createRoot } from "react-dom/client";
++import "../../../src/styles/nxq.css";
++import "../../../src/styles/portal-premium.css";
++import "../../../src/styles/portal-polish.css";
++import "../../../src/styles/final-frontend-polish.css";
++import "../../../src/styles/plan-forms.css";
++import "../../../src/styles/nxqx-neural-glass.css";
++import "../../../src/styles/premium-v2.css";
++import { ClientSiteBrand } from "../../../src/components/ClientSiteBrand";
++import { brandFromRow, type BackgroundMode, type BrandKind, type SiteBrandGateway } from "../../../src/lib/siteBrand";
++import type { PhotoUploader } from "../../../src/lib/sitePhotos";
++
++const CLIENT = "11111111-1111-4111-8111-111111111111";
++type Stored = { fileId: string; fileName: string; type: string; size: number; scan: string; released: boolean; hidden: boolean };
++type Sim = {
++  files: Record<string, Stored>; logo: string | null; background: string | null; showName: boolean; mode: BackgroundMode;
++  uploads: { name: string; type: string; size: number; width: number; height: number; cornerAlpha: number }[]; calls: string[];
++  scan: (kind: BrandKind, status: string, released: boolean) => void; hide: (kind: BrandKind, hidden: boolean) => void; failNextSave: string;
++};
++let counter = 0;
++const sim: Sim = {
++  files: {}, logo: null, background: null, showName: true, mode: "none", uploads: [], calls: [], failNextSave: "",
++  scan(kind, status, released) { const id = kind === "logo" ? sim.logo : sim.background; if (id) sim.files[id] = { ...sim.files[id], scan: status, released }; },
++  hide(kind, hidden) { const id = kind === "logo" ? sim.logo : sim.background; if (id) sim.files[id] = { ...sim.files[id], hidden }; },
++};
++(window as unknown as { brandSim: Sim }).brandSim = sim;
++
++const row = (id: string | null) => {
++  if (!id) return null;
++  const f = sim.files[id];
++  return { file_id: f.fileId, file_name: f.fileName, storage_path: `${CLIENT}/${f.fileName}`, scan_status: f.scan, released: f.released, owner_hidden: f.hidden };
++};
++
++const gateway: SiteBrandGateway = {
++  async list() {
++    sim.calls.push("list");
++    return brandFromRow({ client_id: CLIENT, logo: row(sim.logo), background: row(sim.background), settings: { logo_show_name: sim.showName, background_mode: sim.mode } });
++  },
++  async save(kind, fileId) {
++    sim.calls.push(`save:${kind}:${fileId}`);
++    if (sim.failNextSave) { const message = sim.failNextSave; sim.failNextSave = ""; throw new Error(message); }
++    const file = sim.files[fileId];
++    if (!file) throw new Error("That picture was not found in your files.");
++    if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) throw new Error("Only JPG, PNG or WebP pictures can be used on your website.");
++    if (file.size > 10 * 1024 * 1024) throw new Error("The picture must be smaller than 10 MB.");
++    if (kind === "logo") sim.logo = fileId; else { sim.background = fileId; sim.mode = "image"; }
++  },
++  async remove(kind) {
++    sim.calls.push(`remove:${kind}`);
++    if (kind === "logo") sim.logo = null; else { sim.background = null; if (sim.mode === "image") sim.mode = "none"; }
++  },
++  async saveSettings(input) {
++    sim.calls.push(`settings:${JSON.stringify(input)}`);
++    if (input.backgroundMode === "image" && !sim.background) throw new Error("Upload your background picture first.");
++    if (typeof input.logoShowName === "boolean") sim.showName = input.logoShowName;
++    if (input.backgroundMode) sim.mode = input.backgroundMode;
++  },
++};
++
++const upload: PhotoUploader = async (file) => {
++  // what really reached the uploader: its true pixel size and whether the top-left corner is still see-through (a logo must keep its see-through areas)
++  let width = 0, height = 0, cornerAlpha = -1;
++  try {
++    const bitmap = await createImageBitmap(file);
++    width = bitmap.width; height = bitmap.height;
++    const canvas = document.createElement("canvas"); canvas.width = 4; canvas.height = 4;
++    const context = canvas.getContext("2d", { willReadFrequently: true });
++    if (context) { context.drawImage(bitmap, 0, 0, 4, 4); cornerAlpha = context.getImageData(0, 0, 1, 1).data[3]; }
++    bitmap.close();
++  } catch { /* leave the zeros */ }
++  sim.uploads.push({ name: file.name, type: file.type, size: file.size, width, height, cornerAlpha });
++  if (file.name.includes("fail")) return { ok: false, message: "The photo could not be uploaded. Nothing was saved." };
++  counter += 1;
++  const fileId = `${String(counter).padStart(8, "0")}-0000-4000-8000-000000000000`;
++  sim.files[fileId] = { fileId, fileName: file.name, type: file.type, size: file.size, scan: "pending", released: false, hidden: false };
++  return { ok: true, fileId };
++};
++
++// A tiny see-through-safe preview so the saved picture shows (a real portal asks storage for a short-lived link).
++const previewUrl = async () => "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==";
++createRoot(document.getElementById("root") as HTMLElement).render(<ClientSiteBrand gateway={gateway} previewUrl={previewUrl} upload={upload} />);
+diff --git a/scripts/manual/site-brand-e2e.mjs b/scripts/manual/site-brand-e2e.mjs
+new file mode 100644
+index 0000000..6c75ad4
+--- /dev/null
++++ b/scripts/manual/site-brand-e2e.mjs
+@@ -0,0 +1,169 @@
++// Real-browser check of the client's logo and background card via harness/site-brand.html (in-memory fakes of the brand functions and the uploader, no network), 2026-12-02.
++// Needs the dev server (see scripts/manual/README.md). SHOT=dir saves screenshots. AXE=path/to/axe.min.js adds the accessibility scan.
++// Covers: the five background choices (the picture one waits for a picture), wrong files refused in plain words (SVG, GIF, PDF), the rights and "soft" ticks, a see-through logo that
++// stays see-through after shrinking, big photos shrunk below the builder's limit, a big PNG background turned into a JPEG, upload and database failures, the safety-check wording,
++// the owner's hide, remove, the show-name switch, honest "next update" wording, keyboard and labels, 390/360 px and axe.
++import { createRequire } from "node:module";
++import fs from "node:fs";
++const require = createRequire(process.env.PW_FROM || "/node-tools/node_modules/");
++const { chromium } = require("playwright");
++const base = process.env.BASE_URL || "http://127.0.0.1:5199";
++let failures = 0;
++const ok = (name, cond, extra = "") => { if (cond) console.log(`PASS  ${name}`); else { failures += 1; console.log(`FAIL  ${name} ${extra}`); } };
++const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || "/opt/pw-browsers/chromium-1194/chrome-linux/chrome" }).catch(() => chromium.launch());
++const pageErrors = [];
++const dialogs = [];
++const axeSource = process.env.AXE && fs.existsSync(process.env.AXE) ? fs.readFileSync(process.env.AXE, "utf8") : "";
++async function open(width = 1000) {
++  const ctx = await browser.newContext({ viewport: { width, height: 1300 } });
++  const page = await ctx.newPage();
++  page.on("pageerror", (e) => pageErrors.push(e.message));
++  page.on("console", (m) => { if (m.type() === "error") pageErrors.push(`console: ${m.text()}`); });
++  page.on("dialog", (dialog) => { dialogs.push(dialog.message()); void dialog.accept(); });
++  await page.goto(`${base}/scripts/manual/harness/site-brand.html`, { waitUntil: "networkidle" });
++  await page.waitForSelector('[data-testid="site-brand-logo"]');
++  return { page, ctx };
++}
++// builds a real picture in the browser: size, type, optional see-through left half, optional noise (noise makes a PNG/JPEG big)
++async function makeImage(page, name, width, height, type, { noisy = false, seeThrough = false } = {}) {
++  const base64 = await page.evaluate(async ([w, h, t, n, see]) => {
++    const canvas = document.createElement("canvas"); canvas.width = w; canvas.height = h;
++    const ctx = canvas.getContext("2d"); const img = ctx.createImageData(w, h);
++    for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) {
++      const i = (y * w + x) * 4; const v = n ? Math.random() * 255 : 120;
++      img.data[i] = v; img.data[i + 1] = n ? Math.random() * 255 : 160; img.data[i + 2] = n ? Math.random() * 255 : 90;
++      img.data[i + 3] = see && x < w / 2 ? 0 : 255;
++    }
++    ctx.putImageData(img, 0, 0);
++    const blob = await new Promise((resolve) => canvas.toBlob(resolve, t, 0.95));
++    const bytes = new Uint8Array(await blob.arrayBuffer()); let s = ""; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
++    return btoa(s);
++  }, [width, height, type, noisy, seeThrough]);
++  return { name, mimeType: type, buffer: Buffer.from(base64, "base64") };
++}
++const sim = (page) => page.evaluate(() => JSON.parse(JSON.stringify({ ...window.brandSim, files: undefined, scan: undefined, hide: undefined })));
++const text = async (page, id) => ((await page.getByTestId(id).textContent().catch(() => "")) || "");
++
++// ---------- start: nothing saved yet
++let { page, ctx } = await open();
++const body = async () => (await page.locator("body").textContent()) || "";
++ok("it loads with the card, a plain explanation and the 'next time your site is updated' promise (no 'right away')", /Your logo and background/.test(await body()) && /next time it is updated/.test(await body()) && !/right away/.test(await body()));
++const radios = page.getByRole("radio");
++ok("five background choices, each with a name a screen reader can read", (await radios.count()) === 5 && (await page.getByRole("radio", { name: /Soft glow/ }).count()) === 1 && (await page.getByRole("radio", { name: /My own picture/ }).count()) === 1);
++ok("'Keep the normal look' starts chosen; 'My own picture' is disabled and says to upload first", (await page.getByRole("radio", { name: /Keep the normal look/ }).isChecked()) && (await page.getByRole("radio", { name: /My own picture/ }).isDisabled()) && /Upload a picture below first/.test(await body()));
++ok("show my name next to my logo starts ticked", await page.getByLabel(/Show my business name next to my logo/).isChecked());
++ok("no 'Check picture status' button until something is saved", (await page.getByRole("button", { name: "Check picture status" }).count()) === 0);
++
++// ---------- built-in looks (we make them)
++await page.getByRole("radio", { name: /Soft glow/ }).check();
++await page.waitForTimeout(150);
++ok("choosing a built-in look saves it, shows the choice and says when it appears", (await page.getByRole("radio", { name: /Soft glow/ }).isChecked()) && (await sim(page)).calls.some((c) => c === 'settings:{"backgroundMode":"aurora"}') && /next time your site is updated/.test(await body()));
++await page.getByRole("radio", { name: /Fine grid/ }).check(); await page.waitForTimeout(100);
++ok("changing the look again is saved and only one is chosen", (await page.getByRole("radio", { name: /Fine grid/ }).isChecked()) && !(await page.getByRole("radio", { name: /Soft glow/ }).isChecked()));
++
++// ---------- wrong files are refused in plain words and nothing is queued
++const logoInput = page.locator("#brand-file-logo");
++for (const [file, pattern] of [
++  [{ name: "logo.svg", mimeType: "image/svg+xml", buffer: Buffer.from("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1 1'></svg>") }, /SVG pictures are not supported/],
++  [{ name: "logo.gif", mimeType: "image/gif", buffer: Buffer.from("GIF89a") }, /choose a PNG, JPG or WebP/],
++  [{ name: "logo.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF") }, /choose a PNG, JPG or WebP/],
++]) {
++  await logoInput.setInputFiles(file); await page.waitForTimeout(150);
++  ok(`a ${file.name.split(".")[1].toUpperCase()} is refused in plain words and nothing is queued`, pattern.test(await text(page, "site-brand-logo")) && (await page.getByTestId("site-brand-picked-logo").count()) === 0);
++}
++await logoInput.setInputFiles({ name: "broken.png", mimeType: "image/png", buffer: Buffer.from("not really a picture") }); await page.waitForTimeout(200);
++ok("a file that says PNG but cannot be read as a picture is refused", /could not be read as a picture|could not be read/.test(await text(page, "site-brand-logo")) && (await page.getByTestId("site-brand-picked-logo").count()) === 0);
++
++// ---------- a small logo: advice, both ticks, saved as the same type
++await logoInput.setInputFiles(await makeImage(page, "small-logo.png", 600, 200, "image/png", { seeThrough: true })); await page.waitForTimeout(250);
++ok("a picked logo shows its size and honest advice, and Save stays disabled", /600 × 200 pixels/.test(await text(page, "site-brand-picked-logo")) && /small|soft/i.test(await text(page, "site-brand-picked-logo")) && (await page.getByRole("button", { name: "Save my logo" }).isDisabled()));
++await page.getByLabel(/This picture is mine/).first().check();
++ok("with only the rights tick a SMALL logo still cannot be saved (it also needs the 'may look soft' tick)", (await page.getByRole("button", { name: "Save my logo" }).isDisabled()) && /small and will look soft|soft/i.test(await text(page, "site-brand-reason-logo")));
++await page.getByLabel(/I understand it may look soft/).first().check();
++ok("with both ticks the logo can be saved", await page.getByRole("button", { name: "Save my logo" }).isEnabled());
++await page.getByRole("button", { name: "Save my logo" }).click(); await page.waitForTimeout(400);
++let state = await sim(page);
++ok("the logo is uploaded once, still a PNG, and still see-through where it was", state.uploads.length === 1 && state.uploads[0].type === "image/png" && state.uploads[0].cornerAlpha === 0, JSON.stringify(state.uploads));
++ok("the saved logo appears with the 'being checked' wording and a plain promise about the next update", /small-logo\.png/.test(await text(page, "site-brand-logo")) && /Being checked for safety/.test(await text(page, "site-brand-logo")) && /checked for safety, then it shows on your website the next time your site is updated/.test(await body()));
++ok("the picked row is gone after saving, and a status button appears", (await page.getByTestId("site-brand-picked-logo").count()) === 0 && (await page.getByRole("button", { name: "Check picture status" }).count()) === 1);
++await page.evaluate(() => window.brandSim.scan("logo", "clean", true));
++await page.getByRole("button", { name: "Check picture status" }).click(); await page.waitForTimeout(250);
++ok("after the safety check the logo says it is ready and when it shows", /Ready\. It shows on your website the next time your site is updated/.test(await text(page, "site-brand-logo")));
++await page.evaluate(() => window.brandSim.hide("logo", true));
++await page.getByRole("button", { name: "Check picture status" }).click(); await page.waitForTimeout(250);
++ok("if the owner hides it, the client is told plainly and how to ask", /Hidden for now by your NXQX team/.test(await text(page, "site-brand-logo")) && /Message us/.test(await text(page, "site-brand-logo")));
++await page.evaluate(() => window.brandSim.hide("logo", false));
++
++// ---------- a big logo keeps its see-through areas while it is shrunk
++await logoInput.setInputFiles(await makeImage(page, "big-logo.png", 3200, 1000, "image/png", { seeThrough: true })); await page.waitForTimeout(500);
++ok("a big logo is shown with 'great' advice and no soft tick", /3200 × 1000 pixels/.test(await text(page, "site-brand-picked-logo")) && (await page.getByLabel(/I understand it may look soft/).count()) === 0);
++await page.getByLabel(/This picture is mine/).first().check();
++await page.getByRole("button", { name: "Save my logo" }).click(); await page.waitForTimeout(700);
++state = await sim(page); const bigLogo = state.uploads[state.uploads.length - 1];
++ok("a big PNG logo is shrunk to 2400 px wide, stays a PNG and keeps its see-through corner", bigLogo.width === 2400 && bigLogo.type === "image/png" && bigLogo.cornerAlpha === 0 && bigLogo.size <= 8 * 1024 * 1024, JSON.stringify(bigLogo));
++ok("choosing a new logo replaces the old one (one logo only)", /big-logo\.png/.test(await text(page, "site-brand-logo")) && !/small-logo\.png/.test(await text(page, "site-brand-logo")));
++
++// ---------- upload and database failures
++await logoInput.setInputFiles(await makeImage(page, "fail-logo.png", 2200, 700, "image/png")); await page.waitForTimeout(250);
++await page.getByLabel(/This picture is mine/).first().check();
++await page.getByRole("button", { name: "Save my logo" }).click(); await page.waitForTimeout(350);
++state = await sim(page);
++ok("an upload failure shows a calm message and nothing is saved", /Nothing was saved/.test(await body()) && !state.calls.some((c) => c.startsWith("save:logo") && c.includes("fail")) && (await page.getByTestId("site-brand-picked-logo").count()) === 1);
++await logoInput.setInputFiles(await makeImage(page, "refused-logo.png", 2200, 700, "image/png")); await page.waitForTimeout(250);
++await page.getByLabel(/This picture is mine/).first().check();
++await page.evaluate(() => { window.brandSim.failNextSave = "duplicate key value violates unique constraint client_site_photos_one_logo_idx at /srv/db"; });
++await page.getByRole("button", { name: "Save my logo" }).click(); await page.waitForTimeout(350);
++ok("a database refusal shows a friendly sentence and NEVER the server's own words; the picture stays so the client can retry", /Nothing was changed; please try again/.test(await body()) && !/constraint|duplicate|srv/.test(await body()) && (await page.getByTestId("site-brand-picked-logo").count()) === 1);
++await page.getByRole("button", { name: "Save my logo" }).click(); await page.waitForTimeout(400);
++ok("the retry works and the old logo is replaced", /refused-logo\.png/.test(await text(page, "site-brand-logo")) && /next time your site is updated/.test(await body()));
++
++// ---------- the background picture
++const bgInput = page.locator("#brand-file-background");
++await bgInput.setInputFiles(await makeImage(page, "photo.jpg", 5000, 3000, "image/jpeg", { noisy: true })); await page.waitForTimeout(900);
++ok("a huge photo background shows its size and 'great' advice", /5000 × 3000 pixels/.test(await text(page, "site-brand-picked-background")));
++ok("Save my background picture needs the rights tick", await page.getByRole("button", { name: "Save my background picture" }).isDisabled());
++await page.getByLabel(/This picture is mine/).last().check();
++await page.getByRole("button", { name: "Save my background picture" }).click(); await page.waitForTimeout(1500);
++state = await sim(page); const photo = state.uploads[state.uploads.length - 1];
++ok("a 5000 px photo is shrunk to 2400 px, stays a JPEG and is below the builder's 8 MB limit", photo.name === "photo.jpg" && photo.width === 2400 && photo.height === 1440 && photo.type === "image/jpeg" && photo.size <= 8 * 1024 * 1024, JSON.stringify(photo));
++ok("saving a background picture switches the site to 'My own picture' and unlocks that choice", (await page.getByRole("radio", { name: /My own picture/ }).isChecked()) && (await page.getByRole("radio", { name: /My own picture/ }).isEnabled()));
++await bgInput.setInputFiles(await makeImage(page, "wallpaper.png", 3000, 2000, "image/png", { noisy: true })); await page.waitForTimeout(1200);
++await page.getByLabel(/This picture is mine/).last().check();
++await page.getByRole("button", { name: "Save my background picture" }).click(); await page.waitForTimeout(1800);
++state = await sim(page); const wall = state.uploads[state.uploads.length - 1];
++ok("a big PNG background (a photo) is turned into a smaller JPEG and replaces the old background", wall.type === "image/jpeg" && wall.name === "wallpaper.jpg" && wall.size <= 8 * 1024 * 1024 && /wallpaper\.jpg/.test(await text(page, "site-brand-background")), JSON.stringify(wall));
++
++// ---------- switching between my picture and the built-in looks, show-name, remove
++await page.getByRole("radio", { name: /Spotlight/ }).check(); await page.waitForTimeout(150);
++ok("switching to a built-in look keeps the saved picture listed (it is not deleted)", /wallpaper\.jpg/.test(await text(page, "site-brand-background")) && (await page.getByRole("radio", { name: /Spotlight/ }).isChecked()));
++await page.getByRole("radio", { name: /My own picture/ }).check(); await page.waitForTimeout(150);
++ok("and 'My own picture' can be chosen again", await page.getByRole("radio", { name: /My own picture/ }).isChecked());
++await page.getByLabel(/Show my business name next to my logo/).uncheck(); await page.waitForTimeout(150);
++ok("the show-name switch is saved", (await sim(page)).calls.some((c) => c === 'settings:{"logoShowName":false}') && !(await page.getByLabel(/Show my business name next to my logo/).isChecked()));
++dialogs.length = 0;
++await page.getByRole("button", { name: "Remove picture" }).click(); await page.waitForTimeout(300);
++ok("removing the background picture asks first, says the file stays in Files, and puts the site back to the normal look", /file itself stays in your Files/.test(dialogs[0] || "") && /wallpaper\.jpg/.test(await text(page, "site-brand-background")) === false && (await page.getByRole("radio", { name: /Keep the normal look/ }).isChecked()) && (await page.getByRole("radio", { name: /My own picture/ }).isDisabled()));
++await page.getByRole("button", { name: "Remove logo" }).click(); await page.waitForTimeout(300);
++ok("removing the logo works and the card goes back to 'choose a picture'", /Choose a picture/.test(await text(page, "site-brand-logo")) && !/refused-logo/.test(await text(page, "site-brand-logo")));
++
++// ---------- keyboard, layout and accessibility
++await page.getByRole("radio", { name: /Keep the normal look/ }).focus();
++await page.keyboard.press("ArrowDown"); await page.waitForTimeout(200);
++ok("the background choices can be changed with the keyboard", await page.getByRole("radio", { name: /Soft glow/ }).isChecked());
++ok("every field has a label a screen reader can find", (await page.locator('input[type="file"]:not([id])').count()) === 0 && (await page.locator("input:not([type=hidden])").evaluateAll((els) => els.filter((el) => !(el.labels && el.labels.length) && !el.getAttribute("aria-label")).length)) === 0);
++if (process.env.SHOT) { fs.mkdirSync(process.env.SHOT, { recursive: true }); await page.screenshot({ path: `${process.env.SHOT}/site-brand-1000.png`, fullPage: true }); }
++if (axeSource) { await page.evaluate(axeSource); const result = await page.evaluate(() => window.axe.run(document.body)); ok(`axe finds no accessibility violations (${result.violations.map((v) => v.id).join(", ") || "none"})`, result.violations.length === 0); }
++await ctx.close();
++for (const width of [390, 360]) {
++  const { page: p2, ctx: c2 } = await open(width);
++  await p2.locator("#brand-file-logo").setInputFiles(await makeImage(p2, "phone.png", 1500, 500, "image/png"));
++  await p2.waitForTimeout(300);
++  const overflow = await p2.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
++  ok(`${width}px wide: no sideways scrolling, with a picture waiting to be saved`, !overflow);
++  if (process.env.SHOT && width === 390) await p2.screenshot({ path: `${process.env.SHOT}/site-brand-390.png`, fullPage: true });
++  await c2.close();
++}
++ok("no script errors on any page (a missing picture for the preview is not counted)", pageErrors.filter((e) => !/Failed to load resource|404/.test(e)).length === 0, JSON.stringify(pageErrors.slice(0, 3)));
++await browser.close();
++console.log(failures ? `\n${failures} check(s) failed.` : "\nAll site brand card browser checks passed.");
++process.exit(failures ? 1 : 0);
+diff --git a/src/components/ClientSiteBrand.tsx b/src/components/ClientSiteBrand.tsx
+new file mode 100644
+index 0000000..f4506f8
+--- /dev/null
++++ b/src/components/ClientSiteBrand.tsx
+@@ -0,0 +1,234 @@
++import { useCallback, useEffect, useRef, useState } from "react";
++import {
++  BACKGROUND_CHOICES, brandErrorMessage, brandProblem, canSave, fitPlan, fitsBuilder, pictureKindOf, pictureStatus, savedMessage, sizeAdvice,
++  type BackgroundMode, type BrandKind, type BrandPicture, type Picked, type SiteBrand, type SiteBrandGateway,
++} from "../lib/siteBrand";
++import type { PhotoUploader } from "../lib/sitePhotos";
++
++// The client's own LOGO and BACKGROUND for their website (plan: docs/BUSINESS_SITE_BRAND_PLAN.md). Pick a picture, see plain advice, tick the rights box, save. Nothing goes on the
++// website until the safety check has finished AND the site is next updated; the card says so. The background can also be one of three looks we make for the client.
++type PickedFile = { file: File; info: Picked; previewUrl: string };
++type Props = { gateway: SiteBrandGateway; upload: PhotoUploader; previewUrl: (storagePath: string) => Promise<string | null> };
++const empty: Record<BrandKind, PickedFile | null> = { logo: null, background: null };
++const noTicks = { logo: { rights: false, small: false }, background: { rights: false, small: false } };
++const titles: Record<BrandKind, string> = { logo: "Your logo", background: "Your own background picture" };
++const helps: Record<BrandKind, string> = {
++  logo: "Use your own logo, as big as you have it (2000 pixels wide or more looks best). A PNG with a see-through background is ideal. We put it on a light or dark backing so it is always easy to read. Please do not use someone else's logo.",
++  background: "A calm picture works best. It sits behind your whole website and we soften it automatically so your text stays easy to read. Avoid pictures with words on them.",
++};
++
++// Reads the picture's real size in the browser; null when it cannot be read as a picture.
++async function readPicture(file: File): Promise<Picked | null> {
++  const kind = pictureKindOf(file);
++  if (!kind) return null;
++  try {
++    const bitmap = await createImageBitmap(file);
++    const info = { kind, bytes: file.size, width: bitmap.width, height: bitmap.height };
++    bitmap.close();
++    return info;
++  } catch { return null; }
++}
++
++// Shrinks to at most 2400 px and, for big pictures, to a size the website builder accepts. A logo keeps its type (a see-through PNG stays see-through); only a big PNG background becomes a JPEG.
++// Falls back to the original file when nothing needs doing or when anything about resizing goes wrong (the size check afterwards still protects the builder's limit).
++async function fitPicture(file: File, kind: BrandKind, info: Picked): Promise<File> {
++  const plan = fitPlan(kind, info);
++  if (!plan.needsWork) return file;
++  try {
++    const bitmap = await createImageBitmap(file);
++    const canvas = document.createElement("canvas");
++    canvas.width = plan.width;
++    canvas.height = plan.height;
++    const context = canvas.getContext("2d");
++    if (!context) { bitmap.close(); return file; }
++    if (plan.type === "image/jpeg") { context.fillStyle = "#ffffff"; context.fillRect(0, 0, canvas.width, canvas.height); } // a JPEG has no see-through areas
++    context.imageSmoothingQuality = "high";
++    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
++    bitmap.close();
++    for (const quality of plan.qualities) {
++      const blob: Blob | null = await new Promise((resolve) => canvas.toBlob(resolve, plan.type, quality));
++      if (blob && blob.size > 0 && fitsBuilder(blob.size)) {
++        const extension = plan.type === "image/png" ? "png" : plan.type === "image/webp" ? "webp" : "jpg";
++        return new File([blob], file.name.replace(/\.[^.]+$/, "") + "." + extension, { type: plan.type });
++      }
++    }
++    return file;
++  } catch { return file; }
++}
++
++const swatch: Record<BackgroundMode, string> = {
++  none: "linear-gradient(135deg, #101827, #070b12)",
++  aurora: "radial-gradient(60% 80% at 15% 10%, rgba(143,211,255,.7), transparent 70%), radial-gradient(60% 80% at 90% 40%, rgba(181,156,255,.6), transparent 70%), #0a0f18",
++  grid: "linear-gradient(rgba(255,255,255,.18) 1px, transparent 1px) 0 0 / 14px 14px, linear-gradient(90deg, rgba(255,255,255,.18) 1px, transparent 1px) 0 0 / 14px 14px, #0a0f18",
++  spotlight: "radial-gradient(70% 90% at 50% -10%, rgba(143,211,255,.8), transparent 70%), #0a0f18",
++  image: "repeating-linear-gradient(45deg, #1b2332 0 6px, #232d40 6px 12px)",
++};
++
++export function ClientSiteBrand({ gateway, upload, previewUrl }: Props) {
++  const [brand, setBrand] = useState<SiteBrand | null>(null);
++  const [loadError, setLoadError] = useState("");
++  const [picked, setPicked] = useState(empty);
++  const [ticks, setTicks] = useState(noTicks);
++  const [previews, setPreviews] = useState<Record<BrandKind, string>>({ logo: "", background: "" });
++  const [busy, setBusy] = useState("");
++  const [message, setMessage] = useState("");
++  const [problems, setProblems] = useState<Record<BrandKind, string>>({ logo: "", background: "" });
++  const [error, setError] = useState("");
++  const blobUrls = useRef<string[]>([]);
++
++  const refresh = useCallback(async () => {
++    try {
++      const next = await gateway.list();
++      setBrand(next);
++      setLoadError("");
++      const entries = await Promise.all((["logo", "background"] as BrandKind[]).map(async (kind) => [kind, next[kind] ? (await previewUrl(next[kind]!.storagePath)) ?? "" : ""] as const));
++      setPreviews({ logo: entries[0][1], background: entries[1][1] });
++    } catch (caught) {
++      setLoadError(brandErrorMessage(caught));
++    }
++  }, [gateway, previewUrl]);
++
++  useEffect(() => { void refresh(); }, [refresh]);
++  useEffect(() => () => { blobUrls.current.forEach((url) => URL.revokeObjectURL(url)); }, []);
++
++  async function choose(kind: BrandKind, file: File | undefined) {
++    setError(""); setMessage("");
++    setProblems((current) => ({ ...current, [kind]: "" }));
++    const previous = picked[kind];
++    if (previous) URL.revokeObjectURL(previous.previewUrl);
++    setPicked((current) => ({ ...current, [kind]: null }));
++    setTicks((current) => ({ ...current, [kind]: { rights: false, small: false } }));
++    if (!file) return;
++    const problem = brandProblem(file);
++    if (problem) { setProblems((current) => ({ ...current, [kind]: problem })); return; }
++    const info = await readPicture(file);
++    if (!info) { setProblems((current) => ({ ...current, [kind]: "That picture could not be read. Please try a different file." })); return; }
++    const url = URL.createObjectURL(file);
++    blobUrls.current.push(url);
++    setPicked((current) => ({ ...current, [kind]: { file, info, previewUrl: url } }));
++  }
++
++  async function save(kind: BrandKind) {
++    const item = picked[kind];
++    if (!item || busy) return;
++    setBusy(kind); setError(""); setMessage("");
++    const ready = await fitPicture(item.file, kind, item.info);
++    if (!fitsBuilder(ready.size)) { setBusy(""); setError("That picture is still too large after shrinking. Please choose a smaller one."); return; }
++    const sent = await upload(ready);
++    if (!sent.ok) { setBusy(""); setError(sent.message); return; }
++    try {
++      await gateway.save(kind, sent.fileId);
++    } catch (caught) {
++      setBusy(""); setError(brandErrorMessage(caught)); return;
++    }
++    setBusy("");
++    URL.revokeObjectURL(item.previewUrl);
++    setPicked((current) => ({ ...current, [kind]: null }));
++    setTicks((current) => ({ ...current, [kind]: { rights: false, small: false } }));
++    setMessage(savedMessage(kind));
++    await refresh();
++  }
++
++  async function remove(kind: BrandKind) {
++    if (busy || !window.confirm(kind === "logo" ? "Take your logo off your website? The file itself stays in your Files." : "Take your background picture off your website? The file itself stays in your Files.")) return;
++    setBusy(kind); setError(""); setMessage("");
++    try { await gateway.remove(kind); setMessage(kind === "logo" ? "Your logo was removed." : "Your background picture was removed."); }
++    catch (caught) { setError(brandErrorMessage(caught)); }
++    setBusy("");
++    await refresh();
++  }
++
++  async function chooseMode(mode: BackgroundMode) {
++    if (busy || !brand || brand.backgroundMode === mode) return;
++    setBusy("mode"); setError(""); setMessage("");
++    try { await gateway.saveSettings({ backgroundMode: mode }); setBrand({ ...brand, backgroundMode: mode }); setMessage("Your background choice is saved. It shows the next time your site is updated."); }
++    catch (caught) { setError(brandErrorMessage(caught)); }
++    setBusy("");
++    await refresh();
++  }
++
++  async function toggleName(show: boolean) {
++    if (busy || !brand) return;
++    setBusy("name"); setError(""); setMessage("");
++    try { await gateway.saveSettings({ logoShowName: show }); setBrand({ ...brand, logoShowName: show }); }
++    catch (caught) { setError(brandErrorMessage(caught)); }
++    setBusy("");
++    await refresh();
++  }
++
++  function pictureBlock(kind: BrandKind, current: BrandPicture | null) {
++    const item = picked[kind];
++    const check = item ? canSave(kind, item.info, ticks[kind]) : null;
++    const advice = item ? sizeAdvice(kind, item.info) : null;
++    const state = current ? pictureStatus(current) : null;
++    return (
++      <div className="site-brand-block" data-testid={`site-brand-${kind}`}>
++        <strong>{titles[kind]}</strong>
++        <p className="subtle">{helps[kind]}</p>
++        {current ? (
++          <div className="site-photo-row">
++            {previews[kind] ? <img alt="" className="site-photo-thumb" src={previews[kind]} style={{ objectFit: "contain", background: "repeating-conic-gradient(#d9d9d9 0 25%, #fff 0 50%) 0 0 / 14px 14px" }} /> : null}
++            <div className="site-photo-fields">
++              <strong>{current.fileName}</strong>
++              {state ? <span className={`scan-pill ${state.tone}`}>{state.text}</span> : null}
++              <div className="site-photo-actions"><button className="icon-btn" disabled={Boolean(busy)} onClick={() => void remove(kind)} type="button">Remove {kind === "logo" ? "logo" : "picture"}</button></div>
++            </div>
++          </div>
++        ) : null}
++        <label className="auth-label" htmlFor={`brand-file-${kind}`}>{current ? "Choose a different picture" : "Choose a picture"} <small>(PNG, JPG or WebP)</small></label>
++        <input accept="image/png,image/jpeg,image/webp" className="auth-input" disabled={Boolean(busy)} id={`brand-file-${kind}`} onChange={(event) => { void choose(kind, event.target.files?.[0]); event.target.value = ""; }} type="file" />
++        {problems[kind] ? <p className="auth-error" role="alert">{problems[kind]}</p> : null}
++        {item && advice ? (
++          <div className="site-photo-row" data-testid={`site-brand-picked-${kind}`}>
++            <img alt="" className="site-photo-thumb" src={item.previewUrl} style={{ objectFit: "contain", background: "repeating-conic-gradient(#d9d9d9 0 25%, #fff 0 50%) 0 0 / 14px 14px" }} />
++            <div className="site-photo-fields">
++              <strong>{item.file.name}</strong>
++              <p className="subtle">{item.info.width} × {item.info.height} pixels. {advice.message}</p>
++              {advice.mustAcknowledge ? <label className="look-check"><input checked={ticks[kind].small} onChange={(event) => setTicks((currentTicks) => ({ ...currentTicks, [kind]: { ...currentTicks[kind], small: event.target.checked } }))} type="checkbox" /><span><strong>I understand it may look soft, use it anyway</strong></span></label> : null}
++              <label className="look-check"><input checked={ticks[kind].rights} onChange={(event) => setTicks((currentTicks) => ({ ...currentTicks, [kind]: { ...currentTicks[kind], rights: event.target.checked } }))} type="checkbox" /><span><strong>This picture is mine, or I have permission to use it on my website</strong></span></label>
++              {check && !check.ok ? <p className="subtle" data-testid={`site-brand-reason-${kind}`}>{check.reason}</p> : null}
++              <button className="wide-btn" disabled={Boolean(busy) || !check?.ok} onClick={() => void save(kind)} type="button">{busy === kind ? "Saving..." : kind === "logo" ? "Save my logo" : "Save my background picture"}</button>
++            </div>
++          </div>
++        ) : null}
++      </div>
++    );
++  }
++
++  return (
++    <fieldset className="site-photos site-brand" data-testid="site-brand">
++      <legend>Your logo and background</legend>
++      <p className="subtle">Make your website look like yours. Your logo shows at the top of your website and in the big panel under the headline. Pictures are checked for safety first, and they show on your website the next time it is updated.</p>
++      {loadError ? <p className="auth-error" role="alert">{loadError}</p> : null}
++      {brand ? (
++        <>
++          {pictureBlock("logo", brand.logo)}
++          <label className="look-check"><input checked={brand.logoShowName} disabled={Boolean(busy)} onChange={(event) => void toggleName(event.target.checked)} type="checkbox" /><span><strong>Show my business name next to my logo</strong><small>Turn this off if your logo already spells out your name.</small></span></label>
++
++          <fieldset className="website-look">
++            <legend>Background</legend>
++            <div className="website-look-modes" role="radiogroup" aria-label="Website background">
++              {BACKGROUND_CHOICES.map((choice) => {
++                const unavailable = choice.mode === "image" && !brand.background;
++                return (
++                  <label className={brand.backgroundMode === choice.mode ? "look-mode active" : "look-mode"} key={choice.mode}>
++                    <input checked={brand.backgroundMode === choice.mode} disabled={Boolean(busy) || unavailable} name="site-brand-background" onChange={() => void chooseMode(choice.mode)} type="radio" value={choice.mode} />
++                    <span>
++                      <span aria-hidden="true" style={{ display: "inline-block", width: "3.2rem", height: "1.6rem", borderRadius: ".4rem", marginRight: ".6rem", verticalAlign: "middle", border: "1px solid rgba(255,255,255,.2)", background: swatch[choice.mode] }} />
++                      <strong>{choice.label}</strong>
++                      <small>{unavailable ? "Upload a picture below first." : choice.hint}</small>
++                    </span>
++                  </label>
++                );
++              })}
++            </div>
++          </fieldset>
++          {pictureBlock("background", brand.background)}
++          {brand.logo || brand.background ? <button className="icon-btn" disabled={Boolean(busy)} onClick={() => void refresh()} type="button">Check picture status</button> : null}
++        </>
++      ) : !loadError ? <p className="subtle" role="status">Loading...</p> : null}
++      {message ? <p className="subtle" role="status">{message}</p> : null}
++      {error ? <p className="auth-error" role="alert">{error}</p> : null}
++    </fieldset>
++  );
++}
+diff --git a/src/lib/siteBrandConfig.ts b/src/lib/siteBrandConfig.ts
+new file mode 100644
+index 0000000..db4606c
+--- /dev/null
++++ b/src/lib/siteBrandConfig.ts
+@@ -0,0 +1,14 @@
++// The ONE switch for the logo and background card in the client portal. It is wired only after draft migration 15 has been APPLIED to the database (see docs/BUSINESS_SITE_BRAND_PLAN.md).
++// To hide the card everywhere again, set the gateway back to null (nothing else changes). Without Supabase settings in the build it stays null, so nothing calls the database.
++import type { SiteBrandGateway } from "./siteBrand";
++import { createSiteBrandGateway } from "./siteBrandSupabaseGateway";
++import { supabase } from "./supabaseClient";
++
++export const siteBrandGateway: SiteBrandGateway | null = supabase ? createSiteBrandGateway(supabase) : null;
++
++// A short-lived link to look at the client's OWN saved picture (the file is private). The path was already checked to be inside the client's own folder.
++export async function brandPreviewUrl(storagePath: string): Promise<string | null> {
++  if (!supabase) return null;
++  const signed = await supabase.storage.from("client-files").createSignedUrl(storagePath, 3600);
++  return signed.error || !signed.data?.signedUrl ? null : signed.data.signedUrl;
++}
+diff --git a/src/lib/siteBrandSupabaseGateway.ts b/src/lib/siteBrandSupabaseGateway.ts
+new file mode 100644
+index 0000000..c34dc22
+--- /dev/null
++++ b/src/lib/siteBrandSupabaseGateway.ts
+@@ -0,0 +1,20 @@
++// The real connection for the logo and background card (parked patch 15_portal_brand.patch; database draft migration 15). It is NOT used anywhere until draft 15 has been applied
++// and the one switch in src/lib/siteBrandConfig.ts is wired. scripts/test-site-brand-ui.mjs and the draft migration's own test check these exact call and argument names against the SQL.
++import type { SupabaseClient } from "@supabase/supabase-js";
++import { brandFromRow, type SiteBrandGateway } from "./siteBrand";
++
++function check<T>(result: { data: T; error: { message: string } | null }): T {
++  if (result.error) throw new Error(result.error.message);
++  return result.data;
++}
++
++export function createSiteBrandGateway(client: SupabaseClient): SiteBrandGateway {
++  return {
++    async list() { return brandFromRow(check(await client.rpc("list_my_site_brand"))); },
++    async save(kind, fileId) { check(await client.rpc("save_my_site_brand", { target_kind: kind, target_file_id: fileId })); },
++    async remove(kind) { check(await client.rpc("remove_my_site_brand", { target_kind: kind })); },
++    async saveSettings(input) {
++      check(await client.rpc("save_my_site_brand_settings", { target_logo_show_name: input.logoShowName ?? null, target_background_mode: input.backgroundMode ?? null }));
++    },
++  };
++}
+diff --git a/src/lib/websiteBrief.ts b/src/lib/websiteBrief.ts
+index 735b712..9643c70 100644
+--- a/src/lib/websiteBrief.ts
++++ b/src/lib/websiteBrief.ts
+@@ -46,7 +46,7 @@ export const backgroundOptions: { value: BackgroundStyle; label: string; hint: s
+   { value: "soft_cream", label: "Soft cream", hint: "Warm and gentle." },
+   { value: "dark", label: "Dark", hint: "Rich and bold." },
+   { value: "gradient", label: "Soft gradient", hint: "A smooth blend of your colors." },
+-  { value: "photo", label: "A photo background", hint: "Add the photo in the photos box below." },
++  { value: "photo", label: "A photo background", hint: "Add the photo in the logo and background box below." },
+ ];
+ const themeValues = colourThemeOptions.map((o) => o.value as string);
+ const backgroundValues = backgroundOptions.map((o) => o.value as string);
+diff --git a/src/pages/ClientBusinessChanges.tsx b/src/pages/ClientBusinessChanges.tsx
+index 27e76b8..1dc252e 100644
+--- a/src/pages/ClientBusinessChanges.tsx
++++ b/src/pages/ClientBusinessChanges.tsx
+@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
+ import { ArrowLeft, CheckCircle2, MessageSquarePlus } from "lucide-react";
+ import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
+ import { ClientSitePhotos } from "../components/ClientSitePhotos";
++import { ClientSiteBrand } from "../components/ClientSiteBrand";
++import { brandPreviewUrl, siteBrandGateway } from "../lib/siteBrandConfig";
+ import { sitePhotosGateway } from "../lib/sitePhotosConfig";
+ import { createPhotoUploader } from "../lib/sitePhotoUpload";
+ import { colourModeOptions, defaultBriefOptions, redesignDescription, redesignProblem, type ColourMode } from "../lib/websiteBrief";
+@@ -210,6 +212,7 @@ export function ClientBusinessChanges() {
+               <label className="look-check"><input checked={rdSeo} disabled={sending || loading} onChange={(event) => setRdSeo(event.target.checked)} type="checkbox" /><span><strong>Let search engines list my website (SEO)</strong></span></label>
+               <label className="look-check"><input checked={rdSmooth} disabled={sending || loading} onChange={(event) => setRdSmooth(event.target.checked)} type="checkbox" /><span><strong>Smooth scrolling</strong></span></label>
+             </fieldset>
++            {siteBrandGateway && supabase && clientId ? <ClientSiteBrand gateway={siteBrandGateway} previewUrl={brandPreviewUrl} upload={createPhotoUploader(supabase, clientId)} /> : null}
+             {sitePhotosGateway && supabase && clientId ? <ClientSitePhotos gateway={sitePhotosGateway} upload={createPhotoUploader(supabase, clientId)} /> : null}
+             <label className="auth-label" htmlFor="rd-extra">Anything else?</label>
+             <textarea className="auth-input" disabled={sending || loading} id="rd-extra" maxLength={1500} rows={2} value={rdExtra} onChange={(event) => setRdExtra(event.target.value)} />
+diff --git a/src/pages/ClientPortal.tsx b/src/pages/ClientPortal.tsx
+index 9e90cb1..ce2bdc8 100644
+--- a/src/pages/ClientPortal.tsx
++++ b/src/pages/ClientPortal.tsx
+@@ -19,6 +19,8 @@ import {
+ } from "../lib/websiteBrief";
+ import { OptionalSection } from "../components/OptionalSection";
+ import { ClientSitePhotos } from "../components/ClientSitePhotos";
++import { ClientSiteBrand } from "../components/ClientSiteBrand";
++import { brandPreviewUrl, siteBrandGateway } from "../lib/siteBrandConfig";
+ import { sitePhotosGateway } from "../lib/sitePhotosConfig";
+ import { createPhotoUploader } from "../lib/sitePhotoUpload";
+ import { authorizeStorageUpload, cancelStorageUpload, completeStorageUpload } from "../lib/storageUploadAuthorization";
+@@ -1338,6 +1340,7 @@ export function ClientPortal() {
+               </fieldset>
+               <label className="auth-label" htmlFor="brand-notes">What makes this business different? <em className="required-mark">(required)</em></label><textarea id="brand-notes" maxLength={2000} onChange={(event) => setBrandNotes(event.target.value)} placeholder="Tell us what makes the company better, more trusted, faster, safer, more premium, or different from competitors." value={brandNotes} />
+               <label className="auth-label" htmlFor="competitors">Competitors, examples, or websites you like</label><textarea id="competitors" maxLength={2000} onChange={(event) => setCompetitors(event.target.value)} placeholder="Optional: list competitor websites, inspiration sites, or styles you like." value={competitors} />
++              {siteBrandGateway && supabase && client ? <ClientSiteBrand gateway={siteBrandGateway} previewUrl={brandPreviewUrl} upload={createPhotoUploader(supabase, client.id)} /> : null}
+               {sitePhotosGateway && supabase && client ? <ClientSitePhotos gateway={sitePhotosGateway} upload={createPhotoUploader(supabase, client.id)} /> : null}
+ 
+               <OptionalSection defaultOpen={leadAndAssistantHaveContent} title="Lead handling and website assistant rules" hint="How to treat urgent leads and what the website assistant may say. You can add these later.">
