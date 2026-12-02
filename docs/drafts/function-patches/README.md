@@ -6,8 +6,6 @@ A patch here is a finished, tested change to an Edge function or a workflow file
 
 | Patch | Fixes | What it does | Test |
 |---|---|---|---|
-| `prepare-build-plan.page-order.patch` | Audit F2 | The planner no longer cuts its page list from the END, which dropped "Contact" for a trade business with 5 or more services on Starter. Uses `supabase/functions/_shared/page-plan.mjs` (already in the repo) | `npm run test:page-plan` and its control run |
-| `build-business-website.static-seo.patch` | Audit F3 | The builder writes the real title, description, share tags, structured data, headline and the two hero cards into the SAVED page, so link previews and visitors without scripts see them. Uses `supabase/functions/_shared/static-seo.mjs` (already in the repo). The template's own script (`app.js`, already changed) adds no second copy | `npm run test:static-seo`, its control run, and `scripts/manual/static-seo-e2e.mjs` (real browser) |
 | `dispatcher-add-missing-lanes.patch` | Audit F9 | Adds the two workers nothing ever wakes (`apply-business-change-request`, `build-business-location-pages`) to the STAGING dispatcher. Two lines in a workflow file (gated: needs the owner's approval) | `npm run test:dispatch-lanes` and its control run |
 
 ## Adopting (each step needs the owner's explicit go in chat)
@@ -17,3 +15,5 @@ A patch here is a finished, tested change to an Edge function or a workflow file
 
 ## Stacking
 `build-business-website.static-seo.patch` and `docs/drafts/patches/15_builder_brand.patch` both edit the same builder. They are written not to touch each other's lines and the test `test:static-seo` proves they apply together in EITHER order.
+
+**Adopted 2026-12-02:** the page-order (F2) and static-SEO (F3) patches were applied to the builder and planner source and their files removed. NOT live until the guarded function deploy. `dispatcher-add-missing-lanes.patch` stays parked until Phase 4.

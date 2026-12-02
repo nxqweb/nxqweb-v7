@@ -12,8 +12,6 @@ const srcFiles = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((
 
 // patch file -> the draft it waits for, and the word in a real migration's file name that means the draft was promoted
 const parked = [
-  { patch: "15_builder_brand.patch", draft: "15_site_brand.sql", promotedName: /site_brand/ },
-  { patch: "15_portal_brand.patch", draft: "15_site_brand.sql", promotedName: /site_brand/ },
 ];
 
 const onDisk = fs.readdirSync("docs/drafts/patches").filter((f) => f.endsWith(".patch")).sort();

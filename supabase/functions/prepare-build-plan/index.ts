@@ -2,6 +2,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { assertGroundedMarketingClaims } from "../_shared/ai-grounding.mjs";
 import { markDeskPlanUsed, rejectDeskPlan, resolveDeskPlan } from "../_shared/ai-desk-plan.mjs";
 import { siteOptionsFromReport } from "../_shared/site-options.mjs";
+import { limitPages, suggestedPages } from "../_shared/page-plan.mjs";
 import { constantTimeEqual } from "../_shared/constant-time-equal.ts";
 import { requirePublicHttpsUrl } from "../_shared/outbound-security.ts";
 
@@ -128,13 +129,6 @@ function parseSignedSetupReport(value: unknown) {
 
 function setupField(fields: Map<string, string>, label: string) {
   return fields.get(label)?.trim() || "";
-}
-
-function suggestedPages(services: string[], businessType: string) {
-  const pages = ["Home", "About", "Services", "Contact"];
-  if (services.length >= 4) pages.splice(3, 0, "Service Areas");
-  if (/roof|tree|hvac|plumb|electric|contract|detail|auto|landscap|clean/i.test(businessType)) pages.splice(3, 0, "Reviews");
-  return [...new Set(pages)];
 }
 
 function unsafeAiText(value: string) {
@@ -457,7 +451,7 @@ Deno.serve(async (request) => {
       if (!Number.isSafeInteger(pageLimit) || pageLimit < 1) {
         throw new Error("The current Business tier is missing an authoritative page limit.");
       }
-      pages = pages.slice(0, pageLimit);
+      pages = limitPages(pages, pageLimit); // keeps Home and Contact; the old slice cut the list from the end and could drop Contact
     }
 
     const fingerprintInput = {

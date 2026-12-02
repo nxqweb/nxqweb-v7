@@ -46,7 +46,7 @@ export const backgroundOptions: { value: BackgroundStyle; label: string; hint: s
   { value: "soft_cream", label: "Soft cream", hint: "Warm and gentle." },
   { value: "dark", label: "Dark", hint: "Rich and bold." },
   { value: "gradient", label: "Soft gradient", hint: "A smooth blend of your colors." },
-  { value: "photo", label: "A photo background", hint: "Add the photo in the photos box below." },
+  { value: "photo", label: "A photo background", hint: "Add the photo in the logo and background box below." },
 ];
 const themeValues = colourThemeOptions.map((o) => o.value as string);
 const backgroundValues = backgroundOptions.map((o) => o.value as string);

@@ -19,6 +19,8 @@ import {
 } from "../lib/websiteBrief";
 import { OptionalSection } from "../components/OptionalSection";
 import { ClientSitePhotos } from "../components/ClientSitePhotos";
+import { ClientSiteBrand } from "../components/ClientSiteBrand";
+import { brandPreviewUrl, siteBrandGateway } from "../lib/siteBrandConfig";
 import { sitePhotosGateway } from "../lib/sitePhotosConfig";
 import { createPhotoUploader } from "../lib/sitePhotoUpload";
 import { authorizeStorageUpload, cancelStorageUpload, completeStorageUpload } from "../lib/storageUploadAuthorization";
@@ -1338,6 +1340,7 @@ export function ClientPortal() {
               </fieldset>
               <label className="auth-label" htmlFor="brand-notes">What makes this business different? <em className="required-mark">(required)</em></label><textarea id="brand-notes" maxLength={2000} onChange={(event) => setBrandNotes(event.target.value)} placeholder="Tell us what makes the company better, more trusted, faster, safer, more premium, or different from competitors." value={brandNotes} />
               <label className="auth-label" htmlFor="competitors">Competitors, examples, or websites you like</label><textarea id="competitors" maxLength={2000} onChange={(event) => setCompetitors(event.target.value)} placeholder="Optional: list competitor websites, inspiration sites, or styles you like." value={competitors} />
+              {siteBrandGateway && supabase && client ? <ClientSiteBrand gateway={siteBrandGateway} previewUrl={brandPreviewUrl} upload={createPhotoUploader(supabase, client.id)} /> : null}
               {sitePhotosGateway && supabase && client ? <ClientSitePhotos gateway={sitePhotosGateway} upload={createPhotoUploader(supabase, client.id)} /> : null}
 
               <OptionalSection defaultOpen={leadAndAssistantHaveContent} title="Lead handling and website assistant rules" hint="How to treat urgent leads and what the website assistant may say. You can add these later.">
