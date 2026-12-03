@@ -15,3 +15,10 @@ Source of truth for the why: `docs/DEPLOY_DAY_PLAN.md`, Phase 6. Addresses below
 **Not verified in the repo:** what happens between step 4 and the finished build (which worker picks it up, and whether the rebuild really goes through the template ref the builder reads). If anything after step 4 does not match, stop and send a screenshot. Do not rebuild (credits).
 
 Only after step 6 passes does the public plan wording mention the logo and background.
+
+## Result of the first run (2026-12-03, Starter test client, staging)
+- **Steps 1 and 2 PASSED.** The brand card is inside the Redesign panel; logo and background both went "Being checked for safety" then "Ready"; "My own picture" and "show my name" saved; the redesign request was accepted and appeared in Request history.
+- **Step 3 onward is BLOCKED by a product gap, not a bug (finding F13).** The request went "classifying" then "blocked" (design requests route to owner review, and staging has no external AI classifier, so it takes the safe fallback). No owner screen lists a blocked redesign request: `/owner` shows 0 owner decisions, `/owner/preview-requests` has nothing for it and `/owner/exceptions` lists only old alerts. So there is no click path from "blocked redesign" to "queued rebuild". Until one exists, the logo and background build proof needs another route.
+- **F12 (cosmetic):** after a picture is Ready, the line under the card still says "It is being checked for safety" (leftover save message).
+- **Owner decision needed (Option A / B / C):** A) build an owner card for blocked redesigns with an approve-and-rebuild action (new code, probably a migration: gated); B) interim manual handling documented in the playbook, no code; C) prove the build with a fresh test client through the normal setup approval instead.
+
