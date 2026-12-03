@@ -74,6 +74,7 @@
     "test:multi-page-builder-control": "node scripts/control-multi-page-builder.mjs",
     "test:multi-page-planner": "node scripts/test-multi-page-planner.mjs",
     "test:multi-page-planner-control": "node scripts/control-multi-page-planner.mjs",
+    "test:business-presets-control": "node scripts/control-business-presets.mjs",
     "test:site-brand": "node scripts/test-site-brand.mjs",
     "test:site-brand-control": "node scripts/control-site-brand.mjs",
     "test:site-brand-ui": "node scripts/test-site-brand-ui.mjs",
