@@ -187,3 +187,10 @@ Do not rebuild (credits). Tell Claude exactly what you see (screenshot). Rollbac
 1. The Edge function: draft folder `docs/drafts/functions/generate-store-background/` (see its README): adopt into `supabase/functions` with a manifest entry and a `verify_jwt = false` line, a scheduler entry, a provider account with a spending cap, its key stored as a server secret (never in chat), the provider's CURRENT docs read and one live test, then the guarded function deploy.
 2. The manual-mode change for the three key-dependent readiness checks (not drafted yet).
 3. Key rotation (`docs/KEY_ROTATION_PLAN.md`), the final-month scanner proof and evidence refresh, then the owner's sign-off.
+
+## Phase 7 result (2026-12-03, owner clicks on staging)
+- PASSED: plans page; examples page and the Northline Plumbing example (letter mark, services in the two hero cards); `/owner`, `/owner/client-lifecycle`, `/owner/store-look`, `/owner/commerce` and the Commerce clients list all load without a red error; the client portal shows the brand card in the Redesign panel and its upload, safety scan and "Ready" flow works.
+- NOT TESTABLE on staging: the candle store's public page says "This storefront is not open yet". The page asks for a Stripe-ready store and Stripe is not connected on staging (parked, gated), so this is expected and not a regression. Checking her logo and add-to-cart needs the production site, and the logo v2 setting on `/owner/store-look` is still an open owner step.
+- KNOWN, NOT A NEW FAULT: the live example pages still show the dead "Call now" and "Send an email" buttons (finding F11). The fix is in the repo but the live site is older; it ships with the next site deploy (builds are OFF).
+- NOT YET CHECKED: the setup brief's "A photo background" hint and the brand card inside the setup form (the Business changes copy was checked).
+
