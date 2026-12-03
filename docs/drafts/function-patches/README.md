@@ -6,6 +6,7 @@ A patch here is a finished, tested change to an Edge function or a workflow file
 
 | Patch | Fixes | What it does | Test |
 |---|---|---|---|
+| `prepare-build-plan.multi-page.patch` | Multi-page template (planner side) | Cuts the page list on the owner approval card to the tier set (Starter 3) and marks NEW plans `business-v2` (applying it is the switch; saved plans stay v1). Apply WITH the builder patch, never alone. No new secret. | `npm run test:multi-page-planner` (+ `-control`) |
 | `build-business-website.multi-page.patch` | Multi-page template (builder side) | Copies only the pages that are on from `templates/business-v2`, one title and description per page, removes menu links to pages that are off; v1 stays the default and only a plan saying exactly `business-v2` uses v2. Uses `_shared/multi-page.mjs`. Needs no new secret. | `npm run test:multi-page-builder` (+ `-control`) |
 
 ## Adopting (each step needs the owner's explicit go in chat)
