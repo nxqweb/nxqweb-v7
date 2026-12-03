@@ -70,6 +70,8 @@
     "test:business-template-brand": "node scripts/test-business-template-brand.mjs",
     "test:business-template-v2": "node scripts/test-business-template-v2.mjs",
     "test:business-template-v2-control": "node scripts/control-business-template-v2.mjs",
+    "test:multi-page-builder": "node scripts/test-multi-page-builder.mjs",
+    "test:multi-page-builder-control": "node scripts/control-multi-page-builder.mjs",
     "test:site-brand": "node scripts/test-site-brand.mjs",
     "test:site-brand-control": "node scripts/control-site-brand.mjs",
     "test:site-brand-ui": "node scripts/test-site-brand-ui.mjs",

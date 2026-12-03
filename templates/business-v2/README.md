@@ -18,3 +18,4 @@ Status (2026-12-03): a draft. The website builder reads `templates/business-v1` 
 ## Proof
 - Offline (CI): `npm run test:business-template-v2`, with a break-it control run `npm run test:business-template-v2-control`.
 - Real browser (not CI): `node scripts/manual/business-v2-e2e.mjs`.
+- Builder side is written and parked: `docs/drafts/function-patches/build-business-website.multi-page.patch` with `supabase/functions/_shared/multi-page.mjs` (`npm run test:multi-page-builder`).

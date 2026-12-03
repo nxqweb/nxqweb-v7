@@ -18,7 +18,10 @@ const mutants = [
   ["an in-page link points at nothing", `${v2}/index.html`, `href="#main-content"`, `href="#main-contentx"`],
   ["an inline script sneaks into a page", `${v2}/contact.html`, `<script type="module" src="./app.js"></script>`, `<script>window.x = 1</script><script type="module" src="./app.js"></script>`],
   ["a page grows past its size budget", `${v2}/index.html`, `</body>`, `<!-- ${"x".repeat(9000)} --></body>`],
-  ["the builder starts reading v2 before the owner approves adoption", builder, `templates/business-v1/`, `templates/business-v2/`],
+  // The builder is either parked (names only business-v1) or adopted (picks the folder through an allowlist); break whichever form is in the repo.
+  fs.readFileSync(builder, "utf8").includes("templates/business-v1/")
+    ? ["the builder starts reading v2 before the owner approves adoption", builder, `templates/business-v1/`, `templates/business-v2/`]
+    : ["the builder's allowlist of template folders is removed (any folder name could be fetched)", builder, `template !== TEMPLATES.v1 && template !== TEMPLATES.v2`, `false`],
   ["the config can switch Contact off", `${v2}/app.js`, `id === 'home' || id === 'contact' ||`, ``],
   ["a page link takes its address from config text", `${v2}/app.js`, `link.setAttribute('href', PAGE_FILES[id]);`, `link.setAttribute('href', pageEntries(config)[id].file);`],
   ["the default page set grows past Starter's three", `${v2}/app.js`, `DEFAULT_ENABLED = Object.freeze(['home', 'services', 'contact'])`, `DEFAULT_ENABLED = Object.freeze(['home', 'services', 'about', 'contact'])`],

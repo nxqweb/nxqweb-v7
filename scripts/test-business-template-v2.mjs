@@ -17,7 +17,8 @@ const config = read(`${v2}/site.config.js`);
 const assistant = read(`${v2}/assistant.js`);
 
 check("the four pages and the shared files exist", [...Object.keys(pages), "app.js", "styles.css", "a11y.css", "site.config.js", "lead-form.js", "analytics.js", "assistant.js", "_headers", "404.html", "privacy.html", "terms.html", "accessibility.html", "README.md"].every((f) => fs.existsSync(`${v2}/${f}`)));
-check("the builder does not read v2 (adoption is a gated step): its template path names only business-v1", !/business-v2/.test(read("supabase/functions/build-business-website/index.ts")) && /templates\/business-v1\//.test(read("supabase/functions/build-business-website/index.ts")));
+const builderText = read("supabase/functions/build-business-website/index.ts");
+check("the builder reads v2 only when adopted, and then only through the allowlist: parked = it names only business-v1; adopted = templateFor() picks v1 or v2 and any other folder throws", (!/business-v2/.test(builderText) && /templates\/business-v1\//.test(builderText)) || (/templateFor\(buildPlanRecord\)/.test(builderText) && /template !== TEMPLATES\.v1 && template !== TEMPLATES\.v2/.test(builderText) && /templates\/\$\{template\}\//.test(builderText) && /Unknown website template/.test(builderText)));
 check("the README says v2 is parked and not used by the builder", /PARKED/.test(read(`${v2}/README.md`)) && /not used by the builder/i.test(read(`${v2}/README.md`)));
 
 for (const [file, id] of Object.entries(pages)) {

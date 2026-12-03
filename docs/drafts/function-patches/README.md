@@ -6,6 +6,7 @@ A patch here is a finished, tested change to an Edge function or a workflow file
 
 | Patch | Fixes | What it does | Test |
 |---|---|---|---|
+| `build-business-website.multi-page.patch` | Multi-page template (builder side) | Copies only the pages that are on from `templates/business-v2`, one title and description per page, removes menu links to pages that are off; v1 stays the default and only a plan saying exactly `business-v2` uses v2. Uses `_shared/multi-page.mjs`. Needs no new secret. | `npm run test:multi-page-builder` (+ `-control`) |
 
 ## Adopting (each step needs the owner's explicit go in chat)
 1. `git apply docs/drafts/function-patches/<patch>`. For the two function patches, then flip the "not patched yet" checks in their test files (they already accept an adopted state) and run `npm run test:ci-parity`.
