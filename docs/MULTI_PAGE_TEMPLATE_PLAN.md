@@ -1,4 +1,4 @@
-# Multi-page Business template: plan (written 2026-12-03, PLAN ONLY, nothing built, applied or deployed)
+# Multi-page Business template: plan (written 2026-12-03). STATUS 2026-12-03: step 1 and 2 BUILT as a parked draft; nothing adopted, applied or deployed
 
 Owner ask (2026-12-02): the Starter site must have at least 3 pages, not one. The owner said "whatever you recommend, we can optimize later", so this plan picks a direction and keeps every step reversible. Nothing here changes the live public wording; the plans page stays honest ("Premium one-page website") until the pieces below are live and proven.
 
@@ -40,3 +40,8 @@ Owner ask (2026-12-02): the Starter site must have at least 3 pages, not one. Th
 - Template drift: two templates (v1 and v2) to maintain until v1 is retired. Mitigation: v2 starts as a copy of v1's shared pieces and the tests run against both.
 - Builder file list is fixed today; forgetting a page would silently publish a site with dead links. Mitigation: the link-check test runs on the built output, not on the source.
 - Search listing is slow to change for existing sites; that is why existing clients are not moved silently.
+
+## 7. Status log
+- 2026-12-03 (owner chose Option A with the proposed page counts; "whatever you recommend"): `templates/business-v2/` built as a PARKED draft (four pages, page list in `site.config.js`, menu that stays visible on a phone, per-page title and description). The builder still reads only `templates/business-v1` (a test fails if that changes). Proof: `npm run test:business-template-v2` (offline, in CI), its break-it control `npm run test:business-template-v2-control` (23 broken rules, each turned the test red), and a real-browser run `node scripts/manual/business-v2-e2e.mjs` (all checks green: Starter 3 pages, Growth 4, Services-off edge case, phone width, logo on an inner page, lead form only on Contact).
+- Found while building: v1 has a bug where a business with no phone or no email still shows a dead "Call now" or "Send an email" button (the button style overrides the hidden attribute). Fixed in v2 only. Fixing v1 changes the next client build and the public examples, so it waits for the owner's go (finding F11).
+- Still to do (builder side, each gated): copy the pages that are on, run the static-SEO step per page, write a sitemap, remove links to pages that are off from the saved HTML, make the planner read the page list. Then a proof build on a disposable client, then the plans-page wording.
