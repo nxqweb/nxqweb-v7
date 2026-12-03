@@ -22,6 +22,14 @@ Rule: nothing here needs a new migration, a secret, or a paid service. Anything 
 | Build | Pipeline | Preview site is built | Open the preview, check it on your phone in light and dark |
 | Changes | Client | "Redesign my website" link appears once approved | They send what to change, you handle it as a design change |
 
+## 2b. A blocked redesign request (interim handling until finding F13 is fixed, written 2026-12-03)
+A client's "Redesign my website" request is a design change: it cannot apply itself, so it goes to owner review and its status becomes **blocked**. **Nothing tells you**: the owner dashboard, `/owner/preview-requests` and `/owner/exceptions` do not list it (seen on staging, first run of the logo and background proof). So until an owner screen exists:
+1. **Look for them.** In the Supabase table editor open `website_change_requests` and filter `status = blocked` and `request_type = design` (read only; change nothing). `last_error` and `automation_plan` hold the reason. A client may also tell you their request is stuck.
+2. **Read what they asked for** (title and description). Missing details: reply in Client chat on the owner dashboard (Direct reply), do not guess.
+3. **Do the change by hand.** Edit the client's preview branch in their site repository, then on `/owner/preview-requests` create a preview request for that project and branch, approve it and queue it, and check the preview on a phone in light and dark. (Steps in this item that touch the preview screen were read in the code but not yet run end to end.)
+4. **Tell the client** in Client chat what you did and when it is live. Do not publish to production without the usual approval.
+5. **What this does NOT do:** it does not re-run the site builder, so a client's new logo or background picture is NOT put on an existing site this way. Those pictures are saved and safety-checked, but they only reach the site when the builder runs (a new site or a rebuild through the build pipeline). How to trigger a rebuild for an existing client is still unverified; do not promise it.
+
 ## 3. Quick quality check before you show the client
 - [ ] Business name, area and services are right (no invented awards, years, reviews, prices).
 - [ ] Phone and email are the client's real ones.
