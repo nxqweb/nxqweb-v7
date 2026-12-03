@@ -6,6 +6,7 @@ so the screens wait here until the owner approves promoting the draft.
 
 | Patch | Needs draft | What it adds |
 |---|---|---|
+| `16_owner_redesign_card.patch` | `16_owner_redesign_rebuild.sql` | Owner card on `/owner/exceptions`: "Redesign requests waiting for you" with an Approve and rebuild button (finding F13). New file `src/components/OwnerRedesignRequests.tsx` plus two lines in `OwnerExceptionCenter.tsx`. Guarded by `test:parked-patches` (+ `scripts/control-parked-patches.mjs`) |
 
 To apply after the draft is promoted to a real migration: `git apply docs/drafts/patches/<name>.patch`, then `npm run test:ci-parity`.
 If the patch no longer applies because the files changed, re-make the same edits by hand; the patch is the reference.

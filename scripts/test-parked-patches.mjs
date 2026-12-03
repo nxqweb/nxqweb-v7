@@ -12,6 +12,7 @@ const srcFiles = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((
 
 // patch file -> the draft it waits for, and the word in a real migration's file name that means the draft was promoted
 const parked = [
+  { patch: "16_owner_redesign_card.patch", draft: "16_owner_redesign_rebuild.sql", promotedName: /owner_redesign_rebuild/ },
 ];
 
 const onDisk = fs.readdirSync("docs/drafts/patches").filter((f) => f.endsWith(".patch")).sort();
@@ -32,6 +33,17 @@ for (const { patch, draft, promotedName } of parked) {
   check(`${patch}: the patch is what adds those calls`, draftOnly.some((name) => patchText.includes(`"${name}"`)));
   const applies = spawnSync("git", ["apply", "--check", `docs/drafts/patches/${patch}`], { encoding: "utf8" });
   check(`${patch}: still applies cleanly to the current pages`, applies.status === 0, (applies.stderr || "").split("\n")[0]);
+}
+
+// Patch 16 (owner card for blocked redesign requests, finding F13): what the card may and may not do.
+const cardPatch = fs.existsSync("docs/drafts/patches/16_owner_redesign_card.patch") ? read("docs/drafts/patches/16_owner_redesign_card.patch") : "";
+if (cardPatch) {
+  const added = cardPatch.split("\n").filter((l) => l.startsWith("+") && !l.startsWith("+++")).join("\n");
+  const rpcs = [...added.matchAll(/\.rpc\("(\w+)"/g)].map((m) => m[1]).sort();
+  check("patch 16: the card talks only to the two owner functions (list and approve)", JSON.stringify(rpcs) === JSON.stringify(["owner_approve_redesign_rebuild", "owner_list_blocked_redesign_requests"]), rpcs.join(","));
+  check("patch 16: no direct table access, no raw HTML, no secret or provider call", !/\.from\(/.test(added) && !/dangerouslySetInnerHTML|innerHTML/.test(added) && !/fetch\(|functions\.invoke|Deno\.env|SECRET|TOKEN/i.test(added));
+  check("patch 16: the owner is asked to confirm before a rebuild starts", /window\.confirm\(/.test(added) && /if \(!window\.confirm/.test(added));
+  check("patch 16: the button is off when the client is not ready or a build is already running", /disabled=\{Boolean\(busyId\) \|\| !item\.client_ready \|\| item\.build_running\}/.test(added));
 }
 
 console.log(failures ? `\n${failures} check(s) failed.` : "\nAll parked patch checks passed (offline).");

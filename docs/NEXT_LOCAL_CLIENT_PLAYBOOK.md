@@ -30,6 +30,8 @@ A client's "Redesign my website" request is a design change: it cannot apply its
 4. **Tell the client** in Client chat what you did and when it is live. Do not publish to production without the usual approval.
 5. **What this does NOT do:** it does not re-run the site builder, so a client's new logo or background picture is NOT put on an existing site this way. Those pictures are saved and safety-checked, but they only reach the site when the builder runs (a new site or a rebuild through the build pipeline). How to trigger a rebuild for an existing client is still unverified; do not promise it.
 
+**Coming fix (parked, written 2026-12-03):** draft migration `docs/drafts/migrations/16_owner_redesign_rebuild.sql` and screen patch `docs/drafts/patches/16_owner_redesign_card.patch` add an owner card that lists these requests and starts the rebuild with one approval. When the owner approves applying them, this section shrinks to "use the card".
+
 ## 3. Quick quality check before you show the client
 - [ ] Business name, area and services are right (no invented awards, years, reviews, prices).
 - [ ] Phone and email are the client's real ones.
