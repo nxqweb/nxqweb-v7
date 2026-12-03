@@ -10,6 +10,18 @@ state. Update this file, not a new one, at every handoff.
 > "below" about one of those headings, look there. The run ledger, canonical launch checklist, staging
 > preflight plan, decisions, blockers, next tasks and setup sections stay in this file.
 
+## HANDOFF 2026-12-03 (end of chat; owner going to bed). READ THIS FIRST.
+
+- **Branch / HEAD:** `safe/checkpoint-autonomy-wave35-sales`, the commit right after `600dcb1d` (this block); working tree clean. Verify with `git fetch`, `git rev-parse HEAD` and `git ls-remote origin refs/heads/safe/checkpoint-autonomy-wave35-sales`; on a shallow clone run `git fetch --unshallow` first.
+- **Completed since the 2026-12-02 handoff:** deploy day 2 phases 1 to 5 DONE on staging (migrations 301 and 302 applied, all functions deployed, dispatcher lanes added, one site deploy published; builds back OFF). Phase 7 smoke: plans page and examples page checked by the owner, the rest not yet. Multi-page work: v1 phone/email button bug (F11) fixed; `templates/business-v2` built and PARKED (not read by the builder); builder side written as the parked patch `docs/drafts/function-patches/build-business-website.multi-page.patch` plus `supabase/functions/_shared/multi-page.mjs`; plan in `docs/MULTI_PAGE_TEMPLATE_PLAN.md`; click list for the logo and background proof in `docs/PHASE6_CLICK_CHECKLIST.md`.
+- **Checks:** `npm run test:ci-parity` 74/74 at `600dcb1d`. `test:multi-page-builder` (+ control, 25 broken rules) and `test:business-template-v2` (+ control, 24) green; real-browser v2 run green.
+- **Hard rules in force:** never `main`; nothing gated (workflows, migrations, deploys, secrets, external services) without the owner's explicit approval; public-repo writing rule; run `npm run test:ci-parity` before every push. The owner's Approve click is never done by Claude.
+- **Blockers / risks:** F10 (the builder reads the template from the branch in `NXQ_AUTOMATION_SOURCE_REF`, so a push to the safe branch changes the next client build ungated; v2 lives in its own folder for that reason). The storefront lane of the dispatcher is red because a function secret for provisioning is missing (owner-only, gated). The Phase 6 path after "queue the preview" is not verified in the repo.
+- **Open owner decisions:** who sets `website_template` per client (new clients only, or existing too); production scheduler option A/B/C; AI key priority; the three confirmations listed in the 2026-12-02 block; page set per tier wording on the plans page (only after a real 3-page build is proven).
+- **Next 3 safe tasks:** (1) if the owner has 15 minutes, walk `docs/PHASE6_CLICK_CHECKLIST.md` with them, then read the build's step output (`brand_pictures` = 2, `static_seo.applied` 9 parts); (2) planner patch for multi-page (page list from the v2 manifest) as a parked patch with a control run; (3) finish Phase 7 smoke (one example site, owner pages, candle store, portal brand card).
+- **Next session:** read `CLAUDE.md` and this file, inspect live git state against `origin`, ask whether Netlify builds are ON or OFF before any push, then resume with task (1) or whichever the owner picks.
+- **Launch checklist:** no row changed this chat; use the canonical launch checklist in this file as it stands.
+
 ## HANDOFF 2026-12-02 (end of chat; owner asked for a new chat). READ THIS FIRST.
 
 - **Branch / HEAD:** `safe/checkpoint-autonomy-wave35-sales` at the commit that contains this block (the one after `19d8e47`); working tree clean. Verify against origin with `git fetch` and `git ls-remote origin refs/heads/safe/checkpoint-autonomy-wave35-sales` before starting.
