@@ -99,6 +99,8 @@ html[data-smooth="off"] { scroll-behavior: auto; }
 :root[data-mode="light"] .ambient { opacity: .07; }
 .mode-toggle { min-height: 44px; padding: 0 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--tint); color: var(--text); font: inherit; font-weight: 700; cursor: pointer; }
 .mode-toggle[hidden], .work-section[hidden], #nav-work[hidden] { display: none; }
+/* A button that is switched off (a business with no phone or no email) must really disappear: the button style would otherwise override the hidden attribute and leave a dead button. */
+.primary-button[hidden], .secondary-button[hidden], .header-cta[hidden] { display: none; }
 .work-section { padding: 0 0 120px; }
 .work-grid { margin-top: 44px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
 .work-item { margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 22px; overflow: hidden; background: var(--panel); cursor: pointer; color: inherit; font: inherit; text-align: left; }

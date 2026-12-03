@@ -31,6 +31,7 @@ const mutants = [
   ["the lead form drifts away from the v1 copy", `${v2}/lead-form.js`, `const `, `// local edit\nconst `],
   ["the assistant accepts any contact link", `${v2}/assistant.js`, `(?:\\.\\/contact\\.html)?#`, `.*#`],
   ["a switched-off button shows again (the v1 bug: the button style overrides hidden)", `${v2}/styles.css`, `.primary-button[hidden], .secondary-button[hidden], .header-cta[hidden] { display: none; }`, ``],
+  ["v1 loses the rule that hides a switched-off button (the dead 'Call now' button comes back)", "templates/business-v1/styles.css", `.primary-button[hidden], .secondary-button[hidden], .header-cta[hidden] { display: none; }`, ``],
   ["the README stops saying it is parked", `${v2}/README.md`, `PARKED, not used by the builder`, `ready`],
 ];
 

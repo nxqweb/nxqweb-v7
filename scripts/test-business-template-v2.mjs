@@ -57,6 +57,7 @@ check("the page you are on is marked in the menu and pages that are off are hidd
 // ---- the menu on a phone ----
 check("the menu is NOT hidden on a phone (v1 hid it; a multi-page site cannot)", !/(^|\n)\s*nav\s*\{\s*display:\s*none;?\s*\}/.test(css) && /#site-nav \{ order: 3; width: 100%/.test(css));
 check("a switched-off button really disappears (the button style must not override the hidden attribute: a v1 bug)", /\.primary-button\[hidden\], \.secondary-button\[hidden\], \.header-cta\[hidden\] \{ display: none; \}/.test(css));
+check("v1 (today's client sites) hides a switched-off button too: a business with no phone or email must not show a dead 'Call now' button", /\.primary-button\[hidden\], \.secondary-button\[hidden\], \.header-cta\[hidden\] \{ display: none; \}/.test(read(`${v1}/styles.css`)));
 check("the menu link for the current page is styled", /nav a\[aria-current="page"\]/.test(css));
 
 // ---- carried over from v1 without drift ----
