@@ -77,5 +77,8 @@ check("the lib does not call the database or storage, and no page in src uses th
 })());
 check("the portal patch exists and still applies cleanly to today's pages (checked, not applied) - or it was adopted", adoptedUi || fs.existsSync(patchPath) && (await import("node:child_process")).spawnSync("git", ["apply", "--check", patchPath], { encoding: "utf8" }).status === 0);
 
+const cardSource = fs.existsSync("src/components/ClientSiteBrand.tsx") ? fs.readFileSync("src/components/ClientSiteBrand.tsx", "utf8") : "";
+check("pressing 'Check picture status' clears the leftover save message (finding F12: it kept saying 'being checked' after the picture was Ready)", /onClick=\{\(\) => \{ setMessage\(""\); void refresh\(\); \}\} type="button">Check picture status/.test(cardSource));
+
 console.log(failures ? `\n${failures} check(s) failed.` : "\nAll site brand portal-rule checks passed (offline).");
 process.exit(failures ? 1 : 0);

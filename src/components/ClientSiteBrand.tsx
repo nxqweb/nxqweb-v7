@@ -224,7 +224,7 @@ export function ClientSiteBrand({ gateway, upload, previewUrl }: Props) {
             </div>
           </fieldset>
           {pictureBlock("background", brand.background)}
-          {brand.logo || brand.background ? <button className="icon-btn" disabled={Boolean(busy)} onClick={() => void refresh()} type="button">Check picture status</button> : null}
+          {brand.logo || brand.background ? <button className="icon-btn" disabled={Boolean(busy)} onClick={() => { setMessage(""); void refresh(); }} type="button">Check picture status</button> : null}
         </>
       ) : !loadError ? <p className="subtle" role="status">Loading...</p> : null}
       {message ? <p className="subtle" role="status">{message}</p> : null}

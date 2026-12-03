@@ -9,10 +9,11 @@ import { spawnSync } from "node:child_process";
 const lib = "src/lib/siteBrand.ts";
 const copy = [
   "scripts/test-site-brand-ui.mjs", lib, "src/lib/backgroundRules.ts", "src/lib/logoRules.ts", "src/lib/sitePhotos.ts",
-  "docs/drafts/patches/15_portal_brand.patch", "src/pages/ClientBusinessChanges.tsx", "src/pages/ClientPortal.tsx", "src/lib/websiteBrief.ts",
+  "docs/drafts/patches/15_portal_brand.patch", "src/components/ClientSiteBrand.tsx", "src/pages/ClientBusinessChanges.tsx", "src/pages/ClientPortal.tsx", "src/lib/websiteBrief.ts",
 ];
 // [name, exact text to find (must occur exactly once in src/lib/siteBrand.ts), text to put instead]
 const mutants = [
+  ["the check button no longer clears the leftover save message (F12)", `onClick={() => { setMessage(""); void refresh(); }}`, `onClick={() => { void refresh(); }}`, "src/components/ClientSiteBrand.tsx"],
   ["an SVG (or any other kind) can be saved", `if (picked.kind !== "png" && picked.kind !== "jpeg" && picked.kind !== "webp") return {`, `if (false) return {`],
   ["a picture outside the client's own folder is trusted for previews", "const ownFolder = Boolean(clientId) && path.startsWith(`${clientId}/`) && !path.includes(\"..\") && !path.includes(\"\\\\\") && !path.includes(\"//\");", "const ownFolder = true;"],
   ["any background choice text from the database is passed on", ` && modes.includes(settings.background_mode)`, ``],
@@ -36,9 +37,9 @@ try {
   const baseOk = base.status === 0 && !/^FAIL/m.test(base.stdout);
   console.log(`${baseOk ? "PASS" : "FAIL"}  untouched copy stays green`);
   if (!baseOk) { bad += 1; console.log((base.stdout + base.stderr).split("\n").filter((l) => /^FAIL|Error/.test(l)).slice(0, 5).join("\n")); }
-  mutants.forEach(([name, from, to], i) => {
+  mutants.forEach(([name, from, to, file = lib], i) => {
     const dir = path.join(root, `m${i}`); stage(dir);
-    const target = path.join(dir, lib); const text = fs.readFileSync(target, "utf8");
+    const target = path.join(dir, file); const text = fs.readFileSync(target, "utf8");
     if (text.split(from).length !== 2) { bad += 1; console.log(`FAIL  mutant "${name}": the text to break was not found exactly once (the control run is stale)`); return; }
     fs.writeFileSync(target, text.replace(from, () => to));
     const result = run(dir);
