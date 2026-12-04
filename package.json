@@ -76,6 +76,8 @@
     "test:multi-page-planner-control": "node scripts/control-multi-page-planner.mjs",
     "test:template-reviews": "node scripts/test-template-reviews.mjs",
     "test:template-reviews-control": "node scripts/control-template-reviews.mjs",
+    "test:reviews-pipeline": "node scripts/test-reviews-pipeline.mjs",
+    "test:reviews-pipeline-control": "node scripts/control-reviews-pipeline.mjs",
     "test:business-presets-control": "node scripts/control-business-presets.mjs",
     "test:ai-grounding-superlatives": "node scripts/test-ai-grounding-superlatives.mjs",
     "test:ai-grounding-superlatives-control": "node scripts/control-ai-grounding-superlatives.mjs",
