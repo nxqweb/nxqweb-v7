@@ -4,21 +4,21 @@ import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 
-const patch = "docs/drafts/patches/16_owner_redesign_card.patch";
-const draft = "docs/drafts/migrations/16_owner_redesign_rebuild.sql";
-const copy = ["scripts/test-parked-patches.mjs", patch, draft];
+const patch = "src/components/OwnerRedesignRequests.tsx";
+const copy = ["scripts/test-parked-patches.mjs", "docs/drafts/patches/README.md"];
 const mutants = [
-  ["the card reads a table directly", "+  const [items, setItems]", '+  const direct = supabase!.from("website_change_requests").select("*");\n+  const [items, setItems]'],
-  ["the card renders raw HTML", "+              <p>{item.title}</p>", "+              <p dangerouslySetInnerHTML={{ __html: item.title }} />"],
-  ["the confirm before a rebuild is removed", "+    if (!window.confirm(", "+    if (false && !window.confirm("],
+  ["the card reads a table directly", "  const [items, setItems]", '  const direct = supabase!.from("website_change_requests").select("*");\n  const [items, setItems]'],
+  ["the card renders raw HTML", "              <p>{item.title}</p>", "              <p dangerouslySetInnerHTML={{ __html: item.title }} />"],
+  ["the confirm before a rebuild is removed", "    if (!window.confirm(", "    if (false && !window.confirm("],
   ["the button stays on when a build is already running", "|| item.build_running} onClick", "} onClick"],
-  ["the card calls a provider function", "+    const result = await supabase.rpc(\"owner_list_blocked_redesign_requests\");", "+    await fetch(\"https://example.invalid\");\n+    const result = await supabase.rpc(\"owner_list_blocked_redesign_requests\");"],
+  ["the card calls a provider function", "    const result = await supabase.rpc(\"owner_list_blocked_redesign_requests\");", "    await fetch(\"https://example.invalid\");\n    const result = await supabase.rpc(\"owner_list_blocked_redesign_requests\");"],
 ];
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "nxq-pp-control-"));
 function stage(dir) {
   for (const f of copy) { const to = path.join(dir, f); fs.mkdirSync(path.dirname(to), { recursive: true }); fs.copyFileSync(f, to); }
   fs.cpSync("src", path.join(dir, "src"), { recursive: true });
   fs.cpSync("supabase/migrations", path.join(dir, "supabase/migrations"), { recursive: true });
+  fs.mkdirSync(path.join(dir, "docs/drafts/migrations"), { recursive: true });
   spawnSync("git", ["init", "-q"], { cwd: dir });
 }
 const run = (dir) => spawnSync("node", ["scripts/test-parked-patches.mjs"], { cwd: dir, encoding: "utf8", timeout: 120000 });

@@ -291,8 +291,32 @@ function renderHeroCards(services) {
   });
 }
 
+// Reviews: only reviews the business supplied itself are shown (a quote and who said it). With none, the whole section stays hidden. Everything is set as plain text.
+function renderReviews(reviews) {
+  const section = $('reviews');
+  const grid = $('reviews-grid');
+  const items = (Array.isArray(reviews?.items) ? reviews.items : [])
+    .filter((item) => item && typeof item.quote === 'string' && item.quote.trim() && typeof item.name === 'string' && item.name.trim())
+    .slice(0, 6);
+  if (!section || !grid || items.length === 0) return;
+  text('reviews-heading', String(reviews?.title || 'What customers say').slice(0, 80));
+  grid.innerHTML = '';
+  items.forEach((item) => {
+    const card = document.createElement('figure');
+    card.className = 'review-card';
+    const quote = document.createElement('blockquote');
+    quote.textContent = item.quote.trim().slice(0, 400);
+    const who = document.createElement('figcaption');
+    const detail = typeof item.detail === 'string' ? item.detail.trim().slice(0, 80) : '';
+    who.textContent = detail ? `${item.name.trim().slice(0, 60)}, ${detail}` : item.name.trim().slice(0, 60);
+    card.append(quote, who);
+    grid.append(card);
+  });
+  section.hidden = false;
+}
+
 function render() {
-  const { business, brand, services = [], trust, about, seo, design, site, gallery } = siteConfig;
+  const { business, brand, services = [], trust, about, seo, design, site, gallery, reviews } = siteConfig;
   applyColorMode(design);
   if (site?.smoothScroll === false) document.documentElement.dataset.smooth = 'off';
   const allowedThemes = new Set(['midnight_blue', 'charcoal_gold', 'forest_emerald', 'royal_violet']);
@@ -348,6 +372,7 @@ function render() {
   }
 
   renderGallery(gallery);
+  renderReviews(reviews);
   applySeo(business, seo);
 
   const phone = $('phone-link');

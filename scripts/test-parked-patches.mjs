@@ -11,9 +11,7 @@ const read = (file) => fs.readFileSync(file, "utf8");
 const srcFiles = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? srcFiles(`${dir}/${e.name}`) : /\.tsx?$/.test(e.name) ? [`${dir}/${e.name}`] : []);
 
 // patch file -> the draft it waits for, and the word in a real migration's file name that means the draft was promoted
-const parked = [
-  { patch: "16_owner_redesign_card.patch", draft: "16_owner_redesign_rebuild.sql", promotedName: /owner_redesign_rebuild/ },
-];
+const parked = [];
 
 const onDisk = fs.readdirSync("docs/drafts/patches").filter((f) => f.endsWith(".patch")).sort();
 check("every patch in the folder is listed here (so each one is guarded)", JSON.stringify(onDisk) === JSON.stringify(parked.map((p) => p.patch).sort()), onDisk.join(","));
@@ -35,15 +33,19 @@ for (const { patch, draft, promotedName } of parked) {
   check(`${patch}: still applies cleanly to the current pages`, applies.status === 0, (applies.stderr || "").split("\n")[0]);
 }
 
-// Patch 16 (owner card for blocked redesign requests, finding F13): what the card may and may not do.
-const cardPatch = fs.existsSync("docs/drafts/patches/16_owner_redesign_card.patch") ? read("docs/drafts/patches/16_owner_redesign_card.patch") : "";
+// Patch 16 (owner card for blocked redesign requests, finding F13) is now LIVE source (migration 303 and the card were adopted 2026-12-04): what the card may and may not do.
+const cardPath = "src/components/OwnerRedesignRequests.tsx";
+const cardPatch = fs.existsSync(cardPath) ? read(cardPath) : "";
+check("patch 16 (live): the owner card component exists", Boolean(cardPatch));
 if (cardPatch) {
-  const added = cardPatch.split("\n").filter((l) => l.startsWith("+") && !l.startsWith("+++")).join("\n");
+  const added = cardPatch;
   const rpcs = [...added.matchAll(/\.rpc\("(\w+)"/g)].map((m) => m[1]).sort();
   check("patch 16: the card talks only to the two owner functions (list and approve)", JSON.stringify(rpcs) === JSON.stringify(["owner_approve_redesign_rebuild", "owner_list_blocked_redesign_requests"]), rpcs.join(","));
   check("patch 16: no direct table access, no raw HTML, no secret or provider call", !/\.from\(/.test(added) && !/dangerouslySetInnerHTML|innerHTML/.test(added) && !/fetch\(|functions\.invoke|Deno\.env|SECRET|TOKEN/i.test(added));
   check("patch 16: the owner is asked to confirm before a rebuild starts", /window\.confirm\(/.test(added) && /if \(!window\.confirm/.test(added));
   check("patch 16: the button is off when the client is not ready or a build is already running", /disabled=\{Boolean\(busyId\) \|\| !item\.client_ready \|\| item\.build_running\}/.test(added));
+  check("patch 16: the owner page shows the card", /<OwnerRedesignRequests \/>/.test(read("src/pages/OwnerExceptionCenter.tsx")));
+  check("patch 16: the two owner functions exist in a real migration", /function public\.owner_list_blocked_redesign_requests/.test(read("supabase/migrations/303_owner_redesign_rebuild.sql")) && /function public\.owner_approve_redesign_rebuild/.test(read("supabase/migrations/303_owner_redesign_rebuild.sql")));
 }
 
 console.log(failures ? `\n${failures} check(s) failed.` : "\nAll parked patch checks passed (offline).");

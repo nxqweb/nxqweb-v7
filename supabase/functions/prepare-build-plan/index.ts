@@ -1,8 +1,10 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { REVIEWS_LABEL, parseReviews } from "../_shared/reviews.mjs";
 import { assertGroundedMarketingClaims } from "../_shared/ai-grounding.mjs";
 import { markDeskPlanUsed, rejectDeskPlan, resolveDeskPlan } from "../_shared/ai-desk-plan.mjs";
 import { siteOptionsFromReport } from "../_shared/site-options.mjs";
 import { limitPages, suggestedPages } from "../_shared/page-plan.mjs";
+import { PAGE_LABELS, TEMPLATES, choosePages } from "../_shared/multi-page.mjs";
 import { constantTimeEqual } from "../_shared/constant-time-equal.ts";
 import { requirePublicHttpsUrl } from "../_shared/outbound-security.ts";
 
@@ -453,6 +455,8 @@ Deno.serve(async (request) => {
       }
       pages = limitPages(pages, pageLimit); // keeps Home and Contact; the old slice cut the list from the end and could drop Contact
     }
+    // Multi-page template: the card the owner approves lists exactly the pages the site will really have for this tier (Starter 3). Home and Contact always stay.
+    pages = choosePages(pages, tierKey).map((id: string) => PAGE_LABELS[id as keyof typeof PAGE_LABELS]);
 
     const fingerprintInput = {
       client_id: job.client_id,
@@ -538,6 +542,7 @@ Deno.serve(async (request) => {
         generated_by: "nxq_ai_build_plan_worker",
         product_family_slug: familySlug,
         product_tier_key: tierKey,
+        website_template: TEMPLATES.v2, // adopting this patch IS the switch: new plans use the multi-page template; plans already saved stay on v1
         business: fingerprintInput.business,
         goals,
         desired_style: desiredStyle,
@@ -595,6 +600,8 @@ Deno.serve(async (request) => {
 
     // The client's look options (colour mode, SEO, smooth scrolling) are carried on every plan, reused or new, so changing them never needs a new AI answer.
     buildPlan = { ...buildPlan, site_options: siteOptionsFromReport((label: string) => setupField(setupFields, label)) };
+    // Reviews the client typed into their brief (one per line, each with a name). Only these are ever shown on the site; none means no reviews section.
+    buildPlan = { ...buildPlan, reviews: parseReviews(setupField(setupFields, REVIEWS_LABEL)) };
 
     const projectSave = await admin.from("projects").update({
       build_plan: buildPlan,

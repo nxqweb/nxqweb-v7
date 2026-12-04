@@ -8,8 +8,7 @@ import { spawnSync } from "node:child_process";
 const helper = "supabase/functions/_shared/multi-page.mjs";
 const v2 = "templates/business-v2";
 const builder = "supabase/functions/build-business-website/index.ts";
-const patch = "docs/drafts/function-patches/build-business-website.multi-page.patch";
-const copyFiles = ["scripts/test-multi-page-builder.mjs", helper, "supabase/functions/_shared/static-seo.mjs", builder, patch];
+const copyFiles = ["scripts/test-multi-page-builder.mjs", helper, "supabase/functions/_shared/static-seo.mjs", builder];
 const mutants = [
   ["Starter's page cap grows from 3 to 4", helper, "starter: 3,", "starter: 4,"],
   ["About is kept and Services dropped first (wrong drop order)", helper, 'DROP_ORDER = Object.freeze(["about", "services"])', 'DROP_ORDER = Object.freeze(["services", "about"])'],
@@ -26,12 +25,10 @@ const mutants = [
   ["the sitemap accepts a plain http address", helper, String.raw`/^https:\/\/[a-z0-9]`, String.raw`/^https?:\/\/[a-z0-9]`],
   ["the base64 wrapper forgets the menu cleanup", helper, "const links = stripDisabledLinks(seo.html, ids, id);", "const links = { html: seo.html, removed: [], skipped: [] };"],
   ["the base64 wrapper mangles non-English text", helper, "const bytes = new TextEncoder().encode(text);", "const bytes = Uint8Array.from(text, (ch) => ch.charCodeAt(0) & 255);"],
-  ["the patch reads a new secret", patch, "+  const buildPlanRecord = ", "+  const leak = Deno.env.get(\"SOMETHING_SECRET\");\n+  const buildPlanRecord = "],
-  ["the patch lets any template folder be fetched", patch, "Unknown website template.", "Unknown template."],
-  ["the patch no longer keeps v1 as the default", patch, "template: string = TEMPLATES.v1", "template: string = TEMPLATES.v2"],
-  ["the patch drops the home page's report shape the proof step reads", patch, 'if (pageId === "home") staticSeoReport', 'if (pageId === "none") staticSeoReport'],
-  ["the patch skips the static options on the pages", patch, "applyPageToBase64(applyStaticOptionsToBase64(fetched, pageOptions), staticFacts, pageId, pageIds)", "applyPageToBase64(fetched, staticFacts, pageId, pageIds)"],
-  ["the builder changes next to the patch so it no longer applies", builder, "import { getBusinessIndustryPreset, getPresetServiceDescription }", "import { getPresetServiceDescription, getBusinessIndustryPreset }"],
+  ["the builder lets any template folder be fetched", builder, "Unknown website template.", "Unknown template."],
+  ["the builder no longer keeps v1 as the default", builder, "template: string = TEMPLATES.v1", "template: string = TEMPLATES.v2"],
+  ["the builder drops the home page's report shape the proof step reads", builder, 'if (pageId === "home") staticSeoReport', 'if (pageId === "none") staticSeoReport'],
+  ["the builder skips the static options on the pages", builder, "applyPageToBase64(applyStaticOptionsToBase64(fetched, pageOptions), staticFacts, pageId, pageIds)", "applyPageToBase64(fetched, staticFacts, pageId, pageIds)"],
   ["the template renames its About file but the builder still copies the old name", `${v2}/app.js`, "about: './about.html'", "about: './about-us.html'"],
   ["the template changes the menu text and the builder's link cleanup no longer finds it", `${v2}/index.html`, `data-page="about">About</a>`, `data-page="about">About us</a>`],
   ["a page the builder would copy is missing from the template", "DELETE", `${v2}/services.html`],

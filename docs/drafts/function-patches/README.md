@@ -20,3 +20,5 @@ A patch here is a finished, tested change to an Edge function or a workflow file
 **Adopted 2026-12-02:** the page-order (F2) and static-SEO (F3) patches were applied to the builder and planner source and their files removed. NOT live until the guarded function deploy. `dispatcher-add-missing-lanes.patch` stays parked until Phase 4.
 
 **Adopted 2026-12-02 (owner approval, D3 = A):** `dispatcher-add-missing-lanes.patch` was applied to the staging dispatcher workflow and its file removed.
+
+**Adopted 2026-12-04 (owner approved deploy day 3):** the reviews patches (planner, builder, client form, template) were applied to the source and their files removed; the multi-page builder and planner patches were applied too, and their two files stay only because their offline tests and controls still read them. NOT live until the guarded function deploy and the site deploy.

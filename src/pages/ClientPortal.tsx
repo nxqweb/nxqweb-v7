@@ -29,6 +29,7 @@ import { AssistantChat } from "../components/AssistantChat";
 import { HelpTerm } from "../components/HelpTerm";
 import { clearPendingReferral } from "../lib/referralCode";
 import { inlineReportLines } from "../lib/setupReportLines";
+import { COLON_STAND_IN, REVIEWS_LABEL, reviewsReportText } from "../../supabase/functions/_shared/reviews.mjs";
 import { productTiers } from "../lib/productCatalog";
 import { siteAssistantGateway } from "../lib/siteAssistantConfig";
 import { uploadDeniedFromError } from "../lib/uploadDenied";
@@ -317,6 +318,7 @@ export function ClientPortal() {
   const [styleDirection, setStyleDirection] = useState("");
   const [brandNotes, setBrandNotes] = useState("");
   const [competitors, setCompetitors] = useState("");
+  const [reviewsText, setReviewsText] = useState("");
   const [preferredContactMethod, setPreferredContactMethod] = useState("");
   const [urgentLeadRules, setUrgentLeadRules] = useState("");
   const [rejectedJobs, setRejectedJobs] = useState("");
@@ -465,6 +467,7 @@ export function ClientPortal() {
         setStyleDirection(getSetupReportValue(setupFields, "Style direction"));
         setBrandNotes(getSetupReportValue(setupFields, "Brand difference / positioning"));
         setCompetitors(getSetupReportValue(setupFields, "Competitors / examples"));
+        setReviewsText(getSetupReportValue(setupFields, REVIEWS_LABEL).replaceAll(COLON_STAND_IN, ":"));
         setPreferredContactMethod(getSetupReportValue(setupFields, "Preferred contact method"));
         setUrgentLeadRules(getSetupReportValue(setupFields, "Urgent lead rules"));
         setRejectedJobs(getSetupReportValue(setupFields, "Jobs / customers to reject"));
@@ -731,6 +734,9 @@ export function ClientPortal() {
         `Competitors / examples:`,
         cleanCompetitors || "Not provided",
         ``,
+        `${REVIEWS_LABEL}:`,
+        reviewsReportText(reviewsText) || "Not provided",
+        ``,
         ...briefOptionLines({ colourMode, seo: seoPreference, smoothScroll, colourTheme, background, colourNotes }),
         ...signupAnswerLines(signupAnswers),
         ``,
@@ -900,6 +906,8 @@ export function ClientPortal() {
         `Brand difference / positioning:`, t(brandNotes) || "Not provided",
         ``,
         `Competitors / examples:`, t(competitors) || "Not provided",
+        ``,
+        `${REVIEWS_LABEL}:`, reviewsReportText(reviewsText) || "Not provided",
         ``,
         ...briefOptionLines({ colourMode, seo: seoPreference, smoothScroll, colourTheme, background, colourNotes }),
         ...signupAnswerLines(signupAnswers),
@@ -1340,6 +1348,7 @@ export function ClientPortal() {
               </fieldset>
               <label className="auth-label" htmlFor="brand-notes">What makes this business different? <em className="required-mark">(required)</em></label><textarea id="brand-notes" maxLength={2000} onChange={(event) => setBrandNotes(event.target.value)} placeholder="Tell us what makes the company better, more trusted, faster, safer, more premium, or different from competitors." value={brandNotes} />
               <label className="auth-label" htmlFor="competitors">Competitors, examples, or websites you like</label><textarea id="competitors" maxLength={2000} onChange={(event) => setCompetitors(event.target.value)} placeholder="Optional: list competitor websites, inspiration sites, or styles you like." value={competitors} />
+              <label className="auth-label" htmlFor="customer-reviews">Customer reviews you would like on the site (optional)</label><textarea id="customer-reviews" maxLength={2400} onChange={(event) => setReviewsText(event.target.value)} placeholder={"One review per line, then a dash and who said it. Example:\nFast, tidy and fair price - Sam, Dallas\nOnly real reviews from your own customers, please."} value={reviewsText} />
               {siteBrandGateway && supabase && client ? <ClientSiteBrand gateway={siteBrandGateway} previewUrl={brandPreviewUrl} upload={createPhotoUploader(supabase, client.id)} /> : null}
               {sitePhotosGateway && supabase && client ? <ClientSitePhotos gateway={sitePhotosGateway} upload={createPhotoUploader(supabase, client.id)} /> : null}
 

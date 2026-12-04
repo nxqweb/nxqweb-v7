@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { AlertTriangle, ArrowLeft, CheckCircle2, RefreshCcw, RotateCcw, ShieldAlert } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
+import { OwnerRedesignRequests } from "../components/OwnerRedesignRequests";
 
 type ExceptionItem = {
   source: "maintenance" | "automation" | string;
@@ -227,6 +228,8 @@ export function OwnerExceptionCenter() {
                 <p className="subtle">Needs owner attention</p>
               </section>
             </div>
+
+            <OwnerRedesignRequests />
 
             <section className="panel panel-wide" style={{ marginTop: "1rem" }}>
               <div className="panel-title">

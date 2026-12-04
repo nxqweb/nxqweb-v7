@@ -105,6 +105,11 @@ const adopted = builderText.includes("_shared/multi-page.mjs");
 if (adopted) {
   check("ADOPTED: the builder imports the helper, defaults to v1, and only the allowlisted folders can be fetched", /templateFor\(buildPlanRecord\)/.test(builderText) && /template: string = TEMPLATES\.v1/.test(builderText) && /Unknown website template/.test(builderText) && /: blueprintFiles;/.test(builderText));
   check("ADOPTED: the home page's static-SEO report keeps the shape the proof step reads", /if \(pageId === "home"\) staticSeoReport = \{ applied: page\.seo\.applied, skipped: page\.seo\.skipped \}/.test(builderText));
+  check("ADOPTED: v1 stays the default and the v1 path keeps its old code (existing clients are not changed)", /template: string = TEMPLATES\.v1/.test(builderText) && /: blueprintFiles;/.test(builderText) && /\} else if \(file === "index\.html"\) \{/.test(builderText) && /applyStaticSeoToBase64\(applyStaticOptionsToBase64\(fetched, pageOptions\), staticFacts\)/.test(builderText));
+  check("ADOPTED: only the two named template folders can be fetched (any other name throws)", /Unknown website template/.test(builderText) && /template !== TEMPLATES\.v1 && template !== TEMPLATES\.v2/.test(builderText));
+  check("ADOPTED: the home page's static-SEO report keeps the shape the proof step reads, and the other pages are reported beside it", /if \(pageId === "home"\) staticSeoReport = \{ applied: page\.seo\.applied, skipped: page\.seo\.skipped \}/.test(builderText) && /page_reports: pageReports/.test(builderText));
+  check("ADOPTED: every page gets the static options (hide from search, light mode) before its own title", /applyPageToBase64\(applyStaticOptionsToBase64\(fetched, pageOptions\), staticFacts, pageId, pageIds\)/.test(builderText));
+  check("ADOPTED: the page list written into the config comes from the helper, for both the written config and the quality check", /const withPages = /.test(builderText) && (builderText.match(/withPages\(applyBrandConfig/g) || []).length === 2 && /pagesConfig\(pageIds\)/.test(builderText));
 } else {
   const patch = fs.existsSync(patchPath) ? fs.readFileSync(patchPath, "utf8") : "";
   const added = patch.split("\n").filter((l) => l.startsWith("+") && !l.startsWith("+++")).join("\n");

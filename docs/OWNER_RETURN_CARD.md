@@ -9,6 +9,9 @@ Do these in order when back. Nothing here has been applied; every step is gated 
 - Multi-page: new clients only (builder and planner patches applied together).
 - Blocked redesigns: parked owner approve card (draft 16 plus patch 16).
 
+## Status 2026-12-04 (update)
+Deploy day 3 is PREPARED in source (migration 303, owner card, multi-page, reviews). Nothing is applied or deployed until the guarded runs listed in `docs/NXQ_RUNTIME_HANDOFF.md` ("DEPLOY DAY 3 PREPARED"). Steps 2, 3, 5 and 6 below are therefore "run the guarded steps", not "write the code".
+
 ## Order of work
 1. Start a new chat: read `CLAUDE.md` and `docs/NXQ_RUNTIME_HANDOFF.md`, check git against origin.
 2. Approve migration 16 (owner redesign rebuild). Claude runs the read-only validation first and reads the dry-run log.

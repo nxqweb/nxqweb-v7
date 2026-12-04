@@ -17,8 +17,9 @@ const mutants = [
   ["the patch reads a secret", patch, "+import { PAGE_LABELS", '+const leak = Deno.env.get("X_SECRET");\n+import { PAGE_LABELS'],
   ["the patch marks plans v2 twice", patch, "+        website_template: TEMPLATES.v2,", "+        website_template: TEMPLATES.v2, website_template: TEMPLATES.v2,"],
   ["the patch stops cutting the page list", patch, "choosePages(pages, tierKey).map", "pages.map"],
-  ["the patch removes the planner's own plan-limit cut", patch, " pages = limitPages(pages, pageLimit);", "-      pages = limitPages(pages, pageLimit);"],
-  ["the planner changes next to the patch so it no longer applies", planner, 'import { limitPages, suggestedPages } from "../_shared/page-plan.mjs";', 'import { suggestedPages, limitPages } from "../_shared/page-plan.mjs";'],
+  ["the planner's own plan-limit cut is removed", planner, "pages = limitPages(pages, pageLimit)", "pages = pages"],
+  ["the planner stops cutting the page list by tier", planner, "choosePages(pages, tierKey).map", "pages.map"],
+  ["the planner stops marking new plans business-v2", planner, "website_template: TEMPLATES.v2,", ""],
 ];
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "nxq-mpp-control-"));
 function stage(dir) { for (const f of copyFiles) { const to = path.join(dir, f); fs.mkdirSync(path.dirname(to), { recursive: true }); fs.copyFileSync(f, to); } spawnSync("git", ["init", "-q"], { cwd: dir }); }

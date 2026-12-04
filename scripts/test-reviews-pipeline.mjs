@@ -1,15 +1,12 @@
 // Offline test for the client-supplied REVIEWS path (finding F5, owner decision 2026-12-04): setup brief line -> plan.reviews -> site.config.js -> template section.
-// The shared module is live code; the planner and builder hooks are PARKED patches (docs/drafts/function-patches/*.reviews.patch) and are checked here by applying them to throwaway copies.
+// Everything here is live source (adopted 2026-12-04). REVIEWS_ROOT lets the control run point the test at a broken throwaway copy.
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { spawnSync } from "node:child_process";
 
 let failures = 0;
 function check(name, ok, detail = "") { if (ok) console.log(`PASS  ${name}`); else { failures += 1; console.log(`FAIL  ${name}${detail ? ` - ${detail}` : ""}`); } }
-const modulePath = path.resolve(process.env.REVIEWS_MODULE || "supabase/functions/_shared/reviews.mjs");
-const patchDir = path.resolve(process.env.REVIEWS_PATCH_DIR || "docs/drafts/function-patches");
+const modulePath = path.resolve(process.env.REVIEWS_ROOT || ".", "supabase/functions/_shared/reviews.mjs");
 const mod = await import(pathToFileURL(modulePath).href);
 const { REVIEWS_LABEL, COLON_STAND_IN, MAX_REVIEWS, MAX_QUOTE, parseReviews, normalizeReviews, reviewsConfigExtra, reviewsReportText } = mod;
 
@@ -38,48 +35,22 @@ check("a stored plan value is cleaned again before use (wrong types, markup, ext
 })());
 check("no reviews means no 'reviews' key at all (the template keeps the section hidden)", Object.keys(reviewsConfigExtra([])).length === 0 && Object.keys(reviewsConfigExtra(undefined)).length === 0 && reviewsConfigExtra([{ quote: "q", name: "n" }]).reviews?.items?.length === 1);
 
-// ---- the parked hooks ----
-const git = (args) => spawnSync("git", args, { encoding: "utf8" });
-const plannerPatch = path.join(patchDir, "prepare-build-plan.reviews.patch");
-const builderPatch = path.join(patchDir, "build-business-website.reviews.patch");
-check("both patch files exist", fs.existsSync(plannerPatch) && fs.existsSync(builderPatch));
-const planner = fs.existsSync(plannerPatch) ? fs.readFileSync(plannerPatch, "utf8") : "";
-const builder = fs.existsSync(builderPatch) ? fs.readFileSync(builderPatch, "utf8") : "";
-const added = (text) => text.split("\n").filter((l) => l.startsWith("+") && !l.startsWith("+++")).join("\n");
-check("the planner patch applies cleanly", git(["apply", "--check", plannerPatch]).status === 0);
-check("the builder patch applies cleanly", git(["apply", "--check", builderPatch]).status === 0);
-check("the planner reads the reviews ONLY from the client's own setup field, through the parser", /reviews: parseReviews\(setupField\(setupFields, REVIEWS_LABEL\)\)/.test(added(planner)) && /import \{ REVIEWS_LABEL, parseReviews \} from "\.\.\/_shared\/reviews\.mjs"/.test(added(planner)) && !/fetch\(|\.from\(|Deno\.env/.test(added(planner)));
-check("the builder writes the reviews through the cleaner, from the saved plan only", /\.\.\.reviewsConfigExtra\(buildPlan\.reviews\),/.test(added(builder)) && /import \{ reviewsConfigExtra \} from "\.\.\/_shared\/reviews\.mjs"/.test(added(builder)) && !/fetch\(|Deno\.env/.test(added(builder)));
-const liveP = fs.readFileSync("supabase/functions/prepare-build-plan/index.ts", "utf8");
-const liveB = fs.readFileSync("supabase/functions/build-business-website/index.ts", "utf8");
-check("the live functions do not use reviews yet (parked until the owner approves a guarded deploy)", !/reviews\.mjs/.test(liveP) && !/reviews\.mjs/.test(liveB));
-const planOrder = ["prepare-build-plan.multi-page.patch", "prepare-build-plan.reviews.patch"].map((f) => path.join(patchDir, f));
-const buildOrder = ["build-business-website.multi-page.patch", "build-business-website.reviews.patch"].map((f) => path.join(patchDir, f));
-function bothApply(files) {
-  if (!files.every((f) => fs.existsSync(f))) return false;
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "reviews-order-"));
-  const run = (first, second) => {
-    spawnSync("git", ["init", "-q"], { cwd: tmp });
-    fs.rmSync(`${tmp}/supabase`, { recursive: true, force: true });
-    for (const rel of ["supabase/functions/prepare-build-plan/index.ts", "supabase/functions/build-business-website/index.ts"]) { fs.mkdirSync(path.dirname(`${tmp}/${rel}`), { recursive: true }); fs.copyFileSync(rel, `${tmp}/${rel}`); }
-    return spawnSync("git", ["apply", first], { cwd: tmp }).status === 0 && spawnSync("git", ["apply", "--check", second], { cwd: tmp }).status === 0;
-  };
-  return run(files[0], files[1]) && run(files[1], files[0]);
-}
-check("the reviews planner patch and the multi-page planner patch apply together in either order", bothApply(planOrder));
-check("the reviews builder patch and the multi-page builder patch apply together in either order", bothApply(buildOrder));
-
-// ---- the parked client form (src/pages/ClientPortal.tsx, src/lib/websiteBrief.ts) ----
-const formPatchPath = path.join(patchDir, "client-form-reviews.patch");
-const formPatch = fs.existsSync(formPatchPath) ? fs.readFileSync(formPatchPath, "utf8") : "";
-check("the form patch exists and applies cleanly", Boolean(formPatch) && git(["apply", "--check", formPatchPath]).status === 0);
-const formAdded = added(formPatch);
-check("the form writes the reviews line into BOTH report builders (submit and preview) through the colon-safe helper", (formAdded.match(/`\$\{REVIEWS_LABEL\}:`/g) || []).length === 2 && (formAdded.match(/reviewsReportText\(reviewsText\)/g) || []).length === 2);
-check("the label is on the reserved list, so a client's own text can never forge the reviews line", /RESERVED_REPORT_LABELS|"Customer reviews \(optional\)",/.test(formAdded) && formAdded.includes('"Customer reviews (optional)"'));
-check("the form field is optional, length-limited and plain text", /id="customer-reviews" maxLength=\{2400\}/.test(formAdded) && /\(optional\)/.test(formAdded) && !/dangerouslySetInnerHTML|innerHTML/.test(formAdded));
-check("an existing brief is reloaded into the field (colons restored), so editing a brief never wipes the reviews", /setReviewsText\(getSetupReportValue\(setupFields, REVIEWS_LABEL\)\.replaceAll\(COLON_STAND_IN, ":"\)\)/.test(formAdded));
-const liveForm = fs.readFileSync("src/pages/ClientPortal.tsx", "utf8");
-check("the live portal does not show the reviews field yet (parked until the owner approves)", !/customer-reviews|reviews\.mjs/.test(liveForm));
+// ---- the live hooks (adopted 2026-12-04): planner, builder and client form read from REVIEWS_ROOT (default: this repository) ----
+const root = path.resolve(process.env.REVIEWS_ROOT || ".");
+const rd = (rel) => fs.readFileSync(path.join(root, rel), "utf8");
+const planner = rd("supabase/functions/prepare-build-plan/index.ts");
+const builder = rd("supabase/functions/build-business-website/index.ts");
+const portal = rd("src/pages/ClientPortal.tsx");
+const brief = rd("src/lib/websiteBrief.ts");
+check("the planner reads the reviews ONLY from the client's own setup field, through the parser", /reviews: parseReviews\(setupField\(setupFields, REVIEWS_LABEL\)\)/.test(planner) && /import \{ REVIEWS_LABEL, parseReviews \} from "\.\.\/_shared\/reviews\.mjs"/.test(planner));
+check("the planner adds no network call or secret for reviews", !/parseReviews\([^)]*(fetch|Deno\.env)/.test(planner));
+check("the builder writes the reviews through the cleaner, from the saved plan only", /\.\.\.reviewsConfigExtra\(buildPlan\.reviews\),/.test(builder) && /import \{ reviewsConfigExtra \} from "\.\.\/_shared\/reviews\.mjs"/.test(builder));
+check("the form writes the reviews line into BOTH report builders (submit and preview) through the colon-safe helper", (portal.match(/`\$\{REVIEWS_LABEL\}:`/g) || []).length === 2 && (portal.match(/reviewsReportText\(reviewsText\)/g) || []).length === 2);
+check("the label is on the reserved list, so a client's own text can never forge the reviews line", brief.includes('"Customer reviews (optional)"'));
+check("the form field is optional, length-limited and plain text", /id="customer-reviews" maxLength=\{2400\}/.test(portal) && /\(optional\)/.test(portal) && !/dangerouslySetInnerHTML/.test(portal.slice(portal.indexOf('id="customer-reviews"') - 200, portal.indexOf('id="customer-reviews"') + 600)));
+check("an existing brief is reloaded into the field (colons restored), so editing a brief never wipes the reviews", /setReviewsText\(getSetupReportValue\(setupFields, REVIEWS_LABEL\)\.replaceAll\(COLON_STAND_IN, ":"\)\)/.test(portal));
+check("the form imports the shared helper the server uses", /from "\.\.\/\.\.\/supabase\/functions\/_shared\/reviews\.mjs"/.test(portal));
+check("the build-plan cut keeps working with reviews: multi-page and reviews are both in the planner and builder", /choosePages\(pages, tierKey\)/.test(planner) && /templateFor\(/.test(builder));
 
 console.log(failures ? `\n${failures} check(s) failed.` : "\nAll reviews pipeline checks passed (offline).");
 process.exit(failures ? 1 : 0);
