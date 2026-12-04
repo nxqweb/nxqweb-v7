@@ -2,7 +2,7 @@
 
 **STATUS 2026-12-03: NOTHING in this plan has been done.** It is a plan for the owner to approve step by step. Every step that touches Supabase, GitHub workflows, Netlify or a deploy is gated: Claude prepares, the owner types the phrase and clicks Approve, Claude reads the logs. Claude never clicks Approve, never types the phrase for the owner, and never works around a refusal.
 
-**Verified facts (read from the repo and git on 2026-12-03):** the safe branch tip equals `origin`; staging is through migration 303 (303 applied 2026-12-04 in run #309, log read; verifying run pending; earlier 301 and 302 in run #305, verified by run #306); the last functions deploy was run #310 from `052dd258` (2026-12-04, all 45 incl. multi-page and reviews planner and builder, log read); the last site deploy was `f6df2c7` (2026-11-24); the last functions deploy was run #293 from `3ce313e` (2026-11-18, all 45 functions); since then **no Edge function entry changed** (only three new, unused `_shared` helper files were added); the site's visible changes since the last deploy are the plans-page wording, the regenerated example sites and one unused library file.
+**Verified facts (read from the repo and git on 2026-12-03):** the safe branch tip equals `origin`; staging is through migration 303 (303 applied 2026-12-04 in run #309, log read; verifying run pending; earlier 301 and 302 in run #305, verified by run #306); the last functions deploy was run #310 from `052dd258` (2026-12-04, all 45 incl. multi-page and reviews planner and builder, log read); the last site deploy was `f4c9d1a` (2026-12-04, published 2:58 PM, builds stopped; earlier `eaa62b0` 2026-12-02 and `f6df2c7` 2026-11-24); the last functions deploy was run #293 from `3ce313e` (2026-11-18, all 45 functions); since then **no Edge function entry changed** (only three new, unused `_shared` helper files were added); the site's visible changes since the last deploy are the plans-page wording, the regenerated example sites and one unused library file.
 
 ## What this day does, in one paragraph
 It turns on, in a safe order, the things that are finished and parked: the logo and background feature (database, builder and portal card), the three audit fixes (Contact page kept in the plan, the real title and share text in the saved page, the two workers nothing woke), and the new plans-page wording. It does NOT turn on Stripe checkout, the AI receptionist or a production scheduler (see "Not in this deploy"). **Credits: the database, the functions and the staging dispatcher cost 0 Netlify credits (they are Supabase and GitHub). Only the site deploy (Phase 5) costs 15.**
@@ -101,7 +101,7 @@ A QA run cannot prove this: QA-only clients are refused a logo and background by
 Do not rebuild (credits). Tell Claude exactly what you see (screenshot). Rollbacks, by piece:
 | Piece | Rollback |
 |---|---|
-| Site | Netlify Deploys: publish the previous deploy (`f6df2c7` or the one before) |
+| Site | Netlify Deploys: publish the previous deploy (`eaa62b0` from 2026-12-02, or the one before) |
 | Functions | A revert commit of the function patches, then another `deploy_functions` run (same phrase and approval). The builder treats a missing brand function as "no pictures", so a half-state is safe |
 | Database (05, 15) | Both are additive. Draft 15 can be neutralised without dropping data by taking the card away (site rollback) and leaving the tables; the builder then simply has nothing to read. A destructive undo is a separate, gated decision |
 | Dispatcher | Revert the two-line commit; the scheduled run is unchanged otherwise |
@@ -198,3 +198,7 @@ Do not rebuild (credits). Tell Claude exactly what you see (screenshot). Rollbac
 - KNOWN, NOT A NEW FAULT: the live example pages still show the dead "Call now" and "Send an email" buttons (finding F11). The fix is in the repo but the live site is older; it ships with the next site deploy (builds are OFF).
 - NOT YET CHECKED: the setup brief's "A photo background" hint and the brand card inside the setup form (the Business changes copy was checked).
 
+
+
+## Deploy day 3 result (2026-12-04)
+Migration 303 applied (run #309; validated by run #311 "Remote database is up to date"). All 45 functions deployed (run #310 from `052dd258`, coverage passed). Site build `f4c9d1ac`: 27-second build, 130 files, no redirect or header errors, published by the owner at 2:58 PM, builds stopped at 3:01 PM; Netlify then showed 117 credits (lagging). Verified from outside on the live site by fetching the published code: the reviews box in the brief, the owner redesign card and its list function, the F12 button fix, and the reviews code in the example sites. NOT yet proven by a real run: the multi-page build, the reviews section on a built site, the owner card with a real blocked request, and the logo and background build (see the two proof checklists).
