@@ -69,3 +69,6 @@ Background work in NXQX is done by Edge functions ("lanes") that claim queued jo
 2. Choose the production option (A, B or C; recommended B).
 3. Confirm there is no dashboard-side scheduler already waking `apply-business-change-request` or `build-business-location-pages`.
 4. Confirm how `prepare-commerce-reference-build-context` is meant to be triggered (it has no queue; the guard test lists it as exempt until then).
+
+## 9. Update 2026-12-04: option B chosen; database half drafted (parked)
+The owner chose option B. Draft migration `17_scheduler_lanes` (docs/drafts/migrations) holds the lane table, an OFF-by-default switch, a status-only call log, the "due lanes" function and an owner kill switch, with a DB test and a break-it control. Still NOT written, each a gated step: confirm the HTTP extension, the vault and the invocation allowance on the production plan from the provider's current documentation; the pg_cron entry and the HTTP calls; the worker token in the vault; a staging proof of B beside the dispatcher; the exception-center alarm for lanes with old queued jobs.
