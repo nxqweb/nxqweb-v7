@@ -15,7 +15,7 @@ Do these in order when back. Nothing here has been applied; every step is gated 
 3. Apply the owner card patch, then one site deploy (also ships the F11 and F12 fixes).
 4. Run the logo and background proof: `docs/PHASE6_CLICK_CHECKLIST.md`.
 5. Approve the multi-page builder and planner patches (guarded function deploy, proof build on a disposable client, plans-page wording last).
-6. Build the reviews section (client-supplied) as a parked patch, then approve.
+6. Reviews and multi-page are written as parked patches: approve them together and run `docs/REVIEWS_MULTIPAGE_PROOF_CHECKLIST.md`.
 7. Build and approve the production scheduler (option B).
 8. Launch items that are the owner's: AI key and email proof, Stripe live mode, storefront provisioning secret, malware scanning for production, remove the temporary no-charge billing button, legal read, sign-off on the clean QA runs.
 
