@@ -1,0 +1,103 @@
+diff --git a/templates/business-v1/app.js b/templates/business-v1/app.js
+index 17754318..b899a792 100644
+--- a/templates/business-v1/app.js
++++ b/templates/business-v1/app.js
+@@ -291,8 +291,32 @@ function renderHeroCards(services) {
+   });
+ }
+ 
++// Reviews: only reviews the business supplied itself are shown (a quote and who said it). With none, the whole section stays hidden. Everything is set as plain text.
++function renderReviews(reviews) {
++  const section = $('reviews');
++  const grid = $('reviews-grid');
++  const items = (Array.isArray(reviews?.items) ? reviews.items : [])
++    .filter((item) => item && typeof item.quote === 'string' && item.quote.trim() && typeof item.name === 'string' && item.name.trim())
++    .slice(0, 6);
++  if (!section || !grid || items.length === 0) return;
++  text('reviews-heading', String(reviews?.title || 'What customers say').slice(0, 80));
++  grid.innerHTML = '';
++  items.forEach((item) => {
++    const card = document.createElement('figure');
++    card.className = 'review-card';
++    const quote = document.createElement('blockquote');
++    quote.textContent = item.quote.trim().slice(0, 400);
++    const who = document.createElement('figcaption');
++    const detail = typeof item.detail === 'string' ? item.detail.trim().slice(0, 80) : '';
++    who.textContent = detail ? `${item.name.trim().slice(0, 60)}, ${detail}` : item.name.trim().slice(0, 60);
++    card.append(quote, who);
++    grid.append(card);
++  });
++  section.hidden = false;
++}
++
+ function render() {
+-  const { business, brand, services = [], trust, about, seo, design, site, gallery } = siteConfig;
++  const { business, brand, services = [], trust, about, seo, design, site, gallery, reviews } = siteConfig;
+   applyColorMode(design);
+   if (site?.smoothScroll === false) document.documentElement.dataset.smooth = 'off';
+   const allowedThemes = new Set(['midnight_blue', 'charcoal_gold', 'forest_emerald', 'royal_violet']);
+@@ -348,6 +372,7 @@ function render() {
+   }
+ 
+   renderGallery(gallery);
++  renderReviews(reviews);
+   applySeo(business, seo);
+ 
+   const phone = $('phone-link');
+diff --git a/templates/business-v1/index.html b/templates/business-v1/index.html
+index 21859c36..eeb27bce 100644
+--- a/templates/business-v1/index.html
++++ b/templates/business-v1/index.html
+@@ -75,6 +75,14 @@
+         <div class="work-grid" id="work-grid"></div>
+       </section>
+ 
++      <section class="section-shell reviews-section" id="reviews" aria-labelledby="reviews-heading" hidden>
++        <div class="section-heading">
++          <p class="eyebrow">Reviews</p>
++          <h2 id="reviews-heading">What customers say</h2>
++        </div>
++        <div class="reviews-grid" id="reviews-grid"></div>
++      </section>
++
+       <dialog class="work-dialog" id="work-dialog" aria-label="Photo from my work">
+         <form method="dialog">
+           <img id="work-dialog-img" alt="" />
+diff --git a/templates/business-v1/styles.css b/templates/business-v1/styles.css
+index 56793ec7..3442acb7 100644
+--- a/templates/business-v1/styles.css
++++ b/templates/business-v1/styles.css
+@@ -98,7 +98,7 @@ footer strong { color: var(--text); }
+ html[data-smooth="off"] { scroll-behavior: auto; }
+ :root[data-mode="light"] .ambient { opacity: .07; }
+ .mode-toggle { min-height: 44px; padding: 0 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--tint); color: var(--text); font: inherit; font-weight: 700; cursor: pointer; }
+-.mode-toggle[hidden], .work-section[hidden], #nav-work[hidden] { display: none; }
++.mode-toggle[hidden], .work-section[hidden], .reviews-section[hidden], #nav-work[hidden] { display: none; }
+ /* A button that is switched off (a business with no phone or no email) must really disappear: the button style would otherwise override the hidden attribute and leave a dead button. */
+ .primary-button[hidden], .secondary-button[hidden], .header-cta[hidden] { display: none; }
+ .work-section { padding: 0 0 120px; }
+@@ -110,9 +110,14 @@ html[data-smooth="off"] { scroll-behavior: auto; }
+ .work-dialog::backdrop { background: rgba(0,0,0,.7); }
+ .work-dialog img { display: block; width: 100%; max-height: 74vh; object-fit: contain; border-radius: 14px; }
+ .work-dialog p { color: var(--muted); }
++.reviews-section { padding: 0 0 120px; }
++.reviews-grid { margin-top: 44px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
++.review-card { margin: 0; padding: 22px; border: 1px solid var(--line); border-radius: 22px; background: var(--panel); }
++.review-card blockquote { margin: 0 0 14px; line-height: 1.55; }
++.review-card figcaption { color: var(--muted); font-size: .92rem; font-weight: 700; }
+ @media (max-width: 900px) {
+   nav { display: none; }
+-  .work-grid { grid-template-columns: 1fr 1fr; }
++  .work-grid, .reviews-grid { grid-template-columns: 1fr 1fr; }
+   .hero { grid-template-columns: 1fr; min-height: auto; padding-top: 80px; }
+   .hero-visual { min-height: 430px; }
+   .trust-strip { grid-template-columns: repeat(2, 1fr); }
+@@ -129,7 +134,7 @@ html[data-smooth="off"] { scroll-behavior: auto; }
+   .hero h1 { font-size: clamp(3rem, 15vw, 4.7rem); }
+   .hero-visual { min-height: 360px; }
+   .visual-card { padding: 18px; }
+-  .trust-strip, .service-grid, .work-grid { grid-template-columns: 1fr; }
++  .trust-strip, .service-grid, .work-grid, .reviews-grid { grid-template-columns: 1fr; }
+   .services-section { padding: 88px 0; }
+   .about-section, .contact-section { padding: 28px; margin-bottom: 70px; }
+   footer { padding: 28px 0; align-items: flex-start; flex-direction: column; justify-content: center; }
