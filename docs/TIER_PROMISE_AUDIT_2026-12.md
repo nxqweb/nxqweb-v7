@@ -72,3 +72,6 @@ The public page wording was changed to match what exists and the logo and backgr
 
 ## What can be built now without any gated action
 F2 (planner order, with a test and a control run), F5 template polish as a parked patch with real-browser checks, and a build-time HTML title and description function for F3 (source and test only; deploy later). None of these changes the proven pipeline until the owner approves adoption, a guarded deploy and a QA run.
+
+**Update 2026-12-04 (F5, About watermark):** checked in a real browser on the live Northline example: with JavaScript the About mark shows the business's own first letter ("N"), not "NXQX-Web". Only with JavaScript off does the decorative placeholder text "NXQX-Web" remain (it is `aria-hidden`). So this part of F5 is resolved for normal visitors. A reviews section and the remaining presets are still the open parts of F5 (the presets were added in source on 2026-12-03).
+
