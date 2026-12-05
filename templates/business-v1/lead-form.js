@@ -30,7 +30,7 @@ if (config.enabled === true && endpoint && formKey) {
   const contact = document.getElementById("contact");
   if (contact) {
     const wrapper = document.createElement("div");
-    wrapper.style.cssText = "grid-column:1/-1;margin-top:1.5rem";
+    wrapper.style.cssText = "grid-column:1/-1;flex:1 1 100%;width:100%;margin-top:1.5rem";
     wrapper.innerHTML = `
       <form id="nxq-lead-form" style="display:grid;gap:.8rem;max-width:720px">
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:.8rem">

@@ -90,7 +90,7 @@ nav a:hover { color: var(--text); }
 .service-card p { margin: 0; color: var(--muted); line-height: 1.65; }
 .about-section { margin-bottom: 110px; padding: 62px; display: grid; grid-template-columns: .7fr 1.3fr; gap: 60px; align-items: end; border: 1px solid var(--line); border-radius: 28px; background: linear-gradient(130deg, rgba(143,211,255,.05), rgba(181,156,255,.035)); }
 .about-number { font-size: clamp(5rem, 12vw, 10rem); font-weight: 900; letter-spacing: -.08em; color: var(--ghost); line-height: .8; }
-.contact-section { margin-bottom: 80px; padding: 56px; display: flex; justify-content: space-between; align-items: end; gap: 36px; border: 1px solid var(--line); border-radius: 28px; background: var(--tint); }
+.contact-section { margin-bottom: 80px; padding: 56px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 36px; border: 1px solid var(--line); border-radius: 28px; background: var(--tint); }
 .contact-section > div:first-child { max-width: 720px; }
 .contact-actions { min-width: 220px; display: grid; gap: 10px; }
 footer { width: min(1180px, calc(100% - 32px)); margin: 0 auto; min-height: 110px; display: flex; align-items: center; justify-content: space-between; gap: 18px; border-top: 1px solid var(--line); color: var(--foot); }
