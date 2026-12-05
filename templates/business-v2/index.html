@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#070b12" />
+    <title>NXQX-Business Site</title>
+    <meta name="description" content="Local business website managed by NXQX-Web." />
+    <link rel="stylesheet" href="./styles.css" />
+    <link rel="stylesheet" href="./a11y.css" />
+  </head>
+  <body data-page="home">
+    <a class="sr-only" href="#main-content">Skip to content</a>
+    <div class="site-bg" id="site-bg" aria-hidden="true" hidden></div>
+    <div class="ambient ambient-one"></div>
+    <div class="ambient ambient-two"></div>
+
+    <header class="site-header">
+      <a class="brand" href="./index.html">
+        <span class="brand-logo-plate" id="brand-logo-plate" hidden><img class="brand-logo" id="brand-logo" alt="" /></span>
+        <span class="brand-mark" id="brand-mark" aria-hidden="true">N</span>
+        <span id="brand-name">Your Business</span>
+      </a>
+      <nav aria-label="Primary navigation" id="site-nav">
+        <a href="./index.html" data-page="home">Home</a>
+        <a href="./services.html" data-page="services">Services</a>
+        <a href="./about.html" data-page="about">About</a>
+        <a href="./contact.html" data-page="contact">Contact</a>
+      </nav>
+      <button class="mode-toggle" id="mode-toggle" type="button" hidden>Light mode</button>
+      <a class="header-cta" id="header-cta" href="./contact.html">Request a Quote</a>
+    </header>
+
+    <main id="main-content">
+      <section class="hero section-shell">
+        <div class="hero-copy">
+          <p class="eyebrow" id="hero-eyebrow">Local business</p>
+          <h1 id="hero-headline">Clear services. <em>Simple next steps.</em></h1>
+          <p class="hero-subheadline" id="hero-subheadline">A local business website managed by NXQX-Web, with clear information and an easy way to get in touch.</p>
+          <div class="hero-actions">
+            <a class="primary-button" id="primary-cta" href="./contact.html">Request a Quote</a>
+            <a class="secondary-button" id="secondary-cta" href="./services.html">View Services</a>
+          </div>
+          <div class="hero-meta">
+            <span id="business-type">Local service business</span>
+            <span id="service-area">Serving the local area</span>
+          </div>
+        </div>
+        <div class="hero-visual" aria-hidden="true">
+          <div class="visual-grid"></div>
+          <div class="hero-logo-plate" id="hero-logo-plate" hidden><img class="hero-logo" id="hero-logo" alt="" /></div>
+          <div class="visual-card visual-card-main" id="hero-card-main"><span>01</span><strong>Clear services</strong><small>Plain, modern, easy-to-scan presentation.</small></div>
+          <div class="visual-card visual-card-alt" id="hero-card-alt"><span>02</span><strong>Simple next steps</strong><small>Easy paths from interest to contact.</small></div>
+        </div>
+      </section>
+
+      <section class="trust-strip" id="trust-points" aria-label="Business strengths"></section>
+
+      <section class="section-shell services-section" id="services">
+        <div class="section-heading">
+          <p class="eyebrow">Services</p>
+          <h2>What we help customers with</h2>
+          <p>A few of the ways we can help. The Services page has the full list.</p>
+        </div>
+        <div class="service-grid" id="service-grid" data-limit="3"></div>
+        <p class="section-more"><a class="secondary-button" href="./services.html">See all services</a></p>
+      </section>
+
+      <section class="section-shell about-section" id="about">
+        <div class="about-number" id="about-mark" aria-hidden="true">NXQX-Web</div>
+        <div class="about-copy">
+          <p class="eyebrow">About</p>
+          <h2 id="about-heading">About the business</h2>
+          <p id="about-body"></p>
+          <p class="section-more" id="about-more" hidden><a class="secondary-button" href="./about.html">More about us</a></p>
+        </div>
+      </section>
+
+      <section class="section-shell reviews-section" id="reviews" aria-labelledby="reviews-heading" hidden>
+        <div class="section-heading">
+          <p class="eyebrow">Reviews</p>
+          <h2 id="reviews-heading">What customers say</h2>
+        </div>
+        <div class="reviews-grid" id="reviews-grid"></div>
+      </section>
+
+      <section class="section-shell cta-band">
+        <div>
+          <p class="eyebrow">Ready to get started?</p>
+          <h2>Talk with <span id="contact-business-name">the team</span>.</h2>
+          <p>Send a message and the business will follow up with the next step.</p>
+        </div>
+        <div class="contact-actions">
+          <a class="primary-button" id="band-cta" href="./contact.html">Contact us</a>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <strong id="footer-name">Your Business</strong>
+      <span>Website managed by NXQX-Web</span>
+      <nav aria-label="Legal links">
+        <a href="/privacy.html">Privacy</a>
+        <a href="/terms.html">Terms</a>
+        <a href="/accessibility.html">Accessibility</a>
+      </nav>
+    </footer>
+
+    <script type="module" src="./app.js"></script>
+    <script type="module" src="./lead-form.js"></script>
+    <script type="module" src="./analytics.js"></script>
+    <script type="module" src="./assistant.js"></script>
+  </body>
+</html>

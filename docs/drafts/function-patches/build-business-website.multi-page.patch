@@ -1,0 +1,88 @@
+diff --git a/supabase/functions/build-business-website/index.ts b/supabase/functions/build-business-website/index.ts
+index e295781a..7652f236 100644
+--- a/supabase/functions/build-business-website/index.ts
++++ b/supabase/functions/build-business-website/index.ts
+@@ -2,6 +2,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
+ import { SignJWT, importPKCS8 } from "npm:jose@6";
+ import type { DynamicDatabase } from "../_shared/dynamic-database.ts";
+ import { applyStaticSeoToBase64, staticSeoFacts } from "../_shared/static-seo.mjs";
++import { TEMPLATES, applyPageToBase64, choosePages, filesFor, pageIdForFile, pagesConfig, templateFor } from "../_shared/multi-page.mjs";
+ import { getBusinessIndustryPreset, getPresetServiceDescription } from "../_shared/business-industry-presets.ts";
+ import * as defaultCopy from "../_shared/business-default-copy.ts";
+ import { constantTimeEqual } from "../_shared/constant-time-equal.ts";
+@@ -206,11 +207,12 @@ async function ensureSafeBranch(owner: string, repo: string, sourceBranch: strin
+   return mainSha;
+ }
+ 
+-async function fetchBlueprintFile(path: string, token: string) {
++async function fetchBlueprintFile(path: string, token: string, template: string = TEMPLATES.v1) {
++  if (template !== TEMPLATES.v1 && template !== TEMPLATES.v2) throw new Error("Unknown website template.");
+   const owner = requiredSecret("NXQ_AUTOMATION_SOURCE_OWNER");
+   const repo = requiredSecret("NXQ_AUTOMATION_SOURCE_REPO");
+   const ref = Deno.env.get("NXQ_AUTOMATION_SOURCE_REF")?.trim() || "main";
+-  const url = `https://api.github.com/repos/${owner}/${repo}/contents/templates/business-v1/${path}?ref=${encodeURIComponent(ref)}`;
++  const url = `https://api.github.com/repos/${owner}/${repo}/contents/templates/${template}/${path}?ref=${encodeURIComponent(ref)}`;
+   const res = await timedFetch(url, { headers: githubHeaders(token) });
+   const body = await readJson(res);
+   if (!res.ok || typeof body?.content !== "string") throw new Error(`Business blueprint ${path} could not be loaded.`);
+@@ -695,28 +697,44 @@ async function processBuild(admin: AdminClient, job: AutomationJob) {
+   // The real title, description, share tags, structured data and headline are also written into the saved page itself, so link previews and crawlers that do not run scripts see them (audit F3).
+   const staticFacts = staticSeoFacts(buildSiteConfig(projectRes.data.build_plan as JsonRecord, runtimeConfig));
+   let staticSeoReport: JsonRecord = {};
+-  for (const file of blueprintFiles) {
+-    const fetched = await fetchBlueprintFile(file, token);
++  // Multi-page (parked template v2, docs/MULTI_PAGE_TEMPLATE_PLAN.md): only a plan that says exactly "business-v2" uses it; every existing client stays on v1.
++  // The pages a client gets come from the planner's page names and the plan's tier; only those pages are copied, and the links to the others are removed from the saved HTML.
++  const buildPlanRecord = projectRes.data.build_plan as JsonRecord;
++  const template: string = templateFor(buildPlanRecord);
++  const multiPage = template === TEMPLATES.v2;
++  const pageIds: string[] = multiPage ? choosePages(record(buildPlanRecord.information_architecture).pages, String(buildPlanRecord.product_tier_key ?? "")) : [];
++  const plannedFiles: string[] = multiPage ? [...filesFor(pageIds).pages, ...filesFor(pageIds).shared] : blueprintFiles;
++  const pageReports: JsonRecord = {};
++  for (const file of plannedFiles) {
++    const fetched = await fetchBlueprintFile(file, token, template);
+     let content = fetched;
+-    if (file === "index.html") {
++    const pageId: string | null = multiPage ? pageIdForFile(file) : null;
++    if (pageId) {
++      // Every page gets the static options (such as "hide from search" and light mode) and its own title, description and share tags; the home page's report keeps the shape the proof step already reads.
++      const page = applyPageToBase64(applyStaticOptionsToBase64(fetched, pageOptions), staticFacts, pageId, pageIds);
++      content = page.base64;
++      pageReports[pageId] = { applied: page.seo.applied, skipped: page.seo.skipped, links_removed: page.links.removed, links_skipped: page.links.skipped };
++      if (pageId === "home") staticSeoReport = { applied: page.seo.applied, skipped: page.seo.skipped };
++    } else if (file === "index.html") {
+       const page = applyStaticSeoToBase64(applyStaticOptionsToBase64(fetched, pageOptions), staticFacts);
+       content = page.base64;
+       staticSeoReport = { applied: page.seo.applied, skipped: page.seo.skipped }; // a part whose placeholder is missing is skipped and reported, never a failed build
+     }
+     await assertProviderMutationAllowed(admin, job);
+-    await upsertRepoFile(configRes.data.github_owner, configRes.data.github_repo, sourceBranch, file, content, token, `NXQX Business v1: sync ${file}`);
++    await upsertRepoFile(configRes.data.github_owner, configRes.data.github_repo, sourceBranch, file, content, token, `NXQX Business ${multiPage ? "v2" : "v1"}: sync ${file}`);
+   }
+   const gallery = await publishGalleryPhotos(admin, job, configRes.data.github_owner, configRes.data.github_repo, sourceBranch, token);
+   const brand = await publishBrandPictures(admin, job, configRes.data.github_owner, configRes.data.github_repo, sourceBranch, token);
+-  const generatedConfig = `export const siteConfig = ${JSON.stringify(applyBrandConfig(buildSiteConfig(projectRes.data.build_plan as JsonRecord, runtimeConfig, { gallery: gallery.config }), brand.config), null, 2)};\n`;
++  const withPages = <T extends JsonRecord>(config: T): T => (multiPage ? { ...config, schemaVersion: "nxq-business-v2", pages: pagesConfig(pageIds) } as T : config);
++  const generatedConfig = `export const siteConfig = ${JSON.stringify(withPages(applyBrandConfig(buildSiteConfig(projectRes.data.build_plan as JsonRecord, runtimeConfig, { gallery: gallery.config }), brand.config)), null, 2)};\n`;
+   await assertProviderMutationAllowed(admin, job);
+   await upsertRepoFile(configRes.data.github_owner, configRes.data.github_repo, sourceBranch, "site.config.js", encodeBase64(generatedConfig), token, "NXQX: generate client website config");
+   const expectedPreviewCommitSha = await getBranchSha(configRes.data.github_owner, configRes.data.github_repo, sourceBranch, token);
+   if (!expectedPreviewCommitSha) throw new Error("Generated preview branch commit could not be resolved.");
+-  await updateStep(admin, runId, "generate_website_draft", "completed", { blueprint: "business-v1", expected_preview_commit_sha: expectedPreviewCommitSha, gallery_photos: gallery.published, gallery_skipped: gallery.skipped, brand_pictures: brand.published, brand_skipped: brand.skipped });
++  await updateStep(admin, runId, "generate_website_draft", "completed", { blueprint: template, ...(multiPage ? { pages: pageIds, page_reports: pageReports } : {}), expected_preview_commit_sha: expectedPreviewCommitSha, gallery_photos: gallery.published, gallery_skipped: gallery.skipped, brand_pictures: brand.published, brand_skipped: brand.skipped });
+ 
+   await updateStep(admin, runId, "run_quality_checks", "running");
+-  const generated = applyBrandConfig(buildSiteConfig(projectRes.data.build_plan as JsonRecord, runtimeConfig, { gallery: gallery.config }), brand.config);
++  const generated = withPages(applyBrandConfig(buildSiteConfig(projectRes.data.build_plan as JsonRecord, runtimeConfig, { gallery: gallery.config }), brand.config));
+   const quality = {
+     business_name: Boolean(generated.business.name),
+     services: generated.services.length > 0,
+@@ -755,7 +773,7 @@ async function processBuild(admin: AdminClient, job: AutomationJob) {
+   });
+   if (queued.error) throw new Error(`Preview check queue failed: ${queued.error.message}`);
+ 
+-  return { run_id: runId, source_branch: sourceBranch, blueprint: "business-v1", preview_check_job_id: queued.data };
++  return { run_id: runId, source_branch: sourceBranch, blueprint: template, preview_check_job_id: queued.data };
+ }
+ 
+ async function processPreviewCheck(admin: AdminClient, job: AutomationJob) {
