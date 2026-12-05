@@ -76,6 +76,8 @@
     "test:multi-page-planner-control": "node scripts/control-multi-page-planner.mjs",
     "test:template-reviews": "node scripts/test-template-reviews.mjs",
     "test:template-reviews-control": "node scripts/control-template-reviews.mjs",
+    "test:starter-pages-adapter": "node scripts/test-starter-pages-adapter.mjs",
+    "test:starter-pages-adapter-control": "node scripts/control-starter-pages-adapter.mjs",
     "test:reviews-pipeline": "node scripts/test-reviews-pipeline.mjs",
     "test:reviews-pipeline-control": "node scripts/control-reviews-pipeline.mjs",
     "test:scheduler-lanes-draft": "node scripts/test-scheduler-lanes-draft.mjs",

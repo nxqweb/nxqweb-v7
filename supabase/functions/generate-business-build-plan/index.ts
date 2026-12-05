@@ -159,7 +159,7 @@ function validateRequest(value: unknown): BuildPlanRequest {
   const unexpectedInputKey = Object.keys(rawInput).find((key) => !allowedInputKeys.has(key));
   if (unexpectedInputKey) throw new Error(`AI input contains unsupported field ${unexpectedInputKey}.`);
   const services = textList(rawInput.services, "input.services", 1, 8, 120);
-  const approvedPages = textList(rawInput.approved_pages, "input.approved_pages", 4, 8, 80);
+  const approvedPages = textList(rawInput.approved_pages, "input.approved_pages", 3, 8, 80);
   const input = {
     business_name: text(rawInput.business_name, "input.business_name", 2, 160),
     business_type: text(rawInput.business_type, "input.business_type", 2, 160),
@@ -173,7 +173,7 @@ function validateRequest(value: unknown): BuildPlanRequest {
 
   const rawContract = record(root.contract);
   const contractServices = textList(rawContract.allowed_services, "contract.allowed_services", 1, 8, 120);
-  const contractPages = textList(rawContract.allowed_pages, "contract.allowed_pages", 4, 8, 80);
+  const contractPages = textList(rawContract.allowed_pages, "contract.allowed_pages", 3, 8, 80);
   const contractThemes = textList(rawContract.allowed_theme_keys, "contract.allowed_theme_keys", 1, 4, 80);
   if (!sameStrings(services, contractServices) || !sameStrings(approvedPages, contractPages)) {
     throw new Error("AI contract allowlists do not match the sanitized intake.");
