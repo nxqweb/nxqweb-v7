@@ -62,15 +62,23 @@ if (config.enabled === true && endpoint && formKey) {
     } else if (turnstileEnabled) {
       loadTurnstile()
         .then((turnstile) => {
-          const container = wrapper.querySelector("#nxq-turnstile");
-          if (!container) throw new Error("Verification container is unavailable.");
-          turnstileWidgetId = turnstile.render(container, {
-            sitekey: challengeSiteKey,
-            callback: (token) => { challengeToken = token; },
-            "error-callback": () => { challengeToken = ""; if (status) status.textContent = "Verification failed. Please try again."; },
-            "expired-callback": () => { challengeToken = ""; if (status) status.textContent = "Verification expired. Please verify again."; },
-            "timeout-callback": () => { challengeToken = ""; if (status) status.textContent = "Verification timed out. Please try again."; },
-          });
+          // The script loaded. If drawing the check then fails (for example the site's verification key is set up wrong), say so and log why,
+          // instead of the misleading "failed to load" that only a blocked script deserves.
+          try {
+            const container = wrapper.querySelector("#nxq-turnstile");
+            if (!container) throw new Error("Verification container is unavailable.");
+            turnstileWidgetId = turnstile.render(container, {
+              sitekey: challengeSiteKey,
+              callback: (token) => { challengeToken = token; },
+              "error-callback": () => { challengeToken = ""; if (status) status.textContent = "Verification failed. Please try again."; },
+              "expired-callback": () => { challengeToken = ""; if (status) status.textContent = "Verification expired. Please verify again."; },
+              "timeout-callback": () => { challengeToken = ""; if (status) status.textContent = "Verification timed out. Please try again."; },
+            });
+          } catch (error) {
+            if (typeof console !== "undefined") console.warn("Verification could not start:", error && error.message ? error.message : error);
+            if (submit) submit.disabled = true;
+            if (status) status.textContent = "Verification could not start. Please use the phone or email option instead.";
+          }
         })
         .catch(() => {
           if (submit) submit.disabled = true;
