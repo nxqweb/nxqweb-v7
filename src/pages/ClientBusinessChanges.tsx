@@ -192,7 +192,7 @@ export function ClientBusinessChanges() {
         {redesignOpen ? (
           <section className="panel panel-wide" data-testid="redesign-panel">
             <h2>Redesign my website</h2>
-            <div className="notice-card">Tell us what you want different. Everything is optional except what to change. This goes through the same protected review and preview as every change; nothing is published directly. To add new pictures, upload them on the Files card in your portal once the request is in.</div>
+            <div className="notice-card">Tell us what you want different. Everything is optional except what to change. This goes through the same protected review and preview as every change; nothing is published directly. A person on our team reads your request and applies the changes, and the look choices below are passed along to them. To add new pictures, upload them on the Files card in your portal once the request is in.</div>
             <label className="auth-label" htmlFor="rd-change">What would you like to change? <em className="required-mark">(required)</em></label>
             <textarea className="auth-input" disabled={sending || loading} id="rd-change" maxLength={1500} rows={4} value={rdChange} onChange={(event) => setRdChange(event.target.value)} placeholder="Example: a fresher look, new colours, a gallery of my work, fewer pages." />
             <label className="auth-label" htmlFor="rd-style">New style direction</label>
