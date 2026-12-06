@@ -90,6 +90,7 @@ const wiring = {
   "the signup answers are shown back to the client, not asked again": (src) => src.portal.includes('data-testid="signup-answers-summary"'),
   "the owner screen groups the new labels so the owner sees them": (src) => ["Website colour mode", "Search-engine setup (SEO)", "Smooth scrolling", "Best customers", "First-version priority"].every((l) => src.owner.includes(`"${l}"`)),
   "the owner screen only DISPLAYS billing (the owner is never blocked by it)": (src) => src.owner.includes('data-testid="approval-billing-chip"') && !src.owner.includes("paymentConfirmed"),
+  "the redesign Send button explains why it is off (F17): a hint shows while the required box is under 5 characters": (src) => /rdChange\.trim\(\)\.length < 5 \? <p className="subtle" data-testid="redesign-send-hint">/.test(src.changes) && /disabled=\{sending \|\| loading \|\| !projectId \|\| rdChange\.trim\(\)\.length < 5\}/.test(src.changes),
   "redesign is a design change request with the same options": (src) => src.changes.includes('target_request_type: "design"') && src.changes.includes("redesignDescription(input)") && src.changes.includes('data-testid="redesign-panel"'),
   "a redesign link shows only once the website is approved": (src) => /\["approved", "active", "overdue"\]\.includes\(clientDecisionStatus\) \? <p><a className="icon-btn" data-testid="redesign-link"/.test(src.portal),
 };
@@ -116,6 +117,7 @@ const plant = (name, key, from, to, wiringName) => {
   check(`control: ${name}`, real[key].includes(from) && !wiring[wiringName](mutated));
 };
 plant("removing the payment lock is noticed", "portal", "disabled={isSubmittingSetup || !client || !planActive}", "disabled={isSubmittingSetup || !client}", "sending is locked until the plan is active, with a plain explanation (checked before the other form checks)");
+plant("removing the redesign Send hint is noticed", "changes", 'data-testid="redesign-send-hint"', 'data-testid="x"', "the redesign Send button explains why it is off (F17): a hint shows while the required box is under 5 characters");
 plant("dropping the options from one report builder is noticed", "portal", "        ...briefOptionLines({ colourMode, seo: seoPreference, smoothScroll, colourTheme, background, colourNotes, logoSpot }),\n        ...signupAnswerLines(signupAnswers),\n        ``,\n        `Lead handling rules:`,\n        `Preferred contact method: ${cleanPreferredContactMethod", "        ``,\n        `Lead handling rules:`,\n        `Preferred contact method: ${cleanPreferredContactMethod", "both report builders write the look options and the signup answers");
 plant("storing the signature in the draft is noticed", "portal", "saveDraft(client.id, {\n        companyScale,", "saveDraft(client.id, {\n        typedSignature, companyScale,", "the draft never includes the signature or agreement");
 plant("using billing to gate the owner is noticed", "owner", 'data-testid="approval-billing-chip"', 'data-testid="approval-billing-chip" hidden={paymentConfirmed(client.billing_status)}', "the owner screen only DISPLAYS billing (the owner is never blocked by it)");

@@ -217,6 +217,7 @@ export function ClientBusinessChanges() {
             <label className="auth-label" htmlFor="rd-extra">Anything else?</label>
             <textarea className="auth-input" disabled={sending || loading} id="rd-extra" maxLength={1500} rows={2} value={rdExtra} onChange={(event) => setRdExtra(event.target.value)} />
             <button className="wide-btn" disabled={sending || loading || !projectId || rdChange.trim().length < 5} onClick={() => void submitRedesign()} type="button">{sending ? "Submitting…" : "Send redesign request"}</button>
+            {!sending && !loading && projectId && rdChange.trim().length < 5 ? <p className="subtle" data-testid="redesign-send-hint">Fill in "What would you like to change?" above (at least 5 characters) to turn on this button.</p> : null}
           </section>
         ) : (
           <section className="panel panel-wide"><button className="wide-btn" data-testid="open-redesign" onClick={() => setRedesignOpen(true)} type="button">Redesign my website</button></section>
