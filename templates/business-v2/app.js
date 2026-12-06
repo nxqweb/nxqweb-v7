@@ -231,7 +231,11 @@ function chooseTone(image, plates) {
   } catch { /* leave the neutral plate */ }
 }
 
-function renderLogo(business, brand) {
+// Where the client chose to have their logo (design.logoSpot). Anything unknown is the original look, so an old site config never changes.
+const LOGO_SPOTS = ['header_panel', 'header', 'behind', 'centered'];
+
+function renderLogo(business, brand, spotValue) {
+  const spot = LOGO_SPOTS.includes(spotValue) ? spotValue : 'header_panel';
   const mark = firstLetter(business.name);
   text('brand-mark', mark);
   text('about-mark', mark);
@@ -241,18 +245,27 @@ function renderLogo(business, brand) {
   const heroPlate = $('hero-logo-plate'); // only the home page has a hero
   const headerImage = $('brand-logo');
   const heroImage = $('hero-logo');
+  const extraPlate = $('hero-logo-extra'); // the big logo for "behind the headline" and "centered above it"
+  const extraImage = $('hero-logo-extra-img');
   if (!headerPlate || !headerImage) return;
   // The logo is only shown once the picture has really loaded; a missing or broken file leaves the letter mark and the normal hero as they were.
   const probe = new Image();
   probe.onload = () => {
     headerImage.src = logo.src;
-    if (heroImage) heroImage.src = logo.src;
-    chooseTone(probe, [headerPlate, heroPlate]);
+    const bigPanel = spot === 'header_panel';
+    const bigExtra = (spot === 'behind' || spot === 'centered') && extraPlate && extraImage;
+    if (heroImage && bigPanel) heroImage.src = logo.src;
+    chooseTone(probe, [headerPlate, bigPanel ? heroPlate : null, bigExtra ? extraPlate : null]);
     headerPlate.hidden = false;
-    if (heroPlate) heroPlate.hidden = false;
+    if (heroPlate && bigPanel) heroPlate.hidden = false;
+    if (bigExtra) {
+      extraImage.src = logo.src;
+      extraPlate.hidden = false;
+      document.querySelector('.hero')?.setAttribute('data-logo-spot', spot);
+    }
     const mark = $('brand-mark');
     if (mark) mark.hidden = true;
-    document.querySelector('.hero-visual')?.classList.add('has-logo');
+    if (bigPanel) document.querySelector('.hero-visual')?.classList.add('has-logo');
     // With showName off the name stays in the page for screen readers and search engines, but is not drawn next to a logo that already spells it.
     if (logo.showName === false) $('brand-name')?.classList.add('sr-only');
   };
@@ -386,7 +399,7 @@ function render() {
   if (description) description.setAttribute('content', pageText.description);
 
   text('brand-name', business.name);
-  renderLogo(business, brand);
+  renderLogo(business, brand, design?.logoSpot);
   renderBackground(design?.background);
   renderHeroCards(services);
   text('footer-name', business.name);

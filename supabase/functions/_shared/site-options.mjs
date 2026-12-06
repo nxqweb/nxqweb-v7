@@ -13,7 +13,16 @@ const LABEL_TO_MODE = new Map([
   ["both", "both"],
 ]);
 
-export const DEFAULT_SITE_OPTIONS = Object.freeze({ color_mode: "recommend", seo: true, smooth_scroll: true });
+// Where the client's logo goes (src/lib/websiteBrief.ts logoSpotOptions has the same labels; scripts/test-site-options.mjs fails if they drift).
+export const LOGO_SPOTS = ["header_panel", "header", "behind", "centered"];
+const LABEL_TO_LOGO_SPOT = new Map([
+  ["top bar and a big logo panel", "header_panel"],
+  ["top bar only", "header"],
+  ["big and faded behind the headline", "behind"],
+  ["centered above the headline", "centered"],
+]);
+
+export const DEFAULT_SITE_OPTIONS = Object.freeze({ color_mode: "recommend", seo: true, smooth_scroll: true, logo_spot: "header_panel" });
 
 function yesNo(value, fallback) {
   const text = typeof value === "string" ? value.trim().toLowerCase() : "";
@@ -28,6 +37,7 @@ export function siteOptionsFromReport(read) {
     color_mode: LABEL_TO_MODE.get(modeText) ?? DEFAULT_SITE_OPTIONS.color_mode,
     seo: yesNo(read("Search-engine setup (SEO)"), DEFAULT_SITE_OPTIONS.seo),
     smooth_scroll: yesNo(read("Smooth scrolling"), DEFAULT_SITE_OPTIONS.smooth_scroll),
+    logo_spot: LABEL_TO_LOGO_SPOT.get(String(read("Logo spot") ?? "").trim().toLowerCase()) ?? DEFAULT_SITE_OPTIONS.logo_spot,
   };
 }
 
@@ -38,6 +48,7 @@ export function normalizeSiteOptions(value) {
     color_mode: COLOUR_MODES.includes(source.color_mode) ? source.color_mode : DEFAULT_SITE_OPTIONS.color_mode,
     seo: typeof source.seo === "boolean" ? source.seo : DEFAULT_SITE_OPTIONS.seo,
     smooth_scroll: typeof source.smooth_scroll === "boolean" ? source.smooth_scroll : DEFAULT_SITE_OPTIONS.smooth_scroll,
+    logo_spot: LOGO_SPOTS.includes(source.logo_spot) ? source.logo_spot : DEFAULT_SITE_OPTIONS.logo_spot,
   };
 }
 

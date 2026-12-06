@@ -343,3 +343,23 @@ body[data-nxq-theme="light"] .portal-shell select:not([class]) option,
 body[data-nxq-theme="light"] .portal-shell select:not([class]) optgroup { background-color: #ffffff; color: #111827; }
 body[data-nxq-theme="light"] .portal-shell input:not([class])::placeholder,
 body[data-nxq-theme="light"] .portal-shell textarea:not([class])::placeholder { color: #4b5563; opacity: 1; }
+
+/* Logo spot picker: each tile shows a tiny drawn example of the layout. */
+.logo-spot-example { display: block; width: 100%; max-width: 190px; aspect-ratio: 16 / 10; margin-bottom: .45rem; border: 1px solid var(--line, rgba(255, 255, 255, .22)); border-radius: 8px; overflow: hidden; background: rgba(128, 128, 128, .14); position: relative; }
+.logo-spot-example .ls-bar { display: flex; align-items: center; gap: 5px; height: 17%; padding: 0 6px; background: rgba(128, 128, 128, .28); }
+.logo-spot-example .ls-bar b { display: block; width: 9%; height: 22%; border-radius: 2px; background: rgba(128, 128, 128, .6); }
+.logo-spot-example .ls-bar b:first-of-type { margin-left: auto; }
+.logo-spot-example i { display: block; border-radius: 3px; background: #4d8bf5; }
+.logo-spot-example .ls-logo-small { width: 14%; height: 55%; }
+.logo-spot-example .ls-hero { position: relative; display: flex; align-items: center; gap: 8%; height: 83%; padding: 0 8%; }
+.logo-spot-example .ls-text { display: flex; flex-direction: column; gap: 5px; flex: 1 1 auto; position: relative; z-index: 1; }
+.logo-spot-example .ls-text u { display: block; height: 7px; width: 85%; border-radius: 2px; background: rgba(240, 240, 240, .9); text-decoration: none; }
+.logo-spot-example .ls-text u + u { width: 60%; }
+.logo-spot-example .ls-text s { display: block; height: 5px; width: 40%; border-radius: 6px; background: rgba(228, 196, 118, .95); text-decoration: none; }
+.logo-spot-example .ls-logo-panel { flex: 0 0 34%; height: 70%; }
+.logo-spot-example .ls-logo-faded { position: absolute; inset: 0; margin: auto; width: 58%; height: 62%; opacity: .28; }
+.logo-spot-example .ls-logo-centered { position: absolute; top: 8%; left: 50%; transform: translateX(-50%); width: 30%; height: 26%; }
+.logo-spot-behind .ls-hero, .logo-spot-centered .ls-hero { justify-content: center; text-align: center; }
+.logo-spot-behind .ls-text, .logo-spot-centered .ls-text { align-items: center; flex: 0 1 auto; width: 70%; }
+.logo-spot-centered .ls-text { margin-top: 24%; }
+.logo-spot-header .ls-hero { justify-content: flex-start; }
