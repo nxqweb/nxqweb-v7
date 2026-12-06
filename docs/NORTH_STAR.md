@@ -30,6 +30,15 @@ Local and small businesses (trades, cleaning, landscaping, salons, cafes and sim
 - **Commerce**: online shops managed by their owners inside plan limits; kept supported while the Business side evolves.
 - **Later, in order of readiness:** richer reports, more page types, an AI phone assistant, extra business tools. Each is written up as a plan in `docs/` and is not part of the first launch.
 
+## An idea for later: scroll-story sites (not planned for the first launch)
+Owner idea, 2026-12-06: some clients will want a premium site where the page tells a story as the visitor scrolls, with objects that move, and later richer 3D scenes. Direction, not a commitment:
+- Built per client from what the client uploads about their own business (real pictures, real services, real words), never from invented claims. Realistic and premium, not gimmicky.
+- A separate, higher tier of the product, not part of the standard templates. The standard sites stay fast, simple and accessible.
+- Must stay safe for every visitor: a calm fallback for people who ask their device for less motion, keyboard and screen-reader access, a fast first load on a phone, and no heavy 3D on devices that cannot take it.
+- The client chooses a story style from drawn examples, like the logo spot choice, and the owner reviews the result before it is published.
+- Pricing and scope are the owner's decision and are kept out of this public file.
+It becomes a real plan (its own document with tests and a proof build) only when the owner decides to start it.
+
 ## What "ready to launch" means
 Defined by the canonical launch checklist in `docs/NXQ_RUNTIME_HANDOFF.md`, kept in three separate parts so they are never blended into one number: code that is built and tested, database changes applied to staging, and live verification with the real outside services. The owner gives the final sign-off.
 
