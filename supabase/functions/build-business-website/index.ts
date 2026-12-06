@@ -25,7 +25,8 @@ type AdminClient = ReturnType<typeof createClient<DynamicDatabase>>;
 
 const workerName = "build-business-website";
 const headers = { "Content-Type": "application/json" };
-const blueprintFiles = ["index.html", "app.js", "styles.css", "lead-form.js", "analytics.js", "assistant.js"];
+// "_headers" is synced with the rest: the client repo is generated from an older template repository whose security headers did not allow the Cloudflare verification script, so a contact form with Turnstile never loaded (found 2026-12-06).
+const blueprintFiles = ["_headers", "index.html", "app.js", "styles.css", "lead-form.js", "analytics.js", "assistant.js"];
 const supportedThemeKeys = new Set(["midnight_blue", "charcoal_gold", "forest_emerald", "royal_violet"]);
 
 function requiredSecret(name: string) {
