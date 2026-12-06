@@ -2,6 +2,20 @@
 
 Owner request: once everything works, rotate every key and token so nothing that may ever have been exposed is still valid. Rotation happens at the provider (owner only); Claude never sees a value, only checks names, runs the read-only validators and reads the logs.
 
+## Short tick-list (owner, 2026-12-06; the sections below have the detail)
+Do this LAST, after the AI, Stripe and email keys exist. New values go straight into the password manager, never into chat, a screenshot, the repository or a workflow input. After each tick, Claude runs the read-only checks and reports what the logs really say.
+- [ ] 0. Password manager open. Make the AI, Stripe and email (Resend) keys fresh first; they are never "rotated", only created.
+- [ ] 1. Netlify: one new personal token, update both Netlify secrets, delete the four old no-expiry tokens.
+- [ ] 2. GitHub: new fine-grained verify token, update the secret, delete the old classic token.
+- [ ] 3. Supabase Actions token (the `nxq-staging` environment secret).
+- [ ] 4. Scanii: new key pair, update both secrets, delete the old pair.
+- [ ] 5. Check after steps 1-4: read-only `validate_foundation` and the provider-health check are green.
+- [ ] 6. GitHub App: new private key, update the secret, check one run, delete the old key.
+- [ ] 7. Internal shared tokens: change the Edge secret AND the Vault value in the same sitting, then check.
+- [ ] 8. Supabase project keys only if wanted, after reading Supabase's current instructions (a main-app deploy follows if the anon key changes).
+- [ ] 9. Write each new expiry MONTH (never the day) in `docs/EXPIRING_TOKENS.md`.
+- [ ] 10. Final re-proof: `validate_foundation`, provider health, then `run_evidence_suite`.
+
 ## What was checked on 2026-11-24 (read-only)
 - Secret-shaped values in the checked-in tree (`node scripts/check-sensitive-changes.mjs --tree`): none.
 - The whole git history, all branches, 1,717 commits, with the same patterns plus GitHub fine-grained, Netlify, Supabase-access, Supabase-secret and Resend token shapes (added lines only): none. Only `.env.example` is a tracked env-like file (placeholders only).
