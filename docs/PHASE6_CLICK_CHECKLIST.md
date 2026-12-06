@@ -23,3 +23,7 @@ Only after step 6 passes does the public plan wording mention the logo and backg
 - **Owner decision needed (Option A / B / C):** A) build an owner card for blocked redesigns with an approve-and-rebuild action (new code, probably a migration: gated); B) interim manual handling documented in the playbook, no code; C) prove the build with a fresh test client through the normal setup approval instead.
 - **Owner chose Option B (2026-12-03):** interim manual handling is written in `docs/NEXT_LOCAL_CLIENT_PLAYBOOK.md`, section 2b. It does not prove the logo and background build; that still needs Option A (an owner rebuild path) or Option C (a fresh test client through setup).
 
+
+## Result of the second run (2026-12-05, fresh Starter test client, staging)
+- **Steps 1 to 6 PASSED** through the owner card and the database timer (see the handoff entry "LOGO AND BACKGROUND PROOF PASSED"). Build output `brand_pictures` = 2 and static SEO 9 parts; logo in header and big panel, softened background, text readable on the live site.
+- Not yet checked: phone width, and the "show my name off" case.
