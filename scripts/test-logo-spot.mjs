@@ -72,7 +72,7 @@ function scenario(spot, brand) {
     $: (id) => nodes[id] || null,
     text: () => {},
     Image: FakeImage,
-    document: { createElement: () => ({ getContext: () => { throw new Error("no canvas in the test"); } }), querySelector: (s) => (s === ".hero" ? hero : s === ".hero-visual" ? visual : null) },
+    document: { documentElement: { dataset: {} }, createElement: () => ({ getContext: () => { throw new Error("no canvas in the test"); } }), querySelector: (s) => (s === ".hero" ? hero : s === ".hero-visual" ? visual : null) },
   };
   vm.createContext(ctx);
   vm.runInContext(`${top}\nconst LOGO_SPOTS = ['header_panel', 'header', 'behind', 'centered'];\n${fnSource.replace(/const LOGO_SPOTS = \[[^\]]*\];\n?/, "")}\nthis.renderLogo = renderLogo;`, ctx);

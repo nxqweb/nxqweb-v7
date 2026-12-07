@@ -235,7 +235,9 @@ function chooseTone(image, plates) {
 const LOGO_SPOTS = ['header_panel', 'header', 'behind', 'centered'];
 
 function renderLogo(business, brand, spotValue) {
-  const spot = LOGO_SPOTS.includes(spotValue) ? spotValue : 'header_panel';
+  let spot = LOGO_SPOTS.includes(spotValue) ? spotValue : 'header_panel';
+  // The signature style has no side panel, so the "top bar plus big panel" choice shows the big logo centred above the headline instead.
+  if (spot === 'header_panel' && document.documentElement.dataset.style === 'signature') spot = 'centered';
   const mark = firstLetter(business.name);
   text('brand-mark', mark);
   text('about-mark', mark);
@@ -383,6 +385,31 @@ function renderReviews(reviews) {
   section.hidden = false;
 }
 
+// Signature style: the last sentence of the headline (or, for a single sentence of six or more words, roughly its last half, at most five words) is set in the accent colour and italic.
+// Built from text nodes only (no HTML from the config is ever parsed). The modern style keeps the headline as plain text, exactly as before.
+function accentSplit(headline) {
+  const t = String(headline || '').trim().replace(/\s+/g, ' ');
+  const sentences = /^(.*[.!?])\s+(\S.*)$/.exec(t);
+  if (sentences && sentences[2].split(' ').length >= 2) return { lead: sentences[1], tail: sentences[2] };
+  const words = t.split(' ');
+  if (words.length < 6) return null;
+  const n = Math.min(5, Math.max(2, Math.round(words.length * 0.5)));
+  return { lead: words.slice(0, -n).join(' '), tail: words.slice(-n).join(' ') };
+}
+
+function renderHeadline(headline) {
+  const el = $('hero-headline');
+  if (!el) return;
+  el.textContent = headline;
+  if (document.documentElement.dataset.style !== 'signature') return;
+  const parts = accentSplit(headline);
+  if (!parts) return;
+  const em = document.createElement('em');
+  em.textContent = parts.tail;
+  el.textContent = '';
+  el.append(parts.lead, ' ', em);
+}
+
 function render() {
   const { business, brand, services = [], trust, about, seo, design, site, gallery, reviews } = siteConfig;
   applyColorMode(design);
@@ -390,6 +417,9 @@ function render() {
   const allowedThemes = new Set(['midnight_blue', 'charcoal_gold', 'forest_emerald', 'royal_violet']);
   const themeKey = allowedThemes.has(design?.themeKey) ? design.themeKey : 'midnight_blue';
   document.documentElement.dataset.theme = themeKey;
+  // Layout and type style: "modern" is the original two-column look; "signature" is a centred hero with a serif headline. Anything else falls back to modern.
+  const STYLE_KEYS = ['modern', 'signature'];
+  document.documentElement.dataset.style = STYLE_KEYS.includes(design?.styleKey) ? design.styleKey : 'modern';
 
   const pageId = currentPageId();
   const pageText = pageSeo(siteConfig, pageId);
@@ -407,7 +437,7 @@ function render() {
   text('business-type', business.type);
   text('service-area', business.serviceArea || 'Serving the local area');
   text('hero-eyebrow', brand.eyebrow);
-  text('hero-headline', brand.headline);
+  renderHeadline(brand.headline);
   text('hero-subheadline', brand.subheadline);
   text('primary-cta', brand.primaryCta || 'Request a Quote');
   text('header-cta', brand.primaryCta || 'Request a Quote');

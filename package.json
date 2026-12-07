@@ -78,6 +78,7 @@
     "test:template-reviews-control": "node scripts/control-template-reviews.mjs",
     "test:logo-spot": "node scripts/test-logo-spot.mjs",
     "test:theme-registry": "node scripts/test-theme-registry.mjs",
+    "test:signature-style": "node scripts/test-signature-style.mjs",
     "test:logo-spot-control": "node scripts/control-logo-spot.mjs",
     "test:starter-pages-adapter": "node scripts/test-starter-pages-adapter.mjs",
     "test:starter-pages-adapter-control": "node scripts/control-starter-pages-adapter.mjs",
