@@ -22,8 +22,7 @@ if (missing.length) {
 }
 
 const requiredSafetyMarkers = [
-  'schedule:',
-  'cron: "*/5 * * * *"',
+  'workflow_dispatch:',
   'environment: nxq-staging',
   'NXQ_AUTOMATION_WORKER_TOKEN',
   'https://${SUPABASE_PROJECT_REF}.supabase.co/functions/v1',
@@ -33,6 +32,9 @@ const requiredSafetyMarkers = [
   'Verify staging Edge gateway is reachable',
 ];
 
+if (/^\s*schedule:/m.test(workflow)) {
+  throw new Error("The staging dispatcher must stay manual-only: scheduled runs use main, which the nxq-staging environment rejects");
+}
 const missingSafety = requiredSafetyMarkers.filter((marker) => !workflow.includes(marker));
 if (missingSafety.length) {
   throw new Error(`Runtime fallback lost required safety markers: ${missingSafety.join(", ")}`);

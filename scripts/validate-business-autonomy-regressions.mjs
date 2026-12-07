@@ -28,7 +28,7 @@ for (const workflowPath of [
 }
 
 const scheduled = read(".github", "workflows", "runtime-worker-dispatch.yml");
-check(scheduled.includes('cron: "*/5 * * * *"'), "staging worker dispatcher retains five-minute schedule");
+check(scheduled.includes("workflow_dispatch:") && !/^\s*schedule:/m.test(scheduled) && !/^\s*-?\s*cron:/m.test(scheduled), "staging worker dispatcher is manual-only (no schedule: scheduled runs use main, which the nxq-staging environment rejects; the database timer is the real scheduler)");
 check(scheduled.includes("environment: nxq-staging"), "scheduled dispatcher remains staging-scoped");
 
 for (const [profile, secrets] of Object.entries(runtimeSecretProfiles)) {
