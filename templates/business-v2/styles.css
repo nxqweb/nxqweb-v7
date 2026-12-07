@@ -223,9 +223,27 @@ nav a[hidden] { display: none; }
 :root[data-style="signature"] .hero-meta { gap: 22px; }
 :root[data-style="signature"] .hero-meta span { display: inline-flex; align-items: center; gap: 9px; padding: 0; border: 0; background: none; }
 :root[data-style="signature"] .hero-meta span::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+/* Signature: the rest of the page follows the hero (centred, serif headings, calmer cards). */
+:root[data-style="signature"] .section-heading h2, :root[data-style="signature"] .about-copy h2, :root[data-style="signature"] .contact-section h2, :root[data-style="signature"] .cta-band h2 { letter-spacing: -.012em; line-height: 1.12; }
+:root[data-style="signature"] .section-heading { margin-left: auto; margin-right: auto; text-align: center; }
+:root[data-style="signature"] .section-heading .eyebrow, :root[data-style="signature"] .about-copy .eyebrow, :root[data-style="signature"] .cta-band .eyebrow { margin-bottom: 22px; }
+:root[data-style="signature"] .service-card { min-height: 0; padding: 34px 28px; border-radius: 26px; text-align: center; }
+:root[data-style="signature"] .service-card span { display: inline-block; color: var(--accent); }
+:root[data-style="signature"] .service-card h3 { margin: 18px 0 12px; font-family: var(--display); font-weight: 400; font-size: 1.5rem; }
+:root[data-style="signature"] .section-more { text-align: center; }
+:root[data-style="signature"] .about-section { grid-template-columns: 1fr; gap: 12px; padding: 64px 40px; align-items: center; text-align: center; }
+:root[data-style="signature"] .about-number { display: none; }
+:root[data-style="signature"] .about-copy { max-width: 760px; margin: 0 auto; }
+:root[data-style="signature"] .cta-band { flex-direction: column; justify-content: center; text-align: center; padding: clamp(40px, 6vw, 72px) 24px; border-radius: 36px; }
+:root[data-style="signature"] .cta-band h2 { font-size: clamp(2rem, 4.5vw, 3.4rem); }
+:root[data-style="signature"] .trust-strip { border-radius: 999px; }
+:root[data-style="signature"] footer { justify-content: center; flex-direction: column; text-align: center; gap: 10px; padding: 36px 0; }
 @media (max-width: 760px) {
   :root[data-style="signature"] .hero { min-height: 0; padding: 64px 0 56px; }
   :root[data-style="signature"] .hero h1 { font-size: clamp(2.2rem, 10.5vw, 3.2rem); }
   :root[data-style="signature"] .site-header { border-radius: 28px; }
+  :root[data-style="signature"] .trust-strip { border-radius: 24px; }
+  :root[data-style="signature"] .about-section { padding: 40px 22px; }
+  :root[data-style="signature"] footer { align-items: center; }
   :root[data-style="signature"] .hero-meta { gap: 10px 18px; }
 }

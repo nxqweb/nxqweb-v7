@@ -26,6 +26,8 @@ const rules = {
   "the italic accent uses the look's own accent colour": (c = css) => /\[data-style="signature"\] \.hero h1 em \{[^}]*font-style: italic[^}]*color: var\(--accent\)/.test(c),
   "headlines use system serif fonts only (no web font to load)": (c = css) => /--display: "Iowan Old Style", "Palatino Linotype", Palatino/.test(c) && !/@import|@font-face|fonts\.googleapis/.test(c),
   "the phone layout shrinks the headline and drops the minimum height": (c = css) => /@media \(max-width: 760px\) \{\s*:root\[data-style="signature"\] \.hero \{ min-height: 0;/.test(c),
+  "the signature style also restyles the sections below the hero (headings, service cards, about, call-to-action, footer)": (c = css) => ["section-heading h2", "section-heading {", "service-card {", "service-card h3", "about-section {", "cta-band {", "footer {"].every((sel) => c.includes(`:root[data-style="signature"] .${sel}`) || c.includes(`:root[data-style="signature"] ${sel}`)),
+  "signature serif headings do not inherit the tight sans-serif letter spacing": (c = css) => /\[data-style="signature"\] \.section-heading h2[^{]*\{[^}]*letter-spacing:\s*-\.012em/.test(c),
 };
 for (const [name, rule] of Object.entries(rules)) check(name, rule());
 
@@ -42,6 +44,9 @@ ctl("a signature rule leaks into the modern style", "every signature rule is sco
 ctl("the accent loses the gold", "the italic accent uses the look's own accent colour", css.replace("font-weight: 400; color: var(--accent); }", "font-weight: 400; }"));
 ctl("a web font sneaks in", "headlines use system serif fonts only (no web font to load)", css + "\n@import url(https://fonts.googleapis.com/css2?family=Playfair);");
 ctl("the phone rule is removed", "the phone layout shrinks the headline and drops the minimum height", css.replace(':root[data-style="signature"] .hero { min-height: 0;', ':root[data-style="signature"] .hero { min-height: 700px;'));
+
+ctl("the section headings squash again", "signature serif headings do not inherit the tight sans-serif letter spacing", css.replace("letter-spacing: -.012em; line-height: 1.12;", ""));
+ctl("the service cards stay in the modern look", "the signature style also restyles the sections below the hero (headings, service cards, about, call-to-action, footer)", css.replace(':root[data-style="signature"] .service-card {', ".service-cardX {"));
 
 if (failures) { console.log(`\n${failures} check(s) failed.`); process.exit(1); }
 console.log("\nAll signature-style checks passed.");
