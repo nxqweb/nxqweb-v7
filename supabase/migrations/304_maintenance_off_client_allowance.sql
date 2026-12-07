@@ -1,4 +1,5 @@
--- Draft 19 (NOT applied, NOT in supabase/migrations): site-health checks stop drawing from the client's own monthly allowance.
+-- 304: promoted from draft 19 on 2026-12-07 (owner chose Option A in chat); NOT applied until the owner approves the guarded run.
+-- Site-health checks stop drawing from the client's own monthly allowance.
 -- Why (finding F22, 2026-12-07): migration 246's nxq_guard_maintenance_transition() reserves 1 automation job, 2 MB of bandwidth and
 -- 1 cent of provider cost EVERY time a maintenance task starts running. The default uptime check runs every 15 minutes (all 13 staging plans use the
 -- default), which is about 2,900 runs a month. A Starter client has 100 jobs, 5 GB of bandwidth and a 1,000-cent cost cap per month, so uptime checks
@@ -12,7 +13,7 @@
 --    own health check, not visitor traffic or client usage).
 -- What it does NOT change: every other paid capability (builds, classification, AI, uploads...) still counts against the allowance exactly as before.
 -- Rollback: re-create the function from migration 287.
--- Owner decision still open (separate, product): the 15-minute default uptime interval itself.
+-- The 15-minute default uptime interval itself is changed separately in 305.
 create or replace function public.nxq_guard_maintenance_transition()
 returns trigger language plpgsql security definer set search_path=public as $$
 declare is_qa boolean;
