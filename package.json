@@ -80,6 +80,8 @@
     "test:theme-registry": "node scripts/test-theme-registry.mjs",
     "test:signature-style": "node scripts/test-signature-style.mjs",
     "test:logo-spot-control": "node scripts/control-logo-spot.mjs",
+    "test:site-style": "node scripts/test-site-style.mjs",
+    "test:site-style-control": "node scripts/control-site-style.mjs",
     "test:starter-pages-adapter": "node scripts/test-starter-pages-adapter.mjs",
     "test:starter-pages-adapter-control": "node scripts/control-starter-pages-adapter.mjs",
     "test:reviews-pipeline": "node scripts/test-reviews-pipeline.mjs",

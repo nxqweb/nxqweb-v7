@@ -60,6 +60,16 @@ const logoSpotValues = logoSpotOptions.map((o) => o.value as string);
 export function normalizeLogoSpot(value: unknown): LogoSpot { return typeof value === "string" && logoSpotValues.includes(value) ? (value as LogoSpot) : "header_panel"; }
 const logoSpotLabel = (v: unknown) => logoSpotOptions.find((o) => o.value === normalizeLogoSpot(v))?.label ?? logoSpotOptions[0].label;
 const logoSpotFromLabel = (label: unknown): LogoSpot => logoSpotOptions.find((o) => o.label.toLowerCase() === String(label ?? "").trim().toLowerCase())?.value ?? "header_panel";
+// The overall style of the site (layout and headline type). "modern" is the look every site had before this choice existed, so it stays the default and the report line is only written for the others.
+export type SiteStyle = "modern" | "signature";
+export const siteStyleOptions: { value: SiteStyle; label: string; hint: string }[] = [
+  { value: "modern", label: "Clean and modern", hint: "Bold sans-serif headline on the left with feature cards on the right." },
+  { value: "signature", label: "Elegant and centered", hint: "Centered hero, classic serif headline with an italic gold phrase, rounded buttons." },
+];
+const siteStyleValues = siteStyleOptions.map((o) => o.value as string);
+export function normalizeSiteStyle(value: unknown): SiteStyle { return typeof value === "string" && siteStyleValues.includes(value) ? (value as SiteStyle) : "modern"; }
+const siteStyleLabel = (v: unknown) => siteStyleOptions.find((o) => o.value === normalizeSiteStyle(v))?.label ?? siteStyleOptions[0].label;
+const siteStyleFromLabel = (label: unknown): SiteStyle => siteStyleOptions.find((o) => o.label.toLowerCase() === String(label ?? "").trim().toLowerCase())?.value ?? "modern";
 const themeValues = colourThemeOptions.map((o) => o.value as string);
 const backgroundValues = backgroundOptions.map((o) => o.value as string);
 export function normalizeColourTheme(value: unknown): ColourTheme { return typeof value === "string" && themeValues.includes(value) ? (value as ColourTheme) : "recommend"; }
@@ -71,9 +81,9 @@ const backgroundFromLabel = (label: unknown): BackgroundStyle => backgroundOptio
 export const COLOUR_NOTES_MAX = 160;
 export function cleanColourNotes(value: unknown) { return String(value ?? "").replace(/[\r\n]+/g, " ").trim().slice(0, COLOUR_NOTES_MAX); }
 
-export type BriefOptions = { colourMode: ColourMode; seo: boolean; smoothScroll: boolean; colourTheme: ColourTheme; background: BackgroundStyle; colourNotes: string; logoSpot?: LogoSpot };
+export type BriefOptions = { colourMode: ColourMode; seo: boolean; smoothScroll: boolean; colourTheme: ColourTheme; background: BackgroundStyle; colourNotes: string; logoSpot?: LogoSpot; siteStyle?: SiteStyle };
 
-export const defaultBriefOptions: BriefOptions = { colourMode: "recommend", seo: true, smoothScroll: true, colourTheme: "recommend", background: "recommend", colourNotes: "", logoSpot: "header_panel" };
+export const defaultBriefOptions: BriefOptions = { colourMode: "recommend", seo: true, smoothScroll: true, colourTheme: "recommend", background: "recommend", colourNotes: "", logoSpot: "header_panel", siteStyle: "modern" };
 
 // One line each, "Label: value", so the owner screen and the build-plan worker already know how to read them.
 export function briefOptionLines(options: BriefOptions) {
@@ -84,6 +94,7 @@ export function briefOptionLines(options: BriefOptions) {
     ...(notes ? [`Own colours: ${safeReportText(notes)}`] : []),
     ...(options.background && options.background !== "recommend" ? [`Website background: ${backgroundLabel(options.background)}`] : []),
     ...(options.logoSpot && normalizeLogoSpot(options.logoSpot) !== "header_panel" ? [`Logo spot: ${logoSpotLabel(options.logoSpot)}`] : []),
+    ...(options.siteStyle && normalizeSiteStyle(options.siteStyle) !== "modern" ? [`Website style: ${siteStyleLabel(options.siteStyle)}`] : []),
     `Search-engine setup (SEO): ${options.seo ? "Yes" : "No"}`,
     `Smooth scrolling: ${options.smoothScroll ? "Yes" : "No"}`,
   ];
@@ -100,6 +111,7 @@ export function briefOptionsFromReport(read: (label: string) => string): BriefOp
     background: backgroundFromLabel(read("Website background")),
     colourNotes: cleanColourNotes(read("Own colours")),
     logoSpot: logoSpotFromLabel(read("Logo spot")),
+    siteStyle: siteStyleFromLabel(read("Website style")),
   };
 }
 
@@ -152,7 +164,7 @@ export const DRAFT_TEXT_KEYS = [
   "rejectedJobs", "areasNotServed", "aiCanAnswer", "aiNeverPromise", "escalationRules",
 ] as const;
 export type DraftTextKey = (typeof DRAFT_TEXT_KEYS)[number];
-export type BriefDraft = Partial<Record<DraftTextKey, string>> & { colourMode?: ColourMode; seo?: boolean; smoothScroll?: boolean; colourTheme?: ColourTheme; background?: BackgroundStyle; colourNotes?: string; logoSpot?: LogoSpot };
+export type BriefDraft = Partial<Record<DraftTextKey, string>> & { colourMode?: ColourMode; seo?: boolean; smoothScroll?: boolean; colourTheme?: ColourTheme; background?: BackgroundStyle; colourNotes?: string; logoSpot?: LogoSpot; siteStyle?: SiteStyle };
 
 const DRAFT_TEXT_MAX = 5000;
 
@@ -179,6 +191,7 @@ export function parseDraft(raw: unknown): BriefDraft {
   if (typeof source.colourTheme === "string") draft.colourTheme = normalizeColourTheme(source.colourTheme);
   if (typeof source.background === "string") draft.background = normalizeBackground(source.background);
   if (typeof source.logoSpot === "string") draft.logoSpot = normalizeLogoSpot(source.logoSpot);
+  if (typeof source.siteStyle === "string") draft.siteStyle = normalizeSiteStyle(source.siteStyle);
   if (typeof source.colourNotes === "string" && source.colourNotes) draft.colourNotes = cleanColourNotes(source.colourNotes);
   if (typeof source.seo === "boolean") draft.seo = source.seo;
   if (typeof source.smoothScroll === "boolean") draft.smoothScroll = source.smoothScroll;
@@ -206,7 +219,7 @@ export type RedesignInput = { whatToChange: string; styleDirection: string; page
 
 export function redesignDescription(input: RedesignInput) {
   const part = (label: string, value: string, max: number) => (value.trim() ? `${label}: ${safeReportText(value.trim()).slice(0, max)}` : "");
-  const changed = input.options.colourMode !== defaultBriefOptions.colourMode || input.options.seo !== defaultBriefOptions.seo || input.options.smoothScroll !== defaultBriefOptions.smoothScroll || (input.options.colourTheme ?? "recommend") !== defaultBriefOptions.colourTheme || (input.options.background ?? "recommend") !== defaultBriefOptions.background || normalizeLogoSpot(input.options.logoSpot) !== "header_panel" || cleanColourNotes(input.options.colourNotes) !== "";
+  const changed = input.options.colourMode !== defaultBriefOptions.colourMode || input.options.seo !== defaultBriefOptions.seo || input.options.smoothScroll !== defaultBriefOptions.smoothScroll || (input.options.colourTheme ?? "recommend") !== defaultBriefOptions.colourTheme || (input.options.background ?? "recommend") !== defaultBriefOptions.background || normalizeLogoSpot(input.options.logoSpot) !== "header_panel" || normalizeSiteStyle(input.options.siteStyle) !== "modern" || cleanColourNotes(input.options.colourNotes) !== "";
   // Look options are only listed when the client actually changed them: "NXQX recommends / SEO yes / smooth yes" is just the default, not a request.
   return [
     part("What to change", input.whatToChange, 1500),
@@ -233,7 +246,7 @@ export const RESERVED_REPORT_LABELS = [
   "Pages / sections needed", "Style direction", "Brand difference / positioning", "Competitors / examples", "Lead handling rules", "Preferred contact method",
   "Urgent lead rules", "Jobs / customers to reject", "Areas not served", "Website assistant rules", "Assistant can answer", "Assistant should never promise",
   "Escalation rules", "Agreement accepted", "Typed signature", "Signature date", "Payment note", "Agreement evidence", "Targeted more info response", "Requested field",
-  "Requested info", "Client answer", "Response date", "Website colour mode", "Website colour theme", "Own colours", "Website background", "Logo spot", "Search-engine setup (SEO)", "Smooth scrolling", "Best customers", "Main visitor action",
+  "Requested info", "Client answer", "Response date", "Website colour mode", "Website colour theme", "Own colours", "Website background", "Logo spot", "Website style", "Search-engine setup (SEO)", "Smooth scrolling", "Best customers", "Main visitor action",
   "Proof to build around", "Primary website goal", "First-version priority", "Customer reviews (optional)",
 ];
 

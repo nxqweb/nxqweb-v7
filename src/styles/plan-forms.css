@@ -363,3 +363,12 @@ body[data-nxq-theme="light"] .portal-shell textarea:not([class])::placeholder { 
 .logo-spot-behind .ls-text, .logo-spot-centered .ls-text { align-items: center; flex: 0 1 auto; width: 70%; }
 .logo-spot-centered .ls-text { margin-top: 24%; }
 .logo-spot-header .ls-hero { justify-content: flex-start; }
+/* Website style picker: reuses the drawn-example frame of the logo picker. */
+.site-style-example .ss-mark { width: 9%; height: 55%; background: rgba(228, 196, 118, .95); }
+.site-style-example .ss-card { flex: 0 0 34%; height: 70%; border: 1px solid rgba(128, 128, 128, .55); background: rgba(128, 128, 128, .22); }
+.site-style-example .ss-pill { position: absolute; top: 9%; left: 50%; transform: translateX(-50%); display: block; width: 24%; height: 8%; border-radius: 99px; border: 1px solid rgba(228, 196, 118, .8); }
+.site-style-example .ss-button { display: block; width: 22%; height: 9%; border-radius: 99px; background: rgba(228, 196, 118, .95); margin-top: 3%; }
+.site-style-signature .ls-hero { flex-direction: column; justify-content: center; text-align: center; padding-top: 6%; }
+.site-style-signature .ls-text { align-items: center; flex: 0 1 auto; width: 76%; }
+.site-style-signature .ls-text u { height: 6px; width: 92%; }
+.site-style-signature .ls-text u + u { width: 55%; }

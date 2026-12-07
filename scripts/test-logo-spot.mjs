@@ -41,7 +41,7 @@ check("the builder writes design.logoSpot from the plan's site options", /logoSp
 check("the Edge helper keeps logo_spot in the defaults and in the report reader", /logo_spot:\s*"header_panel"/.test(edge) && /logo_spot:\s*LABEL_TO_LOGO_SPOT/.test(edge));
 
 // ---- the setup form
-check("the setup form shows the picker, keeps it in the draft and writes it into the report", /<LogoSpotPicker onChange=\{setLogoSpot\} value=\{logoSpot\} \/>/.test(portal) && /background, logoSpot, colourNotes,\n/.test(portal) && (portal.match(/colourNotes, logoSpot \}\)/g) || []).length === 2 && /setLogoSpot\(savedOptions\.logoSpot/.test(portal));
+check("the setup form shows the picker, keeps it in the draft and writes it into the report", /<LogoSpotPicker onChange=\{setLogoSpot\} value=\{logoSpot\} \/>/.test(portal) && /background, logoSpot, siteStyle, colourNotes,\n/.test(portal) && (portal.match(/colourNotes, logoSpot, siteStyle \}\)/g) || []).length === 2 && /setLogoSpot\(savedOptions\.logoSpot/.test(portal));
 check("the picker has one radio tile and one drawn example per spot, no pictures loaded", /logoSpotOptions\.map/.test(picker) && /type="radio"/.test(picker) && /data-testid="logo-spot"/.test(picker) && ["header_panel", "header", "behind", "centered"].every((v) => new RegExp(`logo-spot-\\$\\{spot\\}|"${v}"`).test(picker) || v === "header_panel" || v === "header") && !/<img|src=/.test(picker));
 
 // ---- template files

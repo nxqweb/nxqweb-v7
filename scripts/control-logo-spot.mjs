@@ -25,8 +25,8 @@ const mutants = [
   ["the Edge helper accepts any text as a spot from the plan", "supabase/functions/_shared/site-options.mjs", `logo_spot: LOGO_SPOTS.includes(source.logo_spot) ? source.logo_spot : DEFAULT_SITE_OPTIONS.logo_spot,`, `logo_spot: source.logo_spot ?? DEFAULT_SITE_OPTIONS.logo_spot,`],
   ["a label drifts between the brief and the Edge helper", "supabase/functions/_shared/site-options.mjs", `["top bar only", "header"]`, `["top bar alone", "header"]`],
   ["the setup form forgets to show the picker", "src/pages/ClientPortal.tsx", `                <LogoSpotPicker onChange={setLogoSpot} value={logoSpot} />\n`, ``],
-  ["one report builder forgets the spot", "src/pages/ClientPortal.tsx", `background, colourNotes, logoSpot }),\n        ...signupAnswerLines(signupAnswers),\n        \`\`,\n        \`Lead handling rules:\`,\n        \`Preferred`, `background, colourNotes }),\n        ...signupAnswerLines(signupAnswers),\n        \`\`,\n        \`Lead handling rules:\`,\n        \`Preferred`],
-  ["the draft forgets the spot", "src/pages/ClientPortal.tsx", `background, logoSpot, colourNotes,\n`, `background, colourNotes,\n`],
+  ["one report builder forgets the spot", "src/pages/ClientPortal.tsx", `background, colourNotes, logoSpot, siteStyle }),\n        ...signupAnswerLines(signupAnswers),\n        \`\`,\n        \`Lead handling rules:\`,\n        \`Preferred`, `background, colourNotes }),\n        ...signupAnswerLines(signupAnswers),\n        \`\`,\n        \`Lead handling rules:\`,\n        \`Preferred`],
+  ["the draft forgets the spot", "src/pages/ClientPortal.tsx", `background, logoSpot, siteStyle, colourNotes,\n`, `background, siteStyle, colourNotes,\n`],
   ["the picker loads a real picture", "src/components/LogoSpotPicker.tsx", `<span className="ls-bar">`, `<img src="/logo.png" alt="" /><span className="ls-bar">`],
 ];
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "logo-spot-control-"));
