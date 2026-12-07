@@ -5,6 +5,28 @@ The owner types each value by hand into Supabase (Project settings -> Edge Funct
 (the exact day in the password manager); rotation is also covered by the 2027 reminder. Deep detail: `docs/STRIPE_AND_AI_PLUG_IN_DAY.md`, `docs/STRIPE_TEST_MODE_WALKTHROUGH.md`,
 `docs/EMAIL_NOTIFICATIONS.md`, `docs/MALWARE_PROVIDER_SCANII_PLAN.md`.
 
+## GO-LIVE ORDER (refreshed 2026-12-07; owner is moving every service to a paid plan before real clients)
+Do these in order. Claude does everything marked "Claude" and stops at every owner click. Nothing here needs a secret in chat.
+| # | Who | Step |
+|---|---|---|
+| 1 | Owner | Move to paid plans: hosting (Netlify), database (Supabase), email (Resend, plus a verified sending domain so mail reaches clients and not only the account owner), the AI provider (billing on, with a monthly cap), and the payment provider (account fully activated). Tell Claude when each is done. |
+| 2 | Claude | Run the read-only `validate_foundation`, read the log, run `node scripts/preflight-deploy-day.mjs`, and report what is pending. Nothing else changes. |
+| 3 | Owner | ONE batched function deploy (it carries the website-style choice and every parked builder fix). Fill the form from the card below, then click Review deployments -> nxq-staging -> Approve and deploy. Claude reads the log and reports the real lines. |
+| 4 | Owner + Claude | ONE portal site deploy (the style picker and other portal changes). Claude tells you before the push; you turn builds on, wait for green, Publish deploy, then lock builds again. |
+| 5 | Owner | AI key: enter the four AI secrets in section 1, then run the proof from the card below. Claude reads the output. |
+| 6 | Owner | Payment key: TEST mode first (section 2), prove it, then live mode only with a separate written approval. |
+| 7 | Owner + Claude | Three test websites built with the real AI, judged against the owner's own site. Then two or three friendly pilot creators. |
+| 8 | Claude | Remove the temporary "Activate billing (no charge)" button right before the first paying client. |
+| 9 | Owner | Key rotation LAST, values only in the password manager. |
+
+**Owner form card (Run workflow form on `manual-supabase-stage.yml`):**
+| Field | Batched function deploy (step 3) | AI proof (step 5) | Read-only check (step 2) |
+|---|---|---|---|
+| Use workflow from | `safe/checkpoint-autonomy-wave35-sales` | `safe/checkpoint-autonomy-wave35-sales` | `safe/checkpoint-autonomy-wave35-sales` |
+| Choose validation or explicit runtime mutation | `deploy_functions` | `prove_business_build_plan_ai` | `validate_foundation` |
+| Confirmation box | `APPLY-NXQ-SUPABASE-STAGING` | `APPLY-NXQ-SUPABASE-STAGING` | blank |
+Claude can start the run itself once you approve in chat; the Approve click is always yours.
+
 ## Before any key (owner, once)
 - Migrations 288 to 293 applied and the functions deployed (`deploy_functions`), the evidence suite refreshed. Claude lists what is pending in `docs/NXQ_RUNTIME_HANDOFF.md`.
 

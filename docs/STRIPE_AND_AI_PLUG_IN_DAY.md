@@ -54,7 +54,7 @@ Known limit (product, not code): a new subscription's FIRST invoice is created a
 |---|---|
 | One secret: `NXQ_AI_MODEL_PROVIDER_TOKEN` | Used by `generate-business-build-plan`, `classify-business-change-request`, `draft-sales-outreach-ai` |
 | Proof run `prove_business_build_plan_ai` | Exists; cannot run without the key |
-| OpenAI vs Claude | OpenAI protocols are proven; the Claude (`anthropic_messages`) protocol exists but migration 179's readiness only recognises the OpenAI ones, so using Claude needs one more migration (owner approval) |
+| OpenAI vs Claude | OpenAI protocols are proven; the Claude (`anthropic_messages`) protocol is also recognised (migration 293 applied to staging 2026-11); the exact request against Anthropic's live API is proven by offline tests only, so the first real key run is the real proof. Current order of steps: `docs/PLUG_IN_CHECKLIST.md` |
 | Portal assistant | Instant prepared answers today (not an AI). A real model plugs into `answerQuestion()` in `src/lib/assistantAnswers.ts`; that would need an Edge function that holds the key and a daily cost cap per client |
 
 ## 4. Plug-in day order (after the owner has a card)
