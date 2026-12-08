@@ -1,6 +1,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { REVIEWS_LABEL, parseReviews } from "../_shared/reviews.mjs";
 import { CREATOR_LINKS_LABEL, parseCreatorLinks } from "../_shared/creator-links.mjs";
+import { pageCopyFor } from "../_shared/page-copy.mjs";
 import { assertGroundedMarketingClaims } from "../_shared/ai-grounding.mjs";
 import { markDeskPlanUsed, rejectDeskPlan, resolveDeskPlan } from "../_shared/ai-desk-plan.mjs";
 import { siteOptionsFromReport } from "../_shared/site-options.mjs";
@@ -605,6 +606,8 @@ Deno.serve(async (request) => {
     buildPlan = { ...buildPlan, reviews: parseReviews(setupField(setupFields, REVIEWS_LABEL)) };
     // "Find us online" links the client typed (one per line, https only). Only these are ever shown; none means no links section.
     buildPlan = { ...buildPlan, creator_links: parseCreatorLinks(setupField(setupFields, CREATOR_LINKS_LABEL)) };
+    // Heading wording that fits the kind of business (creators get creator wording; everyone else gets none, so the default words stay). No AI is involved.
+    buildPlan = { ...buildPlan, page_copy: pageCopyFor({ businessType, industry: setupField(setupFields, "Industry") }) };
 
     const projectSave = await admin.from("projects").update({
       build_plan: buildPlan,

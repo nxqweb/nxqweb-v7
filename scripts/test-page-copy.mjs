@@ -51,5 +51,42 @@ ctl("wording is written as HTML", "wording is set as plain text only (no markup 
 ctl("a missing heading element throws", "a page with a missing heading element does not break", app.replace("const put = (id, value, max) => {", "const put = (id, value, max) => { $(id).id;"));
 ctl("the template never calls it", "the template really calls it on every page with the config's block", app.replace("  applyPageCopy(siteConfig.pageCopy, pageId);\n", ""));
 
+
+// ---- planner side: which businesses get which wording (no AI, deterministic)
+const modSource = fs.readFileSync("supabase/functions/_shared/page-copy.mjs", "utf8");
+const loadMod = (source) => import(`data:text/javascript;base64,${Buffer.from(source).toString("base64")}`);
+const mod = await loadMod(modSource);
+const planRules = (m, plannerSrc = fs.readFileSync("supabase/functions/prepare-build-plan/index.ts", "utf8"), builderSrc = fs.readFileSync("supabase/functions/build-business-website/index.ts", "utf8"), templateSrc = app) => ({
+  creatorsGetCreatorWording: ["YouTube creator", "Podcast", "Twitch streamer", "Content creator", "music Musician", "Influencer and vlogger", "TikTok creator"].every((t) => JSON.stringify(m.pageCopyFor({ businessType: t })) === JSON.stringify(m.CREATOR_PAGE_COPY)) && JSON.stringify(m.pageCopyFor({ businessType: "Studio", industry: "Podcasting" })) === JSON.stringify(m.CREATOR_PAGE_COPY),
+  everyoneElseGetsNothing: ["Tree service", "Plumbing and heating", "Cleaning service", "Hair salon", "Cafe and bakery", "Roofing and repairs", "Dental clinic", "Content marketing agency", "Creative agency", "Law firm", ""].every((t) => Object.keys(m.pageCopyFor({ businessType: t })).length === 0) && Object.keys(m.pageCopyFor()).length === 0 && Object.keys(m.pageCopyFor({ businessType: null, industry: 5 })).length === 0,
+  keysMatchTemplate: (() => { const fn = (templateSrc.match(/function applyPageCopy\(copy, pageId\) \{[\s\S]*?\n\}\n/) || [""])[0]; const used = [...new Set([...fn.matchAll(/copy\.([A-Za-z]+)/g)].map((x) => x[1]))].sort(); return used.length > 0 && used.join() === [...m.PAGE_COPY_KEYS].sort().join(); })(),
+  wordingFitsCaps: Object.entries(m.CREATOR_PAGE_COPY).every(([k, v]) => v.length <= (k.endsWith("Intro") ? 200 : 80) && !/[<>]|https?:/i.test(v)) && Object.keys(m.CREATOR_PAGE_COPY).join() === m.PAGE_COPY_KEYS.join(),
+  normalizeIsStrict: JSON.stringify(m.normalizePageCopy({ servicesHeading: " Hi  there ", evil: "x", contactHeading: "<script>alert(1)</script>", aboutHeading: "see https://x.com", servicesIntro: 5, homeServicesHeading: "" })) === JSON.stringify({ servicesHeading: "Hi there" }) && [null, "x", 5, [], [{ servicesHeading: "a" }]].every((v) => Object.keys(m.normalizePageCopy(v)).length === 0) && m.normalizePageCopy({ servicesHeading: "x".repeat(300) }).servicesHeading.length === 80 && m.normalizePageCopy({ servicesIntro: "x".repeat(500) }).servicesIntro.length === 200,
+  nothingAddedWhenEmpty: JSON.stringify(m.pageCopyConfigExtra({})) === "{}" && JSON.stringify(m.pageCopyConfigExtra(null)) === "{}" && m.pageCopyConfigExtra(m.CREATOR_PAGE_COPY).pageCopy.contactHeading === "Say hello",
+  plannerAndBuilderWired: /page_copy: pageCopyFor\(\{ businessType, industry: setupField\(setupFields, "Industry"\) \}\)/.test(plannerSrc) && /\.\.\.pageCopyConfigExtra\(buildPlan\.page_copy\)/.test(builderSrc),
+});
+const pr = planRules(mod);
+for (const [name, ok] of Object.entries({
+  "creator-type businesses (video, podcast, streaming, music, social) get creator wording": pr.creatorsGetCreatorWording,
+  "every other business, and unclear input, gets no wording at all (default words stay)": pr.everyoneElseGetsNothing,
+  "the plan's wording keys are exactly the keys the template reads (no drift)": pr.keysMatchTemplate,
+  "the creator wording fits the template's length caps and holds no markup or addresses": pr.wordingFitsCaps,
+  "stored wording is untrusted: only named keys, plain text, capped, no markup or addresses": pr.normalizeIsStrict,
+  "no wording means nothing is added to the site config": pr.nothingAddedWhenEmpty,
+  "the planner puts the wording into the plan and the builder writes it into the site config": pr.plannerAndBuilderWired,
+})) check(name, ok);
+const ctlPlan = async (label, rule, mutate) => { const m = await loadMod(mutate(modSource)); check(`control: ${label}`, !planRules(m)[rule]); };
+await ctlPlan("local businesses get creator wording too", "everyoneElseGetsNothing", (t) => t.replace("return CREATOR.test(text) ?", "return true ?"));
+await ctlPlan("creators get nothing", "creatorsGetCreatorWording", (t) => t.replace("return CREATOR.test(text) ?", "return false ?"));
+await ctlPlan("a marketing agency is mistaken for a creator", "everyoneElseGetsNothing", (t) => t.replace("content creators?|creators?", "content|creators?"));
+await ctlPlan("a key is added that the template never reads", "keysMatchTemplate", (t) => t.replace('"contactIntro"];', '"contactIntro", "extraKey"];'));
+await ctlPlan("the intro length cap is gone", "normalizeIsStrict", (t) => t.replace("const text = clean(value[key], limit);", "const text = clean(value[key], 5000);"));
+await ctlPlan("markup is allowed in the wording", "normalizeIsStrict", (t) => t.replace("if (text && !UNSAFE.test(text)) out[key] = text;", "if (text) out[key] = text;"));
+await ctlPlan("unknown keys are kept", "normalizeIsStrict", (t) => t.replace("for (const key of PAGE_COPY_KEYS) {", "for (const key of Object.keys(value)) {"));
+await ctlPlan("an empty block still writes a pageCopy entry", "nothingAddedWhenEmpty", (t) => t.replace("return Object.keys(copy).length ? { pageCopy: copy } : {};", "return { pageCopy: copy };"));
+{ const planner = fs.readFileSync("supabase/functions/prepare-build-plan/index.ts", "utf8"); const builder = fs.readFileSync("supabase/functions/build-business-website/index.ts", "utf8");
+  check("control: the planner stops adding the wording", !planRules(mod, planner.replace("page_copy: pageCopyFor(", "page_copy_off: pageCopyFor(")).plannerAndBuilderWired);
+  check("control: the builder stops writing the wording", !planRules(mod, planner, builder.replace("...pageCopyConfigExtra(buildPlan.page_copy),", "")).plannerAndBuilderWired); }
+
 if (failures) { console.log(`\n${failures} check(s) failed.`); process.exit(1); }
 console.log("\nAll page-copy checks passed.");
