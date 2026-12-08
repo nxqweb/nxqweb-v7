@@ -6,6 +6,9 @@ import { spawnSync } from "node:child_process";
 
 const files = ["templates/business-v2/app.js", "templates/business-v2/index.html", "templates/business-v2/styles.css", "supabase/functions/_shared/creator-links.mjs", "supabase/functions/prepare-build-plan/index.ts", "supabase/functions/build-business-website/index.ts", "src/pages/ClientPortal.tsx", "src/lib/websiteBrief.ts"];
 const mutants = [
+  ["only the last word is tried as the address", "supabase/functions/_shared/creator-links.mjs", "if (found) { url = safeHttpsUrl(found[0]); before = line.slice(0, found.index); }\n    else {", "if (false) { }\n    else {"],
+  ["internal-style hosts and ports are accepted", "supabase/functions/_shared/creator-links.mjs", "if (url.port || /\\.(localhost|local|internal|lan|home\\.arpa)$/.test(host)) return \"\";\n", ""],
+  ["the template accepts internal-style hosts", "templates/business-v2/app.js", "|| /\\.(localhost|local|internal|lan|home\\.arpa)$/.test(host)", ""],
   ["javascript links are accepted", "supabase/functions/_shared/creator-links.mjs", "if (url.protocol !== \"https:\" || url.username || url.password) return \"\";", "if (url.username || url.password) return \"\";"],
   ["passwords in addresses are accepted", "supabase/functions/_shared/creator-links.mjs", "if (url.protocol !== \"https:\" || url.username || url.password) return \"\";", "if (url.protocol !== \"https:\") return \"\";"],
   ["plain http is kept as http", "supabase/functions/_shared/creator-links.mjs", "if (/^http:\\/\\//i.test(text)) text = `https://${text.slice(7)}`;\n  else if", "if (false) text = text;\n  else if"],

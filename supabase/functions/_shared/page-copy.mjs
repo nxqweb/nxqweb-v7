@@ -7,7 +7,7 @@ export const PAGE_COPY_KEYS = ["homeServicesHeading", "homeServicesIntro", "serv
 export const MAX_HEADING = 80;
 export const MAX_INTRO = 200;
 
-const CREATOR = /\b(content creators?|creators?|youtubers?|youtube|podcast(?:ing|ers?|s)?|streamers?|streaming|twitch|influencers?|vlog(?:gers?|ging|s)?|tiktok|musicians?)\b/i;
+const CREATOR = /\b(content creators?|creators?|youtubers?|podcast(?:ing|ers?|s)?|streamers?|twitch|influencers?|vlog(?:gers?|ging|s)?|tiktok|musicians?)\b/i;
 
 export const CREATOR_PAGE_COPY = Object.freeze({
   homeServicesHeading: "What we make",

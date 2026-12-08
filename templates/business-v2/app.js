@@ -380,7 +380,7 @@ function safeLink(item) {
   let url;
   try { url = new URL(item.url); } catch { return null; }
   const host = url.hostname.toLowerCase();
-  if (url.protocol !== 'https:' || url.username || url.password || !host.includes('.') || host === 'localhost' || /^[\d.]+$/.test(host)) return null;
+  if (url.protocol !== 'https:' || url.username || url.password || url.port || !host.includes('.') || host === 'localhost' || /\.(localhost|local|internal|lan|home\.arpa)$/.test(host) || /^[\d.]+$/.test(host)) return null;
   const kinds = ['Watch', 'Shop', 'Support', 'Book', 'Follow', 'Link'];
   return { href: url.toString(), label: item.label.trim().slice(0, 60), kind: kinds.includes(item.kind) ? item.kind : 'Link' };
 }

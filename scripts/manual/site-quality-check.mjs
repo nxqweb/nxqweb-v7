@@ -41,7 +41,7 @@ const inspect = () => {
   const over = (top, under) => ({ r: top.r * top.a + under.r * (1 - top.a), g: top.g * top.a + under.g * (1 - top.a), b: top.b * top.a + under.b * (1 - top.a), a: 1 });
   // First solid background up the tree; null when a gradient or picture is in the way (then the text is skipped).
   const backdrop = (el) => { const layers = []; for (let n = el; n; n = n.parentElement) { const cs = getComputedStyle(n); if (cs.backgroundImage !== "none") return null; const bg = parse(cs.backgroundColor); if (bg && bg.a > 0) { layers.push(bg); if (bg.a >= 1) break; } } let base = { r: 255, g: 255, b: 255, a: 1 }; const html = parse(getComputedStyle(document.documentElement).backgroundColor); if (html && html.a > 0) base = html; for (const l of layers.reverse()) base = over(l, base); return base; };
-  const visible = (el) => { const r = el.getBoundingClientRect(); const cs = getComputedStyle(el); return r.width > 0 && r.height > 0 && cs.visibility !== "hidden" && cs.display !== "none" && Number(cs.opacity) > 0.05; };
+  const visible = (el) => { const r = el.getBoundingClientRect(); const cs = getComputedStyle(el); let op = 1; for (let n = el; n; n = n.parentElement) op *= Number(getComputedStyle(n).opacity); return r.width > 0 && r.height > 0 && cs.visibility !== "hidden" && cs.display !== "none" && op > 0.05; };
   const out = { overflow: document.documentElement.scrollWidth > innerWidth + 1, lowContrast: [], tiny: [], smallTargets: [], imagesNoAlt: 0, longHeadline: "" };
   const seen = new Set();
   for (const el of document.querySelectorAll("h1,h2,h3,p,li,a,button,span,small,label,blockquote,figcaption,strong")) {

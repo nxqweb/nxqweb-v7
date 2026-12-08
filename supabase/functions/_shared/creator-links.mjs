@@ -44,6 +44,7 @@ export function safeHttpsUrl(raw) {
   try { url = new URL(text); } catch { return ""; }
   const host = url.hostname.toLowerCase();
   if (url.protocol !== "https:" || url.username || url.password) return "";
+  if (url.port || /\.(localhost|local|internal|lan|home\.arpa)$/.test(host)) return "";
   if (!host.includes(".") || host === "localhost" || /^[\d.]+$/.test(host) || host.includes(":") || !/^[a-z0-9.-]+$/.test(host) || !/[a-z]{2,}$/.test(host)) return "";
   return url.toString();
 }
@@ -64,10 +65,13 @@ export function parseCreatorLinks(text) {
   for (const rawLine of String(text ?? "").split("\n")) {
     const line = clean(rawLine.replace(/^\s*-\s+/, "").replaceAll(COLON_STAND_IN, ":"), 1000);
     if (!line) continue;
-    const parts = line.split(" ");
-    const url = safeHttpsUrl(parts.pop());
+    // The address is the first "https://..." in the line (text after it, like "(new)", is ignored); a bare "site.com/page" is accepted as the last word.
+    const found = /https?:\/\/\S+/i.exec(line);
+    let url = "", before = "";
+    if (found) { url = safeHttpsUrl(found[0]); before = line.slice(0, found.index); }
+    else { const parts = line.split(" "); url = safeHttpsUrl(parts.pop()); before = parts.join(" "); }
     if (!url) continue;
-    const label = clean(parts.join(" ").replace(/\s*[-–—|]\s*$/, ""), MAX_LABEL);
+    const label = clean(before.replace(/\s*[-–—|]\s*$/, ""), MAX_LABEL);
     items.push({ label, url });
     if (items.length >= MAX_LINKS) break;
   }
