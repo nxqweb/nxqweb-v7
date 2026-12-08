@@ -361,6 +361,18 @@ function renderHeroCards(services) {
   });
 }
 
+// Optional per-site wording for the headings that otherwise use the template's plain default words. Only these named fields are read, each as plain text, trimmed and
+// length-capped; anything missing, empty or not a string leaves the default wording exactly as it is.
+function applyPageCopy(copy, pageId) {
+  const clean = (value, max) => (typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().slice(0, max) : '');
+  const put = (id, value, max) => { const t = clean(value, max); if (t) text(id, t); };
+  if (!copy || typeof copy !== 'object') return;
+  if (pageId === 'home') { put('services-teaser-heading', copy.homeServicesHeading, 80); put('services-teaser-intro', copy.homeServicesIntro, 200); }
+  if (pageId === 'services') { put('page-heading', copy.servicesHeading, 80); put('page-intro', copy.servicesIntro, 200); }
+  if (pageId === 'about') put('page-heading', copy.aboutHeading, 80);
+  if (pageId === 'contact') { put('page-heading', copy.contactHeading, 80); put('page-intro', copy.contactIntro, 200); }
+}
+
 // Links the business typed in itself (videos, shop, booking, social). Checked again here even though the builder already checked them: https only, a real host, no passwords.
 // Everything is set as plain text; the address only ever goes into href. With none, the whole section stays hidden.
 function safeLink(item) {
@@ -479,6 +491,7 @@ function render() {
   document.documentElement.dataset.scroll = scrollEffects;
 
   const pageId = currentPageId();
+  applyPageCopy(siteConfig.pageCopy, pageId);
   const pageText = pageSeo(siteConfig, pageId);
   applyPages(siteConfig);
   document.title = pageText.title;

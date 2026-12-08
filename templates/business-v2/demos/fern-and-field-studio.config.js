@@ -25,6 +25,16 @@ export const siteConfig = {
   ],
   trust: { heading: "Everything fans and partners need, in one place", points: ["Watch and listen links", "Shop in one tap", "Easy booking", "A simple way to collaborate"] },
   about: { heading: "Made for people who like to press play", body: "This fictional demo shows how NXQX-Web can give a creator a calm, elegant home for videos, podcasts, shop links and booking, without inventing numbers, awards or sponsors." },
+  // Creator wording for the headings that otherwise use the template's default words.
+  pageCopy: {
+    homeServicesHeading: "What we make",
+    homeServicesIntro: "A few of the ways to watch, listen and work together. The Services page has the full list.",
+    servicesHeading: "What we make",
+    servicesIntro: "Pick what you are here for: watch, listen, shop or get in touch.",
+    aboutHeading: "About the studio",
+    contactHeading: "Say hello",
+    contactIntro: "Use the options below to reach the studio about collaborations, bookings or anything else.",
+  },
   creatorLinks: {
     title: "Find us online",
     items: [
