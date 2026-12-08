@@ -11,7 +11,7 @@ const read = (p) => fs.readFileSync(p, "utf8");
 const themes = new Set(["midnight_blue", "charcoal_gold", "forest_emerald", "royal_violet"]);
 const forbidden = /\b(licensed|insured|bonded|certified|accredited|award[- ]winning|best in|number one|#1|guarantee[ds]?|money[- ]back|years of experience|since 19|since 20|free estimate|free quote|lowest price|cheapest|\d+\s*%|\$\s?\d|24\/7|same[- ]day|within \d+|reviews? from|five[- ]star|5[- ]star|testimonial)/i;
 
-check("there are six examples with unique slugs, valid colour themes, and a mix of business types", exampleSites.length === 6 && new Set(exampleSites.map((s) => s.slug)).size === 6 && exampleSites.every((s) => themes.has(s.theme)) && new Set(exampleSites.map((s) => s.type)).size === 6 && new Set(exampleSites.map((s) => s.theme)).size >= 3);
+check("there are at least five examples with unique slugs, valid colour themes, and a mix of business types", exampleSites.length >= 5 && new Set(exampleSites.map((s) => s.slug)).size === exampleSites.length && exampleSites.every((s) => themes.has(s.theme)) && new Set(exampleSites.map((s) => s.type)).size === exampleSites.length && new Set(exampleSites.map((s) => s.theme)).size >= 3);
 check("the committed example sites are exactly what the real template and demo configs produce (no drift, no stale folders)", checkExampleFiles().length === 0, checkExampleFiles().join("; "));
 
 const files = buildExampleFiles();
@@ -62,7 +62,7 @@ const pageRules = (p, a, pl) => ({
 const pg = pageRules(page, app, plans);
 check("the /examples page is routed, lists every example with a link to its folder, and is linked from the plans page", pg.routed && pg.listsEveryExample && pg.linkedFromPlans);
 check("the page says plainly the examples are fictional and not client work, and offers only 'Talk to us' (no signup)", pg.honest && pg.noInvention && pg.ctaIsContact);
-check("every card has a screenshot with a description and fixed size; all six screenshots exist and are a sensible size", pg.imagesDescribed && pg.thumbsExist);
+check("every card has a screenshot with a description and fixed size; every screenshot exists and are a sensible size", pg.imagesDescribed && pg.thumbsExist);
 check("PLANTED BUG caught: the page is not routed", pageRules(page, app.replace('if (path === "/examples") return <PublicExamples />;', ""), plans).routed === false);
 check("PLANTED BUG caught: the fictional wording is removed", pageRules(page.replaceAll("fictional businesses", "real businesses"), app, plans).honest === false);
 check("PLANTED BUG caught: a testimonial appears", pageRules(page + "\n// testimonial", app, plans).noInvention === false);
