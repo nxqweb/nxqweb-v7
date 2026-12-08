@@ -125,7 +125,8 @@ html[data-smooth="off"] { scroll-behavior: auto; }
 @media (max-width: 900px) {
   /* v2: a multi-page site needs its menu on a phone, so the menu wraps onto its own row instead of being hidden. */
   .site-header { flex-wrap: wrap; }
-  #site-nav { order: 3; width: 100%; flex-wrap: wrap; gap: 8px 20px; padding-top: 4px; }
+  #site-nav { order: 3; width: 100%; flex-wrap: wrap; gap: 0 20px; padding-top: 0; }
+  #site-nav a { display: inline-block; padding: 11px 2px; } /* about 40px tall: easy to tap with a thumb */
   .work-grid, .reviews-grid { grid-template-columns: 1fr 1fr; }
   .hero { grid-template-columns: 1fr; min-height: auto; padding-top: 80px; }
   .hero-visual { min-height: 430px; }
@@ -231,7 +232,7 @@ html[data-reveal="on"] .reveal.is-visible { opacity: 1; transform: none; }
 :root[data-style="signature"] .hero-actions, :root[data-style="signature"] .hero-meta { justify-content: center; }
 :root[data-style="signature"] .hero-visual { display: none; }
 :root[data-style="signature"] .hero[data-logo-spot="centered"] .hero-logo-extra { margin-bottom: 32px; }
-:root[data-style="signature"] .eyebrow { display: inline-flex; align-items: center; gap: 10px; margin-bottom: 26px; padding: 9px 18px; border: 1px solid var(--line); border-radius: 999px; background: var(--tint); font-size: .72rem; letter-spacing: .2em; }
+:root[data-style="signature"] .eyebrow { display: inline-flex; align-items: center; gap: 10px; margin-bottom: 26px; padding: 9px 18px; border: 1px solid var(--line); border-radius: 999px; background: var(--tint); font-size: .75rem; letter-spacing: .2em; }
 :root[data-style="signature"] .eyebrow::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
 :root[data-style="signature"] .hero-meta { gap: 22px; }
 :root[data-style="signature"] .hero-meta span { display: inline-flex; align-items: center; gap: 9px; padding: 0; border: 0; background: none; }
