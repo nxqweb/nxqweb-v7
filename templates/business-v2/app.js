@@ -361,6 +361,41 @@ function renderHeroCards(services) {
   });
 }
 
+// Links the business typed in itself (videos, shop, booking, social). Checked again here even though the builder already checked them: https only, a real host, no passwords.
+// Everything is set as plain text; the address only ever goes into href. With none, the whole section stays hidden.
+function safeLink(item) {
+  if (!item || typeof item.url !== 'string' || typeof item.label !== 'string' || !item.label.trim()) return null;
+  let url;
+  try { url = new URL(item.url); } catch { return null; }
+  const host = url.hostname.toLowerCase();
+  if (url.protocol !== 'https:' || url.username || url.password || !host.includes('.') || host === 'localhost' || /^[\d.]+$/.test(host)) return null;
+  const kinds = ['Watch', 'Shop', 'Support', 'Book', 'Follow', 'Link'];
+  return { href: url.toString(), label: item.label.trim().slice(0, 60), kind: kinds.includes(item.kind) ? item.kind : 'Link' };
+}
+
+function renderCreatorLinks(creatorLinks) {
+  const section = $('creator-links');
+  const grid = $('creator-links-grid');
+  const items = (Array.isArray(creatorLinks?.items) ? creatorLinks.items : []).map(safeLink).filter(Boolean).slice(0, 8);
+  if (!section || !grid || items.length === 0) return;
+  text('creator-links-heading', String(creatorLinks?.title || 'Find us online').slice(0, 80));
+  grid.innerHTML = '';
+  items.forEach((item) => {
+    const a = document.createElement('a');
+    a.className = 'link-card';
+    a.href = item.href;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer nofollow';
+    const tag = document.createElement('span');
+    tag.textContent = item.kind;
+    const name = document.createElement('strong');
+    name.textContent = item.label;
+    a.append(tag, name);
+    grid.append(a);
+  });
+  section.hidden = false;
+}
+
 // Reviews: only reviews the business supplied itself are shown (a quote and who said it). With none, the whole section stays hidden. Everything is set as plain text.
 function renderReviews(reviews) {
   const section = $('reviews');
@@ -415,7 +450,7 @@ function renderHeadline(headline) {
 function startScrollReveal() {
   const calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (calm || typeof IntersectionObserver !== 'function') return;
-  const targets = document.querySelectorAll('.section-heading, .service-card, .about-copy, .cta-band, .trust-strip, .reviews-grid > *');
+  const targets = document.querySelectorAll('.section-heading, .service-card, .about-copy, .cta-band, .trust-strip, .reviews-grid > *, .links-grid > *');
   if (!targets.length) return;
   const seen = new IntersectionObserver((entries) => {
     for (const entry of entries) {
@@ -429,7 +464,7 @@ function startScrollReveal() {
 }
 
 function render() {
-  const { business, brand, services = [], trust, about, seo, design, site, gallery, reviews } = siteConfig;
+  const { business, brand, services = [], trust, about, seo, design, site, gallery, creatorLinks, reviews } = siteConfig;
   applyColorMode(design);
   if (site?.smoothScroll === false) document.documentElement.dataset.smooth = 'off';
   const allowedThemes = new Set(['midnight_blue', 'charcoal_gold', 'forest_emerald', 'royal_violet']);
@@ -499,6 +534,7 @@ function render() {
 
   renderGallery(gallery);
   renderReviews(reviews);
+  renderCreatorLinks(creatorLinks);
   applySeo(business, seo);
 
   const phone = $('phone-link');

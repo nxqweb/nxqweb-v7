@@ -8,6 +8,7 @@ import * as defaultCopy from "../_shared/business-default-copy.ts";
 import { constantTimeEqual } from "../_shared/constant-time-equal.ts";
 import { applyStaticOptionsToBase64, normalizeSiteOptions, resolveColourMode } from "../_shared/site-options.mjs";
 import { reviewsConfigExtra } from "../_shared/reviews.mjs";
+import { creatorLinksConfigExtra } from "../_shared/creator-links.mjs";
 import { buildGalleryConfig, bytesToBase64, galleryFileName, imageKindFromBytes, isMissingPhotoFunction, MAX_PUBLISH_BYTES, selectGalleryPhotos, sha256Hex, staleGalleryFiles } from "../_shared/site-photos.mjs";
 import { MAX_BRAND_PUBLISH_BYTES, applyBrandConfig, brandFileName, buildBrandConfig, isMissingBrandFunction, selectBrandFiles, staleBrandFiles } from "../_shared/site-brand.mjs";
 
@@ -402,6 +403,7 @@ function buildSiteConfig(buildPlan: JsonRecord, runtime: JsonRecord = {}, extras
     },
     ...(extras.gallery ? { gallery: extras.gallery } : {}),
     ...reviewsConfigExtra(buildPlan.reviews),
+    ...creatorLinksConfigExtra(buildPlan.creator_links),
     leads: {
       enabled: Boolean(leadEndpoint && leadFormKey),
       endpoint: leadEndpoint,

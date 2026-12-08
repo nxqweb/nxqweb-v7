@@ -260,7 +260,7 @@ export const RESERVED_REPORT_LABELS = [
   "Urgent lead rules", "Jobs / customers to reject", "Areas not served", "Website assistant rules", "Assistant can answer", "Assistant should never promise",
   "Escalation rules", "Agreement accepted", "Typed signature", "Signature date", "Payment note", "Agreement evidence", "Targeted more info response", "Requested field",
   "Requested info", "Client answer", "Response date", "Website colour mode", "Website colour theme", "Own colours", "Website background", "Logo spot", "Website style", "Scroll effects", "Search-engine setup (SEO)", "Smooth scrolling", "Best customers", "Main visitor action",
-  "Proof to build around", "Primary website goal", "First-version priority", "Customer reviews (optional)",
+  "Proof to build around", "Primary website goal", "First-version priority", "Customer reviews (optional)", "Links to show on the site (optional)",
 ];
 
 const reservedLine = new RegExp(`^\\s*(?:${RESERVED_REPORT_LABELS.map((label) => label.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")).join("|")})\\s*:`, "i");

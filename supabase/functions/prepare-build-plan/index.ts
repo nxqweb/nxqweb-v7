@@ -1,5 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { REVIEWS_LABEL, parseReviews } from "../_shared/reviews.mjs";
+import { CREATOR_LINKS_LABEL, parseCreatorLinks } from "../_shared/creator-links.mjs";
 import { assertGroundedMarketingClaims } from "../_shared/ai-grounding.mjs";
 import { markDeskPlanUsed, rejectDeskPlan, resolveDeskPlan } from "../_shared/ai-desk-plan.mjs";
 import { siteOptionsFromReport } from "../_shared/site-options.mjs";
@@ -602,6 +603,8 @@ Deno.serve(async (request) => {
     buildPlan = { ...buildPlan, site_options: siteOptionsFromReport((label: string) => setupField(setupFields, label)) };
     // Reviews the client typed into their brief (one per line, each with a name). Only these are ever shown on the site; none means no reviews section.
     buildPlan = { ...buildPlan, reviews: parseReviews(setupField(setupFields, REVIEWS_LABEL)) };
+    // "Find us online" links the client typed (one per line, https only). Only these are ever shown; none means no links section.
+    buildPlan = { ...buildPlan, creator_links: parseCreatorLinks(setupField(setupFields, CREATOR_LINKS_LABEL)) };
 
     const projectSave = await admin.from("projects").update({
       build_plan: buildPlan,

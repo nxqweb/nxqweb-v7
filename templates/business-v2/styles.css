@@ -98,7 +98,7 @@ footer strong { color: var(--text); }
 html[data-smooth="off"] { scroll-behavior: auto; }
 :root[data-mode="light"] .ambient { opacity: .07; }
 .mode-toggle { min-height: 44px; padding: 0 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--tint); color: var(--text); font: inherit; font-weight: 700; cursor: pointer; }
-.mode-toggle[hidden], .work-section[hidden], .reviews-section[hidden], #nav-work[hidden] { display: none; }
+.mode-toggle[hidden], .work-section[hidden], .reviews-section[hidden], .links-section[hidden], #nav-work[hidden] { display: none; }
 .work-section { padding: 0 0 120px; }
 .work-grid { margin-top: 44px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
 .work-item { margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 22px; overflow: hidden; background: var(--panel); cursor: pointer; color: inherit; font: inherit; text-align: left; }
@@ -109,6 +109,15 @@ html[data-smooth="off"] { scroll-behavior: auto; }
 .work-dialog img { display: block; width: 100%; max-height: 74vh; object-fit: contain; border-radius: 14px; }
 .work-dialog p { color: var(--muted); }
 .reviews-section { padding: 0 0 120px; }
+.links-section { padding: 0 0 100px; }
+.links-grid { margin-top: 36px; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+.link-card { display: grid; gap: 8px; padding: 22px; border: 1px solid var(--line); border-radius: 22px; background: var(--panel); color: var(--text); text-decoration: none; transition: border-color .2s ease, transform .2s ease; }
+.link-card:hover, .link-card:focus-visible { border-color: var(--accent); transform: translateY(-2px); }
+.link-card span { color: var(--accent); font-size: .72rem; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; }
+.link-card strong { font-size: 1.1rem; overflow-wrap: anywhere; }
+.link-card strong::after { content: " \2197"; color: var(--muted); }
+:root[data-style="signature"] .link-card { text-align: center; border-radius: 26px; }
+:root[data-style="signature"] .link-card strong { font-family: var(--display); font-weight: 400; font-size: 1.3rem; }
 .reviews-grid { margin-top: 44px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
 .review-card { margin: 0; padding: 22px; border: 1px solid var(--line); border-radius: 22px; background: var(--panel); }
 .review-card blockquote { margin: 0 0 14px; line-height: 1.55; }
