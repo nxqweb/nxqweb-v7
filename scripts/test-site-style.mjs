@@ -41,7 +41,7 @@ check("the template accepts exactly the same two styles", keysLine.replace(/['\s
 check("the template falls back to modern for anything else and reads design.styleKey", /STYLE_KEYS\.includes\(design\?\.styleKey\) \? design\.styleKey : 'modern'/.test(app));
 
 // ---- the setup form
-check("the setup form shows the picker, keeps it in the draft and writes it into the report", /<SiteStylePicker onChange=\{setSiteStyle\} value=\{siteStyle\} \/>/.test(portal) && /logoSpot, siteStyle, colourNotes,\n/.test(portal) && (portal.match(/colourNotes, logoSpot, siteStyle \}\)/g) || []).length === 2 && /setSiteStyle\(savedOptions\.siteStyle/.test(portal) && /setSiteStyle\(draft\.siteStyle\)|draft\.siteStyle\) setSiteStyle/.test(portal));
+check("the setup form shows the picker, keeps it in the draft and writes it into the report", /<SiteStylePicker onChange=\{setSiteStyle\} value=\{siteStyle\} \/>/.test(portal) && /logoSpot, siteStyle, scrollEffects, colourNotes,\n/.test(portal) && (portal.match(/colourNotes, logoSpot, siteStyle, scrollEffects \}\)/g) || []).length === 2 && /setSiteStyle\(savedOptions\.siteStyle/.test(portal) && /setSiteStyle\(draft\.siteStyle\)|draft\.siteStyle\) setSiteStyle/.test(portal));
 check("the picker has one radio tile per style and a drawn example, no pictures loaded", /siteStyleOptions\.map/.test(picker) && /type="radio"/.test(picker) && /data-testid="site-style"/.test(picker) && !/<img|src=/.test(picker));
 
 if (failures) { console.log(`\n${failures} check(s) failed.`); process.exit(1); }

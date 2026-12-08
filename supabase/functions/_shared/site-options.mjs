@@ -29,7 +29,14 @@ const LABEL_TO_SITE_STYLE = new Map([
   ["elegant and centered", "signature"],
 ]);
 
-export const DEFAULT_SITE_OPTIONS = Object.freeze({ color_mode: "recommend", seo: true, smooth_scroll: true, logo_spot: "header_panel", site_style: "modern" });
+// Scroll effects (labels match src/lib/websiteBrief.ts scrollEffectsOptions). "off" is the look every site had before.
+export const SCROLL_EFFECTS = ["off", "gentle"];
+const LABEL_TO_SCROLL_EFFECTS = new Map([
+  ["no scroll effects", "off"],
+  ["gentle reveal", "gentle"],
+]);
+
+export const DEFAULT_SITE_OPTIONS = Object.freeze({ color_mode: "recommend", seo: true, smooth_scroll: true, logo_spot: "header_panel", site_style: "modern", scroll_effects: "off" });
 
 function yesNo(value, fallback) {
   const text = typeof value === "string" ? value.trim().toLowerCase() : "";
@@ -46,6 +53,7 @@ export function siteOptionsFromReport(read) {
     smooth_scroll: yesNo(read("Smooth scrolling"), DEFAULT_SITE_OPTIONS.smooth_scroll),
     logo_spot: LABEL_TO_LOGO_SPOT.get(String(read("Logo spot") ?? "").trim().toLowerCase()) ?? DEFAULT_SITE_OPTIONS.logo_spot,
     site_style: LABEL_TO_SITE_STYLE.get(String(read("Website style") ?? "").trim().toLowerCase()) ?? DEFAULT_SITE_OPTIONS.site_style,
+    scroll_effects: LABEL_TO_SCROLL_EFFECTS.get(String(read("Scroll effects") ?? "").trim().toLowerCase()) ?? DEFAULT_SITE_OPTIONS.scroll_effects,
   };
 }
 
@@ -58,6 +66,7 @@ export function normalizeSiteOptions(value) {
     smooth_scroll: typeof source.smooth_scroll === "boolean" ? source.smooth_scroll : DEFAULT_SITE_OPTIONS.smooth_scroll,
     logo_spot: LOGO_SPOTS.includes(source.logo_spot) ? source.logo_spot : DEFAULT_SITE_OPTIONS.logo_spot,
     site_style: SITE_STYLES.includes(source.site_style) ? source.site_style : DEFAULT_SITE_OPTIONS.site_style,
+    scroll_effects: SCROLL_EFFECTS.includes(source.scroll_effects) ? source.scroll_effects : DEFAULT_SITE_OPTIONS.scroll_effects,
   };
 }
 

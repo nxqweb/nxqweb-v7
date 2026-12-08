@@ -15,7 +15,7 @@ import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
 import { signupPrefillForSetup } from "../lib/signupPrefill";
 import {
   backgroundOptions, briefOptionLines, briefOptionsFromReport, clearDraft, colourModeOptions, colourThemeOptions, COLOUR_NOTES_MAX, defaultBriefOptions, hasSignupAnswers, loadDraft, paymentConfirmed,
-  REPORT_SOFT_LIMIT, safeReportText, saveDraft, signupAnswerLines, signupAnswersFromMetadata, type BriefDraft, type BackgroundStyle, type LogoSpot, type SiteStyle, type ColourMode, type ColourTheme, type SignupAnswers,
+  REPORT_SOFT_LIMIT, safeReportText, saveDraft, signupAnswerLines, signupAnswersFromMetadata, type BriefDraft, type BackgroundStyle, type LogoSpot, type SiteStyle, type ScrollEffects, type ColourMode, type ColourTheme, type SignupAnswers,
 } from "../lib/websiteBrief";
 import { OptionalSection } from "../components/OptionalSection";
 import { ClientSitePhotos } from "../components/ClientSitePhotos";
@@ -35,6 +35,7 @@ import { siteAssistantGateway } from "../lib/siteAssistantConfig";
 import { uploadDeniedFromError } from "../lib/uploadDenied";
 import { LogoSpotPicker } from "../components/LogoSpotPicker";
 import { SiteStylePicker } from "../components/SiteStylePicker";
+import { ScrollEffectsPicker } from "../components/ScrollEffectsPicker";
 
 type ClientRow = {
   id: string;
@@ -337,6 +338,7 @@ export function ClientPortal() {
   const [background, setBackground] = useState<BackgroundStyle>(defaultBriefOptions.background);
   const [logoSpot, setLogoSpot] = useState<LogoSpot>("header_panel");
   const [siteStyle, setSiteStyle] = useState<SiteStyle>("modern");
+  const [scrollEffects, setScrollEffects] = useState<ScrollEffects>("off");
   const [colourNotes, setColourNotes] = useState(defaultBriefOptions.colourNotes);
   const [signupAnswers, setSignupAnswers] = useState<SignupAnswers>({ bestCustomers: "", mainAction: "", proof: "", goal: "", firstPriority: "" });
   const [requestOpen, setRequestOpen] = useState(false);
@@ -488,6 +490,7 @@ export function ClientPortal() {
         setBackground(savedOptions.background);
         setLogoSpot(savedOptions.logoSpot ?? "header_panel");
         setSiteStyle(savedOptions.siteStyle ?? "modern");
+        setScrollEffects(savedOptions.scrollEffects ?? "off");
         setColourNotes(savedOptions.colourNotes);
         setAgreementAccepted(false);
       } else {
@@ -533,6 +536,7 @@ export function ClientPortal() {
         if (draft.background) setBackground(draft.background);
         if (draft.logoSpot) setLogoSpot(draft.logoSpot);
         if (draft.siteStyle) setSiteStyle(draft.siteStyle);
+        if (draft.scrollEffects) setScrollEffects(draft.scrollEffects);
         if (draft.colourNotes) setColourNotes(draft.colourNotes);
         if (Object.keys(draft).length > 0) { draftDirty.current = true; setRequestOpen(true); }
       }
@@ -641,13 +645,13 @@ export function ClientPortal() {
       saveDraft(client.id, {
         companyScale, locationType, locations, businessPhone, businessEmail, businessAddress, businessHours, emergencyAvailability, industry, services,
         pagesNeeded, styleDirection, brandNotes, competitors, preferredContactMethod, urgentLeadRules, rejectedJobs, areasNotServed, aiCanAnswer,
-        aiNeverPromise, escalationRules, colourMode, seo: seoPreference, smoothScroll, colourTheme, background, logoSpot, siteStyle, colourNotes,
+        aiNeverPromise, escalationRules, colourMode, seo: seoPreference, smoothScroll, colourTheme, background, logoSpot, siteStyle, scrollEffects, colourNotes,
       });
     }, 500);
     return () => window.clearTimeout(timer);
   }, [client, setupComplete, companyScale, locationType, locations, businessPhone, businessEmail, businessAddress, businessHours, emergencyAvailability, industry, services,
     pagesNeeded, styleDirection, brandNotes, competitors, preferredContactMethod, urgentLeadRules, rejectedJobs, areasNotServed, aiCanAnswer, aiNeverPromise,
-    escalationRules, colourMode, seoPreference, smoothScroll, colourTheme, background, logoSpot, siteStyle, colourNotes]);
+    escalationRules, colourMode, seoPreference, smoothScroll, colourTheme, background, logoSpot, siteStyle, scrollEffects, colourNotes]);
 
   const leadAndAssistantHaveContent = [preferredContactMethod, urgentLeadRules, rejectedJobs, areasNotServed, aiCanAnswer, aiNeverPromise, escalationRules].some((value) => value.trim());
 
@@ -745,7 +749,7 @@ export function ClientPortal() {
         `${REVIEWS_LABEL}:`,
         reviewsReportText(reviewsText) || "Not provided",
         ``,
-        ...briefOptionLines({ colourMode, seo: seoPreference, smoothScroll, colourTheme, background, colourNotes, logoSpot, siteStyle }),
+        ...briefOptionLines({ colourMode, seo: seoPreference, smoothScroll, colourTheme, background, colourNotes, logoSpot, siteStyle, scrollEffects }),
         ...signupAnswerLines(signupAnswers),
         ``,
         `Lead handling rules:`,
@@ -917,7 +921,7 @@ export function ClientPortal() {
         ``,
         `${REVIEWS_LABEL}:`, reviewsReportText(reviewsText) || "Not provided",
         ``,
-        ...briefOptionLines({ colourMode, seo: seoPreference, smoothScroll, colourTheme, background, colourNotes, logoSpot, siteStyle }),
+        ...briefOptionLines({ colourMode, seo: seoPreference, smoothScroll, colourTheme, background, colourNotes, logoSpot, siteStyle, scrollEffects }),
         ...signupAnswerLines(signupAnswers),
         ``,
         `Lead handling rules:`,
@@ -1353,6 +1357,7 @@ export function ClientPortal() {
                 </div>
                 <LogoSpotPicker onChange={setLogoSpot} value={logoSpot} />
                 <SiteStylePicker onChange={setSiteStyle} value={siteStyle} />
+                <ScrollEffectsPicker onChange={setScrollEffects} value={scrollEffects} />
                 <label className="look-check"><input checked={seoPreference} onChange={(event) => setSeoPreference(event.target.checked)} type="checkbox" /><span><strong>Let search engines list my website (SEO)</strong><small>Recommended. Adds page titles, descriptions and the details Google looks for. Turn it off only if you do not want your website to appear in search results.</small></span></label>
                 <label className="look-check"><input checked={smoothScroll} onChange={(event) => setSmoothScroll(event.target.checked)} type="checkbox" /><span><strong>Smooth scrolling</strong><small>Pages glide instead of jumping when someone taps a menu link.</small></span></label>
               </fieldset>

@@ -410,6 +410,24 @@ function renderHeadline(headline) {
   el.append(parts.lead, ' ', em);
 }
 
+// Marks the big blocks and reveals each one once, the first time it is on screen. Content is hidden ONLY after this has set up (data-reveal), so a page with no
+// script support, no IntersectionObserver or "reduce motion" on is always fully visible.
+function startScrollReveal() {
+  const calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (calm || typeof IntersectionObserver !== 'function') return;
+  const targets = document.querySelectorAll('.section-heading, .service-card, .about-copy, .cta-band, .trust-strip, .reviews-grid > *');
+  if (!targets.length) return;
+  const seen = new IntersectionObserver((entries) => {
+    for (const entry of entries) {
+      if (!entry.isIntersecting) continue;
+      entry.target.classList.add('is-visible');
+      seen.unobserve(entry.target);
+    }
+  }, { rootMargin: '0px 0px -8% 0px', threshold: 0.08 });
+  for (const el of targets) { el.classList.add('reveal'); seen.observe(el); }
+  document.documentElement.dataset.reveal = 'on';
+}
+
 function render() {
   const { business, brand, services = [], trust, about, seo, design, site, gallery, reviews } = siteConfig;
   applyColorMode(design);
@@ -420,6 +438,10 @@ function render() {
   // Layout and type style: "modern" is the original two-column look; "signature" is a centred hero with a serif headline. Anything else falls back to modern.
   const STYLE_KEYS = ['modern', 'signature'];
   document.documentElement.dataset.style = STYLE_KEYS.includes(design?.styleKey) ? design.styleKey : 'modern';
+  // Scroll effects: "gentle" fades sections in as they scroll into view. Anything else (or a visitor who asked their device for less motion) means no effect at all.
+  const SCROLL_EFFECT_KEYS = ['off', 'gentle'];
+  const scrollEffects = SCROLL_EFFECT_KEYS.includes(design?.scrollEffects) ? design.scrollEffects : 'off';
+  document.documentElement.dataset.scroll = scrollEffects;
 
   const pageId = currentPageId();
   const pageText = pageSeo(siteConfig, pageId);
@@ -501,3 +523,5 @@ function render() {
 }
 
 render();
+// After render(), so the cards the script creates are on the page when they are marked.
+if (document.documentElement.dataset.scroll === 'gentle') startScrollReveal();

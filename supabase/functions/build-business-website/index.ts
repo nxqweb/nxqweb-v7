@@ -387,6 +387,7 @@ function buildSiteConfig(buildPlan: JsonRecord, runtime: JsonRecord = {}, extras
       colorMode: resolveColourMode(siteOptions.color_mode),
       logoSpot: siteOptions.logo_spot,
       styleKey: siteOptions.site_style,
+      scrollEffects: siteOptions.scroll_effects,
       mood: clean(designStrategy.mood),
       paletteGuidance: textList(designStrategy.palette_guidance, 6),
       typographyGuidance: clean(designStrategy.typography_guidance),

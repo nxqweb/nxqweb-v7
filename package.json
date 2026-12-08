@@ -82,6 +82,8 @@
     "test:logo-spot-control": "node scripts/control-logo-spot.mjs",
     "test:site-style": "node scripts/test-site-style.mjs",
     "test:site-style-control": "node scripts/control-site-style.mjs",
+    "test:scroll-effects": "node scripts/test-scroll-effects.mjs",
+    "test:scroll-effects-control": "node scripts/control-scroll-effects.mjs",
     "test:starter-pages-adapter": "node scripts/test-starter-pages-adapter.mjs",
     "test:starter-pages-adapter-control": "node scripts/control-starter-pages-adapter.mjs",
     "test:reviews-pipeline": "node scripts/test-reviews-pipeline.mjs",

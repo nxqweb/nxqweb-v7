@@ -16,7 +16,7 @@ const mutants = [
   ["the brief stops reading the style back", "src/lib/websiteBrief.ts", 'siteStyle: siteStyleFromLabel(read("Website style")),', 'siteStyle: "modern",'],
   ["the redesign text ignores a changed style", "src/lib/websiteBrief.ts", 'normalizeSiteStyle(input.options.siteStyle) !== "modern" || ', ""],
   ["the setup form forgets to show the picker", "src/pages/ClientPortal.tsx", "                <SiteStylePicker onChange={setSiteStyle} value={siteStyle} />\n", ""],
-  ["the draft forgets the style", "src/pages/ClientPortal.tsx", "logoSpot, siteStyle, colourNotes,\n", "logoSpot, colourNotes,\n"],
+  ["the draft forgets the style", "src/pages/ClientPortal.tsx", "logoSpot, siteStyle, scrollEffects, colourNotes,\n", "logoSpot, colourNotes,\n"],
   ["the picker loads a real picture", "src/components/SiteStylePicker.tsx", '<span className="ls-bar">', '<img src="/x.png" alt="" /><span className="ls-bar">'],
 ];
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "site-style-control-"));
