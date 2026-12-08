@@ -6,6 +6,7 @@ import { spawnSync } from "node:child_process";
 
 const files = ["templates/business-v2/styles.css", "templates/business-v2/app.js", "supabase/functions/build-business-website/index.ts", "supabase/functions/_shared/site-options.mjs", "src/pages/ClientPortal.tsx", "src/components/ScrollEffectsPicker.tsx", "src/lib/websiteBrief.ts"];
 const mutants = [
+  ["the reveal rule freezes the link-card hover lift", "templates/business-v2/styles.css", ".link-card.reveal.is-visible:hover, html[data-reveal=\"on\"] .link-card.reveal.is-visible:focus-visible { transform: translateY(-2px);", ".link-card.reveal.is-visible:hover, html[data-reveal=\"on\"] .link-card.reveal.is-visible:focus-visible { transform: none;"],
   ["the builder never writes the setting into the site config", "supabase/functions/build-business-website/index.ts", "scrollEffects: siteOptions.scroll_effects,", ""],
   ["the Edge helper no longer reads the report line", "supabase/functions/_shared/site-options.mjs", 'LABEL_TO_SCROLL_EFFECTS.get(String(read("Scroll effects") ?? "").trim().toLowerCase()) ?? DEFAULT_SITE_OPTIONS.scroll_effects', "DEFAULT_SITE_OPTIONS.scroll_effects"],
   ["the Edge helper accepts any text from the plan", "supabase/functions/_shared/site-options.mjs", "SCROLL_EFFECTS.includes(source.scroll_effects) ? source.scroll_effects : DEFAULT_SITE_OPTIONS.scroll_effects", "source.scroll_effects ?? DEFAULT_SITE_OPTIONS.scroll_effects"],

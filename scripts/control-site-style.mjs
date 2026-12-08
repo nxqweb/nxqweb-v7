@@ -6,6 +6,7 @@ import { spawnSync } from "node:child_process";
 
 const files = ["templates/business-v2/app.js", "supabase/functions/build-business-website/index.ts", "supabase/functions/_shared/site-options.mjs", "src/pages/ClientPortal.tsx", "src/components/SiteStylePicker.tsx", "src/lib/websiteBrief.ts"];
 const mutants = [
+  ["the portal drops the honest note about the newer template", "src/pages/ClientPortal.tsx", "newer multi-page template", "newer thing"],
   ["the builder never writes the style into the site config", "supabase/functions/build-business-website/index.ts", "styleKey: siteOptions.site_style,", ""],
   ["the Edge helper no longer reads the report line", "supabase/functions/_shared/site-options.mjs", 'LABEL_TO_SITE_STYLE.get(String(read("Website style") ?? "").trim().toLowerCase()) ?? DEFAULT_SITE_OPTIONS.site_style', "DEFAULT_SITE_OPTIONS.site_style"],
   ["the Edge helper accepts any text as a style from the plan", "supabase/functions/_shared/site-options.mjs", "SITE_STYLES.includes(source.site_style) ? source.site_style : DEFAULT_SITE_OPTIONS.site_style", "source.site_style ?? DEFAULT_SITE_OPTIONS.site_style"],

@@ -50,5 +50,6 @@ check("the CSS also forces everything visible under reduced motion", /@media \(p
 check("the setup form shows the picker, keeps it in the draft and writes it into the report", /<ScrollEffectsPicker onChange=\{setScrollEffects\} value=\{scrollEffects\} \/>/.test(portal) && /siteStyle, scrollEffects, colourNotes,\n/.test(portal) && (portal.match(/logoSpot, siteStyle, scrollEffects \}\)/g) || []).length === 2 && /setScrollEffects\(savedOptions\.scrollEffects/.test(portal) && /draft\.scrollEffects\) setScrollEffects/.test(portal));
 check("the picker has one radio tile per setting, no pictures loaded", /scrollEffectsOptions\.map/.test(picker) && /type="radio"/.test(picker) && /data-testid="scroll-effects"/.test(picker) && !/<img|src=/.test(picker));
 
+check("a revealed link card still lifts on hover (the reveal rule must not freeze it)", /data-reveal="on"\] \.link-card\.reveal\.is-visible:hover[^{]*\{[^}]*translateY\(-2px\)/.test(read("templates/business-v2/styles.css")));
 if (failures) { console.log(`\n${failures} check(s) failed.`); process.exit(1); }
 console.log("\nAll scroll effects checks passed.");

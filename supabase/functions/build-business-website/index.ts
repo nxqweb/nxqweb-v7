@@ -9,7 +9,7 @@ import { constantTimeEqual } from "../_shared/constant-time-equal.ts";
 import { applyStaticOptionsToBase64, normalizeSiteOptions, resolveColourMode } from "../_shared/site-options.mjs";
 import { reviewsConfigExtra } from "../_shared/reviews.mjs";
 import { creatorLinksConfigExtra } from "../_shared/creator-links.mjs";
-import { pageCopyConfigExtra } from "../_shared/page-copy.mjs";
+import { applyPageCopyToBase64, pageCopyConfigExtra } from "../_shared/page-copy.mjs";
 import { buildGalleryConfig, bytesToBase64, galleryFileName, imageKindFromBytes, isMissingPhotoFunction, MAX_PUBLISH_BYTES, selectGalleryPhotos, sha256Hex, staleGalleryFiles } from "../_shared/site-photos.mjs";
 import { MAX_BRAND_PUBLISH_BYTES, applyBrandConfig, brandFileName, buildBrandConfig, isMissingBrandFunction, selectBrandFiles, staleBrandFiles } from "../_shared/site-brand.mjs";
 
@@ -722,8 +722,10 @@ async function processBuild(admin: AdminClient, job: AutomationJob) {
     if (pageId) {
       // Every page gets the static options (such as "hide from search" and light mode) and its own title, description and share tags; the home page's report keeps the shape the proof step already reads.
       const page = applyPageToBase64(applyStaticOptionsToBase64(fetched, pageOptions), staticFacts, pageId, pageIds);
-      content = page.base64;
-      pageReports[pageId] = { applied: page.seo.applied, skipped: page.seo.skipped, links_removed: page.links.removed, links_skipped: page.links.skipped };
+      // Per-site heading wording goes into the saved page too (no flash of the default words); a missing anchor is skipped and reported, never a failed build.
+      const wording = applyPageCopyToBase64(page.base64, pageId, buildPlanRecord.page_copy);
+      content = wording.base64;
+      pageReports[pageId] = { applied: page.seo.applied, skipped: page.seo.skipped, links_removed: page.links.removed, links_skipped: page.links.skipped, copy_applied: wording.applied, copy_skipped: wording.skipped };
       if (pageId === "home") staticSeoReport = { applied: page.seo.applied, skipped: page.seo.skipped };
     } else if (file === "index.html") {
       const page = applyStaticSeoToBase64(applyStaticOptionsToBase64(fetched, pageOptions), staticFacts);

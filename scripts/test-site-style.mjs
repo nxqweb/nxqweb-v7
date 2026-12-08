@@ -44,5 +44,6 @@ check("the template falls back to modern for anything else and reads design.styl
 check("the setup form shows the picker, keeps it in the draft and writes it into the report", /<SiteStylePicker onChange=\{setSiteStyle\} value=\{siteStyle\} \/>/.test(portal) && /logoSpot, siteStyle, scrollEffects, colourNotes,\n/.test(portal) && (portal.match(/colourNotes, logoSpot, siteStyle, scrollEffects \}\)/g) || []).length === 2 && /setSiteStyle\(savedOptions\.siteStyle/.test(portal) && /setSiteStyle\(draft\.siteStyle\)|draft\.siteStyle\) setSiteStyle/.test(portal));
 check("the picker has one radio tile per style and a drawn example, no pictures loaded", /siteStyleOptions\.map/.test(picker) && /type="radio"/.test(picker) && /data-testid="site-style"/.test(picker) && !/<img|src=/.test(picker));
 
+check("the portal is honest that style and scroll choices only show on the newer template", /id="site-options-note"/.test(portal) && /newer multi-page template/.test(portal) && portal.indexOf("<ScrollEffectsPicker") < portal.indexOf("site-options-note"));
 if (failures) { console.log(`\n${failures} check(s) failed.`); process.exit(1); }
 console.log("\nAll website style checks passed.");

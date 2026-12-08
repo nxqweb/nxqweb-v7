@@ -86,6 +86,7 @@
     "test:scroll-effects-control": "node scripts/control-scroll-effects.mjs",
     "test:creator-links": "node scripts/test-creator-links.mjs",
     "test:page-copy": "node scripts/test-page-copy.mjs",
+    "test:cleanout-queries": "node scripts/test-cleanout-queries.mjs",
     "test:creator-links-control": "node scripts/control-creator-links.mjs",
     "test:starter-pages-adapter": "node scripts/test-starter-pages-adapter.mjs",
     "test:starter-pages-adapter-control": "node scripts/control-starter-pages-adapter.mjs",

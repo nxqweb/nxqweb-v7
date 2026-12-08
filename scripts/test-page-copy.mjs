@@ -88,5 +88,27 @@ await ctlPlan("an empty block still writes a pageCopy entry", "nothingAddedWhenE
   check("control: the planner stops adding the wording", !planRules(mod, planner.replace("page_copy: pageCopyFor(", "page_copy_off: pageCopyFor(")).plannerAndBuilderWired);
   check("control: the builder stops writing the wording", !planRules(mod, planner, builder.replace("...pageCopyConfigExtra(buildPlan.page_copy),", "")).plannerAndBuilderWired); }
 
+
+// ---- saved-page side (the builder writes the wording into each page so there is no flash of default words)
+{
+  const builder = fs.readFileSync("supabase/functions/build-business-website/index.ts", "utf8");
+  const mod = await import("../supabase/functions/_shared/page-copy.mjs");
+  const { applyPageCopyToHtml, applyPageCopyToBase64, PAGE_COPY_SLOTS, CREATOR_PAGE_COPY } = mod;
+  const b64 = (t) => Buffer.from(t, "utf8").toString("base64");
+  const unb64 = (t) => Buffer.from(t, "base64").toString("utf8");
+  const pages = { home, services, contact, about: fs.readFileSync("templates/business-v2/about.html", "utf8") };
+  const anchorsOk = Object.entries(PAGE_COPY_SLOTS).every(([id, slots]) => slots.every(([el]) => pages[id].split(`id="${el}"`).length === 2));
+  check("every wording slot exists exactly once on its real template page", anchorsOk);
+  check("slots match the template's applyPageCopy mapping", Object.entries(PAGE_COPY_SLOTS).every(([id, slots]) => slots.every(([el, key]) => new RegExp(`pageId === '${id}'[^\\n]*put\\('${el}', copy\\.${key},`).test(app))));
+  const r = Object.fromEntries(Object.keys(pages).map((id) => [id, applyPageCopyToHtml(pages[id], id, CREATOR_PAGE_COPY)]));
+  check("creator wording lands in every saved page, nothing skipped", Object.values(r).every((x) => x.skipped.length === 0) && r.services.html.includes(">What we make</h1>") && r.contact.html.includes(">Say hello</h1>") && r.about.html.includes(">Who we are</h1>") && r.home.html.includes(">What we make</h2>"));
+  check("no wording means the very same page back", applyPageCopyToHtml(services, "services", {}).html === services && applyPageToBase64Same());
+  function applyPageToBase64Same() { const t = b64(services); return applyPageCopyToBase64(t, "services", {}).base64 === t; }
+  check("text is escaped and unsafe wording is refused", applyPageCopyToHtml(services, "services", { servicesHeading: "Tom & Jerry's \"best\"" }).html.includes("Tom &amp; Jerry&#39;s &quot;best&quot;") && applyPageCopyToHtml(services, "services", { servicesHeading: "<script>x</script>" }).html === services);
+  check("a missing or duplicated anchor is skipped and reported, never guessed", applyPageCopyToHtml("<p>x</p>", "services", CREATOR_PAGE_COPY).skipped.join() === "page-heading,page-intro" && applyPageCopyToHtml(services + services, "services", CREATOR_PAGE_COPY).applied.length === 0);
+  check("the base64 form round-trips UTF-8", unb64(applyPageCopyToBase64(b64(services), "services", { servicesHeading: "Café ☕ créateurs" }).base64).includes(">Café ☕ créateurs</h1>"));
+  check("the builder calls it for every multi-page page", /applyPageCopyToBase64\(page\.base64, pageId, buildPlanRecord\.page_copy\)/.test(builder));
+  check("control: a builder that stops calling it is caught", !/applyPageCopyToBase64\(page\.base64, pageId, buildPlanRecord\.page_copy\)/.test(builder.replace("applyPageCopyToBase64(page.base64", "x(page.base64")));
+}
 if (failures) { console.log(`\n${failures} check(s) failed.`); process.exit(1); }
 console.log("\nAll page-copy checks passed.");

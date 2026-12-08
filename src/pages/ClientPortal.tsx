@@ -1365,6 +1365,7 @@ export function ClientPortal() {
                 <LogoSpotPicker onChange={setLogoSpot} value={logoSpot} />
                 <SiteStylePicker onChange={setSiteStyle} value={siteStyle} />
                 <ScrollEffectsPicker onChange={setScrollEffects} value={scrollEffects} />
+                <p className="site-options-note" id="site-options-note">The style and scroll choices apply to sites built on our newer multi-page template. A site built before that template may not show them yet.</p>
                 <label className="look-check"><input checked={seoPreference} onChange={(event) => setSeoPreference(event.target.checked)} type="checkbox" /><span><strong>Let search engines list my website (SEO)</strong><small>Recommended. Adds page titles, descriptions and the details Google looks for. Turn it off only if you do not want your website to appear in search results.</small></span></label>
                 <label className="look-check"><input checked={smoothScroll} onChange={(event) => setSmoothScroll(event.target.checked)} type="checkbox" /><span><strong>Smooth scrolling</strong><small>Pages glide instead of jumping when someone taps a menu link.</small></span></label>
               </fieldset>

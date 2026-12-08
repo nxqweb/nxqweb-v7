@@ -372,3 +372,5 @@ body[data-nxq-theme="light"] .portal-shell textarea:not([class])::placeholder { 
 .site-style-signature .ls-text { align-items: center; flex: 0 1 auto; width: 76%; }
 .site-style-signature .ls-text u { height: 6px; width: 92%; }
 .site-style-signature .ls-text u + u { width: 55%; }
+
+.site-options-note { margin: .4rem 0 0; font-size: .85rem; color: var(--muted, #a9acb7); }

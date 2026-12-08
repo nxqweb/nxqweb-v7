@@ -218,6 +218,7 @@ nav a[hidden] { display: none; }
 html[data-reveal="on"] .reveal { opacity: 0; transform: translateY(22px); transition: opacity .7s ease, transform .7s ease; }
 html[data-reveal="on"] .reveal.is-visible { opacity: 1; transform: none; }
 @media (prefers-reduced-motion: reduce) { html[data-reveal="on"] .reveal { opacity: 1; transform: none; transition: none; } }
+html[data-reveal="on"] .link-card.reveal.is-visible:hover, html[data-reveal="on"] .link-card.reveal.is-visible:focus-visible { transform: translateY(-2px); transition: border-color .2s ease, transform .2s ease; }
 /* ---- Signature style (design.styleKey = "signature"): centred hero, serif headlines with an italic accent word, pill label, pill buttons, dot trust line.
    System serif fonts only (no web font to load, nothing new for the security policy). The default "modern" style is untouched by every rule below. ---- */
 :root[data-style="signature"] { --display: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, "Times New Roman", serif; }

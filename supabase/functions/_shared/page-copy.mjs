@@ -47,3 +47,41 @@ export function pageCopyConfigExtra(value) {
   const copy = normalizePageCopy(value);
   return Object.keys(copy).length ? { pageCopy: copy } : {};
 }
+
+// Which saved-page element gets which wording. Same mapping as applyPageCopy in templates/business-v2/app.js (a test pins both).
+export const PAGE_COPY_SLOTS = Object.freeze({
+  home: [["services-teaser-heading", "homeServicesHeading"], ["services-teaser-intro", "homeServicesIntro"]],
+  services: [["page-heading", "servicesHeading"], ["page-intro", "servicesIntro"]],
+  about: [["page-heading", "aboutHeading"]],
+  contact: [["page-heading", "contactHeading"], ["page-intro", "contactIntro"]],
+});
+const escapeHtml = (text) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+
+// Writes the wording into the saved page itself, so there is no flash of the default words before the script runs. Each element must exist EXACTLY ONCE with plain text inside;
+// otherwise that part is skipped and reported (the script still applies it in the browser). Same html comes back when there is no wording.
+export function applyPageCopyToHtml(html, pageId, pageCopy) {
+  const copy = normalizePageCopy(pageCopy);
+  const applied = [];
+  const skipped = [];
+  let out = String(html);
+  for (const [id, key] of PAGE_COPY_SLOTS[pageId] ?? []) {
+    if (!copy[key]) continue;
+    const pattern = new RegExp(`(<(h[1-6]|p)\\s+id="${id}"[^>]*>)([^<]*)(</\\2>)`, "g");
+    const matches = out.match(pattern) ?? [];
+    if (matches.length !== 1 || out.split(`id="${id}"`).length !== 2) { skipped.push(id); continue; }
+    out = out.replace(pattern, (_all, open, _tag, _old, close) => `${open}${escapeHtml(copy[key])}${close}`);
+    applied.push(id);
+  }
+  return { html: out, applied, skipped };
+}
+
+// Same as applyPageCopyToHtml for the base64 form the builder moves templates around in. The same base64 comes back when nothing changed.
+export function applyPageCopyToBase64(base64, pageId, pageCopy) {
+  const original = new TextDecoder().decode(Uint8Array.from(atob(String(base64).replace(/\s/g, "")), (c) => c.charCodeAt(0)));
+  const result = applyPageCopyToHtml(original, pageId, pageCopy);
+  if (result.html === original) return { base64, applied: result.applied, skipped: result.skipped };
+  const bytes = new TextEncoder().encode(result.html);
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return { base64: btoa(binary), applied: result.applied, skipped: result.skipped };
+}

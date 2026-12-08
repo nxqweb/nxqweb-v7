@@ -72,3 +72,13 @@ Background work in NXQX is done by Edge functions ("lanes") that claim queued jo
 
 ## 9. Update 2026-12-04: option B chosen; database half drafted (parked)
 The owner chose option B. Draft migration `17_scheduler_lanes` (docs/drafts/migrations) holds the lane table, an OFF-by-default switch, a status-only call log, the "due lanes" function and an owner kill switch, with a DB test and a break-it control. Still NOT written, each a gated step: confirm the HTTP extension, the vault and the invocation allowance on the production plan from the provider's current documentation; the pg_cron entry and the HTTP calls; the worker token in the vault; a staging proof of B beside the dispatcher; the exception-center alarm for lanes with old queued jobs.
+
+## 10. Update 2026-12-08: the go-live order, tied to the database decision (plan only; nothing here is applied)
+Owner decision 2026-12-08: the current Supabase project becomes production once paid (database Option C). That sets the order, because a scheduler must never wake workers against test data:
+1. Paid plan on the project; confirm backups from the provider's current documentation (unverified here).
+2. Test-data clean-out, read-only look first: `docs/TEST_DATA_CLEANOUT_QUERIES.md`. Owner reviews; any deletion is a separate gated approval.
+3. Promote draft 17 (`docs/drafts/migrations/17_scheduler_lanes.sql`) to a numbered migration, via the guarded workflow: read-only `validate_foundation` first, the dry-run log must list exactly that migration. The switch stays OFF.
+4. Production secrets entered by the owner (never in chat, files or logs).
+5. Turn the switch on for ONE lane (the plan lane), watch the heartbeat and the call log (status only), then add lanes one at a time. The kill switch must be tested off and on before the first paying client.
+6. Only then retire the staging-style GitHub schedule for production purposes.
+Every step above needs the owner's explicit go; this section authorizes none of them.
