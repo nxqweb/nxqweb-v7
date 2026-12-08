@@ -11,11 +11,12 @@ const read = (p) => fs.readFileSync(p, "utf8");
 const themes = new Set(["midnight_blue", "charcoal_gold", "forest_emerald", "royal_violet"]);
 const forbidden = /\b(licensed|insured|bonded|certified|accredited|award[- ]winning|best in|number one|#1|guarantee[ds]?|money[- ]back|years of experience|since 19|since 20|free estimate|free quote|lowest price|cheapest|\d+\s*%|\$\s?\d|24\/7|same[- ]day|within \d+|reviews? from|five[- ]star|5[- ]star|testimonial)/i;
 
-check("there are five examples with unique slugs, valid colour themes, and a mix of business types", exampleSites.length === 5 && new Set(exampleSites.map((s) => s.slug)).size === 5 && exampleSites.every((s) => themes.has(s.theme)) && new Set(exampleSites.map((s) => s.type)).size === 5 && new Set(exampleSites.map((s) => s.theme)).size >= 3);
+check("there are six examples with unique slugs, valid colour themes, and a mix of business types", exampleSites.length === 6 && new Set(exampleSites.map((s) => s.slug)).size === 6 && exampleSites.every((s) => themes.has(s.theme)) && new Set(exampleSites.map((s) => s.type)).size === 6 && new Set(exampleSites.map((s) => s.theme)).size >= 3);
 check("the committed example sites are exactly what the real template and demo configs produce (no drift, no stale folders)", checkExampleFiles().length === 0, checkExampleFiles().join("; "));
 
 const files = buildExampleFiles();
-const perSite = (slug) => ({ html: files.get(`public/examples/${slug}/index.html`), config: files.get(`public/examples/${slug}/site.config.js`), css: files.get(`public/examples/${slug}/demo.css`) });
+const pagesOf = (slug) => [...files.keys()].filter((f) => f.startsWith(`public/examples/${slug}/`) && f.endsWith(".html")).map((f) => f.split("/").pop());
+const perSite = (slug, page = "index.html") => ({ html: files.get(`public/examples/${slug}/${page}`), config: files.get(`public/examples/${slug}/site.config.js`), css: files.get(`public/examples/${slug}/demo.css`) });
 const rules = (html, config) => ({
   labelled: /class="demo-banner" role="note"><strong>Example site\.<\/strong> A fictional business/.test(html) && /demo: \{ fictional: true, salesUseOnly: true, liveLeadCapture: false, liveAnalytics: false \}/.test(config),
   hiddenFromSearch: /<meta name="robots" content="noindex, nofollow" \/>/.test(html),
@@ -25,12 +26,12 @@ const rules = (html, config) => ({
   noInventedClaims: !forbidden.test(config.replace(/^\/\/.*$/gm, "").replace(/without inventing [^."]*/gi, "")),
   scriptsOnlyFromItself: [...html.matchAll(/<script[^>]*>/g)].every((m) => /src="\.\/[a-z-]+\.js"/.test(m[0])) && !/<script(?![^>]*src=)[^>]*>\s*\S/.test(html),
   linksBackToNxqx: /href="\/examples">More examples<\/a><a href="\/plans">Plans<\/a>/.test(html) && /href="\/privacy">NXQX Privacy/.test(html) && /href="\/terms">NXQX Terms/.test(html),
-  themeApplied: /siteConfig\.design = \{ themeKey: "(midnight_blue|charcoal_gold|forest_emerald|royal_violet)" \};\s*$/.test(config),
+  themeApplied: /siteConfig\.design = \{ themeKey: "(midnight_blue|charcoal_gold|forest_emerald|royal_violet)"(, styleKey: "(modern|signature)", scrollEffects: "(off|gentle)")? \};\s*$/.test(config),
 });
-for (const site of exampleSites) {
-  const { html, config } = perSite(site.slug);
+for (const site of exampleSites) for (const page of pagesOf(site.slug)) {
+  const { html, config } = perSite(site.slug, page);
   const r = rules(html, config);
-  check(`${site.slug}: labelled as a fictional example, hidden from search, sends no data, no contact details, no invented claims, own scripts only, links back to NXQX, theme applied`, Object.values(r).every(Boolean), Object.entries(r).filter(([, v]) => !v).map(([k]) => k).join(","));
+  check(`${site.slug}/${page}: labelled as a fictional example, hidden from search, sends no data, no contact details, no invented claims, own scripts only, links back to NXQX, theme applied`, Object.values(r).every(Boolean), Object.entries(r).filter(([, v]) => !v).map(([k]) => k).join(","));
 }
 const probe = perSite("harbor-pine-cafe");
 check("PLANTED BUG caught: the banner is removed", rules(probe.html.replace(/<div class="demo-banner"[\s\S]*?<\/div>/, ""), probe.config).labelled === false);
@@ -39,6 +40,10 @@ check("PLANTED BUG caught: the lead form script comes back", rules(probe.html.re
 check("PLANTED BUG caught: an invented claim sneaks into a demo config", rules(probe.html, probe.config.replace("A simple list of hot and iced drinks", "Award-winning coffee, guaranteed fresh, from $3")).noInventedClaims === false);
 check("PLANTED BUG caught: a phone number appears", rules(probe.html, probe.config.replace('phone: ""', 'phone: "555-0100"')).noContactDetails === false);
 check("PLANTED BUG caught: an inline script appears", rules(probe.html.replace("</body>", "<script>alert(1)</script></body>"), probe.config).scriptsOnlyFromItself === false);
+const fern = exampleSites.find((s) => s.template === "v2");
+check("the multi-page example has all four pages, uses the elegant style and the gentle reveal, and shows links", Boolean(fern) && pagesOf(fern.slug).sort().join() === "about.html,contact.html,index.html,services.html" && fern.styleKey === "signature" && fern.scrollEffects === "gentle" && /creatorLinks: \{/.test(perSite(fern.slug).config) && /styleKey: "signature", scrollEffects: "gentle"/.test(perSite(fern.slug).config));
+check("PLANTED BUG caught: the contact page of the multi-page example keeps the lead form script", rules(perSite(fern.slug, "contact.html").html.replace("</body>", '<script type="module" src="./lead-form.js"></script></body>'), perSite(fern.slug).config).sendsNothing === false);
+check("PLANTED BUG caught: a services page loses its banner", rules(perSite(fern.slug, "services.html").html.replace(/<div class="demo-banner"[\s\S]*?<\/div>/, ""), perSite(fern.slug).config).labelled === false);
 check("PLANTED BUG caught: a hand-edit makes a file drift from the template output", (() => { const expected = buildExampleFiles(); const f = "public/examples/harbor-pine-cafe/index.html"; return expected.get(f) !== expected.get(f).replace("Example site.", "Our site."); })());
 
 const page = read("src/pages/PublicExamples.tsx");
@@ -57,7 +62,7 @@ const pageRules = (p, a, pl) => ({
 const pg = pageRules(page, app, plans);
 check("the /examples page is routed, lists every example with a link to its folder, and is linked from the plans page", pg.routed && pg.listsEveryExample && pg.linkedFromPlans);
 check("the page says plainly the examples are fictional and not client work, and offers only 'Talk to us' (no signup)", pg.honest && pg.noInvention && pg.ctaIsContact);
-check("every card has a screenshot with a description and fixed size; all five screenshots exist and are a sensible size", pg.imagesDescribed && pg.thumbsExist);
+check("every card has a screenshot with a description and fixed size; all six screenshots exist and are a sensible size", pg.imagesDescribed && pg.thumbsExist);
 check("PLANTED BUG caught: the page is not routed", pageRules(page, app.replace('if (path === "/examples") return <PublicExamples />;', ""), plans).routed === false);
 check("PLANTED BUG caught: the fictional wording is removed", pageRules(page.replaceAll("fictional businesses", "real businesses"), app, plans).honest === false);
 check("PLANTED BUG caught: a testimonial appears", pageRules(page + "\n// testimonial", app, plans).noInvention === false);
