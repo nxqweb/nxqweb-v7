@@ -101,7 +101,7 @@ html[data-smooth="off"] { scroll-behavior: auto; }
 .mode-toggle[hidden], .work-section[hidden], .reviews-section[hidden], .links-section[hidden], #nav-work[hidden] { display: none; }
 .work-section { padding: 0 0 120px; }
 .work-grid { margin-top: 44px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
-.work-item { margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 22px; overflow: hidden; background: var(--panel); cursor: pointer; color: inherit; font: inherit; text-align: left; }
+.work-item { margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 22px; overflow: hidden; background: var(--panel); cursor: pointer; color: inherit; font: inherit; text-align: start; }
 .work-item img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
 .work-item span { display: block; padding: 12px 16px; color: var(--muted); font-size: .92rem; }
 .work-dialog { max-width: min(92vw, 980px); width: 100%; padding: 16px; border: 1px solid var(--line); border-radius: 22px; background: var(--surface); color: var(--text); }

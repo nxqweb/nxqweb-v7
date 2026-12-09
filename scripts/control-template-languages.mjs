@@ -7,6 +7,7 @@ import { spawnSync } from "node:child_process";
 const files = ["templates/business-v2/app.js", "templates/business-v2/styles.css", "templates/business-v2/index.html", "templates/business-v2/services.html", "templates/business-v2/about.html", "templates/business-v2/contact.html", "supabase/functions/_shared/site-languages.mjs"];
 const A = "templates/business-v2/app.js";
 const mutants = [
+  ["a hard-coded left text alignment is added to the work items", "templates/business-v2/styles.css", "font: inherit; text-align: start;", "font: inherit; text-align: left;"],
   ["the template's Spanish name drifts from the shared list", A, "es: ['Español', 'ltr']", "es: ['Espanol', 'ltr']"],
   ["Arabic is no longer right to left in the template", A, "['العربية', 'rtl']", "['العربية', 'ltr']"],
   ["the default language is no longer at the root", A, "code === fallback ? '/' :", "false ? '/' :"],

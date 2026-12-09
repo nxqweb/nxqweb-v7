@@ -38,5 +38,6 @@ check("storage that is blocked cannot break the page (both uses are guarded)", (
 check("the glue runs on every page, with the language settings from the config", /applyLanguages\(siteConfig\.languages, pageId\);/.test(app));
 for (const f of ["index", "services", "about", "contact"]) check(`${f}.html has the hidden switcher slot, once`, (read(`templates/business-v2/${f}.html`).match(/id="language-switcher"[^>]*hidden/g) || []).length === 1);
 check("the switcher has styles: a 44px tap size, a hidden state, a current marker and the suggestion dot", /\.lang-switch a \{[^}]*min-height: 44px/.test(css) && /\.lang-switch\[hidden\] \{ display: none; \}/.test(css) && /aria-current="true"/.test(css) && /\.is-suggested::after/.test(css));
+check("right-to-left safe: the template styles never hard-code left or right text alignment (use start/center so Arabic mirrors)", !/text-align:\s*(left|right)/.test(css));
 if (failures) { console.log(`\n${failures} check(s) failed.`); process.exit(1); }
 console.log("\nAll template language checks passed.");
