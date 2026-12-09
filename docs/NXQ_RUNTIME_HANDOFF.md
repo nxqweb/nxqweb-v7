@@ -2226,3 +2226,4 @@ change DNS, enable billing, or mark QA evidence passed.
 - New: `docs/TIER_COST_SHEET_TEMPLATE.md` (structure only, no numbers) and `docs/drafts/translations/README.md` (UNCHECKED translation drafts; no language is claimed supported).
 - Open owner decisions: D5-D9. Still owner-side: clean-out queries, phone test of story-scroll, lawyer review before the first paying client.
 - No row in the canonical launch checklist changed state.
+- 2026-12-10: wrote `docs/LAWYER_QUESTIONS.md` (44 questions, grouped, with a before-first-client / before-non-US / later marking step). Not legal advice; no lawyer has reviewed anything. Supabase showed a disk-IO budget warning on the owner's screenshot; waiting for it to recover before running clean-out queries (no action taken). No checklist row changed state.
