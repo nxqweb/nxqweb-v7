@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Story scroll prototype</title>
+<meta name="robots" content="noindex" />
+<style>
+  :root { color-scheme: dark; --bg: #070b14; --text: #f2f4fa; --muted: #a9b0c4; --accent: #ffcf70; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font-family: system-ui, -apple-system, "Segoe UI", sans-serif; line-height: 1.5; }
+  .intro, .outro { min-height: 70vh; display: grid; place-content: center; text-align: center; padding: 24px; }
+  .intro h1, .outro h2 { font-size: clamp(2rem, 6vw, 3.6rem); margin: 0 0 12px; letter-spacing: -.02em; }
+  .intro p, .outro p { color: var(--muted); max-width: 52ch; margin: 0 auto; }
+  /* The tall track gives the scroll distance; the stage inside stays pinned while the visitor scrolls through it. */
+  .track { position: relative; height: 400vh; }
+  .stage { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; display: grid; place-items: center; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .scene { position: relative; z-index: 1; text-align: center; padding: 0 24px; max-width: 760px; opacity: 0; transform: translateY(24px); will-change: opacity, transform; }
+  .scene h2 { font-size: clamp(1.8rem, 5vw, 3.2rem); margin: 0 0 10px; letter-spacing: -.02em; }
+  .scene p { color: var(--muted); margin: 0 auto; max-width: 46ch; }
+  .scene-wrap { position: absolute; inset: 0; display: grid; place-items: center; }
+  .progress { position: absolute; z-index: 2; left: 24px; right: 24px; bottom: 22px; height: 3px; background: rgba(255,255,255,.12); border-radius: 3px; overflow: hidden; }
+  .progress i { display: block; height: 100%; width: calc(var(--p, 0) * 100%); background: var(--accent); }
+  .hint { position: absolute; z-index: 2; top: 18px; left: 0; right: 0; text-align: center; font-size: .8rem; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+  /* Reduced motion (or no script): no pinning, no scrubbing. Every scene is shown as normal stacked content. */
+  html:not([data-story="on"]) .track { height: auto; }
+  html:not([data-story="on"]) .stage { position: static; height: auto; padding: 40px 0; display: block; }
+  html:not([data-story="on"]) canvas, html:not([data-story="on"]) .progress, html:not([data-story="on"]) .hint { display: none; }
+  html:not([data-story="on"]) .scene-wrap { position: static; display: block; }
+  html:not([data-story="on"]) .scene { opacity: 1; transform: none; margin: 0 auto 48px; }
+</style>
+</head>
+<body>
+<section class="intro"><div><h1>A story that moves as you scroll</h1><p>Prototype for the "story scroll" option. Scroll down: the picture and words are driven by how far you have scrolled, like scrubbing a video, but with no video file.</p></div></section>
+
+<div class="track" id="track">
+  <div class="stage" id="stage">
+    <canvas id="canvas" aria-hidden="true"></canvas>
+    <div class="hint">Keep scrolling</div>
+    <div class="scene-wrap">
+      <div class="scene"><h2>It starts small</h2><p>One idea, one person, one first customer.</p></div>
+      <div class="scene" style="position:absolute"><h2>Then it grows</h2><p>Word spreads. The calendar fills. The shop gets busy.</p></div>
+      <div class="scene" style="position:absolute"><h2>Then it glows</h2><p>The business everyone in town knows by name.</p></div>
+      <div class="scene" style="position:absolute"><h2>And it is yours</h2><p>Your own site, your own story, told the way you want.</p></div>
+    </div>
+    <div class="progress" aria-hidden="true"><i></i></div>
+  </div>
+</div>
+
+<section class="outro"><div><h2>That is the idea</h2><p>On a real site this section would hold the business's own words and photos.</p></div></section>
+
+<script>
+(() => {
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const track = document.getElementById('track');
+  const canvas = document.getElementById('canvas');
+  const ctx = canvas.getContext && canvas.getContext('2d');
+  if (reduce || !ctx) return; // the page then stays as plain stacked content
+  document.documentElement.dataset.story = 'on';
+  const scenes = [...document.querySelectorAll('.scene')];
+  const stage = document.getElementById('stage');
+  let w = 0, h = 0, dpr = 1, ticking = false, p = 0;
+
+  function size() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2); // never draw more pixels than needed
+    w = canvas.clientWidth; h = canvas.clientHeight;
+    canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  const ease = (t) => t * t * (3 - 2 * t);
+  const mix = (a, b, t) => a + (b - a) * t;
+
+  // One frame of the picture for progress p (0 to 1): a glow that grows and warms, with rings and drifting sparks. Deterministic: the same p always gives the same picture, like a video frame.
+  function draw(p) {
+    ctx.clearRect(0, 0, w, h);
+    const g = ctx.createLinearGradient(0, 0, 0, h);
+    g.addColorStop(0, `hsl(${mix(230, 380, p)} 55% ${mix(6, 16, p)}%)`);
+    g.addColorStop(1, `hsl(${mix(250, 340, p)} 50% ${mix(4, 10, p)}%)`);
+    ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+    const cx = w / 2, cy = h * 0.52, base = Math.min(w, h);
+    const r = base * mix(0.04, 0.34, ease(p));
+    const glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, r * 2.4);
+    glow.addColorStop(0, `hsla(${mix(210, 402, p)} 95% 72% / ${mix(0.5, 0.95, p)})`);
+    glow.addColorStop(0.45, `hsla(${mix(230, 380, p)} 90% 60% / .35)`);
+    glow.addColorStop(1, 'hsla(0 0% 0% / 0)');
+    ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(cx, cy, r * 2.4, 0, Math.PI * 2); ctx.fill();
+    for (let i = 1; i <= 3; i += 1) {
+      ctx.strokeStyle = `hsla(${mix(210, 402, p)} 90% 75% / ${0.22 / i})`; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(cx, cy, r * (1 + i * 0.45 * ease(p)), 0, Math.PI * 2); ctx.stroke();
+    }
+    for (let i = 0; i < 48; i += 1) { // sparks: positions come from the index and p only
+      const a = (i / 48) * Math.PI * 2 + p * 2.2 * (i % 2 ? 1 : -1);
+      const d = r * (1.2 + ((i * 37) % 17) / 17 * 1.8) * ease(Math.min(1, p * 1.3));
+      ctx.fillStyle = `hsla(${mix(200, 408, p)} 95% 80% / ${0.15 + ((i * 13) % 7) / 14})`;
+      ctx.beginPath(); ctx.arc(cx + Math.cos(a) * d, cy + Math.sin(a) * d, 1 + ((i * 5) % 3), 0, Math.PI * 2); ctx.fill();
+    }
+  }
+
+  // Each scene fades in around its own quarter of the scroll and out again; the last one stays.
+  function words(p) {
+    const n = scenes.length;
+    scenes.forEach((el, i) => {
+      const center = (i + 0.5) / n, half = 0.5 / n;
+      const t = Math.max(0, 1 - Math.abs(p - center) / (half * 1.1));
+      const hold = (i === n - 1 && p > center) || (i === 0 && p < center) ? 1 : ease(t); // the first scene is already there when the section pins, the last one stays
+      el.style.opacity = String(hold);
+      el.style.transform = `translateY(${(1 - hold) * 24}px)`;
+    });
+  }
+
+  function update() {
+    ticking = false;
+    const rect = track.getBoundingClientRect();
+    const total = Math.max(1, rect.height - window.innerHeight);
+    p = Math.min(1, Math.max(0, -rect.top / total));
+    stage.style.setProperty('--p', p.toFixed(4));
+    draw(p); words(p);
+  }
+  function onScroll() { if (!ticking) { ticking = true; requestAnimationFrame(update); } }
+
+  size(); update();
+  window.addEventListener('scroll', onScroll, { passive: true });
+  window.addEventListener('resize', () => { size(); update(); });
+})();
+</script>
+</body>
+</html>

@@ -91,6 +91,7 @@
     "test:content-safety-control": "node scripts/control-content-safety.mjs",
     "test:site-languages": "node scripts/test-site-languages.mjs",
     "test:site-languages-control": "node scripts/control-site-languages.mjs",
+    "test:story-scroll-prototype": "node scripts/test-story-scroll-prototype.mjs",
     "test:template-languages": "node scripts/test-template-languages.mjs",
     "test:template-languages-control": "node scripts/control-template-languages.mjs",
     "test:creator-links-control": "node scripts/control-creator-links.mjs",

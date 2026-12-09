@@ -87,6 +87,8 @@ Plan exists. Links to leads, bookings and the website. A daily summary (what hap
 **Rule:** each step up must give something a client can name, and cost us what we can cover. **First safe step:** build a private tier sheet (what each tier includes, what each costs us per client, what extra work it triggers: AI, voice minutes, translation, storage, support). The repo's `TIER_PROMISE_AUDIT_2026-12.md` already checks promises against the code; extend it, keep numbers out of this public repo. The margin target is checked only against that sheet.
 
 ### W11. Look and feel options
+**Update 2026-12-09:** owner wants to test story-scroll now. A standalone prototype is in `docs/prototypes/story-scroll/` (not connected to any client site). It draws a scene from the scroll position (no video file), falls back to plain text for reduced motion, and makes no network requests. Real footage, a size budget and a slow-phone fallback are still open (see its README).
+**Demand signal that already exists:** clients can request a different product or tier from their portal (`client_plan_change_requests`, owner page `/owner/plan-changes`). Use what people actually ask for to choose which families (Booking, Menu, Property, Membership) to build first, instead of guessing.
 Already built: styles, scroll reveal, logo and background choices. To decide: story-scroll and 3D (D5). Any heavy effect must stay fast on phones and must not break accessibility or the safe-link rules.
 
 ### W12. Housekeeping that keeps it all lined up
