@@ -22,3 +22,7 @@ Nothing here is built. It needs a numbered migration (gated) drafted first under
 
 ## 4. Honest limits
 In-store scans reduce stock only if something sends the sale to us: a register integration, our own scanner page, or manual entry. Without one, the plan is manual counts plus online sales. Mega Catalog pilots start with one real customer and one integration.
+
+## 5. Update 2026-12-10: the first database draft exists (parked)
+`docs/drafts/migrations/20_shop_locations_and_stock.sql` (with sidecar test and a planted-bug control `scripts/control-draft-shop-stock.mjs`) implements section 2 and rules 2, 3, 4 (low-stock list) and 5 of section 3: locations, spots, per-location stock, a movement log, client-only adjust and count functions, a shopper availability function and a low-stock list. It is additive and NOT applied.
+**Still NOT covered, on purpose:** (1) a sale taking stock from a location (rule 1) needs a gated change to the existing order path, to be designed against migration 292; (2) the CSV import (rule 6); (3) the portal pages and the shopper page that call these functions; (4) staff roles for Mega Catalog. Promotion to a real migration number and any apply are owner-gated.

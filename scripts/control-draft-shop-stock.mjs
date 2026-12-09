@@ -1,0 +1,46 @@
+// CONTROL RUN for docs/drafts/migrations/20_shop_locations_and_stock.test.sql (2026-12-10). Needs local Postgres 16 (run with NXQ_LOCAL_PG_OS_USER=postgres), like the full-schema test.
+// It breaks ONE rule in draft 20 at a time, runs the full-schema test, and demands that draft 20's own test goes red. The file is always restored afterwards.
+import fs from "node:fs";
+import { spawnSync } from "node:child_process";
+
+const file = "docs/drafts/migrations/20_shop_locations_and_stock.sql";
+const original = fs.readFileSync(file, "utf8");
+const mutants = [
+  ["stock can go below zero", `  if after_qty < 0 then raise exception 'Stock cannot go below zero.'; end if;\n`, ``],
+  ["the same key applies twice", `where client_id = me and idempotency_key = p_key;`, `where false;`],
+  ["any client can use any location", `where id = p_location_id and client_id = me and is_active;`, `where id = p_location_id and is_active;`],
+  ["any client can use any product", `where v.id = p_variant_id and v.client_id = me)`, `where v.id = p_variant_id)`],
+  ["received stock can remove", `  if p_reason = 'received' and p_delta < 0 then raise exception 'Received stock must add.'; end if;\n`, ``],
+  ["theft and damage can add", `  if p_reason in ('damaged','theft') and p_delta > 0 then raise exception 'Damaged or stolen stock must remove.'; end if;\n`, ``],
+  ["a client can use the reserved sale reason", `p_reason not in ('received','count','damaged','theft','correction')`, `p_reason not in ('received','count','damaged','theft','correction','sale','return')`],
+  ["shoppers see the private storage label", `         sp.public_label\n`, `         sp.public_label || ' ' || coalesce(sp.private_label, '')\n`],
+  ["a store that is not live shows availability", `f.store_slug = p_store_slug and f.status = 'active'`, `f.store_slug = p_store_slug`],
+  ["clients can write the tables directly", `grant select on public.commerce_locations, public.commerce_spots, public.commerce_location_stock, public.commerce_location_stock_movements to authenticated;`, `grant select, insert, update, delete on public.commerce_locations, public.commerce_spots, public.commerce_location_stock, public.commerce_location_stock_movements to authenticated;`],
+  ["every client can read every client's stock", `create policy commerce_location_stock_own_or_owner_read on public.commerce_location_stock for select to authenticated using (client_id = public.current_client_id() or public.is_nxq_owner());`, `create policy commerce_location_stock_own_or_owner_read on public.commerce_location_stock for select to authenticated using (true);`],
+  ["anon can adjust stock", `grant execute on function public.commerce_location_adjust_stock(uuid, uuid, integer, text, text, text) to authenticated;`, `grant execute on function public.commerce_location_adjust_stock(uuid, uuid, integer, text, text, text) to authenticated, anon;`],
+  ["a matching count is logged as a change", `  if p_counted = current_qty then return jsonb_build_object('quantity_after', current_qty, 'repeated', false, 'changed', false); end if;\n`, ``],
+  ["the low-stock list shows other clients", `where s.client_id = public.current_client_id() and s.low_threshold > 0`, `where s.low_threshold > 0`],
+  ["anon can read the low-stock list", `grant execute on function public.commerce_location_low_stock() to authenticated;`, `grant execute on function public.commerce_location_low_stock() to authenticated, anon;`],
+];
+const runAll = () => spawnSync("node", ["scripts/test-local-full-schema.mjs"], { encoding: "utf8", env: { ...process.env, NXQ_LOCAL_PG_OS_USER: process.env.NXQ_LOCAL_PG_OS_USER || "postgres" }, maxBuffer: 64 * 1024 * 1024 });
+const draftOk = (out) => /PASS draft 20_shop_locations_and_stock\.sql passes its sidecar test/.test(out);
+
+let bad = 0;
+try {
+  const base = runAll();
+  const baseOut = `${base.stdout}${base.stderr}`;
+  console.log(draftOk(baseOut) ? "PASS  untouched draft: its test is green" : "FAIL  untouched draft: its test is not green");
+  if (!draftOk(baseOut)) bad += 1;
+  for (const [name, from, to] of mutants) {
+    const count = original.split(from).length - 1;
+    if (count !== 1) { bad += 1; console.log(`FAIL  mutant cannot be built (text found ${count} times): ${name}`); continue; }
+    fs.writeFileSync(file, original.replace(from, () => to));
+    const res = runAll();
+    const out = `${res.stdout}${res.stderr}`;
+    if (draftOk(out)) { bad += 1; console.log(`FAIL  test stayed green when: ${name}`); } else console.log(`PASS  test went red when: ${name}`);
+  }
+} finally {
+  fs.writeFileSync(file, original);
+}
+console.log(bad ? `\n${bad} control problem(s).` : `\nControl run passed: all ${mutants.length} mutants caught.`);
+process.exit(bad ? 1 : 0);

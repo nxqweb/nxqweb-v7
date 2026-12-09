@@ -1,0 +1,174 @@
+-- Sidecar test for draft 20 (shop locations, spots and stock). Rolled-back transaction. Must end by selecting DRAFT_TEST_OK.
+begin;
+select set_config('request.jwt.claim.role', 'service_role', true);
+
+insert into auth.users(id,instance_id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data) values
+ ('ffffffff-0000-0000-0000-0000000020a1','00000000-0000-0000-0000-000000000000','authenticated','authenticated','stock-one@synthetic.invalid','',now(),'{}','{"business_name":"Stock One Co","product_family":"commerce"}'),
+ ('ffffffff-0000-0000-0000-0000000020a2','00000000-0000-0000-0000-000000000000','authenticated','authenticated','stock-two@synthetic.invalid','',now(),'{}','{"business_name":"Stock Two Co","product_family":"commerce"}'),
+ ('ffffffff-0000-0000-0000-0000000020a9','00000000-0000-0000-0000-000000000000','authenticated','authenticated','stock-owner@synthetic.invalid','',now(),'{}','{}');
+insert into public.owner_users(auth_user_id) values ('ffffffff-0000-0000-0000-0000000020a9');
+
+create or replace function pg_temp.as_user(uid uuid) returns void language plpgsql as $f$
+begin
+  perform set_config('request.jwt.claim.sub', coalesce(uid::text, ''), true);
+  perform set_config('request.jwt.claim.role', case when uid is null then 'anon' else 'authenticated' end, true);
+  perform set_config('request.jwt.claims', json_build_object('sub', coalesce(uid::text, ''), 'role', case when uid is null then 'anon' else 'authenticated' end)::text, true);
+end $f$;
+create or replace function pg_temp.refused_as(uid uuid, stmt text, expected text) returns boolean language plpgsql as $f$
+begin
+  perform pg_temp.as_user(uid);
+  execute 'set local role authenticated';
+  begin
+    execute stmt;
+  exception when others then
+    reset role;
+    return position(expected in sqlerrm) > 0;
+  end;
+  reset role;
+  return false;
+end $f$;
+
+
+create or replace function pg_temp.count_as(uid uuid, tbl text) returns integer language plpgsql as $f$
+declare n integer;
+begin
+  perform pg_temp.as_user(uid);
+  execute 'set local role authenticated';
+  execute 'select count(*) from ' || tbl into n;
+  reset role;
+  return n;
+end $f$;
+
+do $$
+declare
+  u1 uuid := 'ffffffff-0000-0000-0000-0000000020a1';
+  u2 uuid := 'ffffffff-0000-0000-0000-0000000020a2';
+  ow uuid := 'ffffffff-0000-0000-0000-0000000020a9';
+  c1 uuid; c2 uuid; f1 uuid; f2 uuid; pr1 uuid; pr2 uuid; v1 uuid; v2 uuid; loc1 uuid; loc2 uuid; sp1 uuid;
+  r jsonb; n integer; q integer; txt text;
+begin
+  select id into c1 from public.clients where auth_user_id = u1;
+  select id into c2 from public.clients where auth_user_id = u2;
+  if c1 is null or c2 is null then raise exception 'client fixtures missing (test would be vacuous)'; end if;
+  insert into public.commerce_storefronts(client_id, store_name, store_slug, status) values (c1, 'Stock One', 'stock-one', 'active') returning id into f1;
+  insert into public.commerce_storefronts(client_id, store_name, store_slug, status) values (c2, 'Stock Two', 'stock-two', 'active') returning id into f2;
+  insert into public.commerce_products(client_id, storefront_id, name, slug) values (c1, f1, 'Candle', 'candle') returning id into pr1;
+  insert into public.commerce_products(client_id, storefront_id, name, slug) values (c2, f2, 'Soap', 'soap') returning id into pr2;
+  insert into public.commerce_product_variants(client_id, storefront_id, product_id, title) values (c1, f1, pr1, 'Large') returning id into v1;
+  insert into public.commerce_product_variants(client_id, storefront_id, product_id, title) values (c2, f2, pr2, 'Bar') returning id into v2;
+  insert into public.commerce_locations(client_id, storefront_id, name, city) values (c1, f1, 'Main Street', 'Portland') returning id into loc1;
+  insert into public.commerce_locations(client_id, storefront_id, name, city) values (c2, f2, 'Other Place', 'Seattle') returning id into loc2;
+  insert into public.commerce_spots(client_id, location_id, kind, public_label, private_label) values (c1, loc1, 'aisle', 'Aisle 7', 'Back storage shelf C') returning id into sp1;
+
+  -- table rules
+  begin insert into public.commerce_locations(client_id, storefront_id, name) values (c1, f1, '  main street '); raise exception 'duplicate location name accepted'; exception when unique_violation then null; end;
+  begin insert into public.commerce_spots(client_id, location_id, kind) values (c1, loc1, 'shelf'); raise exception 'spot with no label accepted'; exception when check_violation then null; end;
+  begin insert into public.commerce_location_stock(client_id, location_id, variant_id, quantity) values (c1, loc1, v1, -1); raise exception 'negative stock accepted'; exception when check_violation then null; end;
+  begin insert into public.commerce_location_stock_movements(client_id, location_id, variant_id, delta, quantity_after, reason) values (c1, loc1, v1, 0, 0, 'count'); raise exception 'zero movement accepted'; exception when check_violation then null; end;
+  begin insert into public.commerce_location_stock_movements(client_id, location_id, variant_id, delta, quantity_after, reason) values (c1, loc1, v1, 1, 1, 'stolen-ish'); raise exception 'unknown reason accepted'; exception when check_violation then null; end;
+
+  -- the client's own adjustments
+  perform pg_temp.as_user(u1); set local role authenticated;
+  r := public.commerce_location_adjust_stock(loc1, v1, 10, 'received', 'first delivery', 'key-received-0001');
+  reset role;
+  if (r ->> 'quantity_after')::int <> 10 or (r ->> 'repeated')::boolean then raise exception 'receive failed: %', r; end if;
+  perform pg_temp.as_user(u1); set local role authenticated;
+  r := public.commerce_location_adjust_stock(loc1, v1, 10, 'received', 'first delivery', 'key-received-0001');
+  reset role;
+  if (r ->> 'quantity_after')::int <> 10 or not (r ->> 'repeated')::boolean then raise exception 'the same key applied twice: %', r; end if;
+  select quantity into q from public.commerce_location_stock where location_id = loc1 and variant_id = v1;
+  if q <> 10 then raise exception 'repeated key changed the stock to %', q; end if;
+  if not pg_temp.refused_as(u1, format('select public.commerce_location_adjust_stock(%L, %L, -3, ''received'', null, null)', loc1, v1), 'Received stock must add') then raise exception 'negative receive allowed'; end if;
+  if not pg_temp.refused_as(u1, format('select public.commerce_location_adjust_stock(%L, %L, 3, ''theft'', null, null)', loc1, v1), 'must remove') then raise exception 'positive theft allowed'; end if;
+  if not pg_temp.refused_as(u1, format('select public.commerce_location_adjust_stock(%L, %L, -999, ''damaged'', null, null)', loc1, v1), 'below zero') then raise exception 'stock went below zero'; end if;
+  if not pg_temp.refused_as(u1, format('select public.commerce_location_adjust_stock(%L, %L, 0, ''count'', null, null)', loc1, v1), 'must not be zero') then raise exception 'zero change allowed'; end if;
+  if not pg_temp.refused_as(u1, format('select public.commerce_location_adjust_stock(%L, %L, 1, ''sale'', null, null)', loc1, v1), 'not allowed here') then raise exception 'the reserved reason sale was accepted from a client'; end if;
+  perform pg_temp.as_user(u1); set local role authenticated;
+  r := public.commerce_location_adjust_stock(loc1, v1, -3, 'theft', 'taken from the counter', 'key-theft-000001');
+  reset role;
+  if (r ->> 'quantity_after')::int <> 7 then raise exception 'theft: %', r; end if;
+  perform pg_temp.as_user(u1); set local role authenticated;
+  r := public.commerce_location_count_stock(loc1, v1, 5, 'shelf count', 'key-count-000001');
+  reset role;
+  if (r ->> 'quantity_after')::int <> 5 or not (r ->> 'changed')::boolean then raise exception 'count: %', r; end if;
+  perform pg_temp.as_user(u1); set local role authenticated;
+  r := public.commerce_location_count_stock(loc1, v1, 5);
+  reset role;
+  if (r ->> 'changed')::boolean then raise exception 'a matching count was logged as a change'; end if;
+  select count(*) into n from public.commerce_location_stock_movements where location_id = loc1 and variant_id = v1;
+  if n <> 3 then raise exception 'expected 3 logged movements (receive, theft, count), got %', n; end if;
+  select sum(delta) into q from public.commerce_location_stock_movements where location_id = loc1 and variant_id = v1;
+  if q <> 5 then raise exception 'the log does not add up to the stock (%)', q; end if;
+
+  -- nobody writes the tables directly
+  if not pg_temp.refused_as(u1, format('update public.commerce_location_stock set quantity = 999 where location_id = %L', loc1), 'permission denied') then raise exception 'a client updated stock directly'; end if;
+  if not pg_temp.refused_as(u1, format('insert into public.commerce_locations(client_id, storefront_id, name) values (%L, %L, ''Sneaky'')', c1, f1), 'permission denied') then raise exception 'a client inserted a location directly'; end if;
+  if not pg_temp.refused_as(u1, format('delete from public.commerce_location_stock_movements where location_id = %L', loc1), 'permission denied') then raise exception 'a client deleted the log'; end if;
+  if not pg_temp.refused_as(null, format('select public.commerce_location_adjust_stock(%L, %L, 1, ''received'', null, null)', loc1, v1), 'Client access required') then raise exception 'anon adjusted stock'; end if;
+  perform pg_temp.as_user(null);
+  begin
+    set local role anon;
+    perform public.commerce_location_adjust_stock(loc1, v1, 1, 'received', null, null);
+    reset role;
+    raise exception 'the real anon role could call the adjust function';
+  exception when insufficient_privilege then reset role;
+  end;
+
+  -- a different client sees and touches nothing
+  if pg_temp.count_as(u2, 'public.commerce_locations') <> 1 then raise exception 'client two sees the wrong number of locations'; end if;
+  if pg_temp.count_as(u2, 'public.commerce_location_stock') <> 0 or pg_temp.count_as(u2, 'public.commerce_spots') <> 0 or pg_temp.count_as(u2, 'public.commerce_location_stock_movements') <> 0 then raise exception 'client two can read client one rows'; end if;
+  if not pg_temp.refused_as(u2, format('select public.commerce_location_adjust_stock(%L, %L, 1, ''received'', null, null)', loc1, v1), 'location was not found') then raise exception 'client two adjusted client one location'; end if;
+  if not pg_temp.refused_as(u2, format('select public.commerce_location_adjust_stock(%L, %L, 1, ''received'', null, null)', loc2, v1), 'product was not found') then raise exception 'client two used client one product'; end if;
+  if pg_temp.count_as(ow, 'public.commerce_location_stock') <> 1 then raise exception 'the owner cannot read stock'; end if;
+
+  -- what shoppers see
+  update public.commerce_location_stock set spot_id = sp1, low_threshold = 2 where location_id = loc1 and variant_id = v1;
+  perform pg_temp.as_user(null); set local role anon;
+  select to_jsonb(a)::text into txt from public.commerce_public_availability('stock-one', v1) a limit 1;
+  reset role;
+  if txt is null then raise exception 'shoppers see no availability'; end if;
+  if txt not like '%Aisle 7%' or txt not like '%in_stock%' then raise exception 'public row wrong: %', txt; end if;
+  if txt like '%Back storage%' or txt like '%private%' or txt like '%quantity%' then raise exception 'private data leaked to shoppers: %', txt; end if;
+  perform pg_temp.as_user(null); set local role anon;
+  select count(*) into n from public.commerce_public_availability('stock-one', v2);
+  reset role;
+  if n <> 0 then raise exception 'a product from another store showed up (%)', n; end if;
+  update public.commerce_location_stock set quantity = 2 where location_id = loc1 and variant_id = v1;
+  perform pg_temp.as_user(null); set local role anon;
+  select availability into txt from public.commerce_public_availability('stock-one', v1);
+  reset role;
+  if txt <> 'low' then raise exception 'expected low, got %', txt; end if;
+  update public.commerce_location_stock set quantity = 0 where location_id = loc1 and variant_id = v1;
+  perform pg_temp.as_user(null); set local role anon;
+  select availability into txt from public.commerce_public_availability('stock-one', v1);
+  reset role;
+  if txt <> 'out' then raise exception 'expected out, got %', txt; end if;
+  update public.commerce_storefronts set status = 'paused' where id = f1;
+  perform pg_temp.as_user(null); set local role anon;
+  select count(*) into n from public.commerce_public_availability('stock-one', v1);
+  reset role;
+  if n <> 0 then raise exception 'a paused store still shows availability'; end if;
+  update public.commerce_storefronts set status = 'active' where id = f1;
+  perform pg_temp.as_user(null);
+  begin
+    set local role anon;
+    perform * from public.commerce_location_low_stock();
+    reset role;
+    raise exception 'the real anon role could read the low-stock list';
+  exception when insufficient_privilege then reset role;
+  end;
+
+  -- low stock list: own rows only
+  update public.commerce_location_stock set quantity = 1 where location_id = loc1 and variant_id = v1;
+  perform pg_temp.as_user(u1); set local role authenticated;
+  select count(*) into n from public.commerce_location_low_stock();
+  reset role;
+  if n <> 1 then raise exception 'low-stock list for the owner of the stock has % rows', n; end if;
+  perform pg_temp.as_user(u2); set local role authenticated;
+  select count(*) into n from public.commerce_location_low_stock();
+  reset role;
+  if n <> 0 then raise exception 'client two sees client one low stock'; end if;
+end $$;
+
+select 'DRAFT_TEST_OK';
+rollback;
