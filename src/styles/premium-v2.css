@@ -345,4 +345,5 @@ body[data-nxq-theme="light"] .px-ob-label, body[data-nxq-theme="light"] .px-ob-s
 .px-soon-bar strong{color:var(--px-ink);font-family:var(--px-serif);font-weight:500;font-size:1.05rem}
 .px-soon-bar .px-soon-tag{font-size:.66rem;letter-spacing:.16em;text-transform:uppercase;color:var(--px-gold-2);border:1px solid var(--px-line-gold);border-radius:999px;padding:3px 10px}
 @media (max-width:620px){.px-soon-bar{border-radius:22px;padding:16px}}
-.px-example-group{margin:2.2rem 0 .3rem;font-size:1.35rem}
+.px .px-example-group{margin:2.6rem 0 .4rem;font-size:1.5rem}
+.px .px-example-group + .px-sub{margin-bottom:1.2rem}
