@@ -2,6 +2,7 @@
 // signed setup report -> prepare-build-plan (plan.site_options) -> build-business-website (site.config.js). Pure functions, no network.
 // The label text must match src/lib/websiteBrief.ts (scripts/test-site-options.mjs fails if it drifts).
 
+import { LANGUAGES, normalizeLanguage, normalizeLanguageList } from "./site-languages.mjs";
 export const COLOUR_MODES = ["recommend", "dark", "light", "both"];
 
 const LABEL_TO_MODE = new Map([
@@ -36,7 +37,15 @@ const LABEL_TO_SCROLL_EFFECTS = new Map([
   ["gentle reveal", "gentle"],
 ]);
 
-export const DEFAULT_SITE_OPTIONS = Object.freeze({ color_mode: "recommend", seo: true, smooth_scroll: true, logo_spot: "header_panel", site_style: "modern", scroll_effects: "off" });
+// Website languages (labels match src/lib/websiteBrief.ts siteLanguagesOptions): the client's list, the first is the default. ["en"] is the one-language site every client had before.
+// Only the CHOICE is carried so far: the builder does not yet write per-language copies, so it does not turn on the template's switcher (a test guards that).
+const LANGUAGE_NAME_TO_CODE = new Map(Object.entries(LANGUAGES).flatMap(([code, v]) => [[v.name.toLowerCase(), code], [v.native.toLowerCase(), code]]));
+export function languagesFromReportText(text) {
+  const codes = String(text ?? "").slice(0, 200).split(/[,;]/).map((part) => LANGUAGE_NAME_TO_CODE.get(part.trim().toLowerCase()) ?? "").filter(Boolean);
+  return normalizeLanguageList(codes);
+}
+
+export const DEFAULT_SITE_OPTIONS = Object.freeze({ color_mode: "recommend", seo: true, smooth_scroll: true, logo_spot: "header_panel", site_style: "modern", scroll_effects: "off", site_languages: Object.freeze(["en"]) });
 
 function yesNo(value, fallback) {
   const text = typeof value === "string" ? value.trim().toLowerCase() : "";
@@ -54,6 +63,7 @@ export function siteOptionsFromReport(read) {
     logo_spot: LABEL_TO_LOGO_SPOT.get(String(read("Logo spot") ?? "").trim().toLowerCase()) ?? DEFAULT_SITE_OPTIONS.logo_spot,
     site_style: LABEL_TO_SITE_STYLE.get(String(read("Website style") ?? "").trim().toLowerCase()) ?? DEFAULT_SITE_OPTIONS.site_style,
     scroll_effects: LABEL_TO_SCROLL_EFFECTS.get(String(read("Scroll effects") ?? "").trim().toLowerCase()) ?? DEFAULT_SITE_OPTIONS.scroll_effects,
+    site_languages: languagesFromReportText(read("Website languages")),
   };
 }
 
@@ -67,6 +77,7 @@ export function normalizeSiteOptions(value) {
     logo_spot: LOGO_SPOTS.includes(source.logo_spot) ? source.logo_spot : DEFAULT_SITE_OPTIONS.logo_spot,
     site_style: SITE_STYLES.includes(source.site_style) ? source.site_style : DEFAULT_SITE_OPTIONS.site_style,
     scroll_effects: SCROLL_EFFECTS.includes(source.scroll_effects) ? source.scroll_effects : DEFAULT_SITE_OPTIONS.scroll_effects,
+    site_languages: normalizeLanguageList(Array.isArray(source.site_languages) ? source.site_languages : []),
   };
 }
 

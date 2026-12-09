@@ -24,7 +24,7 @@ check("unknown colour words fall back to recommend; SEO and smooth scrolling onl
   const o = siteOptionsFromReport((l) => ({ "Website colour mode": "hot pink", "Search-engine setup (SEO)": "maybe", "Smooth scrolling": "NO" }[l] ?? ""));
   return o.color_mode === "recommend" && o.seo === true && o.smooth_scroll === false;
 })());
-check("normalize accepts good plan data and defaults everything else", JSON.stringify(normalizeSiteOptions({ color_mode: "both", seo: false, smooth_scroll: false })) === JSON.stringify({ color_mode: "both", seo: false, smooth_scroll: false, logo_spot: "header_panel", site_style: "modern", scroll_effects: "off" })
+check("normalize accepts good plan data and defaults everything else", JSON.stringify(normalizeSiteOptions({ color_mode: "both", seo: false, smooth_scroll: false })) === JSON.stringify({ color_mode: "both", seo: false, smooth_scroll: false, logo_spot: "header_panel", site_style: "modern", scroll_effects: "off", site_languages: ["en"] })
   && [null, "x", 5, [], { color_mode: "evil", seo: "no", smooth_scroll: 0 }].every((v) => JSON.stringify(normalizeSiteOptions(v)) === JSON.stringify(DEFAULT_SITE_OPTIONS)));
 check("recommend builds dark today; light and both pass through; junk becomes dark", resolveColourMode("recommend") === "dark" && resolveColourMode("light") === "light" && resolveColourMode("both") === "both" && resolveColourMode("x") === "dark" && resolveColourMode(undefined) === "dark");
 

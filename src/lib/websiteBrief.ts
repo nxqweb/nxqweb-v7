@@ -91,9 +91,25 @@ const backgroundFromLabel = (label: unknown): BackgroundStyle => backgroundOptio
 export const COLOUR_NOTES_MAX = 160;
 export function cleanColourNotes(value: unknown) { return String(value ?? "").replace(/[\r\n]+/g, " ").trim().slice(0, COLOUR_NOTES_MAX); }
 
-export type BriefOptions = { colourMode: ColourMode; seo: boolean; smoothScroll: boolean; colourTheme: ColourTheme; background: BackgroundStyle; colourNotes: string; logoSpot?: LogoSpot; siteStyle?: SiteStyle; scrollEffects?: ScrollEffects };
+// Website languages: the first is the default, at most three. Must match supabase/functions/_shared/site-languages.mjs (a test fails on drift). Not shown in the portal yet.
+export const siteLanguageOptions: { value: string; label: string }[] = [
+  { value: "en", label: "English" }, { value: "es", label: "Spanish" }, { value: "pt", label: "Portuguese" }, { value: "fr", label: "French" }, { value: "de", label: "German" }, { value: "ja", label: "Japanese" },
+  { value: "zh", label: "Chinese" }, { value: "ko", label: "Korean" }, { value: "ar", label: "Arabic" }, { value: "ru", label: "Russian" }, { value: "hi", label: "Hindi" },
+];
+export function normalizeSiteLanguages(value: unknown): string[] {
+  const out: string[] = [];
+  for (const item of Array.isArray(value) ? value : []) {
+    const code = String(item ?? "").trim().toLowerCase().split(/[-_]/)[0];
+    if (siteLanguageOptions.some((o) => o.value === code) && !out.includes(code)) out.push(code);
+    if (out.length === 3) break;
+  }
+  return out.length ? out : ["en"];
+}
+const siteLanguagesLabel = (v: unknown) => normalizeSiteLanguages(v).map((code) => siteLanguageOptions.find((o) => o.value === code)?.label ?? code).join(", ");
+const siteLanguagesFromLabel = (label: unknown): string[] => normalizeSiteLanguages(String(label ?? "").slice(0, 200).split(/[,;]/).map((part) => siteLanguageOptions.find((o) => o.label.toLowerCase() === part.trim().toLowerCase())?.value ?? ""));
+export type BriefOptions = { colourMode: ColourMode; seo: boolean; smoothScroll: boolean; colourTheme: ColourTheme; background: BackgroundStyle; colourNotes: string; logoSpot?: LogoSpot; siteStyle?: SiteStyle; scrollEffects?: ScrollEffects; siteLanguages?: string[] };
 
-export const defaultBriefOptions: BriefOptions = { colourMode: "recommend", seo: true, smoothScroll: true, colourTheme: "recommend", background: "recommend", colourNotes: "", logoSpot: "header_panel", siteStyle: "modern", scrollEffects: "off" };
+export const defaultBriefOptions: BriefOptions = { colourMode: "recommend", seo: true, smoothScroll: true, colourTheme: "recommend", background: "recommend", colourNotes: "", logoSpot: "header_panel", siteStyle: "modern", scrollEffects: "off", siteLanguages: ["en"] };
 
 // One line each, "Label: value", so the owner screen and the build-plan worker already know how to read them.
 export function briefOptionLines(options: BriefOptions) {
@@ -106,6 +122,7 @@ export function briefOptionLines(options: BriefOptions) {
     ...(options.logoSpot && normalizeLogoSpot(options.logoSpot) !== "header_panel" ? [`Logo spot: ${logoSpotLabel(options.logoSpot)}`] : []),
     ...(options.siteStyle && normalizeSiteStyle(options.siteStyle) !== "modern" ? [`Website style: ${siteStyleLabel(options.siteStyle)}`] : []),
     ...(options.scrollEffects && normalizeScrollEffects(options.scrollEffects) !== "off" ? [`Scroll effects: ${scrollEffectsLabel(options.scrollEffects)}`] : []),
+    ...(options.siteLanguages && normalizeSiteLanguages(options.siteLanguages).join() !== "en" ? [`Website languages: ${siteLanguagesLabel(options.siteLanguages)}`] : []),
     `Search-engine setup (SEO): ${options.seo ? "Yes" : "No"}`,
     `Smooth scrolling: ${options.smoothScroll ? "Yes" : "No"}`,
   ];
@@ -124,6 +141,7 @@ export function briefOptionsFromReport(read: (label: string) => string): BriefOp
     logoSpot: logoSpotFromLabel(read("Logo spot")),
     siteStyle: siteStyleFromLabel(read("Website style")),
     scrollEffects: scrollEffectsFromLabel(read("Scroll effects")),
+    siteLanguages: siteLanguagesFromLabel(read("Website languages")),
   };
 }
 
@@ -259,7 +277,7 @@ export const RESERVED_REPORT_LABELS = [
   "Pages / sections needed", "Style direction", "Brand difference / positioning", "Competitors / examples", "Lead handling rules", "Preferred contact method",
   "Urgent lead rules", "Jobs / customers to reject", "Areas not served", "Website assistant rules", "Assistant can answer", "Assistant should never promise",
   "Escalation rules", "Agreement accepted", "Typed signature", "Signature date", "Payment note", "Agreement evidence", "Targeted more info response", "Requested field",
-  "Requested info", "Client answer", "Response date", "Website colour mode", "Website colour theme", "Own colours", "Website background", "Logo spot", "Website style", "Scroll effects", "Search-engine setup (SEO)", "Smooth scrolling", "Best customers", "Main visitor action",
+  "Requested info", "Client answer", "Response date", "Website colour mode", "Website colour theme", "Own colours", "Website background", "Logo spot", "Website style", "Website languages", "Scroll effects", "Search-engine setup (SEO)", "Smooth scrolling", "Best customers", "Main visitor action",
   "Proof to build around", "Primary website goal", "First-version priority", "Customer reviews (optional)", "Links to show on the site (optional)",
 ];
 
