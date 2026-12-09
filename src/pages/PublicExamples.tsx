@@ -4,6 +4,11 @@ import { usePremiumRoot, usePointerSpotlight, useScrollReveal } from "../lib/pre
 import { usePageWipe } from "../lib/usePageWipe";
 import { PublicFooterLinks } from "../components/PublicFooterLinks";
 
+const groups = [
+  { audience: "creator", title: "For creators", note: "Video, podcast, music, photo and streaming sites with links to where people watch, shop, book and follow." },
+  { audience: "local", title: "For local businesses", note: "Services, areas, hours and quote or appointment requests." },
+] as const;
+
 // "See what a site could look like": fictional businesses built from the real client-site template. Labelled as examples everywhere; never presented as client work.
 export function PublicExamples() {
   usePremiumRoot();
@@ -34,18 +39,24 @@ export function PublicExamples() {
             These are <strong>fictional businesses</strong>, built with the same template your site would use. They are examples, not client work, and they carry no reviews, prices or promises.
             Your site is built from your own services, area and style.
           </p>
-          <div className="px-tiers px-examples" data-testid="examples-grid">
-            {exampleSites.map((site) => (
-              <article className="px-tier" data-px-reveal data-px-spot data-testid="example-card" key={site.slug}>
-                <span className="px-badge">Example site</span>
-                <img className="px-example-shot" src={`/examples/thumbs/${site.slug}.png`} width={640} height={400} loading="lazy" alt={`Screenshot of the example site for ${site.name}, a fictional ${site.type.toLowerCase()}.`} />
-                <h3>{site.name}</h3>
-                <p className="px-out">{site.type}</p>
-                <p>{site.blurb}</p>
-                <a className="px-btn px-ghost" href={`/examples/${site.slug}/`}>Open the example <ArrowRight size={16} /></a>
-              </article>
-            ))}
-          </div>
+          {groups.map((group) => (
+            <div key={group.audience}>
+              <h3 className="px-example-group" data-px-reveal>{group.title}</h3>
+              <p className="px-sub" data-px-reveal>{group.note}</p>
+              <div className="px-tiers px-examples" data-testid={`examples-grid-${group.audience}`}>
+                {exampleSites.filter((site) => site.audience === group.audience).map((site) => (
+                  <article className="px-tier" data-px-reveal data-px-spot data-testid="example-card" key={site.slug}>
+                      <span className="px-badge">Example site</span>
+                      <img className="px-example-shot" src={`/examples/thumbs/${site.slug}.png`} width={640} height={400} loading="lazy" alt={`Screenshot of the example site for ${site.name}, a fictional ${site.type.toLowerCase()}.`} />
+                      <h3>{site.name}</h3>
+                      <p className="px-out">{site.type}</p>
+                      <p>{site.blurb}</p>
+                      <a className="px-btn px-ghost" href={`/examples/${site.slug}/`}>Open the example <ArrowRight size={16} /></a>
+                  </article>
+                ))}
+              </div>
+            </div>
+          ))}
         </div>
       </section>
 

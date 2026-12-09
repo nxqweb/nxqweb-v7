@@ -51,7 +51,7 @@ const app = read("src/App.tsx");
 const plans = read("src/pages/PublicPlans.tsx");
 const pageRules = (p, a, pl) => ({
   routed: /path === "\/examples"\) return <PublicExamples \/>;/.test(a) && /path === "\/plans" \|\| path === "\/examples" \? "home"/.test(a),
-  listsEveryExample: /exampleSites\.map\(\(site\) => \(/.test(p) && /href=\{`\/examples\/\$\{site\.slug\}\/`\}/.test(p),
+  listsEveryExample: /exampleSites\.filter\(\(site\) => site\.audience === group\.audience\)\.map\(\(site\) => \(/.test(p) && /audience: "creator"/.test(p) && /audience: "local"/.test(p) && exampleSites.every((s) => s.audience === "creator" || s.audience === "local") && exampleSites.some((s) => s.audience === "creator") && exampleSites.some((s) => s.audience === "local") && /href=\{`\/examples\/\$\{site\.slug\}\/`\}/.test(p),
   honest: /fictional businesses/.test(p) && /examples, not client work/.test(p) && /no reviews, prices or promises/.test(p) && /Example sites are fictional/.test(p),
   noInvention: !/dangerouslySetInnerHTML|testimonial|trusted by/i.test(p),
   ctaIsContact: /href="\/contact">Talk to us/.test(p) && !/signup/.test(p),
@@ -63,6 +63,7 @@ const pg = pageRules(page, app, plans);
 check("the /examples page is routed, lists every example with a link to its folder, and is linked from the plans page", pg.routed && pg.listsEveryExample && pg.linkedFromPlans);
 check("the page says plainly the examples are fictional and not client work, and offers only 'Talk to us' (no signup)", pg.honest && pg.noInvention && pg.ctaIsContact);
 check("every card has a screenshot with a description and fixed size; every screenshot exists and are a sensible size", pg.imagesDescribed && pg.thumbsExist);
+check("PLANTED BUG caught: the creator group is dropped from the page", pageRules(page.replace('audience: "creator", title', 'audience: "x", title'), app, plans).listsEveryExample === false);
 check("PLANTED BUG caught: the page is not routed", pageRules(page, app.replace('if (path === "/examples") return <PublicExamples />;', ""), plans).routed === false);
 check("PLANTED BUG caught: the fictional wording is removed", pageRules(page.replaceAll("fictional businesses", "real businesses"), app, plans).honest === false);
 check("PLANTED BUG caught: a testimonial appears", pageRules(page + "\n// testimonial", app, plans).noInvention === false);
