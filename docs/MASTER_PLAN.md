@@ -6,6 +6,9 @@ Where a fact about an outside company or a law is written below, it is marked (u
 
 Status words: BUILT (in the repo, tested locally), LIVE (deployed), PLAN (a document only), NOTHING (not in the repo).
 
+## 0a. Update 2026-12-09 (same day): decisions taken and first pieces built
+Owner asked to do it all; recommended answers were used for D1 (worldwide, local and creators first: `NORTH_STAR.md` updated), D2 (Shop / Shop + Stores / Mega Catalog), D3 (up to three languages per site, first list of eleven), D4 (hold every build). Built, tested with planted-bug controls, NOT wired in or deployed: `_shared/content-safety.mjs` (W2) and `_shared/site-languages.mjs` (W1). Designs written: `W2_TRUST_AND_SAFETY_DESIGN.md`, `W1_LANGUAGES_DESIGN.md`, `W3_STOCK_AND_SPOTS_DESIGN.md`. D5 to D7 are still open.
+
 ## 0. How to use this file
 1. Section 1 says where we really are. Section 2 is the vision as a list of workstreams (W1 to W12), each with: goal, today, gap, first safe step, and what is gated.
 2. Section 3 is the order. Section 4 is the list of decisions only the owner can make. Section 5 holds copy-paste starter messages for new chats.
