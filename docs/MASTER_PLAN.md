@@ -23,7 +23,8 @@ Owner asked to do it all; recommended answers were used for D1 (worldwide, local
 | Commerce | BUILT locally: products, variants, inventory movements, orders, storefront at `/store/<slug>`, 14 client pages. Menu is a "Menu only" mode of a store. NOTHING: stock per location, aisle or spot. |
 | Multi-location | BUILT for Business sites (locations, per-location services and pages, add-on). Not for commerce stock. |
 | Booking | BUILT as a scaffold plus booking requests (migrations 188 and 283); the planned test list names double-booking and time zones. Not live; whether the tests fully prove no double booking has not been re-checked in this plan. |
-| Property, Membership | NOTHING beyond catalog wording. |
+| Property | NOTHING beyond catalog wording. |
+| Membership | BUILT as a list tracker only (migration 284, page `/client/members`): tiers, members with status and renewal date, member-only products, CSV export. It does not charge, email, issue passes or check anyone in. (Corrected 2026-12-10: an earlier version of this table wrongly said NOTHING.) |
 | Receptionist | PLAN only (`AI_RECEPTIONIST_PLAN.md`). A no-AI site Q&A assistant is BUILT, not applied. |
 | Content safety | Only file malware scanning (client uploads) and outreach compliance helpers exist. NOTHING scans what a site says or sells. |
 | Positioning text | `docs/NORTH_STAR.md` still says the product is for local and small businesses. See decision D1. |
@@ -73,7 +74,7 @@ Working names, pick better ones in D2:
 **Goal:** property sites with listings and inquiries. **Honest state:** NOTHING built. **On Zillow:** my understanding (unverified, read their current developer terms) is that Zillow does not give every company open access to its listings; access is limited to approved partners. The usual safe routes are: listings the agent enters or uploads (CSV), a licensed real-estate data feed through the broker or an approved provider, or a link-out. **First safe step:** a one-page options note. Decide after real demand (D6).
 
 ### W7. Memberships and digital passes
-**Goal:** a gym or club gives members a pass on their phone. **Design v1:** member signs up by email, gets a pass page with a QR code and a verification number; staff open a check-in page that confirms the pass is valid and not expired. **Later:** phone wallet passes (Apple and Google both have their own requirements and accounts; unverified, read them) and tap-to-enter, which needs hardware and is out of scope for v1. **Today:** NOTHING. **Gated:** migration and any account or key.
+**Goal:** a gym or club gives members a pass on their phone. **Design v1:** member signs up by email, gets a pass page with a QR code and a verification number; staff open a check-in page that confirms the pass is valid and not expired. **Later:** phone wallet passes (Apple and Google both have their own requirements and accounts; unverified, read them) and tap-to-enter, which needs hardware and is out of scope for v1. **Today:** a member LIST exists (migration 284); no pass, QR code or check-in. See `docs/W7_MEMBERSHIP_PASS_DESIGN.md`. **Gated:** migration and any account or key.
 
 ### W8. Portal layout (tabs)
 Based on the current client hub (project stage, health, billing, action center). Proposed top tabs, shown only for what the client has:

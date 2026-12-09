@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Portal tabs sketch</title>
+<meta name="robots" content="noindex" />
+<style>
+  :root { color-scheme: dark; --bg: #0b0f1a; --panel: #131a2a; --line: #26304a; --text: #eef1f8; --muted: #a4adc4; --accent: #ffcf70; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font-family: system-ui, -apple-system, "Segoe UI", sans-serif; line-height: 1.5; }
+  .wrap { max-width: 1100px; margin: 0 auto; padding: 20px 16px 60px; }
+  h1 { font-size: 1.4rem; margin: 0 0 4px; } .note { color: var(--muted); margin: 0 0 18px; font-size: .92rem; }
+  .who { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
+  .who button, .tabs [role="tab"] { font: inherit; color: var(--muted); background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 0 14px; min-height: 44px; cursor: pointer; }
+  .who button[aria-pressed="true"] { color: #1a1306; background: var(--accent); border-color: var(--accent); font-weight: 700; }
+  .tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; border-bottom: 1px solid var(--line); margin-bottom: 16px; }
+  .tabs [role="tab"] { white-space: nowrap; }
+  .tabs [role="tab"][aria-selected="true"] { color: var(--text); border-color: var(--accent); box-shadow: inset 0 -3px 0 var(--accent); }
+  .tabs [hidden] { display: none; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 16px; }
+  .panel[hidden] { display: none; }
+  .panel h2 { margin: 0 0 6px; font-size: 1.1rem; } .panel p { color: var(--muted); margin: 0 0 12px; font-size: .92rem; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; }
+  .item { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; background: #0f1524; }
+  .item b { display: block; } .item small { color: var(--muted); display: block; }
+  .item.later { border-style: dashed; opacity: .75; }
+  .switcher { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; }
+  .switcher select { font: inherit; color: var(--text); background: #0f1524; border: 1px solid var(--line); border-radius: 10px; min-height: 44px; padding: 0 10px; }
+  .legend { color: var(--muted); font-size: .82rem; margin-top: 14px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Client portal: tab layout sketch</h1>
+  <p class="note">A design sketch, not the live portal. Real page addresses are shown under each box. Dashed boxes do not exist yet. Pick a kind of client to see which tabs they would get.</p>
+  <div class="who" id="who" role="group" aria-label="Kind of client"></div>
+  <div class="tabs" id="tabs" role="tablist" aria-label="Portal sections"></div>
+  <div id="panels"></div>
+  <p class="legend">Solid = exists today. Dashed = planned. Tabs appear only for what the client has, so a simple website client sees four tabs, not eight.</p>
+</div>
+<script>
+(() => {
+  const E = (path, name, hint, later) => ({ path, name, hint, later: Boolean(later) });
+  const SECTIONS = {
+    website: { label: 'Website', title: 'Your website', blurb: 'How the site is doing and how to change it.', items: [
+      E('/client', 'Overview', 'Stage, health, what needs you'), E('/client/journey', 'Journey', 'Where the project is'), E('/client/files', 'Files', 'Logo, photos, documents'),
+      E('/client/domain', 'Domain', 'Your address'), E('/client/business/changes', 'Change requests', 'Ask for edits'), E('/client/business/seo', 'Search (SEO)', 'How you show up'),
+      E('/client/business/locations', 'Locations', 'Pages per location'), E('(new)', 'Languages', 'Choose and manage site languages', true)] },
+    shop: { label: 'Shop', title: 'Your shop', blurb: 'Products, stock and orders. Pick a place to see its own stock.', locations: true, items: [
+      E('/client/commerce/products', 'Products', 'Add and edit'), E('/client/commerce/categories', 'Categories', 'Group products'), E('/client/commerce/images', 'Images', 'Product photos'),
+      E('/client/commerce/inventory', 'Stock', 'Counts, per location'), E('/client/commerce/orders', 'Orders', 'Incoming and fulfilled'), E('/client/commerce/requests', 'Requests', 'Custom requests'),
+      E('/client/commerce/live', 'Store page', 'Go live, menu mode'), E('/client/commerce/setup', 'Setup', 'Readiness and basics'), E('(new)', 'Spots and import', 'Aisles, storage spots, CSV import', true), E('(new)', 'Supplies', 'Menu supplies and sold-out', true)] },
+    bookings: { label: 'Bookings', title: 'Bookings', blurb: 'Requests from visitors and your opening hours.', items: [E('/client/booking', 'Requests and hours', 'Review and answer'), E('(new)', 'Calendar', 'Confirmed times, nothing double booked', true)] },
+    members: { label: 'Members', title: 'Members', blurb: 'Your member list.', items: [E('/client/members', 'Members and tiers', 'List, renewals, CSV'), E('(new)', 'Passes and check-in', 'QR pass and door check', true)] },
+    assistant: { label: 'Assistant', title: 'Assistant', blurb: 'Answers for your visitors.', items: [E('/client/assistant', 'Questions and answers', 'What your site can answer'), E('(new)', 'Receptionist', 'Phone answering', true)] },
+    reports: { label: 'Reports', title: 'Reports', blurb: 'What is working.', items: [
+      E('/client/business/leads', 'Leads', 'Enquiries'), E('/client/business/analytics', 'Visits', 'Daily graph'), E('/client/business/funnel', 'Funnel', 'From visit to enquiry'), E('/client/business/reports', 'Monthly reports', 'Summary'),
+      E('/client/health', 'Health', 'Site checks'), E('(new)', 'Daily summary', 'One short note: what happened, what needs you', true)] },
+    account: { label: 'Account', title: 'Account', blurb: 'Billing, people and privacy.', items: [
+      E('/client/billing', 'Billing', 'Plan and invoices'), E('/client/notifications', 'Notifications', 'What we email you'), E('/client/security-privacy', 'Security and privacy', 'Your data'),
+      E('/client/rewards', 'Rewards', 'Referrals'), E('/client/reviews', 'Get reviews', 'Ask customers'), E('/client/settings', 'Settings', 'Profile and plan options'), E('/client/history', 'History', 'What changed')] },
+  };
+  const KINDS = {
+    'Website client': ['website', 'assistant', 'reports', 'account'],
+    'Creator': ['website', 'reports', 'account'],
+    'Shop with one place': ['website', 'shop', 'reports', 'account'],
+    'Shop with many places': ['website', 'shop', 'reports', 'account'],
+    'Cafe or restaurant': ['website', 'shop', 'bookings', 'reports', 'account'],
+    'Gym or club': ['website', 'members', 'bookings', 'reports', 'account'],
+  };
+  const who = document.getElementById('who'), tabs = document.getElementById('tabs'), panels = document.getElementById('panels');
+  let kind = 'Website client', current = 'website';
+  function render() {
+    const keys = KINDS[kind];
+    if (!keys.includes(current)) current = keys[0];
+    who.textContent = ''; tabs.textContent = ''; panels.textContent = '';
+    Object.keys(KINDS).forEach((k) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = k; b.setAttribute('aria-pressed', String(k === kind)); b.addEventListener('click', () => { kind = k; render(); }); who.appendChild(b); });
+    keys.forEach((key) => {
+      const t = document.createElement('button'); t.type = 'button'; t.setAttribute('role', 'tab'); t.setAttribute('aria-selected', String(key === current)); t.textContent = SECTIONS[key].label;
+      t.addEventListener('click', () => { current = key; render(); }); tabs.appendChild(t);
+    });
+    const s = SECTIONS[current];
+    const panel = document.createElement('section'); panel.className = 'panel'; panel.setAttribute('role', 'tabpanel');
+    const h = document.createElement('h2'); h.textContent = s.title; const p = document.createElement('p'); p.textContent = s.blurb; panel.append(h, p);
+    if (s.locations && (kind === 'Shop with many places' || kind === 'Cafe or restaurant')) {
+      const sw = document.createElement('div'); sw.className = 'switcher'; const l = document.createElement('label'); l.textContent = 'Place:'; l.htmlFor = 'place';
+      const sel = document.createElement('select'); sel.id = 'place'; ['All places', 'Main Street', 'Pier Shop'].forEach((n) => { const o = document.createElement('option'); o.textContent = n; sel.appendChild(o); }); sw.append(l, sel); panel.appendChild(sw);
+    }
+    const grid = document.createElement('div'); grid.className = 'grid';
+    s.items.forEach((it) => { const d = document.createElement('div'); d.className = 'item' + (it.later ? ' later' : ''); const b = document.createElement('b'); b.textContent = it.name; const sm = document.createElement('small'); sm.textContent = it.hint; const a = document.createElement('small'); a.textContent = it.path; d.append(b, sm, a); grid.appendChild(d); });
+    panel.appendChild(grid); panels.appendChild(panel);
+  }
+  render();
+})();
+</script>
+</body>
+</html>

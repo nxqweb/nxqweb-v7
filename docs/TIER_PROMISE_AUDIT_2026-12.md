@@ -75,3 +75,6 @@ F2 (planner order, with a test and a control run), F5 template polish as a parke
 
 **Update 2026-12-04 (F5, About watermark):** checked in a real browser on the live Northline example: with JavaScript the About mark shows the business's own first letter ("N"), not "NXQX-Web". Only with JavaScript off does the decorative placeholder text "NXQX-Web" remain (it is `aria-hidden`). So this part of F5 is resolved for normal visitors. A reviews section and the remaining presets are still the open parts of F5 (the presets were added in source on 2026-12-03).
 
+
+## Update 2026-12-10: cost sheet template
+`docs/TIER_COST_SHEET_TEMPLATE.md` is the empty structure for checking each tier's cost against its price. It holds no numbers on purpose (public repo); the filled copy lives privately with the owner. Nothing in this audit changed state.
