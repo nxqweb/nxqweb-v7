@@ -10,6 +10,16 @@ state. Update this file, not a new one, at every handoff.
 > "below" about one of those headings, look there. The run ledger, canonical launch checklist, staging
 > preflight plan, decisions, blockers, next tasks and setup sections stay in this file.
 
+## KNOWN-GOOD SNAPSHOT 2026-12-09 (owner is pausing for months; read this first when resuming)
+- **Code state:** branch `safe/checkpoint-autonomy-wave35-sales`. The code was at `a4a456c4` when this note was written (this note is the next commit). `npm run test:ci-parity` passed 74 of 74 at that commit. Verify live state with `git fetch`, `git rev-parse HEAD` and `git ls-remote origin refs/heads/safe/checkpoint-autonomy-wave35-sales`; do not trust this line over the real remote.
+- **Deployed (verified by reading the log of run #316, 2026-12-08):** all 45 Edge functions, including the builder that writes per-site heading wording into saved pages. Migrations and secrets were not touched by that run. Staging migrations through 305 were applied earlier.
+- **Built but NOT live (needs the gated Netlify site deploy):** the `/examples` page grouped for creators and local businesses, the portal note about style and scroll choices, and every other portal change since the last site deploy.
+- **Not verified:** a fresh test build of a creator site on the deployed builder (to see the saved-in wording). Sites built before 2026-12-08 need a rebuild to get it. The clean-out queries in `docs/TEST_DATA_CLEANOUT_QUERIES.md` have never been run.
+- **Waiting on the owner:** paid plans, the model-provider key and live payments (see `docs/PLUG_IN_CHECKLIST.md` for the order); talking to creators; reading and rewriting `docs/CREATOR_GUIDES_DRAFTS.md`; running the clean-out queries; the legal read.
+- **Decisions in force:** database Option C (the current Supabase project becomes production once paid; test data is cleaned out first, deletion gated); building is paused (feature-complete); scroll-scrubbed video is parked; the repository stays public.
+- **Next three safe tasks when resuming:** (1) a fresh test build to confirm the saved-in wording (ask first, it may use build credits); (2) after the owner runs the clean-out queries, draft the delete list for approval; (3) the portal site deploy right before the first real client.
+- **Resume instruction:** read `CLAUDE.md` and this file, inspect live git state against `origin`, then continue. Gated items (deploys, migrations, secrets, billing, production, deletions) still need explicit owner approval.
+
 ## HANDOFF 2026-12-03 (end of chat; owner unavailable for about a month, so NO owner clicks are possible meanwhile). READ THIS FIRST.
 
 - **Branch / HEAD:** `safe/checkpoint-autonomy-wave35-sales`, the commit that contains this block; working tree clean. Verify with `git fetch`, `git rev-parse HEAD` and `git ls-remote origin refs/heads/safe/checkpoint-autonomy-wave35-sales`; on a shallow clone run `git fetch --unshallow` first.
