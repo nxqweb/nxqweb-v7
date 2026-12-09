@@ -10,6 +10,61 @@ const PAGE_LABELS = Object.freeze({ home: 'Home', services: 'Services', about: '
 // Used when a config has no page list: the three Starter pages. Home and Contact can never be switched off.
 const DEFAULT_ENABLED = Object.freeze(['home', 'services', 'contact']);
 
+// ---- Languages (owner plan W1, docs/W1_LANGUAGES_DESIGN.md) ----
+// A site can be in up to three languages. Each language is a full copy of the site in its own folder (the default at the root, the others at /es/ and so on), so search engines can index each.
+// The list below must match supabase/functions/_shared/site-languages.mjs (a test fails on drift). The config can only name languages from this fixed list; nothing from it reaches the page except these fixed names and fixed paths.
+const LANG_META = Object.freeze({
+  en: ['English', 'ltr'], es: ['Español', 'ltr'], pt: ['Português', 'ltr'], fr: ['Français', 'ltr'], de: ['Deutsch', 'ltr'], ja: ['日本語', 'ltr'],
+  zh: ['中文', 'ltr'], ko: ['한국어', 'ltr'], ar: ['العربية', 'rtl'], ru: ['Русский', 'ltr'], hi: ['हिन्दी', 'ltr'],
+});
+
+// What the page needs to show: its own language and direction, a link to every language, and (only when the visitor's browser prefers another language the site has) which one to point out.
+// Pure: no page access. Returns null for a one-language site, a bad config or an unknown current language, and then the page stays exactly as before. The suggestion is a hint, never a redirect.
+function languageModel(languages, pageId, preferred, alreadyChose) {
+  if (!languages || typeof languages !== 'object' || !Object.hasOwn(PAGE_FILES, pageId)) return null;
+  const base = (value) => { const code = String(value ?? '').trim().toLowerCase().split(/[-_]/)[0]; return Object.hasOwn(LANG_META, code) ? code : ''; };
+  const list = [];
+  for (const item of Array.isArray(languages.available) ? languages.available : []) {
+    const code = base(item);
+    if (code && !list.includes(code)) list.push(code);
+    if (list.length === 3) break;
+  }
+  const fallback = base(languages.default) || list[0];
+  const current = base(languages.current) || fallback;
+  if (list.length < 2 || !list.includes(fallback) || !list.includes(current)) return null;
+  const file = PAGE_FILES[pageId].replace(/^\.\//, '');
+  const links = list.map((code) => ({ code, label: LANG_META[code][0], href: `${code === fallback ? '/' : `/${code}/`}${file}`, current: code === current }));
+  let suggest = '';
+  if (!alreadyChose) {
+    for (const item of Array.isArray(preferred) ? preferred.slice(0, 10) : []) { const code = base(item); if (code && list.includes(code)) { suggest = code === current ? '' : code; break; } }
+  }
+  return { lang: current, dir: LANG_META[current][1], links, suggest };
+}
+
+function applyLanguages(languages, pageId) {
+  let chose = false;
+  try { chose = Boolean(localStorage.getItem('nxq-language')); } catch { /* storage can be blocked: then the hint is simply shown */ }
+  const model = languageModel(languages, pageId, navigator.languages ? [...navigator.languages] : [navigator.language], chose);
+  if (!model) return;
+  document.documentElement.lang = model.lang;
+  document.documentElement.dir = model.dir;
+  const nav = $('language-switcher');
+  if (!nav) return;
+  nav.textContent = '';
+  model.links.forEach((link) => {
+    const a = document.createElement('a');
+    a.href = link.href;
+    a.textContent = link.label;
+    a.lang = link.code;
+    a.hreflang = link.code;
+    if (link.current) a.setAttribute('aria-current', 'true');
+    if (link.code === model.suggest) a.className = 'is-suggested';
+    a.addEventListener('click', () => { try { localStorage.setItem('nxq-language', link.code); } catch { /* ignore */ } });
+    nav.appendChild(a);
+  });
+  nav.hidden = false;
+}
+
 function pageEntries(config) {
   const list = Array.isArray(config.pages) ? config.pages : [];
   const entries = {};
@@ -492,6 +547,7 @@ function render() {
 
   const pageId = currentPageId();
   applyPageCopy(siteConfig.pageCopy, pageId);
+  applyLanguages(siteConfig.languages, pageId);
   const pageText = pageSeo(siteConfig, pageId);
   applyPages(siteConfig);
   document.title = pageText.title;

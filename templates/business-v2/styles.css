@@ -219,6 +219,13 @@ html[data-reveal="on"] .reveal { opacity: 0; transform: translateY(22px); transi
 html[data-reveal="on"] .reveal.is-visible { opacity: 1; transform: none; }
 @media (prefers-reduced-motion: reduce) { html[data-reveal="on"] .reveal { opacity: 1; transform: none; transition: none; } }
 html[data-reveal="on"] .link-card.reveal.is-visible:hover, html[data-reveal="on"] .link-card.reveal.is-visible:focus-visible { transform: translateY(-2px); transition: border-color .2s ease, transform .2s ease; }
+/* Language switcher: only shown when the site has more than one language. The suggested language gets a small dot; nothing redirects. */
+.lang-switch { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.lang-switch[hidden] { display: none; }
+.lang-switch a { min-height: 44px; display: inline-flex; align-items: center; padding: 0 12px; border-radius: 12px; border: 1px solid var(--line); color: var(--muted); text-decoration: none; font-weight: 700; font-size: .9rem; }
+.lang-switch a:hover { color: var(--text); border-color: var(--accent); }
+.lang-switch a[aria-current="true"] { color: var(--text); background: var(--tint); }
+.lang-switch a.is-suggested::after { content: ""; width: 6px; height: 6px; margin-inline-start: 6px; border-radius: 50%; background: var(--accent); }
 /* ---- Signature style (design.styleKey = "signature"): centred hero, serif headlines with an italic accent word, pill label, pill buttons, dot trust line.
    System serif fonts only (no web font to load, nothing new for the security policy). The default "modern" style is untouched by every rule below. ---- */
 :root[data-style="signature"] { --display: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, "Times New Roman", serif; }

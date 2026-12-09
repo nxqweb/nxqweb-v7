@@ -70,7 +70,7 @@ check("no config text is turned into markup: the only innerHTML uses are clearin
 const extra = assistant.split("\n").filter((l) => !read(`${v1}/assistant.js`).split("\n").includes(l));
 check("assistant.js differs from v1 only in the contact-link lines (the form lives on the Contact page)", extra.length <= 5 && extra.every((l) => /contactHref|contact\.html|multi-page/.test(l)), extra.join(" | ").slice(0, 200));
 check("the assistant accepts only #contact or ./contact.html#contact as its contact link", /\^\(\?:\\\.\\\/contact\\\.html\)\?#\[A-Za-z0-9_-\]\+\$/.test(assistant));
-check("size budgets: each page under 8 KB, app.js under 30 KB, styles under 30 KB", Object.values(html).every((t) => t.length < 8000) && app.length < 30000 && css.length < 30000, `app ${app.length}, css ${css.length}`);
+check("size budgets: each page under 8 KB, app.js under 36 KB (raised from 30 KB on 2026-12-09 for the language switcher), styles under 30 KB", Object.values(html).every((t) => t.length < 8000) && app.length < 36000 && css.length < 30000, `app ${app.length}, css ${css.length}`);
 
 console.log(failures ? `\n${failures} check(s) failed.` : "\nAll business template v2 checks passed (offline).");
 process.exit(failures ? 1 : 0);
