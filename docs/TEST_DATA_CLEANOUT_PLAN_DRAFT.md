@@ -17,6 +17,12 @@ Status: DRAFT. Nothing has been deleted. The read-only queries in `TEST_DATA_CLE
 - Four booking tables carry a client column but no direct foreign key to the client row (they link through the booking workspace). Whether their rows disappear with the client was not tested; check by counting them before and after.
 - Not rehearsed: any real data (orders, members, files, bookings), the real Supabase auth and storage, or the real project's settings.
 
+## Row counts for the possible blockers (owner ran the read-only count query, 2026-12-10; counts only)
+- Orders: 3 in total, with 3 order items. 2 belong to one test client; **1 belongs to the real client and must be kept** (so the real client's store, products and order are never in a delete).
+- File records: 7 in total, all on 4 test clients (none on the real client in this count). Their stored files must be removed through the Storage dashboard or its official API BEFORE the file records go; the safe way to do that is not yet verified.
+- Cart items, members, booking requests, behavior events, grant awards, referral and usage credit ledgers, production launch requests and location services: all 0.
+- So the only blockers that matter for the 26 test clients are 2 orders (clear order items, then orders, before the client) and 7 stored files (remove from Storage first). Everything else cascades.
+
 ## Draft plan (every step after 1 is gated; nothing runs without the owner's approval of the exact list)
 1. DONE: read-only look (this file).
 2. DONE (basic): local rehearsal with a simple client, see above. NEXT: extend it with orders, members, bookings and files if the owner's row-count query shows test clients have them.
