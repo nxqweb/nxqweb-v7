@@ -22,6 +22,7 @@ state. Update this file, not a new one, at every handoff.
 - **Next 3 safe tasks:** (1) a pass that re-checks the from-memory facts above against sources and marks each verified or unverified; (2) after the owner runs the clean-out queries, draft the delete list for approval; (3) before the portal deploy, a last parity run and a phone-width look at the changed portal pages.
 - **Gated, never without explicit approval:** workflows, migrations, deploys, secrets, Stripe and other external services, production, deletions. Public-repo writing rule applies.
 - **Resume:** read `CLAUDE.md` and this block, check live git against `origin`, then continue. Canonical launch checklist: search this file for "Canonical launch checklist"; no row has moved since 2026-12-09.
+- **Build map:** `docs/BUILD_MAP_2026-12.md` sorts every unfinished dashboard row by what it waits on (gated deploy, owner money/keys/people, safe code, not built yet).
 - **Where the dated notes are:** this session's overnight notes sit at the very END of this file ("Overnight notes 2026-12-10" and the lines after it).
 
 ## KNOWN-GOOD SNAPSHOT 2026-12-09 (owner is pausing for months; read this first when resuming)
