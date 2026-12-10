@@ -10,3 +10,6 @@ A standalone page, not connected to any client site, the builder or the portal. 
 - **Cost and speed:** a heavy scene can make a site slow on a cheap phone. A real option needs a size budget, a lazy load, and a "simple version" for slow connections.
 - **Accessibility:** keep the reduced-motion fallback; never hide the only copy of important words inside the animation.
 - **Pipeline:** to ship this it becomes one more option in the setup form (like "Gentle reveal"), written into the plan and read by the template. That is a gated function deploy and a portal deploy.
+
+## Phone-size check (2026-12-10, emulated, not a real phone)
+Opened at 360x640 and 390x844 (touch emulation) and an iPhone 13 profile, scrolled start to end: no sideways overflow, no script errors, no outside network requests, the scene moves through all five steps and the progress bar fills. With reduced motion on, the plain text version shows. A scripted scroll ran at about 61 frames per second on this server's CPU, which says nothing about a cheap phone. One visual note: in the last scene the small body text sits on a bright orange glow and is the weakest contrast in the page; a real version should darken that area or the text backing. Still open: a real-phone feel test (a borrowed phone is enough), real footage, a size budget and a slow-phone fallback.
