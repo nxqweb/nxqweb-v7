@@ -19,7 +19,7 @@
 - **The six staging evidence checks expire after 7 days**: next refresh due about **2026-11-19**.
 - Owner dashboard exceptions: **11** (146 old QA failures were cancelled by the owner; the 11 left are explained in the handoff block; none are live).
 - The Team hours add-on was built and then CANCELLED by the owner (not building it).
-- Unchanged since 2026-10-29 (ask the owner for the current status): the candle client (Light of the World) store, her products and photos; screenshots of the logged-in screens (`/owner/store-look`, `/owner/client-lifecycle`, the setup form).
+- Unchanged since 2026-10-29 (ask the owner for the current status): the candle client's store, her products and photos; screenshots of the logged-in screens (`/owner/store-look`, `/owner/client-lifecycle`, the setup form).
 
 ## Next three safe tasks (updated 2026-11-26; the old list was done or superseded)
 1. Stripe, ready to plug in (build the missing billing piece against a pretend Stripe; owner picks the billing model first).

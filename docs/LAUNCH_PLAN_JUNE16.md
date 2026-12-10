@@ -15,7 +15,7 @@ The owner's rule for phase 1: **everything built and ready except the AI key and
 ## Phase 1: launch-ready (to about Jan 4)
 
 Done by Claude without gates (docs, tests, local code, commits to the safe branch; pushes are free while Netlify builds are OFF):
-1. See the new screens: owner sends screenshots of the Light of the World store, `/owner/store-look`, `/owner/client-lifecycle` and the setup form (the sandbox cannot open the Netlify host). Fix anything wrong in ONE batched commit.
+1. See the new screens: owner sends screenshots of the first real client's store, `/owner/store-look`, `/owner/client-lifecycle` and the setup form (the sandbox cannot open the Netlify host). Fix anything wrong in ONE batched commit.
 2. Draft migrations for the waitlist (03) and add-on packs (04), tested on the local Postgres harness (`docs/drafts/migrations/`).
 3. Plans and maps: `docs/BUSINESS_SUITE_PLAN.md`, `docs/TABLE_MAP.md`, `docs/CREATOR_OFFER_ONE_PAGER.md`.
 4. Keep `npm run test:ci-parity` green before every push.

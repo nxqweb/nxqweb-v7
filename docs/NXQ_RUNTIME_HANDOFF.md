@@ -29,6 +29,7 @@ state. Update this file, not a new one, at every handoff.
 - **Resume:** read `CLAUDE.md` and this block, check live git against `origin`, then continue. Canonical launch checklist: search this file for "Canonical launch checklist"; no row has moved since 2026-12-09.
 - **Build map:** `docs/BUILD_MAP_2026-12.md` sorts every unfinished dashboard row by what it waits on (gated deploy, owner money/keys/people, safe code, not built yet).
 - **Owner action card:** `docs/OWNER_ACTION_CARD.md` has the exact steps for everything only the owner can do (Disk IO look, clean-out queries, D5 to D9 letters, story-scroll phone test, deploy form card).
+- **Public-repo cleanup (2026-12-10, forward-only):** the first real client's id, business name and a family detail were removed from the archived handoff and two small docs. Remaining mentions of that business name: about 30 code, test-fixture and manual-script files, one applied migration's seed (applied migrations are never edited), a logo file name, and four lines in this file that name the logo and the store-look work. Git history still holds the old text; removing it would be a history rewrite, which is gated and needs the owner's explicit decision. Changing the fixtures is optional and needs test-by-test care.
 - **Where the dated notes are:** this session's overnight notes sit at the very END of this file ("Overnight notes 2026-12-10" and the lines after it).
 
 ## KNOWN-GOOD SNAPSHOT 2026-12-09 (owner is pausing for months; read this first when resuming)
