@@ -9,15 +9,18 @@ Status: DRAFT. Nothing has been deleted. The read-only queries in `TEST_DATA_CLE
 - Background jobs: 342 completed, 146 cancelled, 8 failed, 3 blocked, 3 queued. The 8 failed, 3 blocked and 3 queued must be looked at (which client, what kind) before any scheduler is switched on, so old test work is not run against production.
 - Query 3 (per-client data counts) was skipped on purpose: it runs a count per table per client and the project's memory was already high. Run it later for the specific test clients only, in small batches.
 
-## What a removal would take with it (read from the migration files, not yet proven on a database)
-- 131 foreign keys point at the client row. In the migration text searched, all but 3 are `on delete cascade`, so deleting a client row should remove its dependent rows automatically; 3 are `on delete set null` (they keep the row and blank the client link). Foreign keys written across several lines may have been missed by this text search.
-- The client row points at the login (`auth_user_id`) with `on delete set null`, so deleting a client does NOT remove its login. Test clients that had a login would leave an orphan login behind; query 4 would then list it, and it can be removed through the auth system in a separate step.
-- Not known yet: any table with a rule that blocks deletes (an append-only ledger or audit table). That is exactly what a rehearsal would find.
+## What a removal would take with it (REHEARSED on a throwaway local database built from every migration; `scripts/rehearse-client-delete.mjs`; not a copy of the real project)
+- Delete rules, read from the catalog: 124 foreign keys to the client row cascade, 3 set null (privacy-request records, owner AI messages, QA lifecycle runs). The 3 set-null tables KEEP their rows with the client link blanked, so those rows would need their own cleanup.
+- Live test with a simple fake client (a store, a product, a variant): the delete succeeded and no rows were left behind in any table with a client column. The login stayed (the client row only points at it), so it must be removed in a separate step.
+- Possible blockers, found in the catalog but NOT yet exercised: 12 places where a table reached by cascade is held by another table with a "restrict" rule (orders and order items against stores; cart items against products and variants; members against member tiers; booking requests against service definitions and staff; behavior events against consent records; founding-grant awards, referral credit and usage credit ledgers; production launch requests against preview requests). If a test client has rows in these, deleting the client in one statement may be refused; the fix is to clear those rows first, in order. The owner's row-count query (below) tells us whether it matters.
+- Two delete triggers: one on client files refuses to delete a file record while its storage object still exists (so stored files must be removed first), one queues an SEO refresh for location services.
+- Four booking tables carry a client column but no direct foreign key to the client row (they link through the booking workspace). Whether their rows disappear with the client was not tested; check by counting them before and after.
+- Not rehearsed: any real data (orders, members, files, bookings), the real Supabase auth and storage, or the real project's settings.
 
 ## Draft plan (every step after 1 is gated; nothing runs without the owner's approval of the exact list)
 1. DONE: read-only look (this file).
-2. Rehearse locally, never on the real project: apply every migration to a throwaway local database, create a fake client with rows in many tables, delete it, and record anything that blocks or leaves rows behind. Safe, local, free.
-3. Look at the 14 failed/blocked/queued jobs and decide: cancel, or leave to expire. Needs one more read-only query by the owner (columns first).
+2. DONE (basic): local rehearsal with a simple client, see above. NEXT: extend it with orders, members, bookings and files if the owner's row-count query shows test clients have them.
+3. The 14 failed/blocked/queued jobs were listed by the owner: 13 belong to test clients and go away with them; 1 queued setup job belongs to the real client and MUST be kept and excluded from any job cleanup. One failed privacy-request job (on a test client) is worth a look at its error.
 4. Draft the exact delete list from the owner's confirmed TEST marking, with a `select` preview that must return exactly 26 rows and none of the KEEP row.
 5. Owner backs up/exports first (read the provider's current backup documentation; unverified here), then approves the list.
 6. Delete runs through the owner's own SQL editor or the guarded workflow, never by Claude alone. Re-run queries 1, 4 and 5 and confirm only the KEEP client remains and no orphan logins are left.
