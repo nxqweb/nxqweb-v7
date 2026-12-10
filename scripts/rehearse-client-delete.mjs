@@ -116,5 +116,32 @@ begin
   select count(*) into n from auth.users where id = 'eeeeeeee-0000-0000-0000-0000000000a1';
   raise notice 'LOGIN_STILL_EXISTS|%', n;
 end $$;`);
+if (process.env.REHEARSE_CLEANOUT === "1") {
+  // Rehearse docs/drafts/cleanout/test_client_cleanout.sql on fake data: 26 test clients (one with an order and a file record), one client to keep (with an order and a job). Nothing real.
+  const keepId = "dddddddd-0000-0000-0000-000000000001";
+  const names = [...Array.from({ length: 17 }, (_, i) => `NXQ QA Disposable QA-${String(i).padStart(12, "0")}`), "Proof Test Plumbing", "Tier Test Starter", "Tier Test Growth", "Tier Test Intelligence", "Tier Test Enterprise", "Email Test Tree Service", "Email Test Tree Service 2", "NXQ QA Tree Service 01", "NXQ QA Tree Service 02"];
+  const users = [["keep", "Keep Client Co", keepId], ...names.map((n, i) => ["t" + i, n, `dddddddd-0000-0000-0000-${String(i + 10).padStart(12, "0")}`])];
+  const insertUsers = users.map(([k, n, id]) => `insert into auth.users(id,instance_id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data) values ('${id}','00000000-0000-0000-0000-000000000000','authenticated','authenticated','${k}@synthetic.invalid','',now(),'{}','{"business_name":"${n}","product_family":"commerce"}');`).join("\n");
+  const fixtures = `select set_config('request.jwt.claim.role','service_role',false);\n${insertUsers}
+do $$ declare c record; f uuid; o uuid; begin
+  for c in select id from public.clients where business_name in ('Keep Client Co','Email Test Tree Service 2') loop
+    insert into public.commerce_storefronts(client_id, store_name, store_slug, status) values (c.id,'S'||left(c.id::text,6),'s'||left(c.id::text,6),'active') returning id into f;
+    insert into public.commerce_orders(client_id, storefront_id, order_number) values (c.id,f,'N-'||left(c.id::text,6)) returning id into o;
+    insert into public.commerce_order_items(client_id, storefront_id, order_id, product_name, quantity, unit_price, line_total) values (c.id,f,o,'Thing',1,1,1);
+  end loop;
+  insert into public.client_files(client_id, storage_path, file_name) select id, 'x/'||id::text, 'a.png' from public.clients where business_name = 'Proof Test Plumbing';
+  insert into public.automation_jobs(client_id, job_type, status, idempotency_key) select id, 'website_check_preview', 'queued', 'rehearsal-keep-job' from public.clients where business_name = 'Keep Client Co';
+end $$;`;
+  const script = fs.readFileSync(path.join(root, "docs/drafts/cleanout/test_client_cleanout.sql"), "utf8");
+  section("6a. Fixtures created (26 test clients plus 1 to keep)", fixtures + "\nselect count(*) from public.clients;");
+  const keepClientId = psql({ db: dbName, sql: "select id from public.clients where business_name = 'Keep Client Co';", tuples: true }).stdout.trim();
+  if (!/^[0-9a-f-]{36}$/.test(keepClientId)) problem("fixture client to keep was not created");
+  const filled = script.replace("<REAL_CLIENT_ID>", keepClientId);
+  section("6b. SAFETY CONTROL: the unfilled placeholder must fail", script);
+  section("6c. SAFETY CONTROL: a stored file still exists, so the script must refuse", `insert into storage.buckets(id,name) values ('client-files','client-files') on conflict do nothing; insert into storage.objects(bucket_id,name) select 'client-files', storage_path from public.client_files limit 1;\n` + filled + "\n");
+  section("6d. Remove that stored file, then the real dry run (must end in a rollback, 26 removed, 1 kept, kept client's job intact)", `delete from storage.objects;\n` + filled);
+  section("6e. SAFETY CONTROL: with one test client missing the count check must refuse", `delete from public.clients where business_name = 'Tier Test Growth';\n` + filled);
+  section("6f. After the dry runs: 27 fixtures minus the one client deleted on purpose in 6e, so 26 expected", "select count(*) from public.clients;");
+}
 teardown();
 console.log("Done. The disposable database was dropped. Nothing outside this machine was touched.");
