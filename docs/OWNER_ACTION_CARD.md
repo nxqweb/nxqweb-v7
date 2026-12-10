@@ -52,3 +52,6 @@ Do item 1 (the Disk IO look) and reply to D8 with a letter. Those two unlock the
 
 ## Update 2026-12-10
 D5, D6, D7, D8 and D9 are all settled (owner accepted my picks). The story-scroll page was published as a private page for a phone test; the link is in chat, not in this public repo. The Disk IO banner disappeared on its own, which is a good sign but not proof; item 1 (look at the graph) is still the way to be sure.
+
+## Update 2026-12-11
+The clean-out (item 2 above and the delete script) is on hold until the project has paid backups; see the handoff START HERE block for the exact order to resume. Key rotation also waits (see `docs/KEY_ROTATION_PLAN.md`). Nothing here needs doing while you travel.
