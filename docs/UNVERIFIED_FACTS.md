@@ -12,3 +12,6 @@ Rule: nothing below is a legal or product fact until its row says VERIFIED with 
 
 ## To finish the unverified rows
 Either allow those sites in this environment's network settings (the owner's call; see the environment network documentation) and ask for another pass, or have the lawyer and the owner read the primary sources. Nothing in the repo should be changed on the strength of these rows until then.
+
+## Decision (owner, 2026-12-10)
+Option B: network settings stay as they are. The NCMEC, Stripe and Zillow rows stay UNVERIFIED until the owner and the lawyer read the primary sources (questions 13, 27 and 36 in `LAWYER_QUESTIONS.md`).
