@@ -20,6 +20,7 @@ File: `docs/TEST_DATA_CLEANOUT_QUERIES.md`. Five read-only selects. Nothing is d
 - **D6 Property listings:** A wait for demand / B pilot with entered listings. My pick: A.
 - **D7 First region after the US:** A Spanish-speaking regions / B Canada / C UK / D other. My pick: A.
 - **D8 Booking:** A requests you approve first (safest) / B instant booking with no double booking (needs a database rule). My pick: A first, B later.
+  **Settled 2026-12-10 (owner said "whatever you recommend"): A, approval-first.** Instant booking stays a later option.
 - **D9 Menu shops taking orders through NXQX:** A yes now / B menu display only for now. My pick: B for now.
 
 ## 4. Phone test of the story-scroll page (10 minutes)
