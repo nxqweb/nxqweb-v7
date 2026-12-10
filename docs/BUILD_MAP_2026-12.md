@@ -18,7 +18,7 @@ Made from the owner's progress dashboard (80% average of all rows, explicitly no
 
 ## 3. Code that can still be written (safe scope first)
 Safe now (docs, pure modules, tests, parked drafts):
-- Unverified-facts pass (NCMEC, Zillow, Stripe prohibited list, `btree_gist`): check against sources, mark each.
+- Unverified-facts pass: DONE as far as possible on 2026-12-10 (`docs/UNVERIFIED_FACTS.md`): `btree_gist` verified locally; NCMEC, Stripe and Zillow facts need network access to their sites or a read by the owner and lawyer.
 - Draft delete list for test data (after the owner runs the clean-out queries).
 - Preset configurators (Level 3 builders): row is 0%; needs a design first (what a "preset" is for each industry), which is a real product decision.
 - Merge-side-branches plan (row at 15%): plan exists; the merge itself is destructive-adjacent and gated.
