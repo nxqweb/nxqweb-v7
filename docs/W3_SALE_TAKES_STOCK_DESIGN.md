@@ -8,6 +8,8 @@ Goal from the owner: when something is bought, the right location's stock goes d
 - So there are three moments: reserve (order placed), consume (fulfilled or picked up), release (cancelled).
 
 ## 2. What draft 20 is missing for this (found while reading, to fix BEFORE promotion)
+**UPDATE 2026-12-10: fixed in the parked draft.** Draft 20 now has per-location `reserved_quantity`, reasons `reserve` and `release`, order-path-only reserve and release functions (service role only, idempotent), availability from quantity minus reserved, and a rule that on-hand stock cannot drop below what is reserved. Local database test passes and 21 planted-bug controls are all caught. Sale (fulfil) and return wiring, and the sum-over-locations sync with the existing variant counts, are still NOT done. Nothing is applied.
+
 Draft 20 has `quantity` per location and the movement reasons sale and return, but NO per-location reserved quantity, so it cannot express "ordered but not yet picked up". Add `reserved_quantity integer not null default 0 check (reserved_quantity >= 0 and reserved_quantity <= quantity)` to `commerce_location_stock`, make availability `quantity - reserved_quantity`, and add reasons `reserve` and `release`. Keep the rule that a client cannot use sale, return, reserve or release directly: only the order path may.
 
 ## 3. Design

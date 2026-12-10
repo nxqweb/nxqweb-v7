@@ -6,6 +6,12 @@ import { spawnSync } from "node:child_process";
 const file = "docs/drafts/migrations/20_shop_locations_and_stock.sql";
 const original = fs.readFileSync(file, "utf8");
 const mutants = [
+  ["a reservation can exceed what is available", `  if p_qty > stock.quantity - stock.reserved_quantity then raise exception 'Not enough stock to reserve.'; end if;\n`, ``],
+  ["the same reserve key applies twice", `  if found then return jsonb_build_object('reserved_after', prior.reserved_after, 'repeated', true); end if;\n  select * into stock from public.commerce_location_stock where location_id = p_location_id and variant_id = p_variant_id for update;\n  if not found then raise exception 'Not enough stock to reserve.'; end if;`, `  select * into stock from public.commerce_location_stock where location_id = p_location_id and variant_id = p_variant_id for update;\n  if not found then raise exception 'Not enough stock to reserve.'; end if;`],
+  ["a release can exceed what is reserved", `if not found or p_qty > stock.reserved_quantity then raise exception 'Cannot release more than is reserved.'; end if;`, `if not found then raise exception 'Cannot release more than is reserved.'; end if;`],
+  ["on-hand stock can be lowered below what is reserved", `  if after_qty < stock.reserved_quantity then raise exception 'Stock cannot go below what is already reserved.'; end if;\n`, ``],
+  ["a client can reserve stock", `grant execute on function public.commerce_location_reserve_stock(uuid, uuid, integer, uuid, text) to service_role;`, `grant execute on function public.commerce_location_reserve_stock(uuid, uuid, integer, uuid, text) to service_role, authenticated;`],
+  ["a fully reserved item still shows in stock", `when s.quantity is null or s.quantity - s.reserved_quantity <= 0 then 'out'`, `when s.quantity is null or s.quantity <= 0 then 'out'`],
   ["stock can go below zero", `  if after_qty < 0 then raise exception 'Stock cannot go below zero.'; end if;\n`, ``],
   ["the same key applies twice", `where client_id = me and idempotency_key = p_key;`, `where false;`],
   ["any client can use any location", `where id = p_location_id and client_id = me and is_active;`, `where id = p_location_id and is_active;`],

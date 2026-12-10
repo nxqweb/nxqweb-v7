@@ -168,6 +168,65 @@ begin
   select count(*) into n from public.commerce_location_low_stock();
   reset role;
   if n <> 0 then raise exception 'client two sees client one low stock'; end if;
+
+  -- reservations (order path only): hold stock without changing what is on hand
+  update public.commerce_location_stock set quantity = 10, reserved_quantity = 0, low_threshold = 2 where location_id = loc1 and variant_id = v1;
+  perform set_config('request.jwt.claim.role', 'service_role', true);
+  perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+  r := public.commerce_location_reserve_stock(loc1, v1, 3, null, 'reserve-key-0001');
+  if (r->>'reserved_after')::int <> 3 or (r->>'repeated')::boolean then raise exception 'first reserve wrong: %', r; end if;
+  r := public.commerce_location_reserve_stock(loc1, v1, 3, null, 'reserve-key-0001');
+  if (r->>'reserved_after')::int <> 3 or not (r->>'repeated')::boolean then raise exception 'repeated reserve key applied twice: %', r; end if;
+  select reserved_quantity into q from public.commerce_location_stock where location_id = loc1 and variant_id = v1;
+  if q <> 3 then raise exception 'reserved is % after a repeated key, expected 3', q; end if;
+  begin
+    perform public.commerce_location_reserve_stock(loc1, v1, 8, null, 'reserve-key-0002');
+    raise exception 'reserved more than available';
+  exception when others then if position('Not enough stock to reserve' in sqlerrm) = 0 then raise; end if;
+  end;
+  select quantity into q from public.commerce_location_stock where location_id = loc1 and variant_id = v1;
+  if q <> 10 then raise exception 'on-hand quantity changed by a reservation (%)', q; end if;
+  perform public.commerce_location_reserve_stock(loc1, v1, 5, null, 'reserve-key-0003');
+  perform pg_temp.as_user(null); set local role anon;
+  select availability into txt from public.commerce_public_availability('stock-one', v1);
+  reset role;
+  if txt <> 'low' then raise exception 'available 2 of threshold 2 should be low, got %', txt; end if;
+  perform set_config('request.jwt.claim.role', 'service_role', true);
+  perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+  perform public.commerce_location_reserve_stock(loc1, v1, 2, null, 'reserve-key-0004');
+  perform pg_temp.as_user(null); set local role anon;
+  select availability into txt from public.commerce_public_availability('stock-one', v1);
+  reset role;
+  if txt <> 'out' then raise exception 'a fully reserved item should show out, got %', txt; end if;
+  if not pg_temp.refused_as(u1, format('select public.commerce_location_adjust_stock(%L, %L, -1, ''correction'', null, null)', loc1, v1), 'already reserved') then raise exception 'stock was lowered below what is reserved'; end if;
+  begin
+    update public.commerce_location_stock set reserved_quantity = 11 where location_id = loc1 and variant_id = v1;
+    raise exception 'the table allowed reserved to exceed on-hand';
+  exception when check_violation then null;
+  end;
+  perform set_config('request.jwt.claim.role', 'service_role', true);
+  perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+  r := public.commerce_location_release_stock(loc1, v1, 4, null, 'release-key-0001');
+  if (r->>'reserved_after')::int <> 6 then raise exception 'release wrong: %', r; end if;
+  r := public.commerce_location_release_stock(loc1, v1, 4, null, 'release-key-0001');
+  if (r->>'reserved_after')::int <> 6 or not (r->>'repeated')::boolean then raise exception 'repeated release key applied twice: %', r; end if;
+  begin
+    perform public.commerce_location_release_stock(loc1, v1, 7, null, 'release-key-0002');
+    raise exception 'released more than reserved';
+  exception when others then if position('Cannot release more' in sqlerrm) = 0 then raise; end if;
+  end;
+  select count(*) into n from public.commerce_location_stock_movements where location_id = loc1 and variant_id = v1 and reason in ('reserve','release') and delta = 0;
+  if n <> 4 then raise exception 'expected 4 reserve and release log rows with no on-hand change, got %', n; end if;
+  if not pg_temp.refused_as(u1, format('select public.commerce_location_reserve_stock(%L, %L, 1, null, ''reserve-key-0009'')', loc1, v1), 'permission denied') then raise exception 'a client could reserve stock'; end if;
+  if not pg_temp.refused_as(u1, format('select public.commerce_location_release_stock(%L, %L, 1, null, ''release-key-0009'')', loc1, v1), 'permission denied') then raise exception 'a client could release stock'; end if;
+  perform pg_temp.as_user(null);
+  begin
+    set local role anon;
+    perform public.commerce_location_reserve_stock(loc1, v1, 1, null, 'reserve-key-0008');
+    reset role;
+    raise exception 'anon could reserve stock';
+  exception when insufficient_privilege then reset role;
+  end;
 end $$;
 
 select 'DRAFT_TEST_OK';

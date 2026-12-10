@@ -6,7 +6,7 @@ Made from the owner's progress dashboard (80% average of all rows, explicitly no
 - Site deploy of everything newer than the last one: examples grouping, portal notes, template v2 changes, the right-to-left fix, chatbot widget, attention map (rows: Website Q&A chatbot, Screen attention map, Site deploy Oct 29 verify, Multi-page template v2).
 - Drafts 05-08 and 3 function tidy-ups (row: Security + bug-fix drafts): need owner approval, then guarded apply/deploy.
 - Logo/background and Reviews section parked patches.
-- Draft 20 (per-location stock): needs one fix (`reserved_quantity`) BEFORE it can be promoted.
+- Draft 20 (per-location stock): the `reserved_quantity` fix is done and locally tested (2026-12-10); sale/return wiring and the sum-over-locations sync are still open before promotion.
 
 ## 2. Waiting on the owner (money, keys, people), not on code
 - Paid plans, model-provider key, Stripe live (`docs/PLUG_IN_CHECKLIST.md` for order). Rows: Real payment checkout, AI Receptionist, Candle client Stripe link.

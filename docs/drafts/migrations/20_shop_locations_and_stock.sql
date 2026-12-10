@@ -37,9 +37,11 @@ create table if not exists public.commerce_location_stock (
   variant_id uuid not null references public.commerce_product_variants(id) on delete cascade,
   spot_id uuid references public.commerce_spots(id) on delete set null,
   quantity integer not null default 0 check (quantity >= 0),
+  reserved_quantity integer not null default 0 check (reserved_quantity >= 0),
   low_threshold integer not null default 0 check (low_threshold >= 0),
   updated_at timestamptz not null default now(),
-  unique (location_id, variant_id)
+  unique (location_id, variant_id),
+  check (reserved_quantity <= quantity)
 );
 
 create table if not exists public.commerce_location_stock_movements (
@@ -47,14 +49,17 @@ create table if not exists public.commerce_location_stock_movements (
   client_id uuid not null references public.clients(id) on delete cascade,
   location_id uuid not null references public.commerce_locations(id) on delete cascade,
   variant_id uuid not null references public.commerce_product_variants(id) on delete cascade,
-  delta integer not null check (delta <> 0),
+  delta integer not null,
+  reserved_delta integer not null default 0,
   quantity_after integer not null check (quantity_after >= 0),
-  reason text not null check (reason in ('received','count','damaged','theft','correction','sale','return')),
+  reserved_after integer not null default 0 check (reserved_after >= 0),
+  reason text not null check (reason in ('received','count','damaged','theft','correction','sale','return','reserve','release')),
   note text check (note is null or length(note) <= 500),
   order_id uuid,
   idempotency_key text check (idempotency_key is null or length(idempotency_key) between 8 and 120),
   actor_user_id uuid,
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  check (delta <> 0 or reserved_delta <> 0)
 );
 create unique index if not exists commerce_location_stock_movements_key on public.commerce_location_stock_movements (client_id, idempotency_key) where idempotency_key is not null;
 create index if not exists commerce_location_stock_movements_lookup on public.commerce_location_stock_movements (location_id, variant_id, created_at desc);
@@ -103,9 +108,10 @@ begin
   select * into stock from public.commerce_location_stock where location_id = p_location_id and variant_id = p_variant_id for update;
   after_qty := stock.quantity + p_delta;
   if after_qty < 0 then raise exception 'Stock cannot go below zero.'; end if;
+  if after_qty < stock.reserved_quantity then raise exception 'Stock cannot go below what is already reserved.'; end if;
   update public.commerce_location_stock set quantity = after_qty, updated_at = now() where id = stock.id;
-  insert into public.commerce_location_stock_movements (client_id, location_id, variant_id, delta, quantity_after, reason, note, idempotency_key, actor_user_id)
-    values (me, p_location_id, p_variant_id, p_delta, after_qty, p_reason, nullif(btrim(coalesce(p_note, '')), ''), p_key, auth.uid());
+  insert into public.commerce_location_stock_movements (client_id, location_id, variant_id, delta, quantity_after, reserved_after, reason, note, idempotency_key, actor_user_id)
+    values (me, p_location_id, p_variant_id, p_delta, after_qty, stock.reserved_quantity, p_reason, nullif(btrim(coalesce(p_note, '')), ''), p_key, auth.uid());
   return jsonb_build_object('quantity_after', after_qty, 'repeated', false);
 end;
 $$;
@@ -139,7 +145,7 @@ stable
 set search_path = public
 as $$
   select l.name, l.city,
-         case when s.quantity is null or s.quantity = 0 then 'out' when s.quantity <= s.low_threshold then 'low' else 'in_stock' end,
+         case when s.quantity is null or s.quantity - s.reserved_quantity <= 0 then 'out' when s.quantity - s.reserved_quantity <= s.low_threshold then 'low' else 'in_stock' end,
          sp.public_label
   from public.commerce_storefronts f
   join public.commerce_locations l on l.storefront_id = f.id and l.is_active
@@ -152,17 +158,17 @@ $$;
 
 -- The client's own low-stock list (quantity at or under the threshold you set), for the daily summary and the reorder list.
 create or replace function public.commerce_location_low_stock()
-returns table (location_id uuid, location_name text, variant_id uuid, quantity integer, low_threshold integer)
+returns table (location_id uuid, location_name text, variant_id uuid, quantity integer, available_quantity integer, low_threshold integer)
 language sql
 security definer
 stable
 set search_path = public
 as $$
-  select l.id, l.name, s.variant_id, s.quantity, s.low_threshold
+  select l.id, l.name, s.variant_id, s.quantity, s.quantity - s.reserved_quantity, s.low_threshold
   from public.commerce_location_stock s
   join public.commerce_locations l on l.id = s.location_id and l.is_active
-  where s.client_id = public.current_client_id() and s.low_threshold > 0 and s.quantity <= s.low_threshold
-  order by l.name, s.quantity;
+  where s.client_id = public.current_client_id() and s.low_threshold > 0 and s.quantity - s.reserved_quantity <= s.low_threshold
+  order by l.name, s.quantity - s.reserved_quantity;
 $$;
 
 revoke all on function public.commerce_location_adjust_stock(uuid, uuid, integer, text, text, text) from public, anon;
@@ -173,3 +179,66 @@ grant execute on function public.commerce_location_count_stock(uuid, uuid, integ
 grant execute on function public.commerce_location_low_stock() to authenticated;
 revoke all on function public.commerce_public_availability(text, uuid) from public;
 grant execute on function public.commerce_public_availability(text, uuid) to anon, authenticated;
+
+-- ORDER PATH ONLY (not callable by clients, shoppers or anon): hold stock for an order that is placed but not yet picked up, and give it back if the order is cancelled.
+-- Reserving never changes the on-hand quantity; it lowers what shoppers can still buy (quantity minus reserved). A reservation can never exceed what is available, and a release can never exceed what is reserved.
+-- Same idempotency key twice returns the first result. Turning a reservation into a real sale at fulfilment is a LATER, separate step (reasons sale and return are still reserved for it).
+create or replace function public.commerce_location_reserve_stock(p_location_id uuid, p_variant_id uuid, p_qty integer, p_order_id uuid, p_key text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  loc public.commerce_locations%rowtype;
+  stock public.commerce_location_stock%rowtype;
+  prior public.commerce_location_stock_movements%rowtype;
+begin
+  if auth.role() <> 'service_role' then raise exception 'Service-role access required.'; end if;
+  if p_qty is null or p_qty <= 0 then raise exception 'The amount to reserve must be more than zero.'; end if;
+  if p_key is null then raise exception 'An idempotency key is required.'; end if;
+  select * into loc from public.commerce_locations where id = p_location_id and is_active;
+  if not found then raise exception 'That location was not found.'; end if;
+  select * into prior from public.commerce_location_stock_movements where client_id = loc.client_id and idempotency_key = p_key;
+  if found then return jsonb_build_object('reserved_after', prior.reserved_after, 'repeated', true); end if;
+  select * into stock from public.commerce_location_stock where location_id = p_location_id and variant_id = p_variant_id for update;
+  if not found then raise exception 'Not enough stock to reserve.'; end if;
+  if p_qty > stock.quantity - stock.reserved_quantity then raise exception 'Not enough stock to reserve.'; end if;
+  update public.commerce_location_stock set reserved_quantity = reserved_quantity + p_qty, updated_at = now() where id = stock.id;
+  insert into public.commerce_location_stock_movements (client_id, location_id, variant_id, delta, reserved_delta, quantity_after, reserved_after, reason, order_id, idempotency_key)
+    values (loc.client_id, p_location_id, p_variant_id, 0, p_qty, stock.quantity, stock.reserved_quantity + p_qty, 'reserve', p_order_id, p_key);
+  return jsonb_build_object('reserved_after', stock.reserved_quantity + p_qty, 'repeated', false);
+end;
+$$;
+
+create or replace function public.commerce_location_release_stock(p_location_id uuid, p_variant_id uuid, p_qty integer, p_order_id uuid, p_key text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  loc public.commerce_locations%rowtype;
+  stock public.commerce_location_stock%rowtype;
+  prior public.commerce_location_stock_movements%rowtype;
+begin
+  if auth.role() <> 'service_role' then raise exception 'Service-role access required.'; end if;
+  if p_qty is null or p_qty <= 0 then raise exception 'The amount to release must be more than zero.'; end if;
+  if p_key is null then raise exception 'An idempotency key is required.'; end if;
+  select * into loc from public.commerce_locations where id = p_location_id;
+  if not found then raise exception 'That location was not found.'; end if;
+  select * into prior from public.commerce_location_stock_movements where client_id = loc.client_id and idempotency_key = p_key;
+  if found then return jsonb_build_object('reserved_after', prior.reserved_after, 'repeated', true); end if;
+  select * into stock from public.commerce_location_stock where location_id = p_location_id and variant_id = p_variant_id for update;
+  if not found or p_qty > stock.reserved_quantity then raise exception 'Cannot release more than is reserved.'; end if;
+  update public.commerce_location_stock set reserved_quantity = reserved_quantity - p_qty, updated_at = now() where id = stock.id;
+  insert into public.commerce_location_stock_movements (client_id, location_id, variant_id, delta, reserved_delta, quantity_after, reserved_after, reason, order_id, idempotency_key)
+    values (loc.client_id, p_location_id, p_variant_id, 0, -p_qty, stock.quantity, stock.reserved_quantity - p_qty, 'release', p_order_id, p_key);
+  return jsonb_build_object('reserved_after', stock.reserved_quantity - p_qty, 'repeated', false);
+end;
+$$;
+
+revoke all on function public.commerce_location_reserve_stock(uuid, uuid, integer, uuid, text) from public, anon, authenticated;
+revoke all on function public.commerce_location_release_stock(uuid, uuid, integer, uuid, text) from public, anon, authenticated;
+grant execute on function public.commerce_location_reserve_stock(uuid, uuid, integer, uuid, text) to service_role;
+grant execute on function public.commerce_location_release_stock(uuid, uuid, integer, uuid, text) to service_role;
