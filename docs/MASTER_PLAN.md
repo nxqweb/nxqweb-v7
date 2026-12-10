@@ -107,9 +107,9 @@ Update `NORTH_STAR.md` (D1), keep one handoff, keep tests with planted-bug contr
 - **D2. Commerce level names.** Option A: Shop / Shop + Stores / Mega Catalog. Option B: Online Shop / Store Shop / Retail Catalog. Option C: your own.
 - **D3. Language scope for v1.** Option A: three languages per site, a first list of eight. Option B: two languages per site, three to start. Option C: one language per region site, no switcher.
 - **D4. Trust and safety.** Option A: hold-before-publish for every build (safest, slower). Option B: hold only when flagged (faster; more risk). Recommended: A until volume makes it a burden.
-- **D5. Heavy effects.** Story-scroll and 3D now, later, or never.
-- **D6. Property.** Wait for demand, or pilot with CSV-entered listings.
-- **D7. First region to open.** Pick one or two; the rest follow after lawyer and payment checks.
+- **D5. Heavy effects.** Story-scroll and 3D now, later, or never. **Settled 2026-12-10 (owner accepted my pick): B, later.**
+- **D6. Property.** Wait for demand, or pilot with CSV-entered listings. **Settled 2026-12-10 (owner accepted my pick): A, wait for demand.**
+- **D7. First region to open.** Pick one or two; the rest follow after lawyer and payment checks. **Settled 2026-12-10 (owner accepted my pick): US first, then Spanish-speaking regions.**
 
 ## 5. Copy-paste starters for a new chat
 - "Read `CLAUDE.md`, `docs/NXQ_RUNTIME_HANDOFF.md` and `docs/MASTER_PLAN.md`. Write the W2 trust-and-safety design (policy outline, hold flow, lawyer question list). Plan only, no code."

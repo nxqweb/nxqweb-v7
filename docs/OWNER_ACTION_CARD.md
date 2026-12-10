@@ -16,12 +16,12 @@ File: `docs/TEST_DATA_CLEANOUT_QUERIES.md`. Five read-only selects. Nothing is d
 4. Send me: "done" plus counts only (for example "12 clients, 9 TEST, 3 KEEP"). Then I draft the delete list for you to approve. Nothing is deleted until you approve that exact list. Back up or export first.
 
 ## 3. Your decisions (10 minutes, just reply with letters)
-- **D5 Heavy effects (story-scroll, 3D):** A now / B later / C never. My pick: B.
-- **D6 Property listings:** A wait for demand / B pilot with entered listings. My pick: A.
-- **D7 First region after the US:** A Spanish-speaking regions / B Canada / C UK / D other. My pick: A.
+- **D5 (settled: B later)** Heavy effects (story-scroll, 3D):** A now / B later / C never. My pick: B.
+- **D6 (settled: A wait)** Property listings: A wait for demand / B pilot with entered listings. My pick: A.
+- **D7 (settled: A Spanish-speaking regions)** First region after the US: A Spanish-speaking regions / B Canada / C UK / D other. My pick: A.
 - **D8 Booking:** A requests you approve first (safest) / B instant booking with no double booking (needs a database rule). My pick: A first, B later.
   **Settled 2026-12-10 (owner said "whatever you recommend"): A, approval-first.** Instant booking stays a later option.
-- **D9 Menu shops taking orders through NXQX:** A yes now / B menu display only for now. My pick: B for now.
+- **D9 (settled: B display only)** Menu shops taking orders through NXQX: A yes now / B menu display only for now. My pick: B for now.
 
 ## 4. Phone test of the story-scroll page (10 minutes)
 The page is `docs/prototypes/story-scroll/index.html` in this repo. It is a file, not a website, so it will not open from GitHub on your phone. Easiest ways:
@@ -49,3 +49,6 @@ Order from `docs/PLUG_IN_CHECKLIST.md`: paid plans, model-provider key, Stripe l
 
 ## 7. If you only have 5 minutes
 Do item 1 (the Disk IO look) and reply to D8 with a letter. Those two unlock the most.
+
+## Update 2026-12-10
+D5, D6, D7, D8 and D9 are all settled (owner accepted my picks). The story-scroll page was published as a private page for a phone test; the link is in chat, not in this public repo. The Disk IO banner disappeared on its own, which is a good sign but not proof; item 1 (look at the graph) is still the way to be sure.
