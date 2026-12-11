@@ -60,3 +60,5 @@ Rollback: set the switch off (allowed only when the store has no open orders) an
 ## Not in this package
 
 The portal pages to manage locations and stock, the shopper availability display, CSV import, and the scanner page. Those are separate local work and ship dark.
+
+**Owner answers 2026-12-11:** decision 1 is Option A (location counts are the truth; the product counts become their sum, kept in step by a trigger) and decision 2 is no automatic restock on refund (explicit owner action only): both SETTLED for the design. Decisions 3 and 4 are still open. Settling the design is not approval to apply anything.

@@ -2,14 +2,16 @@
 
 Every decision that is waiting on the owner, in one place. Each has labelled options and a recommended pick. A recommendation is NOT a decision: nothing below is settled until the owner answers it (D5 to D9 are already settled, see `docs/OWNER_ACTION_CARD.md`). None of these needs a secret, a deploy or a database change to answer.
 
+**Settled 2026-12-11 (owner answered in chat): B1 A, B2 A, S1 A, S2 A.** These settle the DESIGN only; every migration and apply step stays gated and needs its own approval. B3, B4, S3, S4 and the taste questions are still open.
+
 How to answer: reply with the numbers and letters, for example "B1 A, B2 A, S1 A". Anything not answered stays parked.
 
 ## Booking (details: `docs/W4_BOOKING_GATED_CHANGES_DESIGN.md`)
 
 | # | Question | Options | My pick |
 |---|---|---|---|
-| B1 | How does the request list show a confirmed booking? | **A** show it without changing the request itself, so the guard against fake confirmations stays whole. **B** change that guard so the request row itself says confirmed. | **A** |
-| B2 | When a business declines or cancels a request that already has a confirmed appointment? | **A** the appointment is cancelled too and the time frees up. **B** refuse until the business cancels the appointment first. | **A** |
+| B1 (SETTLED: A) | How does the request list show a confirmed booking? | **A** show it without changing the request itself, so the guard against fake confirmations stays whole. **B** change that guard so the request row itself says confirmed. | **A** |
+| B2 (SETTLED: A) | When a business declines or cancels a request that already has a confirmed appointment? | **A** the appointment is cancelled too and the time frees up. **B** refuse until the business cancels the appointment first. | **A** |
 | B3 | How long may old appointment times be kept (no names attached)? | **A** 90 days after the visit, like requests. **B** wait for the lawyer (question 45) and keep nothing scheduled meanwhile. | **B** |
 | B4 | Will you look at whether the `btree_gist` extension is offered on the hosted plan? (read-only, about 2 minutes: Database, then Extensions, search `btree_gist`; tell me "listed" or "not listed") | **A** yes. **B** later. | **A** (blocks the whole booking plan if it is missing) |
 
@@ -17,8 +19,8 @@ How to answer: reply with the numbers and letters, for example "B1 A, B2 A, S1 A
 
 | # | Question | Options | My pick |
 |---|---|---|---|
-| S1 | One source of truth for stock once a store uses locations? | **A** location counts are the truth and the product counts become their sum, kept in step by a trigger (existing pages keep working; needs the most careful tests). **B** write to both and run a daily reconciliation (simpler, can drift). | **A** |
-| S2 | A refund after delivery: does the item go back into stock automatically? | **A** never automatically; the owner uses an explicit "return to stock" action. **B** automatically. | **A** |
+| S1 (SETTLED: A) | One source of truth for stock once a store uses locations? | **A** location counts are the truth and the product counts become their sum, kept in step by a trigger (existing pages keep working; needs the most careful tests). **B** write to both and run a daily reconciliation (simpler, can drift). | **A** |
+| S2 (SETTLED: A) | A refund after delivery: does the item go back into stock automatically? | **A** never automatically; the owner uses an explicit "return to stock" action. **B** automatically. | **A** |
 | S3 | A store with exactly one active location: use it without asking at checkout? | **A** yes. **B** always ask. | **A** |
 | S4 | When may the stock wiring be promoted to the live checkout? | **A** only when a shop client needs per-location stock. **B** sooner, as preparation. | **A** |
 

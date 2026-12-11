@@ -80,3 +80,5 @@ Each step needs its own explicit approval and the usual staging gate. The existi
 2. G3: auto-cancel the appointment when a request is declined or cancelled (my pick), or require a separate cancel?
 3. G4: retention for appointments, which I will also add to `docs/LAWYER_QUESTIONS.md`.
 4. G6: whether you will do the two-minute extension look in the dashboard.
+
+**Owner answers 2026-12-11:** G2 Option A (show confirmed without changing the request or the 188 guard) and G3 auto-cancel the appointment when a request is declined or cancelled are SETTLED for the design. G4 (retention) and G6 (the extension look) are still open. Settling the design is not approval to apply anything.
