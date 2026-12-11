@@ -100,21 +100,23 @@ begin
 end;
 $$;
 
--- What visitors may see of taken time: only the blocked time ranges of a PUBLIC, ready business, for at most 31 days. No names, no contact data, no request ids.
+-- What visitors may see of taken time: only the blocked time ranges of the SHARED-BUSINESS calendar of a PUBLIC, ready business, for at most 31 days.
+-- No names, no contact data, no request ids, and no internal ids at all (not even a staff or business id). Appointments booked for a named staff member are not shown here:
+-- the public form has no staff picker yet, so the visitor list works on the shared calendar only (draft 22 does the same). A later per-person list should be a separate function keyed by the public staff key.
 create or replace function public.get_public_booking_busy(p_slug text, p_from timestamptz, p_to timestamptz)
-returns table (resource_id uuid, busy_from timestamptz, busy_until timestamptz)
+returns table (busy_from timestamptz, busy_until timestamptz)
 language sql
 security definer
 stable
 set search_path = public
 as $$
-  select a.resource_id, lower(a.blocked_during), upper(a.blocked_during)
+  select lower(a.blocked_during), upper(a.blocked_during)
   from public.booking_workspaces w
-  join public.booking_confirmed_appointments a on a.workspace_id = w.id and a.status = 'confirmed'
+  join public.booking_confirmed_appointments a on a.workspace_id = w.id and a.resource_id = w.id and a.status = 'confirmed'
   where w.public_slug = lower(btrim(coalesce(p_slug, ''))) and w.public_enabled and w.status = 'ready' and public.nxq_booking_client_ok(w.client_id)
     and p_from is not null and p_to is not null and p_to > p_from and p_to - p_from <= interval '31 days'
     and a.blocked_during && tstzrange(p_from, p_to, '[)')
-  order by 2;
+  order by 1;
 $$;
 
 revoke all on function public.confirm_my_booking_request(uuid, uuid) from public, anon;

@@ -42,7 +42,7 @@ declare
   staff_a uuid; staff_b uuid; staff_off uuid; staff_other uuid;
   t0 timestamptz := date_trunc('day', now() + interval '10 days') + interval '10 hours';
   r1 uuid; r2 uuid; r3 uuid; r4 uuid; r5 uuid; r6 uuid; r7 uuid; rpast uuid;
-  res jsonb; res2 jsonb; appt uuid; n integer; busy_n integer; txt text;
+  res jsonb; res2 jsonb; appt uuid; shared_appt uuid; n integer; busy_n integer; txt text;
 begin
   select id, project_id into w1, p1 from public.booking_workspaces where public_slug = 'appt-salon-one';
   select id into w2 from public.booking_workspaces where public_slug = 'appt-salon-two';
@@ -137,6 +137,7 @@ begin
   if not pg_temp.fails(format('select public.confirm_my_booking_request(%L, %L)', r2, staff_other), 'staff member was not found') then raise exception 'another business''s person must be refused'; end if;
   -- no person chosen: the whole business is one resource, so two such requests at one time collide
   res := public.confirm_my_booking_request(r2); if (res->>'ok') is distinct from 'true' then raise exception 'shared-resource confirm failed'; end if;
+  shared_appt := (res->>'appointment_id')::uuid;
   reset role;
   r3 := pg_temp.req(w1, svc_plain, null, t0 + interval '4 days 30 minutes', t0 + interval '4 days 90 minutes');
   perform pg_temp.as_user(o1);
@@ -175,23 +176,18 @@ begin
   select count(*) into n from public.booking_confirmed_appointments; reset role;
   if n < 5 then raise exception 'a business must read its own appointments'; end if;
 
-  -- ---- public busy list: ranges only, public + ready workspaces only, at most 31 days
+  -- ---- public busy list: shared-business time ranges only, public + ready workspaces only, at most 31 days, no internal ids
   perform pg_temp.as_user(null); execute 'set local role anon';
   select count(*) into busy_n from public.get_public_booking_busy('appt-salon-one', t0 - interval '1 day', t0 + interval '5 days');
-  if busy_n < 5 then raise exception 'the public busy list must show taken time (got %)', busy_n; end if;
+  if busy_n <> 1 then raise exception 'the public busy list must show exactly the one shared-business booking (got %)', busy_n; end if;
+  select count(*) into n from public.get_public_booking_busy('appt-salon-one', t0 - interval '1 day', t0 + interval '1 day');
+  if n <> 0 then raise exception 'a named person''s appointments must not show in the public busy list (got %)', n; end if;
   select count(*) into n from public.get_public_booking_busy('appt-salon-two', t0 - interval '1 day', t0 + interval '5 days'); if n <> 0 then raise exception 'other business leaks into the busy list'; end if;
   select count(*) into n from public.get_public_booking_busy('appt-salon-one', t0 - interval '1 day', t0 + interval '40 days'); if n <> 0 then raise exception 'a range over 31 days must return nothing'; end if;
   select count(*) into n from public.get_public_booking_busy('appt-salon-one', t0 + interval '5 days', t0 - interval '1 day'); if n <> 0 then raise exception 'a backwards range must return nothing'; end if;
   reset role;
   select string_agg(unnest, ',' order by unnest) into txt from (select unnest(proargnames) from pg_proc where proname = 'get_public_booking_busy') s;
-  if txt not like '%busy_from%' or txt like '%request_id%' or txt like '%contact%' or txt like '%client_id%' then raise exception 'the public busy list may only expose time ranges and a resource id: %', txt; end if;
-  -- cancelled time does not show
-  perform pg_temp.as_user(o1);
-  res := public.cancel_my_booking_appointment(appt);
-  reset role;
-  perform pg_temp.as_user(null); execute 'set local role anon';
-  select count(*) into n from public.get_public_booking_busy('appt-salon-one', t0 - interval '1 day', t0 + interval '5 days'); reset role;
-  if n <> busy_n - 1 then raise exception 'cancelled time must leave the public busy list (% vs %)', n, busy_n; end if;
+  if txt is distinct from 'busy_from,busy_until,p_from,p_slug,p_to' then raise exception 'the public busy list may only expose two times (and take a slug and a range): %', txt; end if;
   -- a business that switched public off shows nothing
   update public.booking_workspaces set public_enabled = false where id = w1;
   perform pg_temp.as_user(null); execute 'set local role anon';
@@ -202,6 +198,14 @@ begin
   perform pg_temp.as_user(null); execute 'set local role anon';
   select count(*) into n from public.get_public_booking_busy('appt-salon-one', t0 - interval '1 day', t0 + interval '5 days'); reset role;
   if n <> 0 then raise exception 'a business that is not ready must show no busy time'; end if;
+  update public.booking_workspaces set status = 'ready' where id = w1;
+  -- cancelled time does not show
+  perform pg_temp.as_user(o1);
+  res := public.cancel_my_booking_appointment(shared_appt);
+  reset role;
+  perform pg_temp.as_user(null); execute 'set local role anon';
+  select count(*) into n from public.get_public_booking_busy('appt-salon-one', t0 - interval '1 day', t0 + interval '5 days'); reset role;
+  if n <> 0 then raise exception 'cancelled time must leave the public busy list (got %)', n; end if;
 end $$;
 
 select 'DRAFT_TEST_OK';

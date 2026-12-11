@@ -27,7 +27,9 @@ const mutants = [
   ["erasing a request frees its time", `request_id uuid references public.booking_appointment_requests(id) on delete set null,`, `request_id uuid references public.booking_appointment_requests(id) on delete cascade,`],
   ["the public busy list ignores the public switch", `and w.public_enabled and w.status = 'ready'`, `and w.status = 'ready'`],
   ["the public busy list shows paused businesses", `and w.public_enabled and w.status = 'ready'`, `and w.public_enabled`],
-  ["the public busy list shows cancelled time", `a.workspace_id = w.id and a.status = 'confirmed'`, `a.workspace_id = w.id`],
+  ["the public busy list shows cancelled time", `a.resource_id = w.id and a.status = 'confirmed'`, `a.resource_id = w.id`],
+  ["the public busy list shows named people's appointments", ` and a.resource_id = w.id and a.status = 'confirmed'`, ` and a.status = 'confirmed'`],
+  ["the public busy list hands out internal ids", `returns table (busy_from timestamptz, busy_until timestamptz)\nlanguage sql\nsecurity definer\nstable\nset search_path = public\nas $$\n  select lower(a.blocked_during), upper(a.blocked_during)\n`, `returns table (busy_from timestamptz, busy_until timestamptz, resource_id uuid)\nlanguage sql\nsecurity definer\nstable\nset search_path = public\nas $$\n  select lower(a.blocked_during), upper(a.blocked_during), a.resource_id\n`],
   ["the public busy list has no range limit", `and p_to > p_from and p_to - p_from <= interval '31 days'`, `and p_to > p_from`],
   ["the public busy list shows other businesses", `where w.public_slug = lower(btrim(coalesce(p_slug, '')))`, `where true`],
 ];
