@@ -44,7 +44,7 @@ declare
   u1 uuid := 'ffffffff-0000-0000-0000-0000000020a1';
   u2 uuid := 'ffffffff-0000-0000-0000-0000000020a2';
   ow uuid := 'ffffffff-0000-0000-0000-0000000020a9';
-  c1 uuid; c2 uuid; f1 uuid; f2 uuid; pr1 uuid; pr2 uuid; v1 uuid; v2 uuid; loc1 uuid; loc2 uuid; loc3 uuid; sp1 uuid;
+  c1 uuid; c2 uuid; f1 uuid; f2 uuid; pr1 uuid; pr2 uuid; v1 uuid; v2 uuid; loc1 uuid; loc2 uuid; loc3 uuid; sp1 uuid; ordA uuid; ordP uuid; ordX uuid;
   r jsonb; n integer; q integer; rq integer; txt text; ord1 uuid := gen_random_uuid(); ord2 uuid := gen_random_uuid();
 begin
   select id into c1 from public.clients where auth_user_id = u1;
@@ -301,6 +301,41 @@ begin
     perform public.commerce_location_transfer_stock(loc1, loc3, v1, 1, null, 'transfer-key-0009');
     reset role;
     raise exception 'anon could transfer stock';
+  exception when insufficient_privilege then reset role;
+  end;
+  -- owner action: return to stock (loc1 / v1 now has quantity 6, reserved 4)
+  insert into public.commerce_orders(client_id, storefront_id, order_number, customer_name, fulfillment_status, fulfillment_stage) values (c1, f1, 'RTS-1', 'Sample Buyer', 'fulfilled', 'delivered') returning id into ordA;
+  insert into public.commerce_orders(client_id, storefront_id, order_number, customer_name, fulfillment_status, fulfillment_stage) values (c1, f1, 'RTS-2', 'Sample Buyer', 'unfulfilled', 'processing') returning id into ordP;
+  insert into public.commerce_orders(client_id, storefront_id, order_number, customer_name, fulfillment_status, fulfillment_stage) values (c2, f2, 'RTS-3', 'Sample Buyer', 'fulfilled', 'delivered') returning id into ordX;
+  perform set_config('request.jwt.claim.role', 'service_role', true);
+  perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+  perform public.commerce_location_reserve_stock(loc1, v1, 2, ordA, 'rts-reserve-0001');
+  perform public.commerce_location_consume_stock(loc1, v1, 2, ordA, 'rts-sale-0001');
+  perform pg_temp.as_user(u1); set local role authenticated;
+  r := public.commerce_owner_return_to_stock(ordA, loc1, v1, 1, 'customer sent it back', 'rts-return-0001');
+  reset role;
+  if (r->>'quantity_after')::int <> 5 or (r->>'repeated')::boolean then raise exception 'owner return wrong: %', r; end if;
+  perform pg_temp.as_user(u1); set local role authenticated;
+  r := public.commerce_owner_return_to_stock(ordA, loc1, v1, 1, 'customer sent it back', 'rts-return-0001');
+  reset role;
+  if (r->>'quantity_after')::int <> 5 or not (r->>'repeated')::boolean then raise exception 'repeated owner return applied twice: %', r; end if;
+  select count(*) into n from public.commerce_location_stock_movements where order_id = ordA and reason = 'return' and delta = 1 and note = 'customer sent it back';
+  if n <> 1 then raise exception 'expected one logged return with its note, got %', n; end if;
+  if not pg_temp.refused_as(u1, format('select public.commerce_owner_return_to_stock(%L, %L, %L, 2, null, ''rts-return-0002'')', ordA, loc1, v1), 'Cannot return more than was sold') then raise exception 'owner returned more than the order sold'; end if;
+  if not pg_temp.refused_as(u1, format('select public.commerce_owner_return_to_stock(%L, %L, %L, 1, null, ''rts-return-0003'')', ordP, loc1, v1), 'Only a delivered or refunded') then raise exception 'an order that is not delivered was returned to stock'; end if;
+  if not pg_temp.refused_as(u2, format('select public.commerce_owner_return_to_stock(%L, %L, %L, 1, null, ''rts-return-0004'')', ordA, loc1, v1), 'order was not found') then raise exception 'another business returned this business''s order'; end if;
+  if not pg_temp.refused_as(u1, format('select public.commerce_owner_return_to_stock(%L, %L, %L, 1, null, ''rts-return-0005'')', ordX, loc1, v1), 'order was not found') then raise exception 'a client used another business''s order'; end if;
+  if not pg_temp.refused_as(u1, format('select public.commerce_owner_return_to_stock(%L, %L, %L, 1, null, ''rts-return-0006'')', ordA, loc2, v1), 'location was not found') then raise exception 'a client used another business''s location'; end if;
+  if not pg_temp.refused_as(u1, format('select public.commerce_owner_return_to_stock(%L, %L, %L, 1, null, null)', ordA, loc1, v1), 'key of 8 to 120') then raise exception 'an owner return with no key was accepted'; end if;
+  if not pg_temp.refused_as(u1, format('select public.commerce_location_return_stock_core(%L, %L, 1, %L, ''rts-return-0008'', null)', loc1, v1, ordA), 'permission denied') then raise exception 'a client called the internal return function directly'; end if;
+  select quantity into q from public.commerce_location_stock where location_id = loc1 and variant_id = v1;
+  if q <> 5 then raise exception 'refused owner returns changed stock, quantity %', q; end if;
+  perform pg_temp.as_user(null);
+  begin
+    set local role anon;
+    perform public.commerce_owner_return_to_stock(ordA, loc1, v1, 1, null, 'rts-return-0009');
+    reset role;
+    raise exception 'anon could return to stock';
   exception when insufficient_privilege then reset role;
   end;
   perform pg_temp.as_user(null);

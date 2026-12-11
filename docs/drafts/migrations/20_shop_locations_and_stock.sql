@@ -316,7 +316,7 @@ begin
 end;
 $$;
 
-create or replace function public.commerce_location_return_stock(p_location_id uuid, p_variant_id uuid, p_qty integer, p_order_id uuid, p_key text)
+create or replace function public.commerce_location_return_stock_core(p_location_id uuid, p_variant_id uuid, p_qty integer, p_order_id uuid, p_key text, p_note text default null)
 returns jsonb
 language plpgsql
 security definer
@@ -328,7 +328,6 @@ declare
   prior public.commerce_location_stock_movements%rowtype;
   sold_open integer;
 begin
-  if auth.role() <> 'service_role' then raise exception 'Service-role access required.'; end if;
   if p_qty is null or p_qty <= 0 then raise exception 'The amount to return must be more than zero.'; end if;
   if p_key is null then raise exception 'An idempotency key is required.'; end if;
   if p_order_id is null then raise exception 'A return must name the order it came from.'; end if;
@@ -342,9 +341,48 @@ begin
   from public.commerce_location_stock_movements where location_id = p_location_id and variant_id = p_variant_id and order_id = p_order_id;
   if p_qty > sold_open then raise exception 'Cannot return more than was sold for that order.'; end if;
   update public.commerce_location_stock set quantity = quantity + p_qty, updated_at = now() where id = stock.id;
-  insert into public.commerce_location_stock_movements (client_id, location_id, variant_id, delta, reserved_delta, quantity_after, reserved_after, reason, order_id, idempotency_key)
-    values (loc.client_id, p_location_id, p_variant_id, p_qty, 0, stock.quantity + p_qty, stock.reserved_quantity, 'return', p_order_id, p_key);
+  insert into public.commerce_location_stock_movements (client_id, location_id, variant_id, delta, reserved_delta, quantity_after, reserved_after, reason, order_id, idempotency_key, note)
+    values (loc.client_id, p_location_id, p_variant_id, p_qty, 0, stock.quantity + p_qty, stock.reserved_quantity, 'return', p_order_id, p_key, p_note);
   return jsonb_build_object('quantity_after', stock.quantity + p_qty, 'repeated', false);
+end;
+$$;
+
+create or replace function public.commerce_location_return_stock(p_location_id uuid, p_variant_id uuid, p_qty integer, p_order_id uuid, p_key text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if auth.role() <> 'service_role' then raise exception 'Service-role access required.'; end if;
+  return public.commerce_location_return_stock_core(p_location_id, p_variant_id, p_qty, p_order_id, p_key, null);
+end;
+$$;
+
+-- OWNER ACTION "return to stock" (owner decision S2, 2026-12-11: refunds never restock automatically; the owner does it on purpose). Client-callable.
+-- The order must be the client's own and already delivered or refunded, the location must be the client's own (one store per client today; if a client can ever have several stores, add a same-store check here), and the item can only come back up to what that order sold at that location (minus earlier returns).
+-- Same key twice returns the first result. The shared checks live in the internal core function, which nobody can call directly.
+create or replace function public.commerce_owner_return_to_stock(p_order_id uuid, p_location_id uuid, p_variant_id uuid, p_qty integer, p_note text default null, p_key text default null)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  me uuid := public.current_client_id();
+  ord public.commerce_orders%rowtype;
+  loc public.commerce_locations%rowtype;
+  clean_note text := nullif(btrim(coalesce(p_note, '')), '');
+begin
+  if auth.role() <> 'authenticated' or me is null then raise exception 'Client access required.'; end if;
+  if p_key is null or length(p_key) not between 8 and 120 then raise exception 'A key of 8 to 120 characters is required.'; end if;
+  if clean_note is not null and length(clean_note) > 500 then raise exception 'The note is too long.'; end if;
+  select * into ord from public.commerce_orders where id = p_order_id and client_id = me;
+  if not found then raise exception 'That order was not found.'; end if;
+  select * into loc from public.commerce_locations where id = p_location_id and client_id = me;
+  if not found then raise exception 'That location was not found.'; end if;
+  if ord.fulfillment_stage not in ('delivered', 'refunded') then raise exception 'Only a delivered or refunded order can be returned to stock.'; end if;
+  return public.commerce_location_return_stock_core(p_location_id, p_variant_id, p_qty, p_order_id, p_key, clean_note);
 end;
 $$;
 
@@ -358,3 +396,6 @@ grant execute on function public.commerce_location_consume_stock(uuid, uuid, int
 grant execute on function public.commerce_location_return_stock(uuid, uuid, integer, uuid, text) to service_role;
 revoke all on function public.commerce_location_transfer_stock(uuid, uuid, uuid, integer, text, text) from public, anon;
 grant execute on function public.commerce_location_transfer_stock(uuid, uuid, uuid, integer, text, text) to authenticated;
+revoke all on function public.commerce_location_return_stock_core(uuid, uuid, integer, uuid, text, text) from public, anon, authenticated;
+revoke all on function public.commerce_owner_return_to_stock(uuid, uuid, uuid, integer, text, text) from public, anon;
+grant execute on function public.commerce_owner_return_to_stock(uuid, uuid, uuid, integer, text, text) to authenticated;
