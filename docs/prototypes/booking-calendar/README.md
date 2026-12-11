@@ -9,3 +9,5 @@ The rules are the ones in the parked draft `docs/drafts/migrations/21_booking_co
 Open questions for the owner: whether the first version needs the people choice at all (a one-person business only needs "the shop"); whether the week should start on Monday or Sunday per region; whether declined requests should stay visible for a few days.
 
 Checked 2026-12-11 in a real browser (desktop, 390 px phone, dark mode): no console errors, no sideways scroll on the phone; confirming a collision shows the refusal, choosing another person works, a buffered service shows hatched busy time, back-to-back is accepted, cancelling frees the time. Not yet checked on a real phone or with a screen reader.
+
+Also checked right-to-left and by keyboard on 2026-12-11: nothing overflows, every control has a name, Tab reaches everything and never gets stuck.

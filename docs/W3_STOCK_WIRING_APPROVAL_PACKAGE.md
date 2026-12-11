@@ -1,6 +1,6 @@
 # W3 stock wiring: the approval package (DESIGN ONLY)
 
-Written 2026-12-11. Nothing here is built or applied. It describes the gated change that makes a sale take stock from a location, so you can say yes or no to it as one package. It sits on top of `docs/W3_SALE_TAKES_STOCK_DESIGN.md` (the idea) and the parked draft `docs/drafts/migrations/20_shop_locations_and_stock.sql` (tables plus reserve, release, consume and return functions, tested locally, 32 planted-bug controls caught).
+Written 2026-12-11. Nothing here is built or applied. It describes the gated change that makes a sale take stock from a location, so you can say yes or no to it as one package. It sits on top of `docs/W3_SALE_TAKES_STOCK_DESIGN.md` (the idea) and the parked draft `docs/drafts/migrations/20_shop_locations_and_stock.sql` (tables plus reserve, release, consume and return functions, tested locally, 52 planted-bug controls caught as of 2026-12-11).
 
 **Honest timing note:** `docs/DEPLOY_DAY_PLAN.md` says no shop client needs per-location stock yet. This package is ready for the day one does; promoting it earlier only adds risk to the live money path. My recommendation is to keep it parked until a shop client asks.
 

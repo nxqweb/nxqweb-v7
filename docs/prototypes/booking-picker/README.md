@@ -13,3 +13,5 @@ Simplifications: the sketch uses the browser's own clock for "today" and does no
 Open questions for the owner: whether to show only the first few times with a "show more" link on busy days; whether a visitor may pick a person (not until staff booking exists); whether to ask for a note ("anything we should know?").
 
 Checked 2026-12-11 in a real browser (900 px, 390 px phone, dark mode): no console errors, no sideways scroll on the phone; closed days (Sunday) and fully booked days are disabled and labelled; the free-time counts match hand-worked examples (a Haircut right after a taken hour starts at the next free quarter; a Colour needs its 15 minutes before and 30 after to be clear); the pretend-taken path shows the refusal; validation messages work for name, email, phone and the email-or-phone rule; a phone-only request goes through. Not checked on a real phone or with a screen reader.
+
+Also checked right-to-left and by keyboard on 2026-12-11: nothing overflows, every control has a name, Tab reaches everything and never gets stuck.

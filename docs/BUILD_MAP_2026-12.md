@@ -43,3 +43,5 @@ Languages in the portal and builder (switcher in the template is hidden), the co
 3. Owner approval: one combined site deploy plus one guarded function deploy, then a verification pass on live pages.
 4. Owner money: paid plans, keys, Stripe live, then lawyer review, then first paying client.
 5. Build next (needs your picks): stock UI and spots, booking calendar, menu supplies, language picker, in that order of demand.
+
+**2026-12-11 pointers:** clickable sketches are indexed in `docs/prototypes/README.md` (calendar, visitor picker, stock page, portal tabs, story scroll); the steps for turning a parked draft into a real migration are in `docs/DRAFT_PROMOTION_RUNBOOK_2026-12.md`.
