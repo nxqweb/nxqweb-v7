@@ -69,5 +69,7 @@ Related: `LEGAL_AND_DATA_CHECKLIST.md` (what we collect), `W2_TRUST_AND_SAFETY_D
 43. Do we need a trademark search or registration for the NXQX-Web name and logo?
 44. Anything else a lawyer would check before we sell to the first paying client that we did not think to ask?
 
+45. How long may a business keep a record of past appointment times (with no names attached) after the visit, and does that change if the request it came from was erased? (`docs/W4_BOOKING_GATED_CHANGES_DESIGN.md`, G4)
+
 ## Meeting tip
 Mark each question: **Before first client / Before first non-US client / Later**. A lawyer will price the work by scope, so asking the first-client set first keeps the first review small.
