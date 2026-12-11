@@ -25,3 +25,5 @@ Two buyers racing for the last unit (one wins); retry with the same key reserves
 
 ## 5. Gated
 This changes `create_public_direct_payment_order` (migration 292 text) and the fulfillment transitions (116), which are the live money path: promote only with the owner's explicit approval, after the existing commerce test plan (`docs/COMMERCE_TEST_PLAN.md`) is re-run, and never while paid orders are flowing without a rollback plan (`docs/ROLLBACK_AND_EMERGENCY_PLAN.md`).
+
+**2026-12-11:** the gated wiring is now written up as one approval package: `docs/W3_STOCK_WIRING_APPROVAL_PACKAGE.md`.
