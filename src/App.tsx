@@ -40,6 +40,7 @@ const ClientCommerceCatalog = named(() => import("./pages/ClientCommerceCatalog"
 const ClientCommerceCategories = named(() => import("./pages/ClientCommerceCategories"), "ClientCommerceCategories");
 const ClientCommerceDashboard = named(() => import("./pages/ClientCommerceDashboard"), "ClientCommerceDashboard");
 const ClientCommerceInventory = named(() => import("./pages/ClientCommerceInventory"), "ClientCommerceInventory");
+const ClientPlacesRoute = named(() => import("./pages/ClientPlacesRoute"), "ClientPlacesRoute");
 const ClientCommerceLiveStore = named(() => import("./pages/ClientCommerceLiveStore"), "ClientCommerceLiveStore");
 const ClientCommerceOrders = named(() => import("./pages/ClientCommerceOrders"), "ClientCommerceOrders");
 const ClientCommercePreview = named(() => import("./pages/ClientCommercePreview"), "ClientCommercePreview");
@@ -61,6 +62,7 @@ const PublicInfoPage = lazy(async () => ({ default: (await import("./pages/Publi
 const ClientRewards = named(() => import("./pages/ClientRewards"), "ClientRewards");
 const ClientReviewsRoute = named(() => import("./pages/ClientReviewsRoute"), "ClientReviewsRoute");
 const ClientAssistantRoute = named(() => import("./pages/ClientAssistantRoute"), "ClientAssistantRoute");
+const ClientReceptionistRoute = named(() => import("./pages/ClientReceptionistRoute"), "ClientReceptionistRoute");
 const ClientAttentionRoute = named(() => import("./pages/ClientAttentionRoute"), "ClientAttentionRoute");
 const ClientBookingRoute = named(() => import("./pages/ClientBookingRoute"), "ClientBookingRoute");
 const ClientMembershipRoute = named(() => import("./pages/ClientMembershipRoute"), "ClientMembershipRoute");
@@ -82,6 +84,7 @@ const OwnerGrowthCenter = named(() => import("./pages/OwnerGrowthCenter"), "Owne
 const OwnerLaunchReadiness = named(() => import("./pages/OwnerLaunchReadiness"), "OwnerLaunchReadiness");
 const OwnerPlanChanges = named(() => import("./pages/OwnerPlanChanges"), "OwnerPlanChanges");
 const OwnerStoreLook = named(() => import("./pages/OwnerStoreLook"), "OwnerStoreLook");
+const OwnerReceptionist = named(() => import("./pages/OwnerReceptionist"), "OwnerReceptionist");
 const OwnerBackgrounds = named(() => import("./pages/OwnerBackgrounds"), "OwnerBackgrounds");
 const OwnerNetlifyBudget = named(() => import("./pages/OwnerNetlifyBudget"), "OwnerNetlifyBudget");
 const OwnerClientLifecycle = named(() => import("./pages/OwnerClientLifecycle"), "OwnerClientLifecycle");
@@ -130,6 +133,7 @@ function AppRoutes() {
   if (path === "/owner/files") return <OwnerProtectedRoute><OwnerFiles /></OwnerProtectedRoute>;
   if (path === "/owner/plan-changes") return <OwnerProtectedRoute><OwnerPlanChanges /></OwnerProtectedRoute>;
   if (path === "/owner/store-look") return <OwnerProtectedRoute><OwnerStoreLook /></OwnerProtectedRoute>;
+  if (path === "/owner/receptionist") return <OwnerProtectedRoute><OwnerReceptionist /></OwnerProtectedRoute>;
   if (path === "/owner/backgrounds") return <OwnerProtectedRoute><OwnerBackgrounds /></OwnerProtectedRoute>;
   if (path === "/owner/netlify-budget") return <OwnerProtectedRoute><OwnerNetlifyBudget /></OwnerProtectedRoute>;
   if (path === "/owner/client-lifecycle") return <OwnerProtectedRoute><OwnerClientLifecycle /></OwnerProtectedRoute>;
@@ -147,6 +151,7 @@ function AppRoutes() {
   if (path === "/client/rewards") return <ClientRewards />;
   if (path === "/client/reviews") return <ClientReviewsRoute />;
   if (path === "/client/assistant") return <ClientAssistantRoute />;
+  if (path === "/client/receptionist") return <ClientReceptionistRoute />;
   if (path === "/client/attention") return <ClientAttentionRoute />;
   if (path === "/client/booking") return <ClientBookingRoute />;
   if (path === "/client/members") return <ClientMembershipRoute />;
@@ -164,6 +169,7 @@ function AppRoutes() {
   if (path === "/client/commerce/catalog") return <ClientCommerceCatalog />;
   if (path === "/client/commerce/categories") return <ClientCommerceCategories />;
   if (path === "/client/commerce/inventory") return <ClientCommerceInventory />;
+  if (path === "/client/commerce/places") return <ClientPlacesRoute />;
   if (path === "/client/commerce/live") return <ClientCommerceLiveStore />;
   if (path === "/client/commerce/orders") return <ClientCommerceOrders />;
   if (path === "/client/commerce/requests") return <ClientCommerceRequests />;

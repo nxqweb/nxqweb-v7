@@ -1,4 +1,4 @@
--- DRAFT 21 (2026-12-11, NOT applied, NOT in supabase/migrations): confirmed booking appointments that can never overlap (design: docs/W4_BOOKING_REVIEW.md, decision D8 = approval-first).
+-- 308: promoted from draft 21 on 2026-12-11 (owner approved in chat); NOT applied until the guarded staging run; needs btree_gist on the hosted database: confirmed booking appointments that can never overlap (design: docs/W4_BOOKING_REVIEW.md, decision D8 = approval-first).
 -- ADDITIVE: one new table and three functions. It does NOT change booking_appointment_requests, its guard (migration 188) or any existing function.
 -- A visitor's request stays a request. When the business confirms it, a row is written here, and the DATABASE refuses an overlap for the same resource (a staff member, or the whole business when there is one shared resource), even when two confirmations land at the same instant.
 -- Each row blocks the appointment PLUS the service's buffer minutes. Back-to-back (one ends exactly when the next starts) is allowed. Different staff at the same time is allowed. Cancelling frees the slot.

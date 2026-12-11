@@ -23,7 +23,7 @@ const root = process.cwd();
 const osUser = process.env.NXQ_LOCAL_PG_OS_USER || "";
 const dbName = `nxq_fullschema_${crypto.randomBytes(4).toString("hex")}`;
 const requiredRoles = ["anon", "authenticated", "service_role", "authenticator"];
-const contribExtensions = ["pgcrypto", "uuid-ossp", "pg_trgm"];
+const contribExtensions = ["pgcrypto", "uuid-ossp", "pg_trgm", "btree_gist"];
 const stubbedExtensions = ["pg_cron", "supabase_vault", "pg_net"];
 
 const results = [];

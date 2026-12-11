@@ -41,7 +41,7 @@ const checks = (s, g, o, p, t, c, a, cfg = read("src/lib/bookingConfig.ts")) => 
   unavailableStates: /data-testid="booking-unavailable"/.test(o) && /data-testid="booking-closed"/.test(p),
   labelsOnEverything: ["book-service", "book-day", "book-name", "book-email", "book-phone", "book-notes"].every((id) => new RegExp(`htmlFor="${id}"`).test(p) && new RegExp(`id="${id}"`).test(p)) && /aria-invalid/.test(p) && /role="alert"/.test(p),
   themeFix: /\.store-theme \.portal-shell \.booking-slot \{ display: inline-flex; margin: 0; \}/.test(c) && /\.booking-hp \{ position: absolute; left: -10000px;/.test(c),
-  routedAndOn: /ClientBookingRoute/.test(a) && /PublicBookingRoute/.test(a) && /ownerBookingGateway: OwnerBookingGateway \| null = supabase \? createOwnerBookingGateway\(supabase\) : null;/.test(cfg) && /publicBookingGateway: PublicBookingGateway \| null = supabase \? createPublicBookingGateway\(supabase\) : null;/.test(cfg),
+  routedAndOn: /ClientBookingRoute/.test(a) && /PublicBookingRoute/.test(a) && /ownerBookingGateway: OwnerBookingGateway \| null = supabase \? createOwnerBookingGateway\(supabase, \{ appointments: ownerAppointmentsOn \}\) : null;/.test(cfg) && /publicBookingGateway: PublicBookingGateway \| null = supabase \? createPublicBookingGateway\(supabase, \{ freeTimes: publicFreeTimesOn \}\) : null;/.test(cfg),
 });
 const good = checks(sql, gw, owner, pub, types, css, app);
 check("the draft gateway calls exactly the functions and argument names the SQL defines", good.argsMatch);
@@ -63,7 +63,7 @@ check("PLANTED BUG caught: a third public function is granted to anonymous visit
 check("PLANTED BUG caught: bot trap removed from the page", checks(sql, gw, owner, pub.replace('aria-hidden="true" inert><label>Leave this empty', '><label>Leave this empty'), types, css, app).honeypot === false);
 check("PLANTED BUG caught: idempotency key regenerated on every send", checks(sql, gw, owner, pub.replace("idempotencyKey: keyRef.current", "idempotencyKey: newIdempotencyKey()"), types, css, app).idempotency === false);
 check("PLANTED BUG caught: a database call sneaks into src", checks(sql, gw, owner + '\nsupabase.rpc("get_my_booking_setup");', pub, types, css, app).noSrcRpc === false);
-check("PLANTED BUG caught: a switch that would crash when Supabase is missing", checks(sql, gw, owner, pub, types, css, app, read("src/lib/bookingConfig.ts").replace("supabase ? createOwnerBookingGateway(supabase) : null", "createOwnerBookingGateway(supabase)")).routedAndOn === false);
+check("PLANTED BUG caught: a switch that would crash when Supabase is missing", checks(sql, gw, owner, pub, types, css, app, read("src/lib/bookingConfig.ts").replace("supabase ? createOwnerBookingGateway(supabase, { appointments: ownerAppointmentsOn }) : null", "createOwnerBookingGateway(supabase, { appointments: ownerAppointmentsOn })")).routedAndOn === false);
 check("PLANTED BUG caught: delete no longer asks first", checks(sql, gw, owner.replace("window.confirm(`Delete this request from", "(`Delete this request from"), pub, types, css, app).deleteConfirm === false);
 
 // ---- second-pass fixes (review findings): hours editor, service codes, page behaviors

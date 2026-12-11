@@ -1,9 +1,9 @@
-// CONTROL RUN for docs/drafts/migrations/22_booking_public_free_times.test.sql. Needs local Postgres 16 (run with NXQ_LOCAL_PG_OS_USER=postgres), like the full-schema test.
+// CONTROL RUN for scripts/sql/local-full-schema/regression/309_booking_public_free_times.test.sql. Needs local Postgres 16 (run with NXQ_LOCAL_PG_OS_USER=postgres), like the full-schema test.
 // It breaks ONE rule in draft 22 at a time, runs the full-schema test, and demands that draft 22's own test goes red. The file is always restored afterwards.
 import fs from "node:fs";
 import { spawnSync } from "node:child_process";
 
-const file = "docs/drafts/migrations/22_booking_public_free_times.sql";
+const file = "supabase/migrations/309_booking_public_free_times.sql";
 const original = fs.readFileSync(file, "utf8");
 // Not included on purpose (each is a second lock that another check already covers, so no input can reach it): the start-of-slot clock-change check (the end-of-slot check already drops those times) and the backwards-range check (an empty range yields no rows anyway).
 const mutants = [
@@ -33,7 +33,7 @@ const mutants = [
   ["visitors cannot read free times", `to anon, authenticated;`, `to authenticated;`],
 ];
 const runAll = () => spawnSync("node", ["scripts/test-local-full-schema.mjs"], { encoding: "utf8", env: { ...process.env, NXQ_LOCAL_PG_OS_USER: process.env.NXQ_LOCAL_PG_OS_USER || "postgres" }, maxBuffer: 64 * 1024 * 1024 });
-const draftOk = (out) => /PASS draft 22_booking_public_free_times\.sql passes its sidecar test/.test(out);
+const draftOk = (out) => /PASS regression 309_booking_public_free_times\.test\.sql/.test(out);
 
 let bad = 0;
 try {

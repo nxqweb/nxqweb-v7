@@ -3,6 +3,7 @@ import { ArrowLeft, CalendarCheck, Copy, ExternalLink, Trash2 } from "lucide-rea
 import { serviceKeyFromName, timeZoneChoices, weekdayDisplayOrder, weekdayNames } from "../lib/bookingForm";
 import { defaultDay, draftToHours, hoursProblem, hoursToDraft, type DayDraft } from "../lib/bookingHours";
 import { formatSlot, isValidTimeZone, type HoursPeriod } from "../lib/bookingTime";
+import { appointmentForRequest, friendlyAppointmentError, groupAppointmentsByDay, type AppointmentRow } from "../lib/bookingAppointments";
 import { bookingStatusLabel, emptyBookingSetup, friendlyOwnerBookingError, type BookingRequestRow, type BookingRequestStatus, type BookingSetup, type OwnerBookingGateway } from "../lib/bookingGateway";
 
 // Request-only booking for the business: set up the page, then answer the requests that come in. Nothing here confirms, charges or messages anyone.
@@ -22,6 +23,7 @@ export function ClientBooking({ gateway }: { gateway: OwnerBookingGateway | null
   const [days, setDays] = useState<DayDraft[]>(() => Array.from({ length: 7 }, () => ({ ...defaultDay })));
   const [extras, setExtras] = useState<HoursPeriod[]>([]);
   const [notes, setNotes] = useState<Record<string, string>>({});
+  const [appointments, setAppointments] = useState<AppointmentRow[]>([]); // only used when confirmed appointments are switched on (migration 308)
 
   // Always shows the latest saved state. The page-settings form and the hours editor are only refreshed when asked (right after THEY were saved or on first load),
   // so something typed in one section is never wiped by saving or clicking in another.
@@ -37,6 +39,13 @@ export function ClientBooking({ gateway }: { gateway: OwnerBookingGateway | null
     try { const rows = await gateway.listRequests(status); if (mine === requestSeq.current) setRequests(rows); }
     catch { if (mine === requestSeq.current) setError("Your requests could not be loaded right now. Please try again shortly."); }
   }, [gateway]);
+  const appointmentsApi = gateway?.appointments;
+  const loadAppointments = useCallback(async () => {
+    if (!appointmentsApi) return;
+    const from = new Date(Date.now() - 86400000).toISOString(); const to = new Date(Date.now() + 90 * 86400000).toISOString();
+    try { setAppointments(await appointmentsApi.listAppointments(from, to)); } catch { setError("Your confirmed appointments could not be loaded right now. Please try again shortly."); }
+  }, [appointmentsApi]);
+  useEffect(() => { void loadAppointments(); }, [loadAppointments]);
   useEffect(() => {
     (async () => {
       if (!gateway) { setLoaded(true); return; }
@@ -46,10 +55,10 @@ export function ClientBooking({ gateway }: { gateway: OwnerBookingGateway | null
     return () => window.clearTimeout(copiedTimer.current);
   }, [gateway, adopt, loadRequests]);
 
-  async function run(key: string, work: () => Promise<void>, message: string) {
+  async function run(key: string, work: () => Promise<void>, message: string, mapError: (text: string) => string = friendlyOwnerBookingError) {
     if (busy) return;
     setBusy(key); setError(""); setNotice("");
-    try { await work(); if (message) setNotice(message); } catch (failure) { setError(friendlyOwnerBookingError(failure instanceof Error ? failure.message : "")); }
+    try { await work(); if (message) setNotice(message); } catch (failure) { setError(mapError(failure instanceof Error ? failure.message : "")); }
     setBusy("");
   }
 
@@ -91,6 +100,24 @@ export function ClientBooking({ gateway }: { gateway: OwnerBookingGateway | null
   }
   function updateRequest(row: BookingRequestRow, status: BookingRequestStatus) {
     void run(`req-${row.id}`, async () => { await gateway!.updateRequest(row.id, status, notes[row.id] ?? row.ownerNote); await loadRequests(filter); adopt(await gateway!.load()); }, `Marked as ${bookingStatusLabel[status].toLowerCase()}.`);
+  }
+  // Confirming blocks that time for everyone else and cannot overlap another confirmed appointment (the database refuses it). It does not message the customer: tell them yourself.
+  function confirmRequest(row: BookingRequestRow) {
+    if (!appointmentsApi) return;
+    const when = Number.isNaN(Date.parse(row.requestedStartAt)) ? "that time" : formatSlot(Date.parse(row.requestedStartAt), row.timezone || setup.timezone, true);
+    if (!window.confirm(`Confirm ${row.contactName} for ${when}? That time will be blocked on your calendar. NXQX-Web does not message them, so tell them yourself.`)) return;
+    void run(`req-${row.id}`, async () => {
+      await appointmentsApi.confirmRequest(row.id);
+      await loadAppointments(); await loadRequests(filter);
+    }, "Confirmed. That time is now blocked. Tell the customer.", friendlyAppointmentError);
+  }
+  function cancelAppointment(appointment: AppointmentRow, who: string) {
+    if (!appointmentsApi) return;
+    if (!window.confirm(`Cancel the confirmed appointment for ${who}? The time becomes free again. NXQX-Web does not message them, so tell them yourself.`)) return;
+    void run(`appt-${appointment.id}`, async () => {
+      await appointmentsApi.cancelAppointment(appointment.id);
+      await loadAppointments();
+    }, "Appointment cancelled. The time is free again.", friendlyAppointmentError);
   }
   function removeRequest(row: BookingRequestRow) {
     if (!window.confirm(`Delete this request from ${row.contactName}? Their name and contact details will be erased. This cannot be undone.`)) return;
@@ -134,6 +161,30 @@ export function ClientBooking({ gateway }: { gateway: OwnerBookingGateway | null
           <button className="icon-btn" type="button" disabled={Boolean(busy)} onClick={() => void run("public", async () => adopt(await gateway.setPublic(!setup.publicEnabled)), setup.publicEnabled ? "Your page is off. Visitors can no longer send requests." : "Your page is on. Share the link.")}>{setup.publicEnabled ? "Turn page off" : "Turn page on"}</button>
         </section>
 
+        {appointmentsApi ? (
+          <section className="panel panel-wide" data-testid="booking-appointments" aria-labelledby="appt-title">
+            <h2 id="appt-title">Confirmed appointments</h2>
+            <p className="subtle">Times you confirmed. Two confirmed appointments can never overlap. Cancelling one frees the time. Customers are not messaged: tell them yourself.</p>
+            {appointments.length === 0 ? <div className="empty-state">Nothing confirmed yet. Use "Confirm this time" on a request below.</div> : groupAppointmentsByDay(appointments, setup.timezone).map((group) => (
+              <div key={group.dateKey}>
+                <h3>{group.label}</h3>
+                <ul className="assistant-list">
+                  {group.rows.map((appointment) => {
+                    const request = requests.find((r) => r.id === appointment.requestId);
+                    const who = request?.contactName || "this customer";
+                    return (
+                      <li className="settings-card" data-testid="booking-appointment" key={appointment.id}>
+                        <strong>{formatSlot(appointment.startsAtMs, setup.timezone).replace(/^[A-Za-z]+, [A-Za-z]+ \d+, /, "")}</strong> to {formatSlot(appointment.endsAtMs, setup.timezone).replace(/^[A-Za-z]+, [A-Za-z]+ \d+, /, "")} · {who}{request?.serviceName ? ` · ${request.serviceName}` : ""}
+                        <div><button aria-label={`Cancel the appointment for ${who}`} className="icon-btn" type="button" disabled={Boolean(busy)} onClick={() => cancelAppointment(appointment, who)}>Cancel appointment</button></div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ))}
+          </section>
+        ) : null}
+
         <section className="panel panel-wide" data-testid="booking-requests">
           <h2>Requests {setup.newRequests > 0 ? <span className="status-summary">{setup.newRequests} new</span> : null}</h2>
           <label className="auth-label" htmlFor="req-filter"><span>Show</span></label>
@@ -148,17 +199,20 @@ export function ClientBooking({ gateway }: { gateway: OwnerBookingGateway | null
               {row.notes ? <p className="subtle">“{row.notes}”</p> : null}
               <label className="auth-label" htmlFor={`note-${row.id}`}><span>Your note (only you see this)</span></label>
               <input id={`note-${row.id}`} className="auth-input" maxLength={500} value={notes[row.id] ?? row.ownerNote} onChange={(e) => setNotes((c) => ({ ...c, [row.id]: e.target.value }))} />
+              {appointmentsApi && appointmentForRequest(appointments, row.id) ? <p className="auth-success" data-testid="booking-request-confirmed"><strong>Confirmed.</strong> Cancel the appointment below before you decline or cancel this request.</p> : null}
               <div className="review-actions">
+                {appointmentsApi && !appointmentForRequest(appointments, row.id) && (row.status === "requested" || row.status === "needs_review") ? <button className="wide-btn" type="button" disabled={Boolean(busy)} onClick={() => confirmRequest(row)}>Confirm this time</button> : null}
                 <button className="icon-btn" type="button" disabled={Boolean(busy)} onClick={() => updateRequest(row, "needs_review")}>I'm on it</button>
+                {!(appointmentsApi && appointmentForRequest(appointments, row.id)) ? <>
                 <button className="icon-btn" type="button" disabled={Boolean(busy)} onClick={() => updateRequest(row, "declined")}>Decline</button>
-                <button className="icon-btn" type="button" disabled={Boolean(busy)} onClick={() => updateRequest(row, "cancelled")}>Mark cancelled</button>
+                <button className="icon-btn" type="button" disabled={Boolean(busy)} onClick={() => updateRequest(row, "cancelled")}>Mark cancelled</button></> : null}
                 <button className="icon-btn" type="button" disabled={Boolean(busy)} onClick={() => updateRequest(row, "requested")}>Mark new</button>
                 <button className="icon-btn" type="button" disabled={Boolean(busy)} onClick={() => removeRequest(row)}><Trash2 size={16} /> Delete</button>
               </div>
             </article>
           ))}
           {requests.length >= 200 ? <p className="subtle" data-testid="booking-requests-capped">Showing the newest 200 requests. Delete old ones to see earlier ones.</p> : null}
-          <p className="subtle">Reply to each person yourself by email or phone. NXQX-Web does not confirm appointments, send reminders or take payments.</p>
+          <p className="subtle">{appointmentsApi ? "Reply to each person yourself by email or phone. Confirming a time only blocks it on your calendar. NXQX-Web does not message customers, send reminders or take payments." : "Reply to each person yourself by email or phone. NXQX-Web does not confirm appointments, send reminders or take payments."}</p>
         </section>
 
         <section className="panel panel-wide" data-testid="booking-page-settings">

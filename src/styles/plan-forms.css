@@ -374,3 +374,9 @@ body[data-nxq-theme="light"] .portal-shell textarea:not([class])::placeholder { 
 .site-style-signature .ls-text u + u { width: 55%; }
 
 .site-options-note { margin: .4rem 0 0; font-size: .85rem; color: var(--muted, #a9acb7); }
+
+/* "My places" stock table (hidden page until migration 307 is applied) */
+.stock-places .stock-table-wrap { overflow-x: auto; }
+.stock-places table { width: 100%; border-collapse: collapse; }
+.stock-places th, .stock-places td { text-align: start; padding: 0.45rem 0.6rem; border-bottom: 1px solid rgba(127, 127, 127, 0.3); }
+.receptionist-page .usage-meter progress { width: 100%; height: 0.9rem; }

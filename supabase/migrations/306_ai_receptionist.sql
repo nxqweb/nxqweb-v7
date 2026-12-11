@@ -1,4 +1,4 @@
--- DRAFT (not applied). Database side of the NXQX AI receptionist (plan: docs/AI_RECEPTIONIST_PLAN.md, written 2026-12-02). Pairs with the draft Edge function
+-- 306: promoted from draft 14 on 2026-12-11 (owner approved in chat); NOT applied until the guarded staging run. Database side of the NXQX AI receptionist (plan: docs/AI_RECEPTIONIST_PLAN.md, written 2026-12-02). Pairs with the draft Edge function
 -- docs/drafts/functions/receptionist-call-webhook. Nothing here talks to a phone network or an AI provider; it decides WHO may be answered, counts minutes, records calls,
 -- and turns a finished call into a lead (and, when exactly one booking workspace exists, a booking REQUEST, never a confirmation).
 --
@@ -10,7 +10,7 @@
 --  * A client can turn the receptionist OFF any time and can edit its own hand-off number and greeting; only the OWNER can allow it, set or raise the minute cap, or change the call limit.
 --  * No audio and no transcript is stored in this draft. The caller's number is kept once, on the lead; calls keep only a one-way digest used for flood limits.
 --  * The minute ledger is append-only (insert and read only, even for the service role) and one call can bill only once.
--- Would become the next real migration number on approval (301 or later; drafts 05 and 13 are also waiting, so number on approval).
+-- Additive: new tables and functions only. Drafts 05 and 13 stay parked.
 
 create table if not exists public.receptionist_global_settings (
   singleton boolean primary key default true check (singleton),

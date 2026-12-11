@@ -1,9 +1,9 @@
-// CONTROL RUN for docs/drafts/migrations/21_booking_confirmed_appointments.test.sql. Needs local Postgres 16 (run with NXQ_LOCAL_PG_OS_USER=postgres), like the full-schema test.
+// CONTROL RUN for scripts/sql/local-full-schema/regression/308_booking_confirmed_appointments.test.sql. Needs local Postgres 16 (run with NXQ_LOCAL_PG_OS_USER=postgres), like the full-schema test.
 // It breaks ONE rule in draft 21 at a time, runs the full-schema test, and demands that draft 21's own test goes red. The file is always restored afterwards.
 import fs from "node:fs";
 import { spawnSync } from "node:child_process";
 
-const file = "docs/drafts/migrations/21_booking_confirmed_appointments.sql";
+const file = "supabase/migrations/308_booking_confirmed_appointments.sql";
 const original = fs.readFileSync(file, "utf8");
 // Not included on purpose: the cancel update's own workspace filter is a second lock behind the "Appointment not found" check, so no input can reach it.
 const mutants = [
@@ -34,7 +34,7 @@ const mutants = [
   ["the public busy list shows other businesses", `where w.public_slug = lower(btrim(coalesce(p_slug, '')))`, `where true`],
 ];
 const runAll = () => spawnSync("node", ["scripts/test-local-full-schema.mjs"], { encoding: "utf8", env: { ...process.env, NXQ_LOCAL_PG_OS_USER: process.env.NXQ_LOCAL_PG_OS_USER || "postgres" }, maxBuffer: 64 * 1024 * 1024 });
-const draftOk = (out) => /PASS draft 21_booking_confirmed_appointments\.sql passes its sidecar test/.test(out);
+const draftOk = (out) => /PASS regression 308_booking_confirmed_appointments\.test\.sql/.test(out);
 
 let bad = 0;
 try {

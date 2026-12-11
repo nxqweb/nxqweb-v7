@@ -1,5 +1,5 @@
--- DRAFT 22 (2026-12-11, NOT applied, NOT in supabase/migrations): the list of FREE start times a visitor may pick (design: docs/W4_BOOKING_REVIEW.md point 4).
--- Depends on draft 21 (confirmed appointments). ADDITIVE: one read-only function, nothing else; it does not change the request form or any table.
+-- 309: promoted from draft 22 on 2026-12-11 (owner approved in chat); NOT applied until the guarded staging run: the list of FREE start times a visitor may pick (design: docs/W4_BOOKING_REVIEW.md point 4).
+-- Depends on 308 (confirmed appointments). ADDITIVE: one read-only function, nothing else; it does not change the request form or any table.
 -- It follows the SAME rules the real request form (migration 283) already enforces, so a listed time is one the form accepts: the business's weekly opening hours in its own time zone,
 -- the notice time and how-far-ahead limits, five-minute marks, an active one-place service. On top of that it removes any time that would collide with a confirmed appointment,
 -- INCLUDING the service's buffer minutes before and after, using the same shared-business resource that confirming a request without a chosen person uses.

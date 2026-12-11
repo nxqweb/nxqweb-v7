@@ -2,14 +2,17 @@
 // are set; until 283 is applied (and the product decisions are made) they stay null and nothing calls these functions. scripts/test-booking.mjs checks these exact call names and argument names against the SQL.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { pageFromRow, requestRowsFromRows, setupFromRow, type OwnerBookingGateway, type PublicBookingGateway } from "./bookingGateway";
+import { createFreeTimesFetcher } from "./bookingFree";
+import { createAppointmentsApi } from "./bookingAppointments";
 
 function check<T>(result: { data: T; error: { message: string } | null }): T {
   if (result.error) throw new Error(result.error.message);
   return result.data;
 }
 
-export function createPublicBookingGateway(client: SupabaseClient): PublicBookingGateway {
+export function createPublicBookingGateway(client: SupabaseClient, options: { freeTimes?: boolean } = {}): PublicBookingGateway {
   return {
+    ...(options.freeTimes ? { freeTimes: createFreeTimesFetcher(client) } : {}),
     async loadPage(slug) { return pageFromRow(check(await client.rpc("get_public_booking_page", { slug_value: slug }))); },
     async submit(input) {
       const data = check(await client.rpc("submit_public_booking_request", {
@@ -22,8 +25,9 @@ export function createPublicBookingGateway(client: SupabaseClient): PublicBookin
   };
 }
 
-export function createOwnerBookingGateway(client: SupabaseClient): OwnerBookingGateway {
+export function createOwnerBookingGateway(client: SupabaseClient, options: { appointments?: boolean } = {}): OwnerBookingGateway {
   return {
+    ...(options.appointments ? { appointments: createAppointmentsApi(client) } : {}),
     async load() { return setupFromRow(check(await client.rpc("get_my_booking_setup"))); },
     async ensure(timezone) { return setupFromRow(check(await client.rpc("ensure_my_booking_workspace", { timezone_value: timezone }))); },
     async saveSettings(input) {

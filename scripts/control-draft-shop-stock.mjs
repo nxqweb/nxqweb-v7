@@ -1,9 +1,9 @@
-// CONTROL RUN for docs/drafts/migrations/20_shop_locations_and_stock.test.sql (2026-12-10). Needs local Postgres 16 (run with NXQ_LOCAL_PG_OS_USER=postgres), like the full-schema test.
+// CONTROL RUN for scripts/sql/local-full-schema/regression/307_shop_locations_and_stock.test.sql (2026-12-10). Needs local Postgres 16 (run with NXQ_LOCAL_PG_OS_USER=postgres), like the full-schema test.
 // It breaks ONE rule in draft 20 at a time, runs the full-schema test, and demands that draft 20's own test goes red. The file is always restored afterwards.
 import fs from "node:fs";
 import { spawnSync } from "node:child_process";
 
-const file = "docs/drafts/migrations/20_shop_locations_and_stock.sql";
+const file = "supabase/migrations/307_shop_locations_and_stock.sql";
 const original = fs.readFileSync(file, "utf8");
 const mutants = [
   ["a reservation can exceed what is available", `  if p_qty > stock.quantity - stock.reserved_quantity then raise exception 'Not enough stock to reserve.'; end if;\n`, ``],
@@ -60,7 +60,7 @@ const mutants = [
   ["the owner's return note is lost", `'return', p_order_id, p_key, p_note);`, `'return', p_order_id, p_key, null);`],
 ];
 const runAll = () => spawnSync("node", ["scripts/test-local-full-schema.mjs"], { encoding: "utf8", env: { ...process.env, NXQ_LOCAL_PG_OS_USER: process.env.NXQ_LOCAL_PG_OS_USER || "postgres" }, maxBuffer: 64 * 1024 * 1024 });
-const draftOk = (out) => /PASS draft 20_shop_locations_and_stock\.sql passes its sidecar test/.test(out);
+const draftOk = (out) => /PASS regression 307_shop_locations_and_stock\.test\.sql/.test(out);
 
 let bad = 0;
 try {

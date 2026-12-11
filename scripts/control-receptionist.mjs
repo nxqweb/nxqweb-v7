@@ -7,7 +7,7 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 
 const fn = "docs/drafts/functions/receptionist-call-webhook";
-const sqlFile = "docs/drafts/migrations/14_ai_receptionist.sql";
+const sqlFile = "supabase/migrations/306_ai_receptionist.sql";
 const copy = ["scripts/test-receptionist.mjs", "scripts/edge-function-manifest.mjs", "supabase/config.toml", sqlFile, `${fn}/core.ts`, `${fn}/provider.ts`, `${fn}/index.ts`, `${fn}/README.md`];
 
 // [name, file, exact text to find (must occur exactly once), text to put instead]

@@ -3,6 +3,7 @@ import { CalendarCheck } from "lucide-react";
 import { checkBookingRequest, friendlyBookingError, newIdempotencyKey, type BookingFieldErrors } from "../lib/bookingForm";
 import { generateSlots } from "../lib/bookingTime";
 import type { BookingPage, PublicBookingGateway } from "../lib/bookingGateway";
+import { freeTimeWindows, keepFreeSlots } from "../lib/bookingFree";
 
 // The public "request an appointment" page (/book/<slug>). It sends a REQUEST: nothing is confirmed, paid or emailed by NXQX-Web. The business replies itself.
 export function PublicBooking({ slug, gateway }: { slug: string; gateway: PublicBookingGateway | null }) {
@@ -11,6 +12,7 @@ export function PublicBooking({ slug, gateway }: { slug: string; gateway: Public
   const [serviceKey, setServiceKey] = useState("");
   const [dayKey, setDayKey] = useState("");
   const [startIso, setStartIso] = useState("");
+  const [freeSet, setFreeSet] = useState<ReadonlySet<number> | null>(null); // null = no server list (not switched on, or it could not be loaded): nothing is hidden
   const [form, setForm] = useState({ name: "", email: "", phone: "", notes: "", website: "" });
   const [errors, setErrors] = useState<BookingFieldErrors>({});
   const [error, setError] = useState("");
@@ -37,8 +39,23 @@ export function PublicBooking({ slug, gateway }: { slug: string; gateway: Public
   }, [gateway, slug]);
 
   const service = page?.services.find((s) => s.serviceKey === serviceKey) ?? null;
-  const days = useMemo(() => (page && service ? generateSlots({ hours: page.hours, durationMinutes: service.durationMinutes, timeZone: page.timezone, nowMs, minimumLeadMinutes: page.minimumLeadMinutes, maximumAdvanceDays: page.maximumAdvanceDays, maxDays: 56 }) : []), [page, service, nowMs]);
+  const allDays = useMemo(() => (page && service ? generateSlots({ hours: page.hours, durationMinutes: service.durationMinutes, timeZone: page.timezone, nowMs, minimumLeadMinutes: page.minimumLeadMinutes, maximumAdvanceDays: page.maximumAdvanceDays, maxDays: 56 }) : []), [page, service, nowMs]);
+  const days = useMemo(() => (freeSet ? keepFreeSlots(allDays, freeSet) : allDays), [allDays, freeSet]);
   const day = days.find((d) => d.dateKey === dayKey) ?? null;
+  // A time picked a moment before the server list arrived may turn out to be taken: clear it so the visitor chooses again.
+  useEffect(() => { if (startIso && freeSet && !freeSet.has(Date.parse(startIso))) setStartIso(""); }, [freeSet, startIso]);
+  // When the server can list free times (migration 309), hide the times already taken by a confirmed appointment. If it cannot answer, nothing is hidden: this stays a request.
+  const daySignature = allDays.map((d) => d.dateKey).join(",");
+  useEffect(() => {
+    setFreeSet(null);
+    const free = gateway?.freeTimes;
+    if (!free || !serviceKey || !daySignature) return;
+    const windows = freeTimeWindows(daySignature.split(","));
+    if (windows.length === 0) return;
+    let alive = true;
+    void Promise.all(windows.map((w) => free(slug, serviceKey, w.from, w.to))).then((lists) => { if (alive) setFreeSet(new Set(lists.flat())); }).catch(() => { if (alive) setFreeSet(null); });
+    return () => { alive = false; };
+  }, [gateway, slug, serviceKey, daySignature]);
 
   const touch = () => { keyRef.current = newIdempotencyKey(); };
   function pickService(key: string) { touch(); setNowMs(Date.now()); setServiceKey(key); setDayKey(""); setStartIso(""); setErrors((e) => ({ ...e, service: undefined, time: undefined })); }

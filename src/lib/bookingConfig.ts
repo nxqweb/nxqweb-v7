@@ -6,5 +6,9 @@ import type { OwnerBookingGateway, PublicBookingGateway } from "./bookingGateway
 import { createOwnerBookingGateway, createPublicBookingGateway } from "./bookingSupabaseGateway";
 import { supabase } from "./supabaseClient";
 
-export const ownerBookingGateway: OwnerBookingGateway | null = supabase ? createOwnerBookingGateway(supabase) : null;
-export const publicBookingGateway: PublicBookingGateway | null = supabase ? createPublicBookingGateway(supabase) : null;
+// Confirmed appointments (migration 308): OFF until 308 is applied to the database. Set to true then; the requests page then gets "Confirm this time" and a list of confirmed appointments.
+export const ownerAppointmentsOn = false;
+export const ownerBookingGateway: OwnerBookingGateway | null = supabase ? createOwnerBookingGateway(supabase, { appointments: ownerAppointmentsOn }) : null;
+// Free times (migration 309): OFF until 309 is applied to the database. Set to true then; the public page then hides times already taken by a confirmed appointment.
+export const publicFreeTimesOn = false;
+export const publicBookingGateway: PublicBookingGateway | null = supabase ? createPublicBookingGateway(supabase, { freeTimes: publicFreeTimesOn }) : null;

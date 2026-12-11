@@ -1,6 +1,7 @@
 // How the Booking pages talk to the database. The pages only know these small interfaces, so they can be built and tested before the database functions exist.
 // The real connections (src/lib/bookingSupabaseGateway.ts) are switched on in src/lib/bookingConfig.ts once migration 283 is applied.
 import type { HoursPeriod } from "./bookingTime";
+import type { AppointmentsApi } from "./bookingAppointments";
 
 export type BookingService = { serviceKey: string; name: string; durationMinutes: number; active: boolean };
 export type BookingPage = {
@@ -16,6 +17,8 @@ export type BookingRequestStatus = "requested" | "needs_review" | "declined" | "
 
 export type PublicBookingGateway = {
   loadPage: (slug: string) => Promise<BookingPage | null>;
+  // Optional: the start times (UTC milliseconds) still free in a date range of at most 14 days. Absent until migration 309 is applied and the switch in bookingConfig.ts is on.
+  freeTimes?: (slug: string, serviceKey: string, dateFrom: string, dateTo: string) => Promise<number[]>;
   submit: (input: { slug: string; serviceKey: string; startIso: string; name: string; email: string; phone: string; notes: string; idempotencyKey: string; website: string }) => Promise<{ requestCode: string; status: string }>;
 };
 export type OwnerBookingGateway = {
@@ -28,6 +31,8 @@ export type OwnerBookingGateway = {
   listRequests: (status: BookingRequestStatus | "") => Promise<BookingRequestRow[]>;
   updateRequest: (id: string, status: BookingRequestStatus, note: string) => Promise<void>;
   deleteRequest: (id: string) => Promise<void>;
+  // Optional: confirmed appointments (migration 308). Absent until 308 is applied and the switch in bookingConfig.ts is on.
+  appointments?: AppointmentsApi;
 };
 
 const text = (value: unknown) => (typeof value === "string" ? value : "");

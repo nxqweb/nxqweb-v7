@@ -1,4 +1,4 @@
--- DRAFT 20 (2026-12-10, NOT applied, NOT in supabase/migrations): shop locations, spots and per-location stock (design: docs/W3_STOCK_AND_SPOTS_DESIGN.md, plan W3).
+-- 307: promoted from draft 20 on 2026-12-11 (owner approved in chat); NOT applied until the guarded staging run; nothing calls it until the later wiring change: shop locations, spots and per-location stock (design: docs/W3_STOCK_AND_SPOTS_DESIGN.md, plan W3).
 -- Purely ADDITIVE: four new tables and a few functions. It does NOT change commerce_product_variants.inventory_quantity, any existing order function or any existing policy.
 -- Wiring a SALE to take stock from a location is a SEPARATE, later, gated change to the existing order path (migration 292 idempotency pattern); this draft only gives it the tables and the one safe function to call.
 -- Spots have a PUBLIC label (shown to shoppers, e.g. "Aisle 7") and a PRIVATE label (storage place, never shown): shoppers can reach only commerce_public_availability(), which never returns the private label or a quantity.

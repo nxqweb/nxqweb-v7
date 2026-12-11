@@ -45,3 +45,5 @@ Languages in the portal and builder (switcher in the template is hidden), the co
 5. Build next (needs your picks): stock UI and spots, booking calendar, menu supplies, language picker, in that order of demand.
 
 **2026-12-11 pointers:** clickable sketches are indexed in `docs/prototypes/README.md` (calendar, visitor picker, stock page, portal tabs, story scroll); the steps for turning a parked draft into a real migration are in `docs/DRAFT_PROMOTION_RUNBOOK_2026-12.md`.
+
+**2026-12-11 later pointer:** drafts 14, 20, 21, 22 are now real migrations 306 to 309 (not applied); hidden screens for the receptionist, per-place stock, booking confirm and free times are built; the honest gap list is `docs/LAUNCH_GAPS_RECEPTIONIST_AND_SITES_2026-12.md`.
