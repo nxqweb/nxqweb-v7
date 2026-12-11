@@ -182,7 +182,7 @@ grant execute on function public.commerce_public_availability(text, uuid) to ano
 
 -- ORDER PATH ONLY (not callable by clients, shoppers or anon): hold stock for an order that is placed but not yet picked up, and give it back if the order is cancelled.
 -- Reserving never changes the on-hand quantity; it lowers what shoppers can still buy (quantity minus reserved). A reservation can never exceed what is available, and a release can never exceed what is reserved.
--- Same idempotency key twice returns the first result. Turning a reservation into a real sale at fulfilment is a LATER, separate step (reasons sale and return are still reserved for it).
+-- Same idempotency key twice returns the first result. Turning a reservation into a real sale (consume) and taking a return back are the two functions just below.
 create or replace function public.commerce_location_reserve_stock(p_location_id uuid, p_variant_id uuid, p_qty integer, p_order_id uuid, p_key text)
 returns jsonb
 language plpgsql
@@ -238,7 +238,73 @@ begin
 end;
 $$;
 
+-- ORDER PATH ONLY: turn a reservation into a real sale (the item leaves the shelf), and take a return back in.
+-- A sale can only use stock that was reserved first, lowers on-hand and reserved together, and never goes below zero. Same key twice returns the first result.
+-- A return must name the order it came from and can never exceed what that order sold at that location (minus what was already returned). Returns add to on-hand only; the buyer's money is a separate flow.
+create or replace function public.commerce_location_consume_stock(p_location_id uuid, p_variant_id uuid, p_qty integer, p_order_id uuid, p_key text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  loc public.commerce_locations%rowtype;
+  stock public.commerce_location_stock%rowtype;
+  prior public.commerce_location_stock_movements%rowtype;
+begin
+  if auth.role() <> 'service_role' then raise exception 'Service-role access required.'; end if;
+  if p_qty is null or p_qty <= 0 then raise exception 'The amount to sell must be more than zero.'; end if;
+  if p_key is null then raise exception 'An idempotency key is required.'; end if;
+  select * into loc from public.commerce_locations where id = p_location_id;
+  if not found then raise exception 'That location was not found.'; end if;
+  select * into prior from public.commerce_location_stock_movements where client_id = loc.client_id and idempotency_key = p_key;
+  if found then return jsonb_build_object('quantity_after', prior.quantity_after, 'reserved_after', prior.reserved_after, 'repeated', true); end if;
+  select * into stock from public.commerce_location_stock where location_id = p_location_id and variant_id = p_variant_id for update;
+  if not found or p_qty > stock.reserved_quantity then raise exception 'Cannot sell more than is reserved.'; end if;
+  update public.commerce_location_stock set quantity = quantity - p_qty, reserved_quantity = reserved_quantity - p_qty, updated_at = now() where id = stock.id;
+  insert into public.commerce_location_stock_movements (client_id, location_id, variant_id, delta, reserved_delta, quantity_after, reserved_after, reason, order_id, idempotency_key)
+    values (loc.client_id, p_location_id, p_variant_id, -p_qty, -p_qty, stock.quantity - p_qty, stock.reserved_quantity - p_qty, 'sale', p_order_id, p_key);
+  return jsonb_build_object('quantity_after', stock.quantity - p_qty, 'reserved_after', stock.reserved_quantity - p_qty, 'repeated', false);
+end;
+$$;
+
+create or replace function public.commerce_location_return_stock(p_location_id uuid, p_variant_id uuid, p_qty integer, p_order_id uuid, p_key text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  loc public.commerce_locations%rowtype;
+  stock public.commerce_location_stock%rowtype;
+  prior public.commerce_location_stock_movements%rowtype;
+  sold_open integer;
+begin
+  if auth.role() <> 'service_role' then raise exception 'Service-role access required.'; end if;
+  if p_qty is null or p_qty <= 0 then raise exception 'The amount to return must be more than zero.'; end if;
+  if p_key is null then raise exception 'An idempotency key is required.'; end if;
+  if p_order_id is null then raise exception 'A return must name the order it came from.'; end if;
+  select * into loc from public.commerce_locations where id = p_location_id;
+  if not found then raise exception 'That location was not found.'; end if;
+  select * into prior from public.commerce_location_stock_movements where client_id = loc.client_id and idempotency_key = p_key;
+  if found then return jsonb_build_object('quantity_after', prior.quantity_after, 'repeated', true); end if;
+  select * into stock from public.commerce_location_stock where location_id = p_location_id and variant_id = p_variant_id for update;
+  if not found then raise exception 'Cannot return more than was sold for that order.'; end if;
+  select coalesce(sum(-delta) filter (where reason = 'sale'), 0) - coalesce(sum(delta) filter (where reason = 'return'), 0) into sold_open
+  from public.commerce_location_stock_movements where location_id = p_location_id and variant_id = p_variant_id and order_id = p_order_id;
+  if p_qty > sold_open then raise exception 'Cannot return more than was sold for that order.'; end if;
+  update public.commerce_location_stock set quantity = quantity + p_qty, updated_at = now() where id = stock.id;
+  insert into public.commerce_location_stock_movements (client_id, location_id, variant_id, delta, reserved_delta, quantity_after, reserved_after, reason, order_id, idempotency_key)
+    values (loc.client_id, p_location_id, p_variant_id, p_qty, 0, stock.quantity + p_qty, stock.reserved_quantity, 'return', p_order_id, p_key);
+  return jsonb_build_object('quantity_after', stock.quantity + p_qty, 'repeated', false);
+end;
+$$;
+
 revoke all on function public.commerce_location_reserve_stock(uuid, uuid, integer, uuid, text) from public, anon, authenticated;
 revoke all on function public.commerce_location_release_stock(uuid, uuid, integer, uuid, text) from public, anon, authenticated;
 grant execute on function public.commerce_location_reserve_stock(uuid, uuid, integer, uuid, text) to service_role;
 grant execute on function public.commerce_location_release_stock(uuid, uuid, integer, uuid, text) to service_role;
+revoke all on function public.commerce_location_consume_stock(uuid, uuid, integer, uuid, text) from public, anon, authenticated;
+revoke all on function public.commerce_location_return_stock(uuid, uuid, integer, uuid, text) from public, anon, authenticated;
+grant execute on function public.commerce_location_consume_stock(uuid, uuid, integer, uuid, text) to service_role;
+grant execute on function public.commerce_location_return_stock(uuid, uuid, integer, uuid, text) to service_role;

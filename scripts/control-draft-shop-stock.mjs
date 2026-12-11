@@ -27,6 +27,17 @@ const mutants = [
   ["a matching count is logged as a change", `  if p_counted = current_qty then return jsonb_build_object('quantity_after', current_qty, 'repeated', false, 'changed', false); end if;\n`, ``],
   ["the low-stock list shows other clients", `where s.client_id = public.current_client_id() and s.low_threshold > 0`, `where s.low_threshold > 0`],
   ["anon can read the low-stock list", `grant execute on function public.commerce_location_low_stock() to authenticated;`, `grant execute on function public.commerce_location_low_stock() to authenticated, anon;`],
+  ["a sale can use stock that was never reserved", `if not found or p_qty > stock.reserved_quantity then raise exception 'Cannot sell more than is reserved.'; end if;`, `if not found then raise exception 'Cannot sell more than is reserved.'; end if;`],
+  ["the same sale key applies twice", `  if found then return jsonb_build_object('quantity_after', prior.quantity_after, 'reserved_after', prior.reserved_after, 'repeated', true); end if;\n`, ``],
+  ["a sale does not lower on-hand stock", `set quantity = quantity - p_qty, reserved_quantity = reserved_quantity - p_qty,`, `set reserved_quantity = reserved_quantity - p_qty,`],
+  ["a sale does not use up the reservation", `set quantity = quantity - p_qty, reserved_quantity = reserved_quantity - p_qty,`, `set quantity = quantity - p_qty,`],
+  ["a return can exceed what the order sold", `  if p_qty > sold_open then raise exception 'Cannot return more than was sold for that order.'; end if;\n`, ``],
+  ["a return counts other orders' sales", `where location_id = p_location_id and variant_id = p_variant_id and order_id = p_order_id;`, `where location_id = p_location_id and variant_id = p_variant_id;`],
+  ["a return with no order is accepted", `  if p_order_id is null then raise exception 'A return must name the order it came from.'; end if;\n`, ``],
+  ["the same return key applies twice", `  if found then return jsonb_build_object('quantity_after', prior.quantity_after, 'repeated', true); end if;\n  select * into stock from public.commerce_location_stock where location_id = p_location_id and variant_id = p_variant_id for update;\n  if not found then raise exception 'Cannot return`, `  select * into stock from public.commerce_location_stock where location_id = p_location_id and variant_id = p_variant_id for update;\n  if not found then raise exception 'Cannot return`],
+  ["a return does not add the item back", `update public.commerce_location_stock set quantity = quantity + p_qty,`, `update public.commerce_location_stock set quantity = quantity,`],
+  ["a client can sell stock", `grant execute on function public.commerce_location_consume_stock(uuid, uuid, integer, uuid, text) to service_role;`, `grant execute on function public.commerce_location_consume_stock(uuid, uuid, integer, uuid, text) to service_role, authenticated;`],
+  ["anon can return stock", `grant execute on function public.commerce_location_return_stock(uuid, uuid, integer, uuid, text) to service_role;`, `grant execute on function public.commerce_location_return_stock(uuid, uuid, integer, uuid, text) to service_role, anon;`],
 ];
 const runAll = () => spawnSync("node", ["scripts/test-local-full-schema.mjs"], { encoding: "utf8", env: { ...process.env, NXQ_LOCAL_PG_OS_USER: process.env.NXQ_LOCAL_PG_OS_USER || "postgres" }, maxBuffer: 64 * 1024 * 1024 });
 const draftOk = (out) => /PASS draft 20_shop_locations_and_stock\.sql passes its sidecar test/.test(out);

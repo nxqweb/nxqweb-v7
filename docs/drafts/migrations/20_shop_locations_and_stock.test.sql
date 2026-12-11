@@ -45,7 +45,7 @@ declare
   u2 uuid := 'ffffffff-0000-0000-0000-0000000020a2';
   ow uuid := 'ffffffff-0000-0000-0000-0000000020a9';
   c1 uuid; c2 uuid; f1 uuid; f2 uuid; pr1 uuid; pr2 uuid; v1 uuid; v2 uuid; loc1 uuid; loc2 uuid; sp1 uuid;
-  r jsonb; n integer; q integer; txt text;
+  r jsonb; n integer; q integer; rq integer; txt text; ord1 uuid := gen_random_uuid(); ord2 uuid := gen_random_uuid();
 begin
   select id into c1 from public.clients where auth_user_id = u1;
   select id into c2 from public.clients where auth_user_id = u2;
@@ -217,6 +217,49 @@ begin
   end;
   select count(*) into n from public.commerce_location_stock_movements where location_id = loc1 and variant_id = v1 and reason in ('reserve','release') and delta = 0;
   if n <> 4 then raise exception 'expected 4 reserve and release log rows with no on-hand change, got %', n; end if;
+  -- consume: a reservation becomes a real sale (quantity 10, reserved 6 at this point)
+  r := public.commerce_location_consume_stock(loc1, v1, 2, ord1, 'sale-key-0001');
+  if (r->>'quantity_after')::int <> 8 or (r->>'reserved_after')::int <> 4 or (r->>'repeated')::boolean then raise exception 'first sale wrong: %', r; end if;
+  r := public.commerce_location_consume_stock(loc1, v1, 2, ord1, 'sale-key-0001');
+  if (r->>'quantity_after')::int <> 8 or (r->>'reserved_after')::int <> 4 or not (r->>'repeated')::boolean then raise exception 'repeated sale key applied twice: %', r; end if;
+  select quantity, reserved_quantity into q, rq from public.commerce_location_stock where location_id = loc1 and variant_id = v1;
+  if q <> 8 or rq <> 4 then raise exception 'sale left quantity % reserved %, expected 8 and 4', q, rq; end if;
+  begin
+    perform public.commerce_location_consume_stock(loc1, v1, 5, ord1, 'sale-key-0002');
+    raise exception 'sold more than was reserved';
+  exception when others then if position('Cannot sell more than is reserved' in sqlerrm) = 0 then raise; end if;
+  end;
+  begin
+    perform public.commerce_location_consume_stock(loc1, v1, 0, ord1, 'sale-key-0003');
+    raise exception 'a zero sale was accepted';
+  exception when others then if position('more than zero' in sqlerrm) = 0 then raise; end if;
+  end;
+  -- return: only up to what that order sold, only once per key
+  r := public.commerce_location_return_stock(loc1, v1, 1, ord1, 'return-key-0001');
+  if (r->>'quantity_after')::int <> 9 or (r->>'repeated')::boolean then raise exception 'first return wrong: %', r; end if;
+  r := public.commerce_location_return_stock(loc1, v1, 1, ord1, 'return-key-0001');
+  if (r->>'quantity_after')::int <> 9 or not (r->>'repeated')::boolean then raise exception 'repeated return key applied twice: %', r; end if;
+  begin
+    perform public.commerce_location_return_stock(loc1, v1, 2, ord1, 'return-key-0002');
+    raise exception 'returned more than the order sold';
+  exception when others then if position('Cannot return more than was sold' in sqlerrm) = 0 then raise; end if;
+  end;
+  begin
+    perform public.commerce_location_return_stock(loc1, v1, 1, ord2, 'return-key-0003');
+    raise exception 'returned against an order that sold nothing';
+  exception when others then if position('Cannot return more than was sold' in sqlerrm) = 0 then raise; end if;
+  end;
+  begin
+    perform public.commerce_location_return_stock(loc1, v1, 1, null, 'return-key-0004');
+    raise exception 'a return with no order was accepted';
+  exception when others then if position('must name the order' in sqlerrm) = 0 then raise; end if;
+  end;
+  select quantity, reserved_quantity into q, rq from public.commerce_location_stock where location_id = loc1 and variant_id = v1;
+  if q <> 9 or rq <> 4 then raise exception 'after the return quantity % reserved %, expected 9 and 4', q, rq; end if;
+  select count(*) into n from public.commerce_location_stock_movements where location_id = loc1 and variant_id = v1 and order_id = ord1 and ((reason = 'sale' and delta = -2 and reserved_delta = -2) or (reason = 'return' and delta = 1 and reserved_delta = 0));
+  if n <> 2 then raise exception 'expected exactly one sale row and one return row in the log, got %', n; end if;
+  if not pg_temp.refused_as(u1, format('select public.commerce_location_consume_stock(%L, %L, 1, %L, ''sale-key-0009'')', loc1, v1, ord1), 'permission denied') then raise exception 'a client could sell stock'; end if;
+  if not pg_temp.refused_as(u1, format('select public.commerce_location_return_stock(%L, %L, 1, %L, ''return-key-0009'')', loc1, v1, ord1), 'permission denied') then raise exception 'a client could return stock'; end if;
   if not pg_temp.refused_as(u1, format('select public.commerce_location_reserve_stock(%L, %L, 1, null, ''reserve-key-0009'')', loc1, v1), 'permission denied') then raise exception 'a client could reserve stock'; end if;
   if not pg_temp.refused_as(u1, format('select public.commerce_location_release_stock(%L, %L, 1, null, ''release-key-0009'')', loc1, v1), 'permission denied') then raise exception 'a client could release stock'; end if;
   perform pg_temp.as_user(null);
@@ -225,6 +268,20 @@ begin
     perform public.commerce_location_reserve_stock(loc1, v1, 1, null, 'reserve-key-0008');
     reset role;
     raise exception 'anon could reserve stock';
+  exception when insufficient_privilege then reset role;
+  end;
+  begin
+    set local role anon;
+    perform public.commerce_location_consume_stock(loc1, v1, 1, ord1, 'sale-key-0008');
+    reset role;
+    raise exception 'anon could sell stock';
+  exception when insufficient_privilege then reset role;
+  end;
+  begin
+    set local role anon;
+    perform public.commerce_location_return_stock(loc1, v1, 1, ord1, 'return-key-0008');
+    reset role;
+    raise exception 'anon could return stock';
   exception when insufficient_privilege then reset role;
   end;
 end $$;
