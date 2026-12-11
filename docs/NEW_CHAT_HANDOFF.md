@@ -18,7 +18,7 @@ Public repo rule: no personal identifiers, no secret values (token expiry as a M
 Control runs (planted-bug scripts `scripts/control-*.mjs`) mutate the file they test: never interrupt one, keep a safety copy and compare afterwards, and do not commit while one runs.
 
 ## 3. Where things stand (2026-12-11)
-- **Live on staging:** all 45 Edge functions (run #316) and migrations through 309 (306-309 applied 2026-12-11, run #319, log read, green; read-back done: run #320 green, 10/10 tables, 24/24 functions, 1/1 no-overlap rule; function grants not yet read back). Hidden screens stay off.
+- **Live on staging:** all 45 Edge functions (run #316) and migrations through 309 (306-309 applied 2026-12-11, run #319, log read, green; read-back done: run #320 green, 10/10 tables, 24/24 functions, 1/1 no-overlap rule; function grants read back: 24/24 OK; table grants not read back). Hidden screens stay off.
 - **Promoted locally to real migration files, NOT applied anywhere:**
   - `306_ai_receptionist.sql` (was draft 14)
   - `307_shop_locations_and_stock.sql` (was draft 20)
