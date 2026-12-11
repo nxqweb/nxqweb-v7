@@ -23,7 +23,7 @@ Safe now (docs, pure modules, tests, parked drafts):
 - Preset configurators (Level 3 builders): row is 0%; needs a design first (what a "preset" is for each industry), which is a real product decision.
 - Merge-side-branches plan (row at 15%): plan exists; the merge itself is destructive-adjacent and gated.
 - Menu product (row 50%): menu supplies design exists (`W5`); building it waits on D9.
-- Booking (row 80%): approval-first vs instant is D8; no-double-booking now exists as a PARKED, tested draft 21 (local only, not applied); the visitor free-time list is PARKED draft 22 (local only); the portal calendar screen exists as a clickable sketch (`docs/prototypes/booking-calendar/`), the site picker and the gated changes to applied functions are design only (`W4`, `W4_BOOKING_GATED_CHANGES_DESIGN.md`).
+- Booking (row 80%): approval-first vs instant is D8; no-double-booking now exists as a PARKED, tested draft 21 (local only, not applied); the visitor free-time list is PARKED draft 22 (local only); the portal calendar screen exists as a clickable sketch (`docs/prototypes/booking-calendar/`), the visitor time picker is a clickable sketch too (`docs/prototypes/booking-picker/`), and the gated changes to applied functions are design only (`W4`, `W4_BOOKING_GATED_CHANGES_DESIGN.md`).
 - Membership (row 90%): phone pass is design only (`W7`).
 - Waitlist and add-on packs (row 40%): drafts, switched OFF.
 Gated to ship: any migration, any Edge function change that must be deployed, any portal or template change (site deploy).
