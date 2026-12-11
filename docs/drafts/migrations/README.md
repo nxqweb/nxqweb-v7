@@ -18,6 +18,8 @@ gate: it needs the owner's explicit approval and the guarded staging workflow.
 | `16_owner_redesign_rebuild.sql` | Owner-only functions to list blocked redesign requests and approve one so the existing scheduled lane starts a rebuild (finding F13; no table change; DB-tested end to end including the real bootstrap; added 2026-12-03, NOT applied) | `docs/NEXT_LOCAL_CLIENT_PLAYBOOK.md` section 2b |
 | `18_owner_release_failed_job_reservations.sql` | Owner-only function that releases the still-reserved usage rows of ONE failed job and audits it (finding F15; no table change; DB-tested locally 2026-12-06, 74/74 full-schema checks; the test also fails when the function is broken two ways) | handoff finding F15 |
 
+| `23_shop_places_setup.sql` | Lets a shop add and edit its own places, spots and low-stock marks (three client functions; depends on 307; at most 20 active places; a place with stock cannot be switched off; 20 planted bugs, all caught 2026-12-11). Stays a draft until 306 to 309 are applied, then becomes migration 310. |
+
 Note: drafts 14, 20, 21 and 22 were promoted to real migrations 306, 307, 308 and 309 on 2026-12-11 (owner approved in chat; local proof only, NOT applied to Supabase; the receptionist webhook function stays a draft in `docs/drafts/functions/`).
 
 Note: the pgcrypto search_path repair was promoted from a draft to real migration 257 on 2026-10-05

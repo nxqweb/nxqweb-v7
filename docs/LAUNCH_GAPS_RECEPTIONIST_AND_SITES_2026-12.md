@@ -29,7 +29,7 @@ The receptionist needs more than the AI key: it also needs a **phone vendor acco
 | Story-scroll on a real phone | Only an emulated phone-size check | Borrowed phone |
 | Failed-build token reservation (F15) | Owner-only release function is a parked draft | Owner decision on refunds, then migration |
 | Per-location stock | Migration 307 ready (not applied), screen built (hidden), selling does NOT take stock from a place yet | Apply, then the separate gated order-path change (S4: only when a shop needs it) |
-| Places setup for a shop | GAP FOUND: no function lets a business add or rename a place, a spot or a low-stock mark; the screen shows places only after something else creates them | A small additive migration (new, needs approval) |
+| Places setup for a shop | GAP FOUND and FIXED IN A DRAFT: 307 had no function to add a place, a spot or a low-stock mark. Draft 23 adds them (20 planted bugs caught). The screen does not use them yet | Apply 306 to 309 first, then promote draft 23 as 310 (needs approval), then add the form to the screen |
 | Return an item to stock from the orders page | Database function exists in 307; no screen yet | Orders-page change (gated deploy) |
 | Booking confirm, cancel, free times | Migrations 308 and 309 ready (not applied); owner page controls and visitor filter built, hidden behind switches | `btree_gist` check on the hosted database, apply, flip two switches |
 | Booking: the request form still accepts a time already taken, and declining a request does not cancel its appointment | Known; screen blocks decline while an appointment exists | The gated change to applied functions (`docs/W4_BOOKING_GATED_CHANGES_DESIGN.md`) |
