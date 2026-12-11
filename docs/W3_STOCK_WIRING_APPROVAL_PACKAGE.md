@@ -24,7 +24,7 @@ Not handled today even for plain stock: **a refund after delivery does not put t
 3. **Same three exits, new bookkeeping.** For a switched-on store the checkout reserves, the cancel and the expiry release, and delivery consumes, all at the order's location, by calling draft 20's functions. Their idempotency keys are built from the order and the item, so a retry or a cancel-versus-expiry race can never apply twice. The message a shopper sees for "not enough stock" stays the same wording as today.
 4. **One source of truth.** See decision 1 below.
 5. **Turning a store on is a checked step, not a flip.** A function refuses unless (a) the store has no open orders, so nothing was reserved the old way, and (b) every tracked item's stock across locations equals its current product count (or the owner places the existing stock into a first location as an opening balance). Otherwise totals would silently jump.
-6. **Fulfilling from a different place** stays a manual transfer (remove from one, add to the other, both logged in one step). That transfer function is not written yet; it is a small separate draft.
+6. **Fulfilling from a different place** stays a manual transfer (remove from one, add to the other, both logged in one step). The transfer function now exists in draft 20 (`commerce_location_transfer_stock`: client-callable, free stock only, both log rows in one step, tested with planted-bug controls).
 7. **Refunds and returns.** A refund keeps today's behaviour (no automatic restock, since the item may be damaged). The owner gets an explicit "return to stock" action that calls the return function, which already refuses to return more than the order sold.
 
 ## Decisions I need from you (none today)

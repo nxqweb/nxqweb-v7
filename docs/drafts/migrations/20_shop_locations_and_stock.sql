@@ -53,7 +53,7 @@ create table if not exists public.commerce_location_stock_movements (
   reserved_delta integer not null default 0,
   quantity_after integer not null check (quantity_after >= 0),
   reserved_after integer not null default 0 check (reserved_after >= 0),
-  reason text not null check (reason in ('received','count','damaged','theft','correction','sale','return','reserve','release')),
+  reason text not null check (reason in ('received','count','damaged','theft','correction','sale','return','reserve','release','transfer_out','transfer_in')),
   note text check (note is null or length(note) <= 500),
   order_id uuid,
   idempotency_key text check (idempotency_key is null or length(idempotency_key) between 8 and 120),
@@ -179,6 +179,54 @@ grant execute on function public.commerce_location_count_stock(uuid, uuid, integ
 grant execute on function public.commerce_location_low_stock() to authenticated;
 revoke all on function public.commerce_public_availability(text, uuid) from public;
 grant execute on function public.commerce_public_availability(text, uuid) to anon, authenticated;
+
+-- Move stock from one of the client's own locations to another (for example from the back room to the shop floor). Client-callable.
+-- Two log rows in ONE step (transfer_out at the source, transfer_in at the destination), so the total across locations never changes and nothing is lost between them.
+-- Only FREE stock can move: units reserved for orders stay where they are. Both locations must be the client's own and active, the product must be theirs, and the key is required.
+-- The same key twice changes nothing and returns the first result. The two stock rows are locked in a fixed order (by location id) so two opposite transfers cannot deadlock.
+create or replace function public.commerce_location_transfer_stock(p_from_location_id uuid, p_to_location_id uuid, p_variant_id uuid, p_qty integer, p_note text default null, p_key text default null)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  me uuid := public.current_client_id();
+  src_loc public.commerce_locations%rowtype;
+  dst_loc public.commerce_locations%rowtype;
+  src public.commerce_location_stock%rowtype;
+  dst public.commerce_location_stock%rowtype;
+  prior public.commerce_location_stock_movements%rowtype;
+  clean_note text := nullif(btrim(coalesce(p_note, '')), '');
+begin
+  if auth.role() <> 'authenticated' or me is null then raise exception 'Client access required.'; end if;
+  if p_qty is null or p_qty <= 0 then raise exception 'The amount to move must be more than zero.'; end if;
+  if p_key is null or length(p_key) not between 8 and 100 then raise exception 'A key of 8 to 100 characters is required.'; end if;
+  if p_from_location_id = p_to_location_id then raise exception 'Choose two different locations.'; end if;
+  if clean_note is not null and length(clean_note) > 500 then raise exception 'The note is too long.'; end if;
+  select * into src_loc from public.commerce_locations where id = p_from_location_id and client_id = me and is_active;
+  if not found then raise exception 'That location was not found.'; end if;
+  select * into dst_loc from public.commerce_locations where id = p_to_location_id and client_id = me and is_active;
+  if not found then raise exception 'That location was not found.'; end if;
+  if not exists (select 1 from public.commerce_product_variants v where v.id = p_variant_id and v.client_id = me) then raise exception 'That product was not found.'; end if;
+  select * into prior from public.commerce_location_stock_movements where client_id = me and idempotency_key = p_key || ':out';
+  if found then
+    return jsonb_build_object('from_after', prior.quantity_after, 'to_after', (select m.quantity_after from public.commerce_location_stock_movements m where m.client_id = me and m.idempotency_key = p_key || ':in'), 'repeated', true);
+  end if;
+  insert into public.commerce_location_stock (client_id, location_id, variant_id, quantity) values (me, p_to_location_id, p_variant_id, 0) on conflict (location_id, variant_id) do nothing;
+  perform 1 from public.commerce_location_stock where variant_id = p_variant_id and location_id in (p_from_location_id, p_to_location_id) order by location_id for update;
+  select * into src from public.commerce_location_stock where location_id = p_from_location_id and variant_id = p_variant_id;
+  select * into dst from public.commerce_location_stock where location_id = p_to_location_id and variant_id = p_variant_id;
+  if src.id is null or p_qty > src.quantity - src.reserved_quantity then raise exception 'Not enough free stock to move.'; end if;
+  update public.commerce_location_stock set quantity = quantity - p_qty, updated_at = now() where id = src.id;
+  update public.commerce_location_stock set quantity = quantity + p_qty, updated_at = now() where id = dst.id;
+  insert into public.commerce_location_stock_movements (client_id, location_id, variant_id, delta, quantity_after, reserved_after, reason, note, idempotency_key, actor_user_id)
+    values (me, p_from_location_id, p_variant_id, -p_qty, src.quantity - p_qty, src.reserved_quantity, 'transfer_out', clean_note, p_key || ':out', auth.uid());
+  insert into public.commerce_location_stock_movements (client_id, location_id, variant_id, delta, quantity_after, reserved_after, reason, note, idempotency_key, actor_user_id)
+    values (me, p_to_location_id, p_variant_id, p_qty, dst.quantity + p_qty, dst.reserved_quantity, 'transfer_in', clean_note, p_key || ':in', auth.uid());
+  return jsonb_build_object('from_after', src.quantity - p_qty, 'to_after', dst.quantity + p_qty, 'repeated', false);
+end;
+$$;
 
 -- ORDER PATH ONLY (not callable by clients, shoppers or anon): hold stock for an order that is placed but not yet picked up, and give it back if the order is cancelled.
 -- Reserving never changes the on-hand quantity; it lowers what shoppers can still buy (quantity minus reserved). A reservation can never exceed what is available, and a release can never exceed what is reserved.
@@ -308,3 +356,5 @@ revoke all on function public.commerce_location_consume_stock(uuid, uuid, intege
 revoke all on function public.commerce_location_return_stock(uuid, uuid, integer, uuid, text) from public, anon, authenticated;
 grant execute on function public.commerce_location_consume_stock(uuid, uuid, integer, uuid, text) to service_role;
 grant execute on function public.commerce_location_return_stock(uuid, uuid, integer, uuid, text) to service_role;
+revoke all on function public.commerce_location_transfer_stock(uuid, uuid, uuid, integer, text, text) from public, anon;
+grant execute on function public.commerce_location_transfer_stock(uuid, uuid, uuid, integer, text, text) to authenticated;

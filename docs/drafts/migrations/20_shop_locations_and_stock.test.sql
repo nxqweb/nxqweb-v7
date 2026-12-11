@@ -44,7 +44,7 @@ declare
   u1 uuid := 'ffffffff-0000-0000-0000-0000000020a1';
   u2 uuid := 'ffffffff-0000-0000-0000-0000000020a2';
   ow uuid := 'ffffffff-0000-0000-0000-0000000020a9';
-  c1 uuid; c2 uuid; f1 uuid; f2 uuid; pr1 uuid; pr2 uuid; v1 uuid; v2 uuid; loc1 uuid; loc2 uuid; sp1 uuid;
+  c1 uuid; c2 uuid; f1 uuid; f2 uuid; pr1 uuid; pr2 uuid; v1 uuid; v2 uuid; loc1 uuid; loc2 uuid; loc3 uuid; sp1 uuid;
   r jsonb; n integer; q integer; rq integer; txt text; ord1 uuid := gen_random_uuid(); ord2 uuid := gen_random_uuid();
 begin
   select id into c1 from public.clients where auth_user_id = u1;
@@ -58,6 +58,7 @@ begin
   insert into public.commerce_product_variants(client_id, storefront_id, product_id, title) values (c2, f2, pr2, 'Bar') returning id into v2;
   insert into public.commerce_locations(client_id, storefront_id, name, city) values (c1, f1, 'Main Street', 'Portland') returning id into loc1;
   insert into public.commerce_locations(client_id, storefront_id, name, city) values (c2, f2, 'Other Place', 'Seattle') returning id into loc2;
+  insert into public.commerce_locations(client_id, storefront_id, name, city) values (c1, f1, 'Second Street', 'Portland') returning id into loc3;
   insert into public.commerce_spots(client_id, location_id, kind, public_label, private_label) values (c1, loc1, 'aisle', 'Aisle 7', 'Back storage shelf C') returning id into sp1;
 
   -- table rules
@@ -262,6 +263,46 @@ begin
   if not pg_temp.refused_as(u1, format('select public.commerce_location_return_stock(%L, %L, 1, %L, ''return-key-0009'')', loc1, v1, ord1), 'permission denied') then raise exception 'a client could return stock'; end if;
   if not pg_temp.refused_as(u1, format('select public.commerce_location_reserve_stock(%L, %L, 1, null, ''reserve-key-0009'')', loc1, v1), 'permission denied') then raise exception 'a client could reserve stock'; end if;
   if not pg_temp.refused_as(u1, format('select public.commerce_location_release_stock(%L, %L, 1, null, ''release-key-0009'')', loc1, v1), 'permission denied') then raise exception 'a client could release stock'; end if;
+  -- transfers between the client's own locations (loc1 has quantity 9, reserved 4, so 5 are free)
+  perform pg_temp.as_user(u1); set local role authenticated;
+  r := public.commerce_location_transfer_stock(loc1, loc3, v1, 3, 'to the second shop', 'transfer-key-0001');
+  reset role;
+  if (r->>'from_after')::int <> 6 or (r->>'to_after')::int <> 3 or (r->>'repeated')::boolean then raise exception 'first transfer wrong: %', r; end if;
+  perform pg_temp.as_user(u1); set local role authenticated;
+  r := public.commerce_location_transfer_stock(loc1, loc3, v1, 3, 'to the second shop', 'transfer-key-0001');
+  reset role;
+  if (r->>'from_after')::int <> 6 or (r->>'to_after')::int <> 3 or not (r->>'repeated')::boolean then raise exception 'repeated transfer key applied twice: %', r; end if;
+  select coalesce(sum(quantity), 0) into q from public.commerce_location_stock where variant_id = v1 and location_id in (loc1, loc3);
+  if q <> 9 then raise exception 'transfers must not change the total, got %', q; end if;
+  select quantity, reserved_quantity into q, rq from public.commerce_location_stock where location_id = loc1 and variant_id = v1;
+  if q <> 6 or rq <> 4 then raise exception 'source after transfer: quantity % reserved %, expected 6 and 4', q, rq; end if;
+  if not pg_temp.refused_as(u1, format('select public.commerce_location_transfer_stock(%L, %L, %L, 3, null, ''transfer-key-0002'')', loc1, loc3, v1), 'Not enough free stock') then raise exception 'reserved units were moved'; end if;
+  if not pg_temp.refused_as(u1, format('select public.commerce_location_transfer_stock(%L, %L, %L, 1, null, ''transfer-key-0003'')', loc1, loc1, v1), 'two different locations') then raise exception 'a transfer to the same place was accepted'; end if;
+  if not pg_temp.refused_as(u1, format('select public.commerce_location_transfer_stock(%L, %L, %L, 1, null, ''transfer-key-0004'')', loc1, loc2, v1), 'location was not found') then raise exception 'a transfer into another business''s location was accepted'; end if;
+  -- a business moving stock OUT of another business's location into its own (its own product has a stock row planted at that location)
+  insert into public.commerce_location_stock (client_id, location_id, variant_id, quantity) values (c1, loc1, v2, 5);
+  if not pg_temp.refused_as(u2, format('select public.commerce_location_transfer_stock(%L, %L, %L, 1, null, ''transfer-key-0010'')', loc1, loc2, v2), 'location was not found') then raise exception 'another business pulled stock out of this business''s location'; end if;
+  delete from public.commerce_location_stock where location_id = loc1 and variant_id = v2;
+  if not pg_temp.refused_as(u2, format('select public.commerce_location_transfer_stock(%L, %L, %L, 1, null, ''transfer-key-0005'')', loc1, loc3, v1), 'location was not found') then raise exception 'another business moved this business''s stock'; end if;
+  if not pg_temp.refused_as(u1, format('select public.commerce_location_transfer_stock(%L, %L, %L, 1, null, ''transfer-key-0006'')', loc1, loc3, v2), 'product was not found') then raise exception 'another business''s product was moved'; end if;
+  if not pg_temp.refused_as(u1, format('select public.commerce_location_transfer_stock(%L, %L, %L, 0, null, ''transfer-key-0007'')', loc1, loc3, v1), 'more than zero') then raise exception 'a zero transfer was accepted'; end if;
+  if not pg_temp.refused_as(u1, format('select public.commerce_location_transfer_stock(%L, %L, %L, 1, null, null)', loc1, loc3, v1), 'key of 8 to 100') then raise exception 'a transfer with no key was accepted'; end if;
+  update public.commerce_locations set is_active = false where id = loc3;
+  if not pg_temp.refused_as(u1, format('select public.commerce_location_transfer_stock(%L, %L, %L, 1, null, ''transfer-key-0008'')', loc1, loc3, v1), 'location was not found') then raise exception 'a transfer into an inactive location was accepted'; end if;
+  update public.commerce_locations set is_active = true where id = loc3;
+  select count(*) into n from public.commerce_location_stock_movements where variant_id = v1 and ((reason = 'transfer_out' and location_id = loc1 and delta = -3 and idempotency_key = 'transfer-key-0001:out') or (reason = 'transfer_in' and location_id = loc3 and delta = 3 and idempotency_key = 'transfer-key-0001:in'));
+  if n <> 2 then raise exception 'expected one transfer_out and one transfer_in row, got %', n; end if;
+  select count(*) into n from public.commerce_location_stock_movements where reason in ('transfer_out','transfer_in');
+  if n <> 2 then raise exception 'refused transfers must log nothing, got % transfer rows', n; end if;
+  if not pg_temp.refused_as(u1, format('select public.commerce_location_adjust_stock(%L, %L, 1, ''transfer_in'', null, null)', loc1, v1), 'not allowed here') then raise exception 'a client used a transfer reason directly'; end if;
+  perform pg_temp.as_user(null);
+  begin
+    set local role anon;
+    perform public.commerce_location_transfer_stock(loc1, loc3, v1, 1, null, 'transfer-key-0009');
+    reset role;
+    raise exception 'anon could transfer stock';
+  exception when insufficient_privilege then reset role;
+  end;
   perform pg_temp.as_user(null);
   begin
     set local role anon;
