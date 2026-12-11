@@ -55,3 +55,6 @@ D5, D6, D7, D8 and D9 are all settled (owner accepted my picks). The story-scrol
 
 ## Update 2026-12-11
 The clean-out (item 2 above and the delete script) is on hold until the project has paid backups; see the handoff START HERE block for the exact order to resume. Key rotation also waits (see `docs/KEY_ROTATION_PLAN.md`). Nothing here needs doing while you travel.
+
+## Update 2026-12-11
+The open booking and stock decisions are collected in `docs/OWNER_DECISIONS_2026-12.md`.
