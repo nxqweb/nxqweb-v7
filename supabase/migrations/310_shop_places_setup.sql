@@ -1,4 +1,4 @@
--- DRAFT 23 (2026-12-11, NOT applied, NOT in supabase/migrations; owner said yes in chat to building it locally). It stays a draft until 306 to 309 are applied so their apply lists exactly those four; then it would become the next real migration (310).
+-- 310: promoted from draft 23 on 2026-12-12 (owner approved in chat); NOT applied until the guarded staging run. Depends on 307, which is applied and read back on staging.
 -- Lets a shop add and edit its own places (shop, stockroom, market stall), its spots (public label for shoppers, private storage label), and each product's low-stock mark and spot at a place.
 -- 307 gave clients read access and stock changes only; without this a place could only be created by someone with database access.
 -- ADDITIVE: three new functions, no table or policy changes. Writes stay function-only. A client can only touch its own rows. At most 20 active places per shop. A place with stock cannot be switched off (move or count it to zero first).

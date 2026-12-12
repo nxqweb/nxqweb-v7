@@ -18,7 +18,6 @@ gate: it needs the owner's explicit approval and the guarded staging workflow.
 | `16_owner_redesign_rebuild.sql` | Owner-only functions to list blocked redesign requests and approve one so the existing scheduled lane starts a rebuild (finding F13; no table change; DB-tested end to end including the real bootstrap; added 2026-12-03, NOT applied) | `docs/NEXT_LOCAL_CLIENT_PLAYBOOK.md` section 2b |
 | `18_owner_release_failed_job_reservations.sql` | Owner-only function that releases the still-reserved usage rows of ONE failed job and audits it (finding F15; no table change; DB-tested locally 2026-12-06, 74/74 full-schema checks; the test also fails when the function is broken two ways) | handoff finding F15 |
 
-| `23_shop_places_setup.sql` | Lets a shop add and edit its own places, spots and low-stock marks (three client functions; depends on 307; at most 20 active places; a place with stock cannot be switched off; 20 planted bugs, all caught 2026-12-11). Stays a draft until 306 to 309 are applied, then becomes migration 310. |
 
 Note: drafts 14, 20, 21 and 22 were promoted to real migrations 306, 307, 308 and 309 on 2026-12-11 (owner approved in chat; local proof only, NOT applied to Supabase; the receptionist webhook function stays a draft in `docs/drafts/functions/`).
 
@@ -88,3 +87,5 @@ Draft 05 (manual launch mode) was promoted on 2026-11-24 (owner: "promote and ap
 **Draft 17 (2026-12-04, owner chose scheduler option B):** `17_scheduler_lanes.sql` plus its sidecar test. The database half of the production scheduler: a lane table (the same 16 lanes the staging dispatcher wakes), a switch that is OFF by default, a status-only call log, `nxq_scheduler_due_lanes()` (which lanes have work) and an owner kill switch. It has NO cron entry, no web call and no secret; those are separate gated steps that need the provider's current documentation checked first (see `docs/PRODUCTION_SCHEDULER_PLAN.md`). Tested in the local full-schema run (73/73); `npm run test:scheduler-lanes-db-control` breaks 11 rules one at a time and demands the draft's test goes red. Not applied.
 
 **Promoted 2026-12-04 (owner approved deploy day 3):** draft 16 became `303_owner_redesign_rebuild.sql`; its test now lives in `scripts/sql/local-full-schema/regression/`. NOT applied until the guarded `apply_migrations` run. Draft 17 (scheduler lanes) stays parked.
+
+Note: draft 23 was promoted to real migration 310 on 2026-12-12 (owner approved in chat; local proof only, NOT applied to Supabase).

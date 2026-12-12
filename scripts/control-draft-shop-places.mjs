@@ -1,9 +1,9 @@
-// CONTROL RUN for docs/drafts/migrations/23_shop_places_setup.test.sql. Needs local Postgres 16 (run with NXQ_LOCAL_PG_OS_USER=postgres), like the full-schema test.
-// It breaks ONE rule in draft 23 at a time, runs the full-schema test, and demands that draft 23 own test goes red. The file is always restored afterwards.
+// CONTROL RUN for scripts/sql/local-full-schema/regression/310_shop_places_setup.test.sql. Needs local Postgres 16 (run with NXQ_LOCAL_PG_OS_USER=postgres), like the full-schema test.
+// It breaks ONE rule in migration 310 at a time, runs the full-schema test, and demands that migration 310 own test goes red. The file is always restored afterwards.
 import fs from "node:fs";
 import { spawnSync } from "node:child_process";
 
-const file = "docs/drafts/migrations/23_shop_places_setup.sql";
+const file = "supabase/migrations/310_shop_places_setup.sql";
 const original = fs.readFileSync(file, "utf8");
 // Not included on purpose: the 20-place limit on SWITCHING A PLACE BACK ON (the test cannot reach it: reactivating stays at 20 or fewer), and "reserved-only stock blocks switching off"
 // (reserved can never exceed quantity, so the quantity check already covers it).
@@ -31,7 +31,7 @@ const mutants = [
   ["visitors can change stock settings", `grant execute on function public.commerce_location_set_stock_settings(uuid, uuid, integer, uuid) to authenticated;`, `grant execute on function public.commerce_location_set_stock_settings(uuid, uuid, integer, uuid) to authenticated;\ngrant execute on function public.commerce_location_set_stock_settings(uuid, uuid, integer, uuid) to anon;`],
 ];
 const runAll = () => spawnSync("node", ["scripts/test-local-full-schema.mjs"], { encoding: "utf8", env: { ...process.env, NXQ_LOCAL_PG_OS_USER: process.env.NXQ_LOCAL_PG_OS_USER || "postgres" }, maxBuffer: 64 * 1024 * 1024 });
-const testOk = (out) => /PASS draft 23_shop_places_setup\.sql passes its sidecar test/.test(out);
+const testOk = (out) => /PASS regression 310_shop_places_setup\.test\.sql/.test(out);
 
 let bad = 0;
 try {
