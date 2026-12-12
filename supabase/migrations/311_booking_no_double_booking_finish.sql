@@ -1,5 +1,5 @@
--- DRAFT 24 (2026-12-12, NOT applied, NOT in supabase/migrations; built locally while the owner slept, no approval to promote or apply yet). Finishes "no double booking" (design: docs/W4_BOOKING_GATED_CHANGES_DESIGN.md, G1 and G3; owner decisions B2 = auto-cancel, D8 = approval-first).
--- Depends on 308 (applied and read back on staging). It REPLACES two functions from the applied migration 283, so it is gated: needs the owner's approval to promote and a guarded apply.
+-- 311: promoted from draft 24 on 2026-12-12 (owner approved in chat); NOT applied until the guarded staging run. Finishes "no double booking" (design: docs/W4_BOOKING_GATED_CHANGES_DESIGN.md, G1 and G3; owner decisions B2 = auto-cancel, D8 = approval-first).
+-- Depends on 308 (applied and read back on staging). It REPLACES two functions from the applied migration 283, so the apply is gated: read-only validation first, the confirmation phrase, the owner's Approve click.
 --   G1 submit_public_booking_request: refuses a time that a confirmed appointment already blocks (buffers included). Everything else in the function is byte-for-byte the 283 text.
 --   G3 update_my_booking_request: declining or cancelling a request also cancels its confirmed appointment in the same transaction. Everything else is the 283 text.
 -- No table, policy, grant or signature changes. Rollback: re-create the two functions from supabase/migrations/283_booking_requests.sql (no data changes).

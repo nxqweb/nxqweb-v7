@@ -1,4 +1,4 @@
--- Sidecar test for draft 24 (the request form refuses a taken time; declining or cancelling a request frees its time). Rolled-back transaction. Must end by selecting DRAFT_TEST_OK.
+-- Regression test for migration 311 (the request form refuses a taken time; declining or cancelling a request frees its time). Rolled-back transaction. Must end by selecting DRAFT_TEST_OK.
 begin;
 select set_config('request.jwt.claim.role', 'service_role', true);
 

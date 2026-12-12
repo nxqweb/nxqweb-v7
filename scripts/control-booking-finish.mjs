@@ -1,9 +1,9 @@
-// CONTROL RUN for docs/drafts/migrations/24_booking_no_double_booking_finish.test.sql. Needs local Postgres 16 (run with NXQ_LOCAL_PG_OS_USER=postgres), like the full-schema test.
-// It breaks ONE rule in draft 24 at a time, runs the full-schema test, and demands that draft 24's own test goes red. The file is always restored afterwards. NEVER interrupt it (it edits the file it tests).
+// CONTROL RUN for scripts/sql/local-full-schema/regression/311_booking_no_double_booking_finish.test.sql. Needs local Postgres 16 (run with NXQ_LOCAL_PG_OS_USER=postgres), like the full-schema test.
+// It breaks ONE rule in migration 311 at a time, runs the full-schema test, and demands that migration 311 own test goes red. The file is always restored afterwards. NEVER interrupt it (it edits the file it tests).
 import fs from "node:fs";
 import { spawnSync } from "node:child_process";
 
-const file = "docs/drafts/migrations/24_booking_no_double_booking_finish.sql";
+const file = "supabase/migrations/311_booking_no_double_booking_finish.sql";
 const original = fs.readFileSync(file, "utf8");
 // Not included on purpose (second locks that another rule already covers, so no input can reach them): the anon grant on the submit function (the database's default privileges already give visitors execute, the same as in migration 283, so removing the line changes nothing); and (second locks that another rule already covers, so no input can reach them): the "same business" filter on the appointment lookup (the resource id already equals the
 // business id), the business filter on the appointment cancel in the update function (the request was just proven to be this business's by the update above it), and the "still confirmed" filter on that cancel (cancelling twice only rewrites the cancel time).
@@ -29,13 +29,13 @@ const mutants = [
   ["a repeated send is refused when its time got taken", `    return jsonb_build_object('ok', true, 'request_code', existing.request_code, 'status', 'requested');\n  end if;`, `    null;\n  end if;`],
 ];
 const runAll = () => spawnSync("node", ["scripts/test-local-full-schema.mjs"], { encoding: "utf8", env: { ...process.env, NXQ_LOCAL_PG_OS_USER: process.env.NXQ_LOCAL_PG_OS_USER || "postgres" }, maxBuffer: 64 * 1024 * 1024 });
-const testOk = (out) => /PASS draft 24_booking_no_double_booking_finish\.sql passes its sidecar test/.test(out);
+const testOk = (out) => /PASS regression 311_booking_no_double_booking_finish\.test\.sql/.test(out);
 
 let bad = 0;
 try {
   const base = runAll();
   const baseOut = `${base.stdout}${base.stderr}`;
-  console.log(testOk(baseOut) ? "PASS  untouched draft: its test is green" : "FAIL  untouched draft: its test is not green");
+  console.log(testOk(baseOut) ? "PASS  untouched migration: its test is green" : "FAIL  untouched migration: its test is not green");
   if (!testOk(baseOut)) bad += 1;
   for (const [name, from, to] of mutants) {
     const count = original.split(from).length - 1;
