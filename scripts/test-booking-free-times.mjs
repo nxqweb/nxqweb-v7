@@ -37,7 +37,7 @@ const failing = createFreeTimesFetcher({ rpc: async () => ({ data: null, error: 
 check("a server error is thrown (the page then hides nothing)", await failing("a", "b", "2026-12-14", "2026-12-15").then(() => false, () => true));
 const gwText = read("src/lib/bookingSupabaseGateway.ts");
 check("with the switch off the public gateway has no free-times method at all", /\.\.\.\(options\.freeTimes \? \{ freeTimes: createFreeTimesFetcher\(client\) \} : \{\}\)/.test(gwText) && /createPublicBookingGateway\(supabase, \{ freeTimes: publicFreeTimesOn \}\)/.test(read("src/lib/bookingConfig.ts")));
-check("the switch is OFF while 309 is not applied", /export const publicFreeTimesOn = false;/.test(read("src/lib/bookingConfig.ts")));
+check("the switch is ON because 309 is applied on staging", /export const publicFreeTimesOn = true;/.test(read("src/lib/bookingConfig.ts")));
 
 const page = read("src/pages/PublicBooking.tsx");
 check("the page filters only when a server list exists, clears a picked time that turns out taken, and still sends a request (not a booking)", /freeSet \? keepFreeSlots\(allDays, freeSet\) : allDays/.test(page)

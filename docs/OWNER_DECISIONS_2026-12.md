@@ -2,7 +2,7 @@
 
 Every decision that is waiting on the owner, in one place. Each has labelled options and a recommended pick. A recommendation is NOT a decision: nothing below is settled until the owner answers it (D5 to D9 are already settled, see `docs/OWNER_ACTION_CARD.md`). None of these needs a secret, a deploy or a database change to answer.
 
-**Settled 2026-12-11 (owner answered in chat): B1 A, B2 A, S1 A, S2 A.** These settle the DESIGN only; every migration and apply step stays gated and needs its own approval. B3, B4, S3, S4 and the taste questions are still open.
+**Settled 2026-12-11 (owner answered in chat): B1 A, B2 A, S1 A, S2 A.** These settle the DESIGN only; every migration and apply step stays gated and needs its own approval. **2026-12-12 (owner said "whatever you recommend" in chat; settles design only): S3 A, S4 A** (my recommended picks, recorded as given). B4 is done: `btree_gist` was switched on in the dashboard on 2026-12-11. B3 (appointment retention, my pick: wait for the lawyer) and the taste questions are still open.
 
 How to answer: reply with the numbers and letters, for example "B1 A, B2 A, S1 A". Anything not answered stays parked.
 
