@@ -18,7 +18,7 @@ Public repo rule: no personal identifiers, no secret values (token expiry as a M
 Control runs (planted-bug scripts `scripts/control-*.mjs`) mutate the file they test: never interrupt one, keep a safety copy and compare afterwards, and do not commit while one runs.
 
 ## 3. Where things stand (2026-12-11)
-- **Live on staging:** all 45 Edge functions (run #316) and migrations through 309 (306-309 applied 2026-12-11, run #319, log read, green; read-back done: run #320 green, 10/10 tables, 24/24 functions, 1/1 no-overlap rule; function grants read back: 24/24 OK; table grants not read back). Hidden screens stay off.
+- **Live on staging:** all 45 Edge functions (run #316) and migrations through 310 (310 applied 2026-12-12, run #322, log read, green, read-back of its 3 functions still to do; 306-309 applied 2026-12-11, run #319, log read, green; read-back done: run #320 green, 10/10 tables, 24/24 functions, 1/1 no-overlap rule; function grants read back: 24/24 OK; table grants not read back). Hidden screens stay off.
 - **Promoted locally to real migration files, NOT applied anywhere:**
   - `306_ai_receptionist.sql` (was draft 14)
   - `307_shop_locations_and_stock.sql` (was draft 20)
@@ -26,8 +26,8 @@ Control runs (planted-bug scripts `scripts/control-*.mjs`) mutate the file they 
   - `309_booking_public_free_times.sql` (was draft 22)
   Tests live in `scripts/sql/local-full-schema/regression/`. Planted-bug controls: 25 (306 webhook/SQL checks), 52 (307), 25 (308), 24 (309), all caught on the promoted files.
 - **FIRST READ-ONLY CHECK DONE:** run #317 (`validate_foundation`, run id 48729258912, from commit `44e1e3e1`) went green after the owner's Approve click. Its "Migration dry run" lists exactly 306, 307, 308, 309 and nothing else. NOTHING is applied. The apply is a separate step that needs the owner to say "apply 306 to 309" in chat and (for a mutation) the confirmation phrase, then the owner's own Approve click. A harmless red banner "problem approving one of the gates" appeared once on the run page; the approval had gone through.
-- **UPDATE 2026-12-12: draft 23 is now real migration 310** (`supabase/migrations/310_shop_places_setup.sql`, local proof only, NOT applied; preflight expects exactly 310 pending). The places setup forms are built too (hidden, same switch as "My places", `src/components/ClientPlacesSetup.tsx`). Next: read-only validation run, then "apply 310" with the owner, then read-back, then switch the page on. The text below is the older parked-draft note.
-- **Parked draft 23** (`docs/drafts/migrations/23_shop_places_setup.sql`, sidecar test, `scripts/control-draft-shop-places.mjs`, 20 planted bugs all caught): lets a shop add and edit its own places, spots and low-stock marks (307 has no such function; found 2026-12-11). Kept as a DRAFT on purpose so the apply of 306 to 309 lists exactly four. After they are applied, promote it as 310 (needs approval) and add the form to the "My places" screen.
+- **UPDATE 2026-12-12: draft 23 is now real migration 310** (`supabase/migrations/310_shop_places_setup.sql`, APPLIED to staging in run #322 on 2026-12-12, log read; preflight expects nothing pending). The places setup forms are built too (hidden, same switch as "My places", `src/components/ClientPlacesSetup.tsx`). Next: read-back of the 3 functions and their grants (owner pastes a read-only query), then, with owner approval, switch the page on. The text below is the older parked-draft note.
+- **(Older note, now outdated: draft 23 is migration 310, applied.)** Parked draft 23 (`docs/drafts/migrations/23_shop_places_setup.sql`, sidecar test, `scripts/control-draft-shop-places.mjs`, 20 planted bugs all caught): lets a shop add and edit its own places, spots and low-stock marks (307 has no such function; found 2026-12-11). Kept as a DRAFT on purpose so the apply of 306 to 309 lists exactly four. After they are applied, promote it as 310 (needs approval) and add the form to the "My places" screen.
 - **Hidden screens built (source only; each behind a switch set to off; nothing deployed):**
   1. Client "My calls" `/client/receptionist` (switch `src/lib/receptionistConfig.ts`, null until 306 is applied) and owner page `/owner/receptionist` (owner-guarded, not linked).
   2. Public booking page hides taken times when `publicFreeTimesOn` in `src/lib/bookingConfig.ts` is true (after 309).
@@ -43,7 +43,7 @@ D5 heavy effects later; D6 property waits for demand; D7 US first then Spanish-s
 
 ## 5. Next three safe tasks
 1. Wait for the owner. When they say "apply 306 to 309" (and have looked at `btree_gist`): give the form card for `apply_migrations` with the confirmation phrase, start the run only if they approved it in chat, give the run link, then READ the log ("Applying migration ..." lines) and read back on staging (new objects exist, function grants match the files). Also update `scripts/preflight-deploy-day.mjs` `expectedPendingMigrations` back to empty and note the apply in the handoff.
-2. After that apply: promote draft 23 as 310 (owner approval), add the places form to the "My places" screen, and run its guarded apply the same way.
+2. DONE 2026-12-12: draft 23 promoted and applied as 310 (run #322), places form built (hidden). Left: read-back of 310 on staging, then switch the "My places" page on with the owner's approval.
 3. Receptionist next steps that need the owner: plan section 11 answers, vendor choice in TEST mode; then write the real adapter from the vendor's current docs.
 
 ## 6. Owner-only items (do not do these for them)
