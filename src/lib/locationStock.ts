@@ -2,16 +2,24 @@
 // applied (the one switch is src/lib/locationStockConfig.ts). Quantities here are what the business COUNTS; selling does not take stock from a place yet (a separate, gated change).
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-export type Place = { id: string; name: string; city: string };
+export type Place = { id: string; name: string; city: string; address: string; region: string; country: string; isActive: boolean };
+export type SpotKind = "aisle" | "shelf" | "counter" | "storage" | "other";
+export type Spot = { id: string; locationId: string; kind: SpotKind; publicLabel: string; privateLabel: string };
 export type Variant = { variantId: string; label: string };
-export type StockRow = { locationId: string; variantId: string; quantity: number; reserved: number; lowThreshold: number };
+export type StockRow = { locationId: string; variantId: string; quantity: number; reserved: number; lowThreshold: number; spotId?: string };
 export type Movement = { id: string; locationId: string; variantId: string; delta: number; quantityAfter: number; reason: string; note: string; createdAt: string };
-export type StockState = { places: Place[]; variants: Variant[]; stock: StockRow[]; movements: Movement[] };
+export type StockState = { places: Place[]; closedPlaces: Place[]; spots: Spot[]; variants: Variant[]; stock: StockRow[]; movements: Movement[] };
+export type PlaceInput = { locationId: string | null; name: string; address: string; city: string; region: string; country: string; isActive: boolean };
+export type SpotInput = { locationId: string; spotId: string | null; kind: SpotKind; publicLabel: string; privateLabel: string };
 export type ChangeKind = "received" | "count" | "damaged" | "theft" | "correction";
 export interface LocationStockGateway {
   load(): Promise<StockState>;
   change(input: { locationId: string; variantId: string; kind: ChangeKind; amount: number; note: string; key: string }): Promise<void>;
   transfer(input: { fromId: string; toId: string; variantId: string; qty: number; note: string; key: string }): Promise<void>;
+  // Setup (migration 310): a shop adds and edits its own places, spots and low-stock marks. Each call is one database function; nothing else is written.
+  savePlace(input: PlaceInput): Promise<void>;
+  saveSpot(input: SpotInput): Promise<void>;
+  setStockSettings(input: { locationId: string; variantId: string; lowThreshold: number; spotId: string | null }): Promise<void>;
 }
 
 export const freeOf = (row: Pick<StockRow, "quantity" | "reserved">) => Math.max(0, row.quantity - row.reserved);
@@ -66,6 +74,34 @@ export function checkTransfer(fromId: string, toId: string, qtyText: string, sou
   return { qty };
 }
 
+export const SPOT_KINDS: { kind: SpotKind; label: string }[] = [
+  { kind: "aisle", label: "Aisle" }, { kind: "shelf", label: "Shelf" }, { kind: "counter", label: "Counter" }, { kind: "storage", label: "Storage" }, { kind: "other", label: "Other" },
+];
+export const MAX_ACTIVE_PLACES = 20;
+// Same limits as the database functions in migration 310, so a mistake is caught before anything is sent.
+export function checkPlace(input: PlaceInput): { error: string } | { ok: true } {
+  const name = input.name.trim();
+  if (name.length < 1 || name.length > 120) return { error: "Give the place a name (up to 120 characters)." };
+  if (input.address.length > 200) return { error: "The address is too long (200 characters at most)." };
+  if (input.city.length > 100) return { error: "The city is too long (100 characters at most)." };
+  if (input.region.length > 100) return { error: "The region is too long (100 characters at most)." };
+  if (input.country.trim() && !/^[A-Z]{2}$/.test(input.country.trim())) return { error: "The country code is two capital letters, for example US." };
+  return { ok: true };
+}
+export function checkSpot(input: SpotInput): { error: string } | { ok: true } {
+  const pub = input.publicLabel.trim(); const priv = input.privateLabel.trim();
+  if (!pub && !priv) return { error: "Give the spot a public or a private label." };
+  if (pub.length > 80) return { error: "The public label is too long (80 characters at most)." };
+  if (priv.length > 120) return { error: "The private label is too long (120 characters at most)." };
+  if (!SPOT_KINDS.some((k) => k.kind === input.kind)) return { error: "Choose what kind of spot it is." };
+  return { ok: true };
+}
+export function checkLowMark(text: string): { error: string } | { value: number } {
+  const raw = text.trim() === "" ? "0" : text.trim();
+  if (!/^\d{1,6}$/.test(raw) || Number(raw) > 100000) return { error: "The low-stock mark is a whole number from 0 to 100000 (0 means no mark)." };
+  return { value: Number(raw) };
+}
+
 // Plain words for what the database says; raw text never leaks.
 export function friendlyStockError(message: string | null | undefined): string {
   const t = String(message ?? "");
@@ -75,6 +111,13 @@ export function friendlyStockError(message: string | null | undefined): string {
   if (/location was not found/i.test(t)) return "That place could not be found.";
   if (/product was not found/i.test(t)) return "That product could not be found.";
   if (/two different/i.test(t)) return "Choose two different places.";
+  if (/at most 20 active places/i.test(t)) return "You can have at most 20 active places. Switch one off first.";
+  if (/already have a place with that name/i.test(t)) return "You already have a place with that name.";
+  if (/still has stock/i.test(t)) return "This place still has stock. Move it or count it down to zero first.";
+  if (/Set up your store first/i.test(t)) return "Set up your store first, then add places.";
+  if (/spot was not found/i.test(t)) return "That spot could not be found.";
+  if (/needs a name/i.test(t)) return "Give the place a name (up to 120 characters).";
+  if (/public or a private label/i.test(t)) return "Give the spot a public or a private label.";
   return "That did not work. Nothing was changed. Please try again in a moment.";
 }
 export function newStockKey(): string {
@@ -89,18 +132,21 @@ export function createLocationStockGateway(client: Pick<SupabaseClient, "rpc" | 
   const must = (result: { error: { message: string } | null }) => { if (result.error) throw new Error(result.error.message); };
   return {
     async load() {
-      const [inventory, places, stock, moves] = await Promise.all([
+      const [inventory, places, spots, stock, moves] = await Promise.all([
         client.rpc("get_my_commerce_inventory"),
-        client.from("commerce_locations").select("id, name, city").eq("is_active", true).order("name"),
-        client.from("commerce_location_stock").select("location_id, variant_id, quantity, reserved_quantity, low_threshold"),
+        client.from("commerce_locations").select("id, name, city, address_line, region, country_code, is_active").order("name"),
+        client.from("commerce_spots").select("id, location_id, kind, public_label, private_label").order("created_at"),
+        client.from("commerce_location_stock").select("location_id, variant_id, quantity, reserved_quantity, low_threshold, spot_id"),
         client.from("commerce_location_stock_movements").select("id, location_id, variant_id, delta, quantity_after, reason, note, created_at").order("created_at", { ascending: false }).limit(50),
       ]);
-      must(inventory); must(places); must(stock); must(moves);
+      must(inventory); must(places); must(spots); must(stock); must(moves);
+      const allPlaces: Place[] = ((places.data as Raw[] | null) ?? []).map((r) => ({ id: text(r.id), name: text(r.name), city: text(r.city), address: text(r.address_line), region: text(r.region), country: text(r.country_code), isActive: r.is_active !== false }));
       const items = (((inventory.data as Raw | null)?.items as Raw[] | undefined) ?? []);
       return {
-        places: ((places.data as Raw[] | null) ?? []).map((r) => ({ id: text(r.id), name: text(r.name), city: text(r.city) })),
+        places: allPlaces.filter((p) => p.isActive), closedPlaces: allPlaces.filter((p) => !p.isActive),
+        spots: ((spots.data as Raw[] | null) ?? []).map((r) => ({ id: text(r.id), locationId: text(r.location_id), kind: (SPOT_KINDS.some((k) => k.kind === r.kind) ? r.kind : "other") as SpotKind, publicLabel: text(r.public_label), privateLabel: text(r.private_label) })),
         variants: items.map((r) => ({ variantId: text(r.variant_id), label: [text(r.product_name), text(r.variant_title)].filter((p) => p && p.toLowerCase() !== "default title").join(" · ") || "Product" })),
-        stock: ((stock.data as Raw[] | null) ?? []).map((r) => ({ locationId: text(r.location_id), variantId: text(r.variant_id), quantity: num(r.quantity), reserved: num(r.reserved_quantity), lowThreshold: num(r.low_threshold) })),
+        stock: ((stock.data as Raw[] | null) ?? []).map((r) => ({ locationId: text(r.location_id), variantId: text(r.variant_id), quantity: num(r.quantity), reserved: num(r.reserved_quantity), lowThreshold: num(r.low_threshold), spotId: text(r.spot_id) || undefined })),
         movements: ((moves.data as Raw[] | null) ?? []).map((r) => ({ id: text(r.id), locationId: text(r.location_id), variantId: text(r.variant_id), delta: num(r.delta), quantityAfter: num(r.quantity_after), reason: text(r.reason), note: text(r.note), createdAt: text(r.created_at) })),
       };
     },
@@ -110,6 +156,15 @@ export function createLocationStockGateway(client: Pick<SupabaseClient, "rpc" | 
     },
     async transfer(input) {
       must(await client.rpc("commerce_location_transfer_stock", { p_from_location_id: input.fromId, p_to_location_id: input.toId, p_variant_id: input.variantId, p_qty: input.qty, p_note: input.note || null, p_key: input.key }));
+    },
+    async savePlace(input) {
+      must(await client.rpc("commerce_location_save", { p_location_id: input.locationId, p_name: input.name.trim(), p_address_line: input.address.trim() || null, p_city: input.city.trim() || null, p_region: input.region.trim() || null, p_country_code: input.country.trim() || null, p_timezone: null, p_is_active: input.isActive }));
+    },
+    async saveSpot(input) {
+      must(await client.rpc("commerce_spot_save", { p_location_id: input.locationId, p_spot_id: input.spotId, p_kind: input.kind, p_public_label: input.publicLabel.trim() || null, p_private_label: input.privateLabel.trim() || null }));
+    },
+    async setStockSettings(input) {
+      must(await client.rpc("commerce_location_set_stock_settings", { p_location_id: input.locationId, p_variant_id: input.variantId, p_low_threshold: input.lowThreshold, p_spot_id: input.spotId }));
     },
   };
 }

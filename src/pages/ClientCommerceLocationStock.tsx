@@ -4,10 +4,11 @@ import {
   BADGE_LABELS, CHANGE_KINDS, REASON_LABELS, checkChange, checkTransfer, freeOf, friendlyStockError, newStockKey, stockBadge,
   type ChangeKind, type LocationStockGateway, type StockState,
 } from "../lib/locationStock";
+import { ClientPlacesSetup } from "../components/ClientPlacesSetup";
 
 // "My places": how many of each product are at each of the business's places (shop, stockroom, market stall). The business counts and records changes; every change is logged and
 // stock can never go below zero or below what open orders hold. Selling does not take stock from a place yet. Shoppers never see these numbers.
-const EMPTY: StockState = { places: [], variants: [], stock: [], movements: [] };
+const EMPTY: StockState = { places: [], closedPlaces: [], spots: [], variants: [], stock: [], movements: [] };
 export function ClientCommerceLocationStock({ gateway }: { gateway: LocationStockGateway | null }) {
   const [state, setState] = useState<StockState>(EMPTY);
   const [loaded, setLoaded] = useState(false); const [loadFinished, setLoadFinished] = useState(false); const [refreshWarning, setRefreshWarning] = useState(false);
@@ -23,7 +24,7 @@ export function ClientCommerceLocationStock({ gateway }: { gateway: LocationStoc
     catch { setRefreshWarning(true); setLoadFinished(true); return false; }
   }, [gateway]);
   useEffect(() => { void reload(); }, [reload]);
-  useEffect(() => { if (!placeId && state.places.length > 0) setPlaceId(state.places[0].id); }, [state.places, placeId]);
+  useEffect(() => { if (state.places.length > 0 && !state.places.some((p) => p.id === placeId)) setPlaceId(state.places[0].id); }, [state.places, placeId]);
 
   const variantName = (id: string) => state.variants.find((v) => v.variantId === id)?.label || "Product";
   const placeName = (id: string) => state.places.find((p) => p.id === id)?.name || "Place";
@@ -74,7 +75,7 @@ export function ClientCommerceLocationStock({ gateway }: { gateway: LocationStoc
       {loaded && refreshWarning ? <div className="notice-card warning" role="alert">The latest changes could not be loaded, so what you see may be out of date. <button className="icon-btn" onClick={() => void reload()} type="button">Try again</button></div> : null}
       <div aria-live="polite">{notice ? <div className="auth-success" role="status" data-testid="stock-notice">{notice}</div> : null}</div>
       {error ? <div className="auth-error" role="alert" data-testid="stock-error">{error}</div> : null}
-      {loaded && state.places.length === 0 ? <div className="empty-state" data-testid="stock-no-places">No places are set up for your shop yet. Your NXQX team adds them with you.</div> : null}
+      {loaded && state.places.length === 0 ? <div className="empty-state" data-testid="stock-no-places">No places yet. Add your first one below (a shop, a stockroom or a market stall).</div> : null}
       {loaded && state.places.length > 0 ? (
         <>
           {lowList.length > 0 ? (
@@ -146,6 +147,7 @@ export function ClientCommerceLocationStock({ gateway }: { gateway: LocationStoc
           </section>
         </>
       ) : null}
+      {loaded ? <ClientPlacesSetup busy={busy} gateway={gateway} onError={(message) => { setNotice(""); setError(message); }} placeId={placeId} run={run} state={state} /> : null}
     </section></main>
   );
 }

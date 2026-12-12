@@ -1,6 +1,6 @@
 // "My places" stock page (src/lib/locationStock.ts, pages/ClientCommerceLocationStock*.tsx, migration 307). Offline: no database.
 import fs from "node:fs";
-import { BADGE_LABELS, checkChange, checkTransfer, createLocationStockGateway, freeOf, friendlyStockError, newStockKey, stockBadge } from "../src/lib/locationStock.ts";
+import { BADGE_LABELS, checkChange, checkLowMark, checkPlace, checkSpot, checkTransfer, createLocationStockGateway, freeOf, friendlyStockError, newStockKey, stockBadge } from "../src/lib/locationStock.ts";
 
 let failures = 0;
 function check(name, ok) { console.log(`${ok ? "PASS" : "FAIL"}  ${name}`); if (!ok) failures += 1; }
@@ -24,7 +24,7 @@ const seen = [];
 const table = (name, data) => ({ select: (cols) => { seen.push({ table: name, cols }); const chain = { eq: () => chain, order: () => chain, limit: async () => ({ data, error: null }), then: (res) => res({ data, error: null }) }; return chain; } });
 const fake = {
   rpc: async (n, a) => { seen.push({ name: n, args: a }); return n === "get_my_commerce_inventory" ? { data: { items: [{ variant_id: "v1", product_name: "Candle", variant_title: "Default Title" }, { variant_id: "v2", product_name: "Soap", variant_title: "Lavender" }] }, error: null } : { data: { ok: true }, error: null }; },
-  from: (t) => table(t, t === "commerce_locations" ? [{ id: "l1", name: "Shop", city: "Austin" }] : t === "commerce_location_stock" ? [{ location_id: "l1", variant_id: "v1", quantity: 5, reserved_quantity: 1, low_threshold: 2 }] : [{ id: "m1", location_id: "l1", variant_id: "v1", delta: 5, quantity_after: 5, reason: "received", note: "", created_at: "2026-12-11T10:00:00Z" }]),
+  from: (t) => table(t, t === "commerce_locations" ? [{ id: "l1", name: "Shop", city: "Austin", address_line: "1 Main St", region: "TX", country_code: "US", is_active: true }, { id: "l2", name: "Old stall", city: "", is_active: false }] : t === "commerce_spots" ? [{ id: "s1", location_id: "l1", kind: "shelf", public_label: "Front shelf", private_label: "back room 3" }] : t === "commerce_location_stock" ? [{ location_id: "l1", variant_id: "v1", quantity: 5, reserved_quantity: 1, low_threshold: 2, spot_id: "s1" }] : [{ id: "m1", location_id: "l1", variant_id: "v1", delta: 5, quantity_after: 5, reason: "received", note: "", created_at: "2026-12-11T10:00:00Z" }]),
 };
 const gateway = createLocationStockGateway(fake);
 const loaded = await gateway.load();
@@ -35,7 +35,7 @@ await gateway.transfer({ fromId: "l1", toId: "l2", variantId: "v1", qty: 2, note
 const call = (n) => seen.find((s) => s.name === n);
 const argsOk = (n) => Object.keys(call(n).args).every((k) => arg(n).includes(`${k} `));
 check("adjust, count and transfer use the database functions' own argument names", ["commerce_location_adjust_stock", "commerce_location_count_stock", "commerce_location_transfer_stock"].every(argsOk) && call("commerce_location_adjust_stock").args.p_reason === "damaged" && call("commerce_location_count_stock").args.p_counted === 7);
-check("the page reads only quantities and labels, never private storage labels, and writes only through functions", !/private_label|spot/.test(seen.filter((s) => s.cols).map((s) => s.cols).join(",")) && seen.filter((s) => s.table).every((s) => ["commerce_locations", "commerce_location_stock", "commerce_location_stock_movements"].includes(s.table)));
+check("the page reads only the business's own places, spots, stock and log, private labels only from its own spots, and writes only through functions", seen.filter((s) => s.table).every((s) => ["commerce_locations", "commerce_spots", "commerce_location_stock", "commerce_location_stock_movements"].includes(s.table)) && seen.filter((s) => s.cols && /private_label/.test(s.cols)).every((s) => s.table === "commerce_spots") && !seen.some((s) => s.name === "commerce_public_availability"));
 check("a database error is thrown, never swallowed", await createLocationStockGateway({ rpc: async () => ({ data: null, error: { message: "Stock cannot go below zero." } }), from: fake.from }).change({ locationId: "l", variantId: "v", kind: "damaged", amount: -1, note: "", key: "ui-12345678" }).then(() => false, (e) => /below zero/.test(e.message)));
 check("every function the page calls is for signed-in clients and closed to visitors", ["commerce_location_adjust_stock", "commerce_location_count_stock", "commerce_location_transfer_stock"].every((fn) => new RegExp(`grant execute on function public\\.${fn}\\([^)]*\\) to authenticated`).test(sql) && new RegExp(`revoke all on function public\\.${fn}\\([^)]*\\) from public, anon`).test(sql)));
 
@@ -44,5 +44,29 @@ check("the route is registered in App.tsx", /path === "\/client\/commerce\/place
 const page = read("src/pages/ClientCommerceLocationStock.tsx");
 check("the page says selling does not take stock from a place yet, and that shoppers never see the numbers", /does not take stock from a place yet/.test(page) && /Shoppers never see these numbers/.test(page));
 check("the page keeps one key per attempt and renews it after a success (a double click cannot apply twice)", /keyRef = useRef\(newStockKey\(\)\)/.test(page) && /keyRef\.current = newStockKey\(\)/.test(page) && /moveKeyRef\.current = newStockKey\(\)/.test(page) && /if \(busy\) return false;/.test(page));
+
+// ---- Setup half (migration 310): places, spots, low-stock marks ----
+check("loading also gives the spots and splits switched-off places from active ones", loaded.places.length === 1 && loaded.closedPlaces.length === 1 && loaded.closedPlaces[0].name === "Old stall" && loaded.places[0].address === "1 Main St" && loaded.places[0].country === "US" && loaded.spots[0].privateLabel === "back room 3" && loaded.stock[0].spotId === "s1");
+const sql310 = read("supabase/migrations/310_shop_places_setup.sql");
+const arg310 = (name) => sql310.match(new RegExp(`function public\\.${name}\\(([^)]*)\\)`))?.[1] ?? "";
+seen.length = 0;
+await gateway.savePlace({ locationId: null, name: " Market stall ", address: "", city: "Austin", region: "", country: "US", isActive: true });
+await gateway.savePlace({ locationId: "l1", name: "Shop", address: "1 Main St", city: "Austin", region: "TX", country: "", isActive: false });
+await gateway.saveSpot({ locationId: "l1", spotId: null, kind: "aisle", publicLabel: "Aisle 2", privateLabel: "" });
+await gateway.setStockSettings({ locationId: "l1", variantId: "v1", lowThreshold: 3, spotId: null });
+const saves = seen.filter((x) => x.name === "commerce_location_save");
+check("save place, save spot and set stock settings use the database functions' own argument names", ["commerce_location_save", "commerce_spot_save", "commerce_location_set_stock_settings"].every((n) => seen.filter((x) => x.name === n).every((x) => Object.keys(x.args).every((k) => arg310(n).includes(`${k} `)))) && saves.length === 2);
+check("a new place sends a null id and trimmed values, blanks become null, and no time zone is forced", saves[0].args.p_location_id === null && saves[0].args.p_name === "Market stall" && saves[0].args.p_address_line === null && saves[0].args.p_city === "Austin" && saves[0].args.p_timezone === null && saves[0].args.p_is_active === true && saves[1].args.p_is_active === false && saves[1].args.p_country_code === null);
+check("an empty spot label is sent as null, never as an empty string", seen.find((x) => x.name === "commerce_spot_save").args.p_private_label === null && seen.find((x) => x.name === "commerce_spot_save").args.p_spot_id === null && seen.find((x) => x.name === "commerce_location_set_stock_settings").args.p_spot_id === null);
+const place = (o = {}) => ({ locationId: null, name: "Stall", address: "", city: "", region: "", country: "", isActive: true, ...o });
+check("a place needs a name of 1 to 120 characters, limits match the database, and the country is two capital letters", "ok" in checkPlace(place()) && "error" in checkPlace(place({ name: "  " })) && "error" in checkPlace(place({ name: "x".repeat(121) })) && "error" in checkPlace(place({ address: "x".repeat(201) })) && "error" in checkPlace(place({ city: "x".repeat(101) })) && "error" in checkPlace(place({ region: "x".repeat(101) })) && "error" in checkPlace(place({ country: "usa" })) && "error" in checkPlace(place({ country: "us" })) && "ok" in checkPlace(place({ country: "US" })) && "ok" in checkPlace(place({ country: "" })));
+const spot = (o = {}) => ({ locationId: "l", spotId: null, kind: "shelf", publicLabel: "A", privateLabel: "", ...o });
+check("a spot needs a public or a private label, within 80 and 120 characters, and a real kind", "ok" in checkSpot(spot()) && "ok" in checkSpot(spot({ publicLabel: "", privateLabel: "back" })) && "error" in checkSpot(spot({ publicLabel: " ", privateLabel: " " })) && "error" in checkSpot(spot({ publicLabel: "x".repeat(81) })) && "error" in checkSpot(spot({ privateLabel: "x".repeat(121) })) && "error" in checkSpot(spot({ kind: "garage" })));
+check("the low-stock mark is a whole number from 0 to 100000 and blank means 0", JSON.stringify(checkLowMark("")) === '{"value":0}' && JSON.stringify(checkLowMark(" 5 ")) === '{"value":5}' && JSON.stringify(checkLowMark("100000")) === '{"value":100000}' && ["100001", "-1", "1.5", "abc", "1234567"].every((t) => "error" in checkLowMark(t)));
+check("the new database words become plain ones", /at most 20/.test(friendlyStockError("You can have at most 20 active places.")) && /already have a place/.test(friendlyStockError("You already have a place with that name.")) && /still has stock/.test(friendlyStockError("This place still has stock. Move it or count it down to zero first.")) && /Set up your store/.test(friendlyStockError("Set up your store first.")) && !/jsonb|ERROR|42/.test(friendlyStockError("ERROR: 42703 something")));
+check("the setup functions are for signed-in clients only and closed to visitors", ["commerce_location_save", "commerce_spot_save", "commerce_location_set_stock_settings"].every((fn) => new RegExp(`grant execute on function public\\.${fn}\\([^)]*\\) to authenticated`).test(sql310) && new RegExp(`revoke all on function public\\.${fn}\\([^)]*\\) from public, anon`).test(sql310) && !new RegExp(`to anon`).test(sql310)));
+const setup = read("src/components/ClientPlacesSetup.tsx");
+check("the setup half is wired into the page, says the private label is never shown to shoppers, and warns before a place with stock is switched off", /<ClientPlacesSetup /.test(page) && /never shown to shoppers/.test(setup) && /only works when nothing is in stock there/.test(setup) && /MAX_ACTIVE_PLACES/.test(setup) && !/Your NXQX team adds them/.test(page));
+check("the setup half only calls the three setup functions through the gateway, never the database directly", /gateway\.savePlace/.test(setup) && /gateway\.saveSpot/.test(setup) && /gateway\.setStockSettings/.test(setup) && !/supabase|\.rpc\(|\.from\(/.test(setup));
 if (failures) { console.log(`\n${failures} check(s) failed.`); process.exit(1); }
 console.log("\nAll location stock checks passed.");
