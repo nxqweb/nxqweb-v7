@@ -212,3 +212,5 @@ Migration 303 applied (run #309; validated by run #311 "Remote database is up to
 
 ## Addendum 2026-12-14: booking screens
 The owner booking screens (confirmed appointments, decline frees the time, public free times) are in source with the switches on and are NOT yet in any phase above. They ride along with the Phase 5 site deploy if the owner says so. After that deploy, run `docs/BOOKING_STAGING_TEST_SHEET.md`. D5 (date, time, Netlify credit reading) is still open.
+
+**D5 partly answered 2026-12-14 (owner):** deploy day happens before 2026-12-22 (the recorded Netlify credit expiry). The exact date and two-hour slot are still open; the credit number must be read from the dashboard on the day.
