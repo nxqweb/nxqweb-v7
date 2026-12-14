@@ -69,3 +69,32 @@ Ready: all security, runtime, QA-flow, provider-health, SEO and recovery checks.
 - Creators' sites live on STAGING first (fake or low-stakes content only: it is the Free plan with no backups); move to a separate production project before anyone real depends on it.
 - Wave 1 = 5 creators (about 150 to 225 Netlify credits at 30 to 45 per site).
 - B1 to B5 (cancel, deletion, free first month, product lines, SSL check) are settled as listed in `docs/REAL_LAUNCH_GATE.md`.
+
+## Timeline from 2026-12-14 to June 16, 2027 (written 2026-12-14)
+
+**Status: PLAN ONLY.** Dates are targets. Nothing here is deployed, paid for or approved by being written down. Progress lives in the "Canonical launch checklist" in `docs/NXQ_RUNTIME_HANDOFF.md`, not here.
+
+Where things stand: staging has migrations through 311 (places, stock, booking with no double booking). The new booking and places screens exist in source but are not deployed. A site deploy and a functions deploy (two build functions import a changed helper) are both still ahead and need the owner's explicit yes. Preflight: `node scripts/preflight-deploy-day.mjs`.
+
+| When | What | Who |
+|---|---|---|
+| Dec 2026 | Owner tests booking on staging with a real account; owner decides on a combined site + functions deploy (`docs/DEPLOY_DAY_PLAN.md`) | Owner decides, Claude prepares |
+| Dec 2026 | Owner picks on the detour list (`docs/DETOUR_LIST_2026-12.md`): backgrounds and logos for new clients | Owner picks |
+| Jan 2027 | Remaining owner decisions: appointment retention (B3, waits for the lawyer), taste questions T1/T2, receptionist plan section 11 | Owner |
+| Jan to Mar 2027 | Safe local work only: tests, docs, drafts, polish. Phone story-scroll test on a borrowed phone | Claude, owner for the phone |
+| Feb to Apr 2027 | Pick creators for wave 1 (5), prepare onboarding sheets, grow the waitlist with the free outside tool | Owner, Claude prepares sheets |
+| Apr to May 2027 | Wave 1 creators get free sites on staging (low-stakes content only); weekly manual backup copy until a paid plan exists | Owner approves each build |
+| Early June 2027 | Dress rehearsal: full preflight, validate_foundation, one end-to-end client run, rollback notes read | Both |
+| Jun 16, 2027 | Launch in waves per `docs/WAVE_RELEASE_RUNBOOK.md` | Owner |
+
+### Decision for the owner: when to open the outside accounts
+The voice account, Stripe and the AI key all cost or may cost money, and your recorded hold (no card, no paid keys, no lawyer) runs to about July 2027, **after** June 16. I earlier suggested opening test-mode accounts in January without accounting for that hold. That was my miss. Whether test modes are free is unverified, so check each provider's current pricing yourself.
+
+- **Option A (matches your hold):** open nothing until the hold ends. Launch June 16 in manual mode (AI Desk copy-paste, free creator sites, no live Stripe), as decided on 2026-11-23. Live Stripe, the AI key and the voice account follow after July.
+- **Option B:** open test-mode accounts early, only if each is confirmed free with no card. Lets us test payments and the receptionist for real before launch.
+- **Option C:** lift the hold for one item (for example the production database with backups) and keep the rest held.
+
+Until you choose, Claude assumes Option A. Opening any account is a gated step and needs your explicit yes.
+
+### What does not move with the calendar
+Live verification (checklist section C) depends on credits, the build guard and your approvals, not on code. Key rotation goes last. The test-data clean-out waits for a paid plan with backups. The lawyer review comes after Stripe is live and before the first paying client.
