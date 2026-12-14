@@ -209,3 +209,6 @@ Do not rebuild (credits). Tell Claude exactly what you see (screenshot). Rollbac
 
 ## Deploy day 3 result (2026-12-04)
 Migration 303 applied (run #309; validated by run #311 "Remote database is up to date"). All 45 functions deployed (run #310 from `052dd258`, coverage passed). Site build `f4c9d1ac`: 27-second build, 130 files, no redirect or header errors, published by the owner at 2:58 PM, builds stopped at 3:01 PM; Netlify then showed 117 credits (lagging). Verified from outside on the live site by fetching the published code: the reviews box in the brief, the owner redesign card and its list function, the F12 button fix, and the reviews code in the example sites. NOT yet proven by a real run: the multi-page build, the reviews section on a built site, the owner card with a real blocked request, and the logo and background build (see the two proof checklists).
+
+## Addendum 2026-12-14: booking screens
+The owner booking screens (confirmed appointments, decline frees the time, public free times) are in source with the switches on and are NOT yet in any phase above. They ride along with the Phase 5 site deploy if the owner says so. After that deploy, run `docs/BOOKING_STAGING_TEST_SHEET.md`. D5 (date, time, Netlify credit reading) is still open.
