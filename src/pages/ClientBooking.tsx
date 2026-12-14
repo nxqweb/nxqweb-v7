@@ -98,8 +98,11 @@ export function ClientBooking({ gateway }: { gateway: OwnerBookingGateway | null
       else setNotice("Opening hours saved.");
     }, "");
   }
+  // Declining or cancelling a confirmed request also cancels its appointment and frees the time (migration 311, applied on staging), so ask first and reload the appointment list afterwards.
   function updateRequest(row: BookingRequestRow, status: BookingRequestStatus) {
-    void run(`req-${row.id}`, async () => { await gateway!.updateRequest(row.id, status, notes[row.id] ?? row.ownerNote); await loadRequests(filter); adopt(await gateway!.load()); }, `Marked as ${bookingStatusLabel[status].toLowerCase()}.`);
+    const frees = Boolean(appointmentsApi && appointmentForRequest(appointments, row.id)) && (status === "declined" || status === "cancelled");
+    if (frees && !window.confirm(`${status === "declined" ? "Decline" : "Cancel"} ${row.contactName}'s request? Their confirmed appointment is cancelled too and the time becomes free again. NXQX-Web does not message them, so tell them yourself.`)) return;
+    void run(`req-${row.id}`, async () => { await gateway!.updateRequest(row.id, status, notes[row.id] ?? row.ownerNote); await loadRequests(filter); if (frees) await loadAppointments(); adopt(await gateway!.load()); }, frees ? `Marked as ${bookingStatusLabel[status].toLowerCase()}. The appointment is cancelled and the time is free again.` : `Marked as ${bookingStatusLabel[status].toLowerCase()}.`);
   }
   // Confirming blocks that time for everyone else and cannot overlap another confirmed appointment (the database refuses it). It does not message the customer: tell them yourself.
   function confirmRequest(row: BookingRequestRow) {
@@ -199,13 +202,12 @@ export function ClientBooking({ gateway }: { gateway: OwnerBookingGateway | null
               {row.notes ? <p className="subtle">“{row.notes}”</p> : null}
               <label className="auth-label" htmlFor={`note-${row.id}`}><span>Your note (only you see this)</span></label>
               <input id={`note-${row.id}`} className="auth-input" maxLength={500} value={notes[row.id] ?? row.ownerNote} onChange={(e) => setNotes((c) => ({ ...c, [row.id]: e.target.value }))} />
-              {appointmentsApi && appointmentForRequest(appointments, row.id) ? <p className="auth-success" data-testid="booking-request-confirmed"><strong>Confirmed.</strong> Cancel the appointment below before you decline or cancel this request.</p> : null}
+              {appointmentsApi && appointmentForRequest(appointments, row.id) ? <p className="auth-success" data-testid="booking-request-confirmed"><strong>Confirmed.</strong> Declining or cancelling this request also cancels the appointment and frees the time.</p> : null}
               <div className="review-actions">
                 {appointmentsApi && !appointmentForRequest(appointments, row.id) && (row.status === "requested" || row.status === "needs_review") ? <button className="wide-btn" type="button" disabled={Boolean(busy)} onClick={() => confirmRequest(row)}>Confirm this time</button> : null}
                 <button className="icon-btn" type="button" disabled={Boolean(busy)} onClick={() => updateRequest(row, "needs_review")}>I'm on it</button>
-                {!(appointmentsApi && appointmentForRequest(appointments, row.id)) ? <>
                 <button className="icon-btn" type="button" disabled={Boolean(busy)} onClick={() => updateRequest(row, "declined")}>Decline</button>
-                <button className="icon-btn" type="button" disabled={Boolean(busy)} onClick={() => updateRequest(row, "cancelled")}>Mark cancelled</button></> : null}
+                <button className="icon-btn" type="button" disabled={Boolean(busy)} onClick={() => updateRequest(row, "cancelled")}>Mark cancelled</button>
                 <button className="icon-btn" type="button" disabled={Boolean(busy)} onClick={() => updateRequest(row, "requested")}>Mark new</button>
                 <button className="icon-btn" type="button" disabled={Boolean(busy)} onClick={() => removeRequest(row)}><Trash2 size={16} /> Delete</button>
               </div>
