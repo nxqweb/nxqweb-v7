@@ -71,5 +71,8 @@ Related: `LEGAL_AND_DATA_CHECKLIST.md` (what we collect), `W2_TRUST_AND_SAFETY_D
 
 45. How long may a business keep a record of past appointment times (with no names attached) after the visit, and does that change if the request it came from was erased? (`docs/W4_BOOKING_GATED_CHANGES_DESIGN.md`, G4)
 
+46. If we generate a picture for a client's website background (or a starter logo when the client has none) with an outside image service, who owns it, who is liable if it resembles someone else's work or trademark, and what must our terms say about it? (`docs/BACKGROUND_GENERATION_PLAN.md`, `docs/LOGO_UPLOAD_PLAN.md`)
+47. Is a plain text wordmark (the business name set in a licensed font, in the client's colors) safe to offer as a default logo, and what should we tell the client about protecting it as a trademark?
+
 ## Meeting tip
 Mark each question: **Before first client / Before first non-US client / Later**. A lawyer will price the work by scope, so asking the first-client set first keeps the first review small.
