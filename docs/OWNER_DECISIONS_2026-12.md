@@ -24,6 +24,14 @@ How to answer: reply with the numbers and letters, for example "B1 A, B2 A, S1 A
 | S3 | A store with exactly one active location: use it without asking at checkout? | **A** yes. **B** always ask. | **A** |
 | S4 | When may the stock wiring be promoted to the live checkout? | **A** only when a shop client needs per-location stock. **B** sooner, as preparation. | **A** |
 
+## Outside accounts and the spending hold (decided 2026-12-14)
+
+| # | Question | Options | Decision |
+|---|---|---|---|
+| A1 (SETTLED: A) | When do the voice, payment-provider and AI-key accounts open, given the hold (no card, no paid keys, no lawyer) to about July 2027? | **A** open nothing until the hold ends; launch June 16, 2027 in manual mode (AI Desk copy-paste, free creator sites, no live payments). **B** open test-mode accounts early, only if each is confirmed free with no card. **C** lift the hold for one item only (for example the production database with backups). | **A** |
+
+Notes: re-check the test-mode question in March 2027 (Claude lists each provider's current pricing first; the owner decides then, and any provider needing a card stays closed). The hold-lifting option for backups (C) is the first one to revisit if wave 1 runs on staging with real people. Opening any account is still a gated step needing the owner's explicit yes. Timeline: `docs/LAUNCH_PLAN_JUNE16.md`.
+
 ## Small taste questions (low priority; defaults are fine)
 
 | # | Question | My default |

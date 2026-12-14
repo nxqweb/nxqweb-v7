@@ -94,7 +94,7 @@ The voice account, Stripe and the AI key all cost or may cost money, and your re
 - **Option B:** open test-mode accounts early, only if each is confirmed free with no card. Lets us test payments and the receptionist for real before launch.
 - **Option C:** lift the hold for one item (for example the production database with backups) and keep the rest held.
 
-Until you choose, Claude assumes Option A. Opening any account is a gated step and needs your explicit yes.
+Decided 2026-12-14: Option A (see `docs/OWNER_DECISIONS_2026-12.md`, A1). Opening any account is a gated step and needs your explicit yes.
 
 ### What does not move with the calendar
 Live verification (checklist section C) depends on credits, the build guard and your approvals, not on code. Key rotation goes last. The test-data clean-out waits for a paid plan with backups. The lawyer review comes after Stripe is live and before the first paying client.
