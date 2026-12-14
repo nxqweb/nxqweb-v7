@@ -18,7 +18,7 @@ Public repo rule: no personal identifiers, no secret values (token expiry as a M
 Control runs (planted-bug scripts `scripts/control-*.mjs`) mutate the file they test: never interrupt one, keep a safety copy and compare afterwards, and do not commit while one runs.
 
 ## 3. Where things stand (2026-12-11)
-- **Live on staging:** all 45 Edge functions (run #316) and migrations through 310 (310 applied 2026-12-12, run #322, log read, green, read-back of its 3 functions done, 3/3 ok; 306-309 applied 2026-12-11, run #319, log read, green; read-back done: run #320 green, 10/10 tables, 24/24 functions, 1/1 no-overlap rule; function grants read back: 24/24 OK; table grants not read back). Hidden screens stay off.
+- **Live on staging:** all 45 Edge functions (run #316) and migrations through 311 (311 applied 2026-12-14, run #324, log read, green, read-back of its 2 functions still to do; 310 applied 2026-12-12, run #322, log read, green, read-back of its 3 functions done, 3/3 ok; 306-309 applied 2026-12-11, run #319, log read, green; read-back done: run #320 green, 10/10 tables, 24/24 functions, 1/1 no-overlap rule; function grants read back: 24/24 OK; table grants not read back). Hidden screens stay off.
 - **Promoted locally to real migration files, NOT applied anywhere:**
   - `306_ai_receptionist.sql` (was draft 14)
   - `307_shop_locations_and_stock.sql` (was draft 20)
@@ -38,7 +38,7 @@ Control runs (planted-bug scripts `scripts/control-*.mjs`) mutate the file they 
 - **Known gaps:** the booking request form still accepts an already-taken time and declining a request does not cancel its appointment (the gated change in `docs/W4_BOOKING_GATED_CHANGES_DESIGN.md`); a sale does not take stock from a place yet (separate gated change, only when a shop needs it); no return-to-stock screen on the orders page yet; F15 failed-build token reservation (owner-only release function is parked draft 18).
 - **Canonical launch checklist:** in `docs/NXQ_RUNTIME_HANDOFF.md` ("Canonical launch checklist"). No row changed state on 2026-12-11 (nothing applied or deployed). Do not invent a percentage.
 
-- **2026-12-12 night, built while the owner slept:** draft 24, now PROMOTED to migration 311 (`supabase/migrations/311_booking_no_double_booking_finish.sql`, owner approved in chat, NOT applied): the request form refuses taken times and declining/cancelling a request cancels its appointment (replaces two applied 283 functions, so gated). Local proof: full-schema 81/81, 19/19 planted bugs caught, parity 74/74. Not promoted, not applied. Needs the owner's approval to promote as 311 and its own guarded apply.
+- **2026-12-12 night, built while the owner slept:** draft 24, now migration 311 (`supabase/migrations/311_booking_no_double_booking_finish.sql`), APPLIED to staging 2026-12-14 (run #324): the request form refuses taken times and declining/cancelling a request cancels its appointment (replaces two applied 283 functions, so gated). Local proof: full-schema 81/81, 19/19 planted bugs caught, parity 74/74. Not promoted, not applied. Needs the owner's approval to promote as 311 and its own guarded apply.
 
 ## 4. Owner decisions in force
 2026-12-12 update: S3 A and S4 A recorded; B4 done. Booking switches (`ownerAppointmentsOn`, `publicFreeTimesOn`) are TRUE in source but NOT deployed: needs a real-account staging test and the owner's deploy approval.
