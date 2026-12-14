@@ -1,6 +1,6 @@
 # Deploy day 3 card (written 2026-12-14)
 
-**Status: NOT STARTED.** This card replaces the stale parts of `docs/DEPLOY_DAY_PLAN.md` (that plan's phases for migrations 301/302, the patches and the dispatcher are already done; see the deploy log in `docs/ONE_SITE_DEPLOY_RUNBOOK.md`). Every step that touches Supabase, GitHub workflows or Netlify is the owner's approval; Claude never clicks Approve.
+**Status 2026-12-14: Step 1 DONE (run #325); Step 2 and 3 not started.** This card replaces the stale parts of `docs/DEPLOY_DAY_PLAN.md` (that plan's phases for migrations 301/302, the patches and the dispatcher are already done; see the deploy log in `docs/ONE_SITE_DEPLOY_RUNBOOK.md`). Every step that touches Supabase, GitHub workflows or Netlify is the owner's approval; Claude never clicks Approve.
 
 Verified 2026-12-14: branch tip equals origin; no migrations pending (staging through 311); the preflight passes; 3 commits touched `supabase/functions` since the last functions deploy (run #316, commit `30a90494`), and `site-options.mjs` is imported by `prepare-build-plan` and `build-business-website`, so the functions deploy IS needed.
 
@@ -11,6 +11,8 @@ Verified 2026-12-14: branch tip equals origin; no migrations pending (staging th
 | Choose validation or explicit runtime mutation | `deploy_functions` |
 | Confirmation | `APPLY-NXQ-SUPABASE-STAGING` (typed by hand, no trailing space) |
 Then: Review deployments, `nxq-staging`, Approve and deploy (owner only). Claude reads the log: coverage check passes, 45 functions deployed, no error. Rollback: a revert commit plus another `deploy_functions` run.
+
+**Step 1 result:** run #325 (`deploy_functions`, commit `95746a83`) succeeded; log read: 45 of 45 functions deployed, coverage check passed (manifest covers all 45), only `build-business-website` and `prepare-build-plan` actually changed (the other 43 said "No change found"), no error.
 
 ## Step 2: site deploy (about 15 credits)
 Follow `docs/ONE_SITE_DEPLOY_RUNBOOK.md`: owner turns Netlify builds ON, Claude pushes ONE trigger commit, owner publishes the green deploy, owner turns builds OFF and says "builds stopped". Read the credit number from the dashboard before and after (it lags) and write it in the runbook's deploy log. Stop if it reads under 15.
