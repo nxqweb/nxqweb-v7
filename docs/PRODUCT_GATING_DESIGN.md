@@ -1,6 +1,6 @@
 # Product gating design (draft for owner decision, written 2026-12-15)
 
-**Status: DESIGN ONLY.** Nothing is built, no migration is drafted, nothing is applied. Starts from decision G1 in `docs/OWNER_DECISIONS_2026-12.md` (Booking stays open for staging test clients only; per-client gating is a launch blocker) and finding 1 of `docs/WORKFLOW_AND_TIER_FIT_AUDIT_2026-12-15.md`.
+**Status (2026-12-15): Decision 1 SETTLED, Option A (decision G2 in `docs/OWNER_DECISIONS_2026-12.md`).** Built as draft 25 (`docs/drafts/migrations/25_client_products_and_booking_gate.sql`, Booking only so far) plus the parked portal patch; not promoted, nothing applied. Decisions 2 and 3 follow the defaults below: the check runs in the database functions with a portal read for display, and test clients keep Booking through an owner-added Booking row (the backfill gives one to every client that already has a booking page) instead of a separate test-only bypass. *(Original status when written: design only.)* Starts from decision G1 in `docs/OWNER_DECISIONS_2026-12.md` (Booking stays open for staging test clients only; per-client gating is a launch blocker) and finding 1 of `docs/WORKFLOW_AND_TIER_FIT_AUDIT_2026-12-15.md`.
 
 ## The problem in one paragraph
 Booking and Members screens are open to every client because they sit behind one global switch, and the database functions only check "is this a client with a project". The catalog treats Booking, Commerce and the rest as separate products. The data model gives each client ONE product family and ONE tier. Entitlement rows exist only for the business family. So today there is no way to say "this client bought Booking".
@@ -33,6 +33,6 @@ Keep a small "test clients" allow path (the QA-only flag already exists) so stag
 Prices and billing per product (Stripe is not open until after the spending hold), and the public wording for multiple products on the plans page. Those are owner decisions listed in the morning plan.
 
 ## Questions for the owner
-1. Option A, B or C above?
+1. ~~Option A, B or C above?~~ Answered: A (2026-12-15).
 2. When a business has two products, is the second one priced the same way as the first? (Answer in chat, not in this public file.)
 3. Does any tier of the website product INCLUDE booking, or is it always a separate product?
