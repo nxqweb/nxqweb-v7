@@ -361,6 +361,7 @@ export const productTiers: ProductTierDefinition[] = [
       "Hosting, SSL, and baseline maintenance",
       "Basic SEO foundation",
       "Lead/contact form",
+      "Monthly website health report once your site is live",
       "Client portal and update requests",
     ],
   },
@@ -399,7 +400,7 @@ export const productTiers: ProductTierDefinition[] = [
     key: "enterprise",
     name: "Enterprise",
     priceLabel: "$300+/mo",
-    description: "Custom systems for multi-location companies, larger teams, and advanced operational requirements.",
+    description: "Custom systems for multi-location companies, larger teams, and advanced operational requirements. One local business that wants hands-on help should look at Web Pro below.",
     badge: "Custom",
     outcome: "Custom scale",
     features: [
@@ -465,7 +466,7 @@ export const byRequestTiers: ByRequestTierDefinition[] = [
     badge: "By request",
     priceLabel: "From $300/mo",
     priceNote: "Set with you per business. Not a checkout price.",
-    description: "A done-with-you growth package for local businesses that want leads, reviews and reporting handled in one place. Version 1 starts today; the phone features arrive later.",
+    description: "A done-with-you growth package for ONE local business that wants leads, reviews and reporting handled in one place. It is separate from Enterprise, which is for multi-location companies and teams. Version 1 starts today; the phone features arrive later.",
     availableNow: [
       "Everything in Intelligence",
       "Lead dashboard and monthly report",

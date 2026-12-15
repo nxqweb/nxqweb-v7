@@ -69,6 +69,7 @@ export function memberProblem(input: MemberInput, today: string): string {
 // Owner-side messages in plain words. Unknown messages never leak raw database text.
 export function friendlyMembershipError(message: string | null | undefined): string {
   const t = String(message ?? "");
+  if (/not available for your account/i.test(t)) return "Membership is not part of your plan yet. Contact us and we will add it.";
   if (/Create your storefront first/i.test(t)) return "Set up your store first, then you can add members.";
   if (/Client workspace not found/i.test(t)) return "We could not find your workspace. Please sign in again.";
   if (/already have a tier/i.test(t)) return "You already have a tier with that name.";

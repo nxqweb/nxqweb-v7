@@ -18,7 +18,9 @@ function stage(dir) {
   for (const f of copy) { const to = path.join(dir, f); fs.mkdirSync(path.dirname(to), { recursive: true }); fs.copyFileSync(f, to); }
   fs.cpSync("src", path.join(dir, "src"), { recursive: true });
   fs.cpSync("supabase/migrations", path.join(dir, "supabase/migrations"), { recursive: true });
-  fs.mkdirSync(path.join(dir, "docs/drafts/migrations"), { recursive: true });
+  // The test also reads every parked patch and the draft it waits for (added when patch 27 was parked), so the copy needs both folders.
+  fs.cpSync("docs/drafts/migrations", path.join(dir, "docs/drafts/migrations"), { recursive: true });
+  fs.cpSync("docs/drafts/patches", path.join(dir, "docs/drafts/patches"), { recursive: true });
   spawnSync("git", ["init", "-q"], { cwd: dir });
 }
 const run = (dir) => spawnSync("node", ["scripts/test-parked-patches.mjs"], { cwd: dir, encoding: "utf8", timeout: 120000 });

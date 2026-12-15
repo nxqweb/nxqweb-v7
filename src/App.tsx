@@ -89,6 +89,7 @@ const OwnerReceptionist = named(() => import("./pages/OwnerReceptionist"), "Owne
 const OwnerBackgrounds = named(() => import("./pages/OwnerBackgrounds"), "OwnerBackgrounds");
 const OwnerNetlifyBudget = named(() => import("./pages/OwnerNetlifyBudget"), "OwnerNetlifyBudget");
 const OwnerClientLifecycle = named(() => import("./pages/OwnerClientLifecycle"), "OwnerClientLifecycle");
+const OwnerClientProducts = named(() => import("./pages/OwnerClientProducts"), "OwnerClientProducts");
 const OwnerPortal = named(() => import("./pages/OwnerPortal"), "OwnerPortal");
 const OwnerPreviewRequests = named(() => import("./pages/OwnerPreviewRequests"), "OwnerPreviewRequests");
 const OwnerProductFamilies = named(() => import("./pages/OwnerProductFamilies"), "OwnerProductFamilies");
@@ -139,6 +140,7 @@ function AppRoutes() {
   if (path === "/owner/backgrounds") return <OwnerProtectedRoute><OwnerBackgrounds /></OwnerProtectedRoute>;
   if (path === "/owner/netlify-budget") return <OwnerProtectedRoute><OwnerNetlifyBudget /></OwnerProtectedRoute>;
   if (path === "/owner/client-lifecycle") return <OwnerProtectedRoute><OwnerClientLifecycle /></OwnerProtectedRoute>;
+  if (path === "/owner/client-products") return <OwnerProtectedRoute><OwnerClientProducts /></OwnerProtectedRoute>;
   if (path === "/owner") return <OwnerProtectedRoute><><OwnerCommandCenter /><OwnerPortal /></></OwnerProtectedRoute>;
   if (path.startsWith("/owner/")) { window.location.replace("/owner"); return null; }
 

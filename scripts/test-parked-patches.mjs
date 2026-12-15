@@ -10,8 +10,10 @@ function check(name, ok, detail = "") { if (ok) console.log(`PASS  ${name}`); el
 const read = (file) => fs.readFileSync(file, "utf8");
 const srcFiles = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? srcFiles(`${dir}/${e.name}`) : /\.tsx?$/.test(e.name) ? [`${dir}/${e.name}`] : []);
 
-// patch file -> the draft it waits for, and the word in a real migration's file name that means the draft was promoted
+// patch file -> the draft it waits for, and the word in a real migration's file name that means the draft was promoted.
+// orderingOnly: the patch calls only functions a real migration already defines; it waits for the draft because the draft's backfill must exist first.
 const parked = [
+  { patch: "27_portal_members.patch", draft: "27_members_product_gate.sql", promotedName: /members_product_gate/, orderingOnly: true },
 ];
 
 const onDisk = fs.readdirSync("docs/drafts/patches").filter((f) => f.endsWith(".patch")).sort();
@@ -20,10 +22,19 @@ const realMigrations = fs.readdirSync("supabase/migrations");
 const realSql = realMigrations.filter((f) => f.endsWith(".sql")).map((f) => read(`supabase/migrations/${f}`)).join("\n");
 const sources = srcFiles("src").map((f) => [f, read(f)]);
 
-for (const { patch, draft, promotedName } of parked) {
+for (const { patch, draft, promotedName, orderingOnly } of parked) {
   const promoted = realMigrations.some((f) => promotedName.test(f));
   if (promoted) { check(`${patch}: its draft is now a real migration (apply the patch, then delete it and this entry)`, true); continue; }
   const draftSql = read(`docs/drafts/migrations/${draft}`);
+  if (orderingOnly) {
+    const calls = [...read(`docs/drafts/patches/${patch}`).matchAll(/^\+.*\.rpc\("(\w+)"/gm)].map((m) => m[1]);
+    check(`${patch}: it calls only functions a real migration defines (it waits for the draft's backfill, not for new functions)`, calls.every((name) => new RegExp(`function\\s+public\\.${name}\\s*\\(`).test(realSql)), calls.join(","));
+    check(`${patch}: the draft it waits for exists`, draftSql.length > 0);
+    if (/members/.test(patch)) check(`${patch}: it adds the Members card rule (the card needs the Membership product) and widens the one read`, /^\+.*members: Boolean\(ownerMembershipGateway\) && showsProduct\(products, "membership"\)/m.test(read(`docs/drafts/patches/${patch}`)) && /^\+.*\(!ownerBookingGateway && !ownerMembershipGateway\)/m.test(read(`docs/drafts/patches/${patch}`)));
+    const ok = spawnSync("git", ["apply", "--check", `docs/drafts/patches/${patch}`], { encoding: "utf8" });
+    check(`${patch}: still applies cleanly to the current pages`, ok.status === 0, (ok.stderr || "").split("\n")[0]);
+    continue;
+  }
   const draftOnly = [...draftSql.matchAll(/create or replace function public\.(\w+)/g)].map((m) => m[1]).filter((name) => !new RegExp(`function\\s+public\\.${name}\\s*\\(`).test(realSql));
   check(`${patch}: its draft defines functions that no real migration has yet`, draftOnly.length > 0, draft);
   const callers = sources.filter(([, text]) => draftOnly.some((name) => text.includes(`"${name}"`))).map(([file]) => file);
