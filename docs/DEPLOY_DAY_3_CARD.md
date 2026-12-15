@@ -23,3 +23,6 @@ Run `docs/BOOKING_STAGING_TEST_SHEET.md` with a test business and fake customers
 
 ## Stop conditions
 A log shows an error or refusal; the coverage check fails; credits under 15; any booking test step 3, 4, 5 or 6 misses. Do not turn booking on for a real client until it is fixed and re-tested.
+
+## Launch blocker found during step 3 (2026-12-14)
+Booking is open to every client (one global switch, no per-client product check, in the screens or the database functions). Fine for staging test clients only; per-client product gating is a blocker before any real client. Decision G1 in `docs/OWNER_DECISIONS_2026-12.md`.

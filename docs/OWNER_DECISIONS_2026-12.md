@@ -32,6 +32,14 @@ How to answer: reply with the numbers and letters, for example "B1 A, B2 A, S1 A
 
 Notes: re-check the test-mode question in March 2027 (Claude lists each provider's current pricing first; the owner decides then, and any provider needing a card stays closed). The hold-lifting option for backups (C) is the first one to revisit if wave 1 runs on staging with real people. Opening any account is still a gated step needing the owner's explicit yes. Timeline: `docs/LAUNCH_PLAN_JUNE16.md`.
 
+## Product gating (decided 2026-12-14)
+
+| # | Question | Options | Decision |
+|---|---|---|---|
+| G1 (SETTLED: A) | Booking (and the other separate products) is open to every client because the screens sit behind one global switch, not a per-client product check. What now? | **A** keep it open for the test clients on staging only; make per-client product gating a launch blocker before any real client. **B** switch it off again and redeploy. **C** build the gating first. | **A** |
+
+Notes: the gate must cover BOTH the screen and the database functions (a hidden card alone is not enough). It needs a migration (gated) and a design pass; no real client may be given Booking, Commerce, Menu, Membership or other add-on screens until it exists. The same check should be done for every other switch that is on (members, stock, receptionist stay hidden). Do not write prices in this public repository.
+
 ## Small taste questions (low priority; defaults are fine)
 
 | # | Question | My default |
