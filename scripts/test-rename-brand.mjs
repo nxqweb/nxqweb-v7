@@ -1,7 +1,7 @@
 // Tests for the one-command brand rename (scripts/lib/brand-rename.mjs, scripts/rename-brand.mjs). Offline, read-only.
 // The full proof is the rehearsal (node scripts/rehearse-rename-brand.mjs): it renames a throwaway copy and runs every CI check there.
 import fs from "node:fs";
-import { renameBrandText, findFollowUps, validateNames, PROTECTED_LITERALS, SKIP_PREFIXES, RENAME_ROOTS } from "./lib/brand-rename.mjs";
+import { renameBrandText, findFollowUps, validateNames, PROTECTED_LITERALS, SKIP_PREFIXES, RENAME_ROOTS, GENERATED_DOCS } from "./lib/brand-rename.mjs";
 
 let failed = 0;
 const check = (name, ok) => { console.log(`${ok ? "PASS" : "FAIL"}  ${name}`); if (!ok) failed += 1; };
@@ -26,6 +26,7 @@ check("a name with $ or other code-breaking characters is refused", validateName
 check("a normal name with a space is accepted", validateNames({ company: "Bright Wave", product: "Bright Wave Studio", familyPrefix: "Bright Wave" }).length === 0);
 check("applied migrations, workflow files and SQL tests are never edited", ["supabase/migrations/", ".github/", "scripts/sql/"].every((p) => SKIP_PREFIXES.includes(p)));
 check("parked draft code is renamed with the code (patches keep applying)", RENAME_ROOTS.includes("docs/drafts") && RENAME_ROOTS.includes("supabase/functions") && RENAME_ROOTS.includes("templates"));
+check("generated docs that CI compares with their generator are renamed with the code", RENAME_ROOTS.includes("docs/TIER_MATRIX.md") && GENERATED_DOCS.every((d) => RENAME_ROOTS.includes(d)) && fs.readFileSync("scripts/test-tier-matrix.mjs", "utf8").includes("docs/TIER_MATRIX.md is current"));
 check("the follow-up list catches e-mail addresses and host names", (() => { const f = findFollowUps("mail NXQweb@protonmail.com at nxqwebfinal.netlify.app", from); return f.some((x) => x.kind === "email address") && f.some((x) => x.kind === "host name"); })());
 check("the follow-up list ignores the protected saved-report markers", !findFollowUps("NXQ WEB WEBSITE SETUP REPORT", from).some((x) => /older word/.test(x.kind)));
 const cli = fs.readFileSync("scripts/rename-brand.mjs", "utf8");

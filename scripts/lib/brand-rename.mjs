@@ -13,8 +13,10 @@
 export const TEXT_EXTENSIONS = new Set([".ts", ".tsx", ".js", ".mjs", ".cjs", ".jsx", ".json", ".html", ".css", ".svg", ".txt", ".xml", ".webmanifest", ".md", ".toml", ".patch"]);
 
 // Folders the rename edits. docs/drafts holds parked CODE (draft functions, patches that must keep applying), so it is renamed with the code.
-// The rest of docs/ is opt-in (it is internal history and notes).
-export const RENAME_ROOTS = ["src", "templates", "public", "supabase/functions", "scripts", "docs/drafts", "index.html", "README.md"];
+// The rest of docs/ is opt-in (it is internal history and notes), except GENERATED docs: docs/TIER_MATRIX.md quotes the plans page and family
+// names, and CI checks it equals what scripts/tier-matrix.mjs writes, so it is renamed with the code that generates it (rehearsal 2026-12-15).
+export const GENERATED_DOCS = ["docs/TIER_MATRIX.md"];
+export const RENAME_ROOTS = ["src", "templates", "public", "supabase/functions", "scripts", "docs/drafts", ...GENERATED_DOCS, "index.html", "README.md"];
 export const DOCS_ROOT = "docs";
 
 // Never edited by the rename. Reported instead.

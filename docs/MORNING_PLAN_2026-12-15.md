@@ -2,6 +2,15 @@
 
 Start here. Nothing in this file needs a deploy, a migration or a secret to READ. Where it asks you to do something, it says what and how long it takes.
 
+## What the second overnight run did (all local, tested, pushed; nothing applied or deployed)
+- **Rename in one command:** `brand.json` plus `node scripts/rename-brand.mjs` (dry run first, then `--apply`). Rehearsed on a throwaway copy with a made-up name and the full CI checks. Runbook: `docs/BRAND_RENAME_RUNBOOK.md`. On rename day you tell me the new name; the stored database wording needs one small migration (gated, like 258).
+- **Tier to tier, locked down:** `docs/TIER_MATRIX.md` shows what every plan includes, where the code checks it, and the gaps. The table is pinned by the local database test and a CI test fails if the code, the builder or the doc drifts from it.
+- **Tier ladder fix drafted:** draft 26 (Intelligence and Enterprise were missing two Growth features; nothing uses them yet, so no client is affected today).
+- **Booking per client drafted:** draft 25 (a client without Booking is refused everywhere; test clients keep theirs). The portal card hides Booking for those clients (parked patch, applied with the draft).
+- **Receptionist reads the client's website:** it now answers from the site's own content (services, hours, booking rules, about text); prices are never read out. Draft function code only, behind the existing switch.
+- **Polish and fixes:** page titles, a not-found page, the hero cue on small phones, clearer booking messages, journey links limited to the app, and 8 checks that were quietly red are green again. CI now runs 64 test scripts it was skipping, and a new test fails if a test is ever left out again.
+- Details per finding: `docs/WORKFLOW_AND_TIER_FIT_AUDIT_2026-12-15.md` section 8.
+
 ## Where things stand
 - Staging database: migrations through 311 applied and read back.
 - Functions: all 45 deployed on 2026-12-14 (run #325, log read).
@@ -37,11 +46,14 @@ group by 1, 2 order by 1, 2;
 ```
 
 ## Step 3: decisions (each is a real fork; answer A, B or C)
-1. **Gating model** (`docs/PRODUCT_GATING_DESIGN.md`, Decision 1): A add-on rows per client (my pick), B extra feature rows in the business family, C a separate project per product.
-2. **Two products for one business** (answer in chat, not in the repo): how is the second one priced, and is any website tier supposed to include booking?
-3. **Wording batch** (audit A2, A3, B1, B2): (A, my pick) one small local change to make the Menu card, the Booking and Commerce card wording, the Enterprise vs Web Pro overlap and the stored tier text all say what exists, then one migration later for the stored text; (B) only the screen wording now; (C) leave it until the gating work.
-4. **Polish batch** (audit C1, C2, C3, D1): (A, my pick) per-page titles, a plain not-found page, a heading on the missing-store page and a clearer "this account has no business workspace" message, all local and tested; (B) skip; (C) only the clearer message.
-5. **Detour list** (`docs/DETOUR_LIST_2026-12.md`): backgrounds and logos for new clients, options A, B, C there (my pick A). Not started.
+1. **Gating model** (`docs/PRODUCT_GATING_DESIGN.md`, Decision 1): A add-on rows per client (my pick; draft 25 is already written this way and proven locally), B extra feature rows in the business family, C a separate project per product. A means: promote draft 25 as the next migration number, dry run, your phrase and Approve.
+2. **Tier ladder fix** (draft 26): A promote it with the next migration (my pick; additive, two features for the two top plans), B leave it until lead scoring is built.
+3. **Monthly report on Starter** (audit T3): A Starter keeps it, and the plans page says so (my pick: the table already allows it, so nothing changes for anyone), B switch it off for Starter (a migration), C leave the page as is (gives more than promised).
+4. **Two products for one business** (answer in chat, not in the repo): how is the second one priced, and is any website tier supposed to include booking?
+5. **Wording batch** (audit A3, B1, B2): A one small local change so the Booking and Commerce card wording and the Enterprise vs Web Pro overlap say what exists, plus one migration later for the stored tier text (my pick); B only the screen wording now; C leave it until the gating work.
+6. **Detour list** (`docs/DETOUR_LIST_2026-12.md`): backgrounds and logos for new clients, options A, B, C there (my pick A). Not started.
+
+The earlier polish batch (titles, not-found page, missing-store heading, booking message) and the Menu wording are done.
 
 ## What I will do the moment you answer (all local, tested, then pushed)
 Gating draft and tests (after decision 1), the wording and polish batches (after 3 and 4), with the usual checks before every push. Gated steps (migration apply, deploy, any account or key) still wait for your explicit yes and your Approve click.

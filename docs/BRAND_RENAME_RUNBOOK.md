@@ -15,7 +15,7 @@ The owner wants to be able to say "rename the company to X" and have it done fas
 Options: `--product "New Name Web"` (default `<company>-Web`), `--family-prefix "New Name"` (default: the company, giving "New Name-Business", "New Name-Booking" and so on), `--include-docs` (also rename inside the notes in docs/; off by default), `--list` (show every file).
 
 ## What the command renames
-The customer-facing brand everywhere in the code: the app (`src/`), the client-site templates (`templates/`), the example sites (`public/examples/`), the Edge functions (`supabase/functions/`), parked draft code (`docs/drafts/`), `index.html`, `README.md`, and the tests that check that text (`scripts/`). It renames the exact current company word, the product name and the family names built from them. `brand.json` keeps the current names and a history of every rename.
+The customer-facing brand everywhere in the code: the app (`src/`), the client-site templates (`templates/`), the example sites (`public/examples/`), the Edge functions (`supabase/functions/`), parked draft code (`docs/drafts/`), generated docs that CI compares with their generator (`docs/TIER_MATRIX.md`), `index.html`, `README.md`, and the tests that check that text (`scripts/`). It renames the exact current company word, the product name and the family names built from them. `brand.json` keeps the current names and a history of every rename.
 
 Proven on 2026-12-15: a rehearsal rename to "Bright Wave" / "Bright Wave Studio" made 918 replacements in 254 files and **all 74 CI checks passed** in the copy.
 

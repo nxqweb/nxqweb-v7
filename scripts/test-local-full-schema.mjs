@@ -266,6 +266,36 @@ if (setupComplete) {
   if (flaggedCrypto.length) console.log(`NOTE  known runtime risk on Supabase (pgcrypto in the extensions schema): ${flaggedCrypto.join(", ")}`);
 }
 
+// ---- 3b2. Check: the tier matrix is pinned ------------------------------------------------
+// What each product and tier unlocks lives in nxq_tier_entitlements, written by several migrations (130, 186, 243, 246). This reads the FINAL table after
+// every migration and compares it with the pinned copy, so a migration that quietly changes what a tier gets turns this red until the copy (and the
+// generated docs/TIER_MATRIX.md, `node scripts/tier-matrix.mjs --write`) are updated on purpose. NXQ_WRITE_TIER_MATRIX=1 rewrites the copy instead.
+const tierMatrixPath = path.join(root, "scripts/sql/local-full-schema/tier-matrix.json");
+if (setupComplete) {
+  const q = psql({ db: dbName, tuples: true, sql: `select coalesce(json_agg(json_build_object('family', product_family_slug, 'tier', tier_key, 'feature', feature_key, 'enabled', enabled, 'limits', limits)
+      order by product_family_slug, array_position(array['starter','growth','intelligence','enterprise'], tier_key), tier_key, feature_key), '[]'::json)
+    from public.nxq_tier_entitlements;` });
+  let live = null;
+  try { live = JSON.parse(q.stdout.trim()); } catch { live = null; }
+  if (!live) record("the tier matrix can be read", false, firstError(q.stderr));
+  else if (process.env.NXQ_WRITE_TIER_MATRIX === "1") {
+    // one row per line, so a change reads as a one-line diff
+    const note = "Pinned copy of public.nxq_tier_entitlements after every migration. Written by NXQ_WRITE_TIER_MATRIX=1 node scripts/test-local-full-schema.mjs; never edit by hand.";
+    fs.writeFileSync(tierMatrixPath, `{\n "note": ${JSON.stringify(note)},\n "rows": [\n${live.map((r) => `  ${JSON.stringify(r)}`).join(",\n")}\n ]\n}\n`);
+    record("the tier matrix was rewritten (NXQ_WRITE_TIER_MATRIX=1)", true, `${live.length} rows`);
+  } else {
+    const pinned = fs.existsSync(tierMatrixPath) ? JSON.parse(fs.readFileSync(tierMatrixPath, "utf8")).rows : [];
+    const key = (r) => `${r.family}/${r.tier}/${r.feature}`;
+    const show = (r) => `${key(r)}=${r.enabled}${r.limits && Object.keys(r.limits).length ? JSON.stringify(r.limits) : ""}`;
+    const pinnedMap = new Map(pinned.map((r) => [key(r), show(r)]));
+    const liveMap = new Map(live.map((r) => [key(r), show(r)]));
+    const changed = [...new Set([...pinnedMap.keys(), ...liveMap.keys()])].filter((k) => pinnedMap.get(k) !== liveMap.get(k))
+      .map((k) => `${pinnedMap.get(k) || `(none) ${k}`} -> ${liveMap.get(k) || "(removed)"}`);
+    record("the tier matrix after every migration matches the pinned copy (scripts/sql/local-full-schema/tier-matrix.json)", changed.length === 0,
+      changed.length ? `${changed.length} change(s): ${changed.slice(0, 6).join("; ")}` : `${live.length} rows`);
+  }
+}
+
 // ---- 3c. Regression tests for real migrations (scripts/sql/local-full-schema/regression) ----
 // Each <name>.test.sql runs in a rolled-back transaction and must select DRAFT_TEST_OK.
 const regressionDir = path.join(root, "scripts/sql/local-full-schema/regression");

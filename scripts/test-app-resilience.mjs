@@ -1,7 +1,7 @@
 // Offline test: one unexpected response or bug must never blank the whole screen. The app has an error safety net with a calm message, and the
 // launch journey (read in three places) is checked once where it arrives instead of crashing on an empty or malformed response.
 import fs from "node:fs";
-import { parseLaunchJourney } from "../src/lib/clientJourney.ts";
+import { parseLaunchJourney, safeJourneyHref } from "../src/lib/clientJourney.ts";
 
 let failures = 0;
 function check(name, ok, detail = "") { if (ok) console.log(`PASS  ${name}`); else { failures += 1; console.log(`FAIL  ${name}${detail ? ` - ${detail}` : ""}`); } }
@@ -12,6 +12,10 @@ check("a complete journey passes through unchanged", (() => { const r = parseLau
 check("an empty, null, string or array response means no journey, never a crash", parseLaunchJourney({}) === null && parseLaunchJourney(null) === null && parseLaunchJourney("x") === null && parseLaunchJourney(5) === null && parseLaunchJourney([]) === null);
 check("a journey without a usable next step is refused", parseLaunchJourney({ ...good, next_action: null }) === null && parseLaunchJourney({ ...good, next_action: { owner: "client" } }) === null && parseLaunchJourney({ ...good, next_action: { title: 5, href: "/x" } }) === null);
 check("missing lists become empty lists and an unknown owner becomes NXQX (the safe side)", (() => { const r = parseLaunchJourney({ ...good, milestones: undefined, requirements: "nope", next_action: { owner: "weird", title: "T", href: "/x" } }); return r !== null && Array.isArray(r.milestones) && r.milestones.length === 0 && Array.isArray(r.requirements) && r.next_action.owner === "nxq" && r.next_action.detail === ""; })());
+
+check("journey links stay inside the app or are an email link (the real ones all pass)", ["/client", "/client/billing", "/client/domain", "/client/files", "/client/health", "/client#website-setup-sheet", "mailto:help@example.com"].every((h) => safeJourneyHref(h) === h));
+check("an outside, script or protocol-relative journey link becomes the portal home", ["https://evil.example", "javascript:alert(1)", "JavaScript:alert(1)", "//evil.example", "/\\evil.example", "data:text/html,x", "", " ", null, 5, "mailto:", "mailto:a@b.c?x=<y>"].every((h) => safeJourneyHref(h) === "/client"));
+check("the parser applies the link rule to the next step and to every requirement", (() => { const r = parseLaunchJourney({ ...good, next_action: { owner: "client", title: "T", href: "javascript:alert(1)" }, requirements: [{ key: "k", title: "R", status: "optional", detail: "", href: "https://evil.example" }, { key: "k2", title: "R2", status: "complete", detail: "", href: "/client/files" }] }); return r !== null && r.next_action.href === "/client" && r.requirements[0].href === "/client" && r.requirements[1].href === "/client/files"; })());
 
 const topCards = fs.readFileSync("src/components/ClientPortalTopCards.tsx", "utf8");
 const portal = fs.readFileSync("src/pages/ClientPortal.tsx", "utf8");
