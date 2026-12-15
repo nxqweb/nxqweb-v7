@@ -113,7 +113,7 @@ export function PortalSignup() {
     }
 
     if (trimmedIndustry.length < 2) {
-      setErrorMessage("Enter what kind of business this is, for example plumbing, tree service, or candles.");
+      setErrorMessage("Enter what kind of business this is, for example plumbing, landscaping, or candles.");
       return;
     }
 
@@ -265,7 +265,7 @@ export function PortalSignup() {
 
               <label>
                 <span>What kind of business is it?</span>
-                <input className="auth-input" id="signup-industry" onChange={(event) => setIndustry(event.target.value)} placeholder="Plumbing, tree service, granite, candles..." type="text" value={industry} />
+                <input className="auth-input" id="signup-industry" onChange={(event) => setIndustry(event.target.value)} placeholder="Plumbing, landscaping, granite, candles..." type="text" value={industry} />
               </label>
 
               <label>

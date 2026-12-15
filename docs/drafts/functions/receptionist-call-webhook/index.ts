@@ -4,6 +4,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { constantTimeEqual } from "../_shared/constant-time-equal.ts";
 import { handleCallEnded, handleCallStarted, sweepStuckCalls, type Alert, type EndDeps, type StartDeps } from "./core.ts";
+import { buildBusinessKnowledge, type KnowledgeBooking } from "./knowledge.ts";
 import { providers } from "./provider.ts";
 
 const headers = { "Content-Type": "application/json" };
@@ -97,8 +98,30 @@ Deno.serve(async (req) => {
           return { allowed: !result.error && (result.data as { allowed?: boolean } | null)?.allowed === true };
         },
         async loadFacts(clientId) {
-          const rows = await admin.from("client_assistant_entries").select("question,answer").eq("client_id", clientId).eq("enabled", true).order("sort_order", { ascending: true }).limit(50);
-          return (rows.data || []).map((row: { question: string; answer: string }) => `Q: ${row.question} A: ${row.answer}`);
+          // The same facts the website shows, plus the business's own answers (knowledge.ts). Every read fails soft: a missing piece is left out, never guessed.
+          const [project, entries, workspace] = await Promise.all([
+            admin.from("projects").select("build_plan").eq("client_id", clientId).neq("website_status", "cancelled").order("created_at", { ascending: false }).limit(1).maybeSingle(),
+            admin.from("client_assistant_entries").select("question,answer").eq("client_id", clientId).eq("enabled", true).order("sort_order", { ascending: true }).limit(50),
+            admin.from("booking_workspaces").select("id,timezone,minimum_lead_minutes,maximum_advance_days,cancellation_policy").eq("client_id", clientId).eq("public_enabled", true).eq("status", "ready").maybeSingle(),
+          ]);
+          let booking: KnowledgeBooking | null = null;
+          if (!workspace.error && workspace.data) {
+            const w = workspace.data as { id: string; timezone: string; minimum_lead_minutes: number; maximum_advance_days: number; cancellation_policy: string | null };
+            // Appointments are only mentioned when the public page would accept a request right now (account in good standing and, with draft 25, Booking on the plan).
+            const [ok, services, hours] = await Promise.all([
+              admin.rpc("nxq_booking_client_ok", { client_uuid: clientId }),
+              admin.from("booking_service_definitions").select("name,duration_minutes,active").eq("workspace_id", w.id).limit(40),
+              admin.from("booking_availability_rules").select("weekday,start_local,end_local").eq("workspace_id", w.id).limit(60),
+            ]);
+            if (!ok.error && ok.data === true && !services.error && !hours.error) {
+              booking = {
+                open: true, timezone: w.timezone, minimumLeadMinutes: w.minimum_lead_minutes, maximumAdvanceDays: w.maximum_advance_days, cancellationPolicy: w.cancellation_policy || "",
+                services: (services.data || []).map((s: { name: string; duration_minutes: number; active: boolean }) => ({ name: s.name, durationMinutes: s.duration_minutes, active: s.active === true })),
+                hours: (hours.data || []).map((h: { weekday: number; start_local: string; end_local: string }) => ({ weekday: h.weekday, start: String(h.start_local).slice(0, 5), end: String(h.end_local).slice(0, 5) })),
+              };
+            }
+          }
+          return buildBusinessKnowledge({ buildPlan: project.error ? null : project.data?.build_plan, answers: entries.error ? [] : entries.data || [], booking });
         },
       };
       const instruction = await handleCallStarted(event, deps, { enabled: true, providerKey, estimatedCentsPerMinute: perMinuteRaw ? Number(perMinuteRaw) : null });

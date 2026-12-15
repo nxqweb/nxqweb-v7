@@ -44,8 +44,13 @@ check("email and password changes require the current password first", (settings
 const clientPages = fs.readdirSync("src/pages").filter((n) => /^Client.*\.tsx$/.test(n));
 // Pages that rely on server-enforced RPCs (current_client_*, which reject unauthenticated callers)
 // instead of a client-side redirect. Each entry needs a reason.
-const serverEnforced = new Map([["ClientBusinessDashboard.tsx", "reads only current_client_* RPCs, which the database refuses without a session"]]);
-const missing = clientPages.filter((n) => !read(path.join("src/pages", n)).includes("/portal/login") && !serverEnforced.has(n));
+// (2026-12-15: ClientBusinessDashboard.tsx left this list: it now redirects to sign-in itself and reads its trend through row-level-secured tables.)
+const serverEnforced = new Map();
+// Newer pages are guarded by a small "<Name>Route.tsx" wrapper that checks the session and sends visitors to sign-in before the page renders
+// (ClientBookingRoute, ClientAssistantRoute, ...). Such a page counts as guarded when a wrapper that imports it redirects to sign-in.
+const routeWrappers = fs.readdirSync("src/pages").filter((n) => /^Client.*Route\.tsx$/.test(n)).map((n) => read(path.join("src/pages", n)));
+const guardedByWrapper = (n) => routeWrappers.some((w) => w.includes(`from "./${n.replace(/\.tsx$/, "")}"`) && w.includes('window.location.replace("/portal/login")'));
+const missing = clientPages.filter((n) => !read(path.join("src/pages", n)).includes("/portal/login") && !guardedByWrapper(n) && !serverEnforced.has(n));
 check(`${clientPages.length} client pages redirect to sign-in (or are listed as server-enforced)`, missing.length === 0, missing.join(", "));
 for (const [name] of serverEnforced) {
   const src = read(path.join("src/pages", name));

@@ -16,6 +16,7 @@ built behind a provider-neutral adapter so the owner's provider choice (plan sec
 |---|---|
 | `provider.ts` | The adapter interface, the PRETEND provider (HMAC signature, replay window) and the registry (only `pretend` can be selected today) |
 | `core.ts` | All the rules, pure, with every outside call passed in |
+| `knowledge.ts` | What the receptionist knows: the website plan, the business's own answers and (only when open) Booking, as one capped fact list; prices cut out (2026-12-15) |
 | `index.ts` | The thin Edge handler. 503 unless `NXQ_RECEPTIONIST_ENABLED` is `true` |
 | `docs/drafts/migrations/14_ai_receptionist.sql` (+ `.test.sql`) | Settings, numbers, calls, append-only minute ledger and the service-role, owner and client functions |
 

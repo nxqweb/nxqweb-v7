@@ -35,7 +35,9 @@ const checks = [
   ["New adapters are included in the deployment manifest and JWT config", ["malware-scan-provider-adapter","notification-provider-adapter"].every((name) => manifest.includes(`entry("${name}", false`) && config.includes(`[functions.${name}]\nverify_jwt = false`))],
   ["Manual staging has one exact provider-readiness deployment action", workflow.includes("- deploy_provider_readiness") && ["bootstrap-runtime-vault","check-provider-health","dispatch-notifications","malware-scan-provider-adapter","notification-provider-adapter","scan-client-file"].every((name) => workflow.includes(name)) && workflow.includes("if: inputs.action == 'deploy_provider_readiness'")],
   ["Scoped provider deployment contains no Netlify or production operation", /name: Deploy provider-readiness functions only[\s\S]*?name: Run zero-Netlify staging evidence suite/.test(workflow) && !/name: Deploy provider-readiness functions only[\s\S]*?name: Run zero-Netlify staging evidence suite/.exec(workflow)?.[0].includes("api.netlify.com") && !/name: Deploy provider-readiness functions only[\s\S]*?name: Run zero-Netlify staging evidence suite/.exec(workflow)?.[0].includes("production-netlify")],
-  ["Launch profiles include the real upstream provider names", upstreamProviderSecretNames.every((name) => manifest.includes(name))],
+  // The launch profile names the malware provider actually in use: Scanii replaced Cloudmersive (account blocked; docs/MALWARE_PROVIDER_SCANII_PLAN.md, 2026-10-05).
+  // The bootstrap may still accept the old name; the launch profile must name the live choice (2026-12-15).
+  ["Launch profiles include the real upstream provider names", ["NXQ_RESEND_API_KEY", "NXQ_NOTIFICATION_FROM_EMAIL", "NXQ_SCANII_API_KEY", "NXQ_SCANII_API_SECRET"].every((name) => manifest.includes(name))],
   ["Repair migration records no secret values or production mutation", migration.includes("secret_values_logged',false") && migration.includes("production_changed',false")],
 ];
 

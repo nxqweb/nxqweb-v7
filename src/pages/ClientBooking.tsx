@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, CalendarCheck, Copy, ExternalLink, Trash2 } from "lucide-react";
+import { appConfig } from "../lib/appConfig";
 import { serviceKeyFromName, timeZoneChoices, weekdayDisplayOrder, weekdayNames } from "../lib/bookingForm";
 import { defaultDay, draftToHours, hoursProblem, hoursToDraft, type DayDraft } from "../lib/bookingHours";
 import { formatSlot, isValidTimeZone, type HoursPeriod } from "../lib/bookingTime";
@@ -134,6 +135,8 @@ export function ClientBooking({ gateway }: { gateway: OwnerBookingGateway | null
   }
 
   const ready = setup.hasWorkspace;
+  // Booking is its own product (decision G1). Without it the screen says so instead of offering a setup button the database would refuse.
+  const notInPlan = loaded && !noBusiness && !setup.available;
   return (
     <main className="nxq-page"><section className="portal-shell">
       <div className="panel-title panel-title-row">
@@ -147,7 +150,15 @@ export function ClientBooking({ gateway }: { gateway: OwnerBookingGateway | null
 
       {noBusiness ? <div className="empty-state" role="status" data-testid="booking-no-business">This account is not linked to a business, so it has no booking page. Sign in with your business account to set up appointment requests.</div> : null}
 
-      {gateway && loaded && !ready && !noBusiness ? (
+      {notInPlan ? (
+        <section className="panel panel-wide" data-testid="booking-not-in-plan">
+          <h2>Appointment requests are not part of your plan</h2>
+          <p className="subtle">Online booking is a separate product. If you would like customers to request appointments from your website, contact us and we will add it to your account.</p>
+          <a className="icon-btn" href={`mailto:${appConfig.supportEmail}?subject=${encodeURIComponent("Add online booking to my account")}`}>Contact us</a>
+        </section>
+      ) : null}
+
+      {gateway && loaded && !ready && !noBusiness && !notInPlan ? (
         <section className="panel panel-wide" data-testid="booking-start">
           <h2>Start taking appointment requests</h2>
           <p className="subtle">Choose your time zone. You can change everything later.</p>

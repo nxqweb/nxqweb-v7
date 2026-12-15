@@ -11,7 +11,9 @@ const read = (file) => fs.readFileSync(file, "utf8");
 const srcFiles = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? srcFiles(`${dir}/${e.name}`) : /\.tsx?$/.test(e.name) ? [`${dir}/${e.name}`] : []);
 
 // patch file -> the draft it waits for, and the word in a real migration's file name that means the draft was promoted
-const parked = [];
+const parked = [
+  { patch: "25_portal_products.patch", draft: "25_client_products_and_booking_gate.sql", promotedName: /client_products/ },
+];
 
 const onDisk = fs.readdirSync("docs/drafts/patches").filter((f) => f.endsWith(".patch")).sort();
 check("every patch in the folder is listed here (so each one is guarded)", JSON.stringify(onDisk) === JSON.stringify(parked.map((p) => p.patch).sort()), onDisk.join(","));

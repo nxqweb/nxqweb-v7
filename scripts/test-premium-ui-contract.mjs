@@ -38,7 +38,7 @@ const publicText = [home, plans, security, selector].join("\n");
 check("no guarantee, certification or audit claims on public pages", !/guarante(?:e|ed) (?:results|rankings|leads|uptime)|\b(?:SOC ?2|ISO ?27001|HIPAA|PCI[- ]DSS|GDPR[- ]compliant|bank[- ]grade|military[- ]grade|unhackable|100% secure)\b/i.test(publicText));
 check("security band says it describes the approach, not a guarantee", /rather than promising that nothing can ever go wrong/.test(security));
 check("home keeps the owner-review and managed-service promises", /Owner-reviewed where it matters/.test(home) && /managed website/i.test(home));
-check("the portal preview is labeled as illustrative sample data", /Illustrative sample data/.test(demo) && /ILLUSTRATIVE sample data/.test(demo) && !/supabase|fetch\(/i.test(demo));
+check("the portal preview is labeled as illustrative sample data", /shown with illustrative sample data/i.test(demo) && /ILLUSTRATIVE sample data/.test(demo) && !/supabase|fetch\(/i.test(demo));
 check("the example site on the home page is labeled as an example", /Example site for illustration only/.test(home));
 check("the Trusted-by list ships empty and renders nothing while empty", /clientResults: ClientResult\[\] = \[\];/.test(proof) && /if \(clientResults\.length === 0\) return null;/.test(trusted));
 check("home has no external links or scripts", !/https?:\/\//.test(home.replace(/\/\/ .*$/gm, "")) );
@@ -72,6 +72,8 @@ check("wipe is used only on internal path links", [...home.matchAll(/data-px-wip
 check("backdrop never intercepts clicks and is hidden from assistive tech", /\.px-bg\{[^}]*pointer-events:none/.test(css) && backdrop.includes('aria-hidden="true"'));
 check("backdrop is not mounted for public storefronts", /path\.startsWith\("\/store"\)\) return null/.test(app));
 check("light theme hides the backdrop and the app skin is dark-theme only", css.includes('body[data-nxq-theme="light"] .px-bg') && !/body\[data-nxq-theme="light"\][^{]*\{[^}]*color/.test((css.split("App skin")[1] || "").split("Client \"at a glance\"")[0]));
+// Found 2026-12-15 at 320x640: the hero was not a positioned box, so the absolute "Scroll" cue pinned to the first screen and sat on the hero text on short phones.
+check("the Scroll cue is anchored to the hero (not the first screen) and the hero keeps room for it", /\.px-hero\{position:relative;/.test(css) && /\.px-cue\{position:absolute;bottom:26px;/.test(css) && /\.px-hero\{padding:40px 0 (\d+)px\}/.test(css) && Number(/\.px-hero\{padding:40px 0 (\d+)px\}/.exec(css)[1]) >= 100);
 check("reduced motion turns the animation off", /@media \(prefers-reduced-motion:reduce\)\{[^]*animation:none!important/.test(css));
 check("app routing and guards are untouched by the layer (App.tsx still has guard strings)", app.includes("<OwnerProtectedRoute>") && app.includes('window.location.replace("/portal/login")') && app.includes('id="main-content" tabIndex={-1}'));
 

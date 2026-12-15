@@ -63,6 +63,19 @@ check("database rows become tidy objects and junk rows are dropped", (() => {
   return page.services.length === 1 && page.hours.length === 1 && pageFromRow({}) === null && pageFromRow(null) === null && setupFromRow({ has_workspace: false }).hasWorkspace === false && setupFromRow("x").hasWorkspace === false && hoursFromRows("x").length === 0 && requestRowsFromRows([{ id: "a", contact_name: "P" }, {}, null]).length === 1;
 })());
 
+check("Booking as its own product (draft 25): 'available: false' closes the setup, a database without the field still counts as available", (() => {
+  const off = setupFromRow({ has_workspace: false, available: false });
+  const offEvenWithWorkspace = setupFromRow({ has_workspace: true, available: false, public_slug: "x", services: [{ service_key: "cut", name: "Cut", duration_minutes: 30 }] });
+  const oldDb = setupFromRow({ has_workspace: true, status: "ready" });
+  const oldDbNone = setupFromRow({ has_workspace: false });
+  return off.available === false && off.hasWorkspace === false && offEvenWithWorkspace.available === false && offEvenWithWorkspace.hasWorkspace === false && offEvenWithWorkspace.services.length === 0
+    && oldDb.available === true && oldDb.hasWorkspace === true && oldDbNone.available === true && setupFromRow("x").available === true;
+})());
+check("the booking screen says 'not part of your plan' instead of offering a setup the database would refuse", (() => {
+  const screen = fs.readFileSync("src/pages/ClientBooking.tsx", "utf8");
+  return screen.includes('data-testid="booking-not-in-plan"') && /!ready && !noBusiness && !notInPlan/.test(screen) && /notInPlan = loaded && !noBusiness && !setup\.available/.test(screen) && /appConfig\.supportEmail/.test(screen);
+})());
+
 // ---- planted-bug controls: broken copies of the time maker must fail the checks above
 const source = fs.readFileSync("src/lib/bookingTime.ts", "utf8");
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bookbug-"));

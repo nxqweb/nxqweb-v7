@@ -161,7 +161,8 @@ export const productFamilyCatalog: ProductFamilyDefinition[] = [
     name: "NXQX-Menu",
     description: "Digital menus, specials, hours, locations, and ordering integrations.",
     status: "planned",
-    eyebrow: "Available by request",
+    // Audit A2 (2026-12-15): there are no menu screens yet, so the card must not say "Available by request". Same rule as the page-count fix: nothing is promised until it exists.
+    eyebrow: "In development",
     outcome: "Make menus fast to browse, easy to update, and ready for ordering integrations.",
     intakeLabel: "Menu structure",
     intakePlaceholder: "Menu categories, specials, hours, locations, dietary notes, and ordering links.",

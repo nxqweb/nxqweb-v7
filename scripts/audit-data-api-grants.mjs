@@ -26,9 +26,11 @@ const norm = (name) => name.replace(/"/g, "").replace(/^public\./i, "").trim().t
 const splitList = (s) => s.split(",").map((x) => x.trim().toLowerCase()).filter(Boolean);
 
 function parsePrivs(raw) {
-  const p = raw.trim().toLowerCase();
+  // Column lists ("grant select (id, status) on ...", migration 264) are removed BEFORE splitting on commas; splitting first lost the whole privilege
+  // and reported a false "proven gap" (fixed 2026-12-15). A column grant counts as the privilege: the page must still ask only for granted columns.
+  const p = raw.trim().toLowerCase().replace(/\([^)]*\)/g, "");
   if (p.startsWith("all")) return [...ALL_PRIVS];
-  return p.split(",").map((x) => x.trim().replace(/\(.*\)/, "")).filter((x) => ALL_PRIVS.includes(x));
+  return p.split(",").map((x) => x.trim()).filter((x) => ALL_PRIVS.includes(x));
 }
 
 function parseRoles(raw) {

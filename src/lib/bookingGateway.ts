@@ -8,7 +8,8 @@ export type BookingPage = {
   displayName: string; intro: string; timezone: string; minimumLeadMinutes: number; maximumAdvanceDays: number; cancellationPolicy: string;
   services: BookingService[]; hours: HoursPeriod[];
 };
-export type BookingSetup = BookingPage & { hasWorkspace: boolean; status: string; publicSlug: string; publicEnabled: boolean; newRequests: number };
+// available: false means the client does not have the Booking product (draft 25). A database without that draft never sends the field, so missing means available.
+export type BookingSetup = BookingPage & { hasWorkspace: boolean; available: boolean; status: string; publicSlug: string; publicEnabled: boolean; newRequests: number };
 export type BookingRequestRow = {
   id: string; requestCode: string; status: string; serviceName: string; requestedStartAt: string; timezone: string;
   contactName: string; contactEmail: string; contactPhone: string; notes: string; ownerNote: string; createdAt: string;
@@ -56,12 +57,13 @@ export function pageFromRow(row: unknown): BookingPage | null {
     cancellationPolicy: text(r.cancellation_policy), services: servicesFromRows(r.services), hours: hoursFromRows(r.hours),
   };
 }
-export const emptyBookingSetup: BookingSetup = { hasWorkspace: false, status: "", publicSlug: "", publicEnabled: false, newRequests: 0, displayName: "", intro: "", timezone: "America/Los_Angeles", minimumLeadMinutes: 120, maximumAdvanceDays: 90, cancellationPolicy: "", services: [], hours: [] };
+export const emptyBookingSetup: BookingSetup = { hasWorkspace: false, available: true, status: "", publicSlug: "", publicEnabled: false, newRequests: 0, displayName: "", intro: "", timezone: "America/Los_Angeles", minimumLeadMinutes: 120, maximumAdvanceDays: 90, cancellationPolicy: "", services: [], hours: [] };
 export function setupFromRow(row: unknown): BookingSetup {
   const r = record(row);
-  if (r.has_workspace !== true) return emptyBookingSetup;
+  const available = r.available !== false;
+  if (r.has_workspace !== true || !available) return { ...emptyBookingSetup, available };
   return {
-    hasWorkspace: true, status: text(r.status), publicSlug: text(r.public_slug), publicEnabled: r.public_enabled === true, newRequests: whole(r.new_requests, 0),
+    hasWorkspace: true, available: true, status: text(r.status), publicSlug: text(r.public_slug), publicEnabled: r.public_enabled === true, newRequests: whole(r.new_requests, 0),
     displayName: text(r.display_name), intro: text(r.intro), timezone: text(r.timezone) || "America/Los_Angeles", minimumLeadMinutes: whole(r.minimum_lead_minutes, 120), maximumAdvanceDays: whole(r.maximum_advance_days, 90),
     cancellationPolicy: text(r.cancellation_policy), services: servicesFromRows(r.services), hours: hoursFromRows(r.hours),
   };

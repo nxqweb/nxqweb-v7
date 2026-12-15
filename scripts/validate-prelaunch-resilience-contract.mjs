@@ -2,7 +2,9 @@ import fs from "node:fs";
 
 const read = (path) => fs.readFileSync(path, "utf8");
 const websiteWorker = read("supabase/functions/build-business-website/index.ts");
-const planWorker = read("supabase/functions/generate-business-build-plan/index.ts");
+// The staging fallback copy moved from the plan worker into a shared module that the worker imports (2026-12-15: the check now reads both).
+const planWorkerOnly = read("supabase/functions/generate-business-build-plan/index.ts");
+const planWorker = planWorkerOnly.includes("build-plan-staging-fallback") ? `${planWorkerOnly}\n${read("supabase/functions/_shared/build-plan-staging-fallback.ts")}` : planWorkerOnly;
 
 const checks = [
   [

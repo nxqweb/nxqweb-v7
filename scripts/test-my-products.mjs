@@ -1,0 +1,31 @@
+// Offline test: the portal reads "what did this client buy" safely (src/lib/myProducts.ts, draft 25's list_my_products), 2026-12-15.
+// The rule that matters: only a CLEAR answer from the database hides a card. A missing function, an error or junk keeps today's cards, so a paying client never loses a link
+// because the database is behind the site.
+import fs from "node:fs";
+import { productsFromRows, showsProduct, unknownProducts } from "../src/lib/myProducts.ts";
+
+let failures = 0;
+function check(name, ok, detail = "") { if (ok) console.log(`PASS  ${name}`); else { failures += 1; console.log(`FAIL  ${name}${detail ? ` - ${detail}` : ""}`); } }
+
+const business = { product: "business", tier: "starter", status: "active", usable: true };
+const booking = { product: "booking", tier: "starter", status: "active", usable: true };
+
+check("junk answers count as unknown (keep today's cards)", [null, undefined, "x", 5, { product: "booking" }].every((v) => productsFromRows(v).known === false));
+check("an unknown answer shows every product (the database is behind the site)", showsProduct(unknownProducts, "booking") && showsProduct(unknownProducts, "members"));
+check("a clear answer without Booking hides the Booking card", !showsProduct(productsFromRows([business]), "booking"));
+check("a clear empty answer hides the Booking card too", productsFromRows([]).known && !showsProduct(productsFromRows([]), "booking"));
+check("a client with Booking keeps the card", showsProduct(productsFromRows([business, booking]), "booking"));
+check("a paused Booking keeps the card (the page explains the pause); a cancelled one hides it", showsProduct(productsFromRows([{ ...booking, status: "paused", usable: false }]), "booking") && !showsProduct(productsFromRows([{ ...booking, status: "cancelled" }]), "booking"));
+check("rows with odd product names are dropped, not trusted", productsFromRows([{ product: "<b>booking</b>", status: "active" }, { product: "", status: "active" }, null, 7]).items.length === 0);
+check("usable is only true when the database says exactly true", productsFromRows([{ ...booking, usable: "true" }]).items[0].usable === false && productsFromRows([booking]).items[0].usable === true);
+
+// The portal wiring waits as a parked patch until draft 25 is a real migration (the source may only call functions a real migration defines).
+const patch = fs.readFileSync("docs/drafts/patches/25_portal_products.patch", "utf8");
+const added = patch.split("\n").filter((l) => l.startsWith("+") && !l.startsWith("+++")).join("\n");
+check("the parked portal patch asks list_my_products once per page load and treats any failure as unknown", /rpc\("list_my_products"\)/.test(added) && /productsRead \?\?=/.test(added) && /res\.error \? unknownProducts/.test(added) && /\(\) => unknownProducts\)/.test(added));
+check("the Booking card needs BOTH the Booking switch and the product", /booking: Boolean\(ownerBookingGateway\) && showsProduct\(products, "booking"\)/.test(added));
+check("only the portal home asks (the Commerce pages do not show a Booking card)", /if \(!onPortalHome \|\| !ownerBookingGateway\) return;/.test(added));
+check("until then no page calls list_my_products", !fs.readFileSync("src/components/QuickLinks.tsx", "utf8").includes("list_my_products"));
+
+console.log(failures ? `\n${failures} check(s) failed.` : "\nAll my-products checks passed (offline).");
+process.exit(failures ? 1 : 0);

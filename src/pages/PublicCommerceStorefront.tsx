@@ -256,7 +256,7 @@ export function PublicCommerceStorefront() {
 
   useEffect(() => { void load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps -- storefront slug is fixed for this mounted route
 
-  // The browser tab and shared links show the store's own name, not the NXQX app title.
+  // The browser tab and shared links show the store's own name, not the platform app title.
   useEffect(() => {
     const name = data?.store.name;
     if (!name) return;

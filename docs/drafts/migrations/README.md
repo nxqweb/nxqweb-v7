@@ -91,3 +91,5 @@ Draft 05 (manual launch mode) was promoted on 2026-11-24 (owner: "promote and ap
 Note: draft 23 was promoted to real migration 310 on 2026-12-12 (owner approved in chat; local proof only, NOT applied to Supabase).
 
 Note: draft 24 was promoted to real migration 311 on 2026-12-12 (owner approved in chat; local proof only, NOT applied to Supabase).
+
+**Draft 25 (2026-12-15, overnight, decision G1):** `25_client_products_and_booking_gate.sql` plus its sidecar test. Adds `client_products` (one row per client per product, with a tier and a status; deny-by-default), mirrors the main plan into it, gives the owner add/pause/cancel functions, and gates Booking in the two helpers every booking function already uses (`nxq_my_booking_workspace`, `nxq_booking_client_ok`). Clients that already have a booking page get an owner-added Booking row so nothing they set up disappears. Control run: `node scripts/control-draft-client-products.mjs` (local Postgres). NOT promoted: waits for the owner's pick in `docs/PRODUCT_GATING_DESIGN.md`.

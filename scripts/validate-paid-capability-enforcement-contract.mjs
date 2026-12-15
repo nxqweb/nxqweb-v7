@@ -405,7 +405,19 @@ const claimedGuard = new Map([
 const controlPlaneInfrastructure = new Set(["check-provider-health"]);
 const adapterGuard = new Set(["generate-business-build-plan", "malware-scan-provider-adapter", "notification-provider-adapter", "provider-health-adapter"]);
 const stagingOnly = new Set(["run-staging-evidence-suite"]);
-const classified = new Set([...directGuard.keys(), ...claimedGuard.keys(), ...controlPlaneInfrastructure, ...adapterGuard, ...stagingOnly]);
+// Reviewed 2026-12-15: inbound webhooks. They spend nothing per client; their only outbound calls read the sender's own API back (Stripe invoice and charge),
+// and only AFTER the sender's signature is verified. Each one must keep that order.
+const inboundSignedWebhook = new Map([["ingest-stripe-webhook", "verifyStripeSignature(raw,signature,webhookSecret)"]]);
+const classified = new Set([...directGuard.keys(), ...claimedGuard.keys(), ...controlPlaneInfrastructure, ...adapterGuard, ...stagingOnly, ...inboundSignedWebhook.keys()]);
+for (const [name, verifyCall] of inboundSignedWebhook) {
+  const text = read(`supabase/functions/${name}/index.ts`);
+  const handler = text.slice(text.indexOf("Deno.serve"));
+  const outbound = [...text.matchAll(/fetch\(`?([^`,)]+)/g)].map((m) => m[1]);
+  check(`${name}: verifies the signature in the handler before anything is parsed or stored`, handler.includes(verifyCall) && handler.indexOf(verifyCall) < handler.indexOf("JSON.parse(raw") && handler.indexOf(verifyCall) < handler.indexOf(".rpc("));
+  // "request.url" is the referral-credit helper's own request; every url that helper builds must be Stripe's API too.
+  const helperUrls = [...read("supabase/functions/_shared/referral-invoice-credit.ts").matchAll(/url:\s*[`"]([^`"]+)/g)].map((m) => m[1]);
+  check(`${name}: outbound calls go only to the sender's own API (including the referral-credit helper's requests)`, outbound.every((u) => u.startsWith("https://api.stripe.com/") || u === "request.url") && helperUrls.length > 0 && helperUrls.every((u) => u.startsWith("https://api.stripe.com/")), `${outbound.join(" | ")} / ${helperUrls.join(" | ")}`);
+}
 check("Every fetch-capable Edge function has a reviewed enforcement class", fetchFunctions.every((name) => classified.has(name)) && [...classified].every((name) => fetchFunctions.includes(name)));
 for (const [name, token] of directGuard) check(`${name} has a direct economic guard`, read(`supabase/functions/${name}/index.ts`).includes(token));
 for (const [name, token] of claimedGuard) check(`${name} enters through a guarded claim`, read(`supabase/functions/${name}/index.ts`).includes(token));

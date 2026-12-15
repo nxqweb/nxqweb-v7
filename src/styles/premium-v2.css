@@ -54,7 +54,7 @@
 .px section{padding:92px 0;position:relative}.px-sec-glass{background:linear-gradient(180deg,transparent,rgba(7,8,11,.58) 16%,rgba(7,8,11,.58) 84%,transparent)}
 .px-center{text-align:center;display:flex;flex-direction:column;align-items:center}.px-center .px-sub{margin-inline:auto}
 /* ---------- hero ---------- */
-.px-hero{min-height:calc(100vh - 70px);display:flex;align-items:center;justify-content:center;padding:70px 0 90px}
+.px-hero{position:relative;min-height:calc(100vh - 70px);display:flex;align-items:center;justify-content:center;padding:70px 0 100px}
 .px-hero .px-center{gap:0}.px-hero h1{margin:26px 0 22px;max-width:13em}.px-hero .px-lede{font-size:1.15rem;color:var(--px-ink-2);max-width:36em;margin:0 0 34px}
 .px-chips{display:flex;gap:14px 26px;margin-top:38px;color:var(--px-ink-3);font-size:.86rem;flex-wrap:wrap;justify-content:center}.px-chips span::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--px-gold);margin-right:10px;vertical-align:middle}
 .px-cue{position:absolute;bottom:26px;left:50%;translate:-50% 0;display:flex;flex-direction:column;align-items:center;gap:8px;font-size:.68rem;letter-spacing:.3em;text-transform:uppercase;color:var(--px-ink-3)}
@@ -151,7 +151,7 @@
 @media (prefers-reduced-motion:reduce){.px-bg .px-logo i,.px-bg .px-glow,.px-bg .px-ripple,.px-bg .px-shine,.px h1 em,.px-eyebrow i,.px-tier.px-featured,.px-cta-band,.px-marquee div,.px-cue span,.px-scrollpage,.px-live i,.px-tier::before{animation:none!important}
   .px-js .px-reveal{opacity:1;transform:none;filter:none;transition:none}.px-rise{animation:none;opacity:1;transform:none}.px-bg .px-logo i{opacity:.25}.px-wipe{display:none}html{scroll-behavior:auto}}
 @media (max-width:980px){.px-grid4,.px-tiers{grid-template-columns:repeat(2,1fr)}.px-grid3{grid-template-columns:repeat(2,1fr)}.px-steps{grid-template-columns:repeat(2,1fr);row-gap:44px}.px-links a:not(.px-cta){display:none}.px-story{grid-template-columns:1fr}.px-story-card{position:relative;top:0}.px-story-steps{gap:22px;padding:0}.px-story-steps .px-card{opacity:1}.px-portal{grid-template-columns:1fr}.px-side{display:none}.px-devs{grid-template-columns:1fr}.px-kpis{grid-template-columns:repeat(2,1fr)}.px-vs{grid-template-columns:1fr}}
-@media (max-width:620px){.px-grid4,.px-grid3,.px-tiers,.px-steps{grid-template-columns:1fr}.px-tiers.px-tiers-soon{grid-template-columns:minmax(0,1fr)}.px-cta-band{padding:44px 22px}section{padding:64px 0}.px-nav{top:8px}.px-hero{padding:40px 0 80px}.px-main{padding:20px 16px}.px-big b{font-size:2.3rem}}
+@media (max-width:620px){.px-grid4,.px-grid3,.px-tiers,.px-steps{grid-template-columns:1fr}.px-tiers.px-tiers-soon{grid-template-columns:minmax(0,1fr)}.px-cta-band{padding:44px 22px}section{padding:64px 0}.px-nav{top:8px}.px-hero{padding:40px 0 104px}.px-main{padding:20px 16px}.px-big b{font-size:2.3rem}}
 
 .px-brandtext strong{display:block;line-height:1.2}
 .px-fam.px-muted{opacity:.72}.px-fam .px-fam-meta{display:flex;justify-content:space-between;align-items:center;gap:10px}
