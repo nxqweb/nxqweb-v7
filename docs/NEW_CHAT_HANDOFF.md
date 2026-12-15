@@ -46,6 +46,8 @@ D5 heavy effects later; D6 property waits for demand; D7 US first then Spanish-s
 
 ## 5. Next three safe tasks (rewritten 2026-12-14)
 
+**Start with `docs/MORNING_PLAN_2026-12-15.md`.** Deploy day 3 is done (functions run #325, site published 2026-12-14 4:00 PM, builds OFF); the booking staging test is started but not finished.
+
 **Launch blocker (2026-12-14, decision G1):** per-client product gating does not exist yet. Booking (and any other add-on screen turned on) is open to every client. OK for staging test clients only; design the gate (screen AND database functions, needs a gated migration) before any real client. See `docs/OWNER_DECISIONS_2026-12.md`.
 STATE: migrations 306 to 311 are applied and read back on staging (runs #319, #322, #324). Booking confirm, free times and decline-a-confirmed-request are switched on in SOURCE only; places setup forms and the receptionist screens are hidden behind null switches; nothing newer than the 2026-12-08 function deploy and the 2026-12-04 site publish is live. Netlify builds stay OFF.
 1. Wait for the owner. The booking thread ends with two owner steps: their real-account staging test (confirm a request, decline one, check the public page hides and refuses a taken time) and their explicit yes for a site deploy. When they say yes, plan the deploy day with them (preflight script, guarded steps, owner's clicks); never deploy on your own.
