@@ -1,6 +1,6 @@
 # Deploy day 3 card (written 2026-12-14)
 
-**Status 2026-12-14: Step 1 DONE (run #325); Step 2 and 3 not started.** This card replaces the stale parts of `docs/DEPLOY_DAY_PLAN.md` (that plan's phases for migrations 301/302, the patches and the dispatcher are already done; see the deploy log in `docs/ONE_SITE_DEPLOY_RUNBOOK.md`). Every step that touches Supabase, GitHub workflows or Netlify is the owner's approval; Claude never clicks Approve.
+**Status 2026-12-14: Step 1 DONE (run #325); Step 2 DONE (build `c6e83db5` published 4:00 PM, builds OFF); Step 3 (booking test) not run yet.** This card replaces the stale parts of `docs/DEPLOY_DAY_PLAN.md` (that plan's phases for migrations 301/302, the patches and the dispatcher are already done; see the deploy log in `docs/ONE_SITE_DEPLOY_RUNBOOK.md`). Every step that touches Supabase, GitHub workflows or Netlify is the owner's approval; Claude never clicks Approve.
 
 Verified 2026-12-14: branch tip equals origin; no migrations pending (staging through 311); the preflight passes; 3 commits touched `supabase/functions` since the last functions deploy (run #316, commit `30a90494`), and `site-options.mjs` is imported by `prepare-build-plan` and `build-business-website`, so the functions deploy IS needed.
 
