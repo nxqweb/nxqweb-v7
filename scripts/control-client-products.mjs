@@ -1,9 +1,9 @@
-// CONTROL RUN for docs/drafts/migrations/25_client_products_and_booking_gate.test.sql. Needs local Postgres 16 (run with NXQ_LOCAL_PG_OS_USER=postgres), like the full-schema test.
-// It breaks ONE rule in draft 25 at a time, runs the full-schema test, and demands that draft 25's own test goes red. The file is always restored afterwards. NEVER interrupt it (it edits the file it tests).
+// CONTROL RUN for scripts/sql/local-full-schema/regression/312_client_products_and_booking_gate.test.sql. Needs local Postgres 16 (run with NXQ_LOCAL_PG_OS_USER=postgres), like the full-schema test.
+// It breaks ONE rule in migration 312 at a time, runs the full-schema test, and demands that migration 312's own test goes red. The file is always restored afterwards. NEVER interrupt it (it edits the file it tests).
 import fs from "node:fs";
 import { spawnSync } from "node:child_process";
 
-const file = "docs/drafts/migrations/25_client_products_and_booking_gate.sql";
+const file = "supabase/migrations/312_client_products_and_booking_gate.sql";
 const original = fs.readFileSync(file, "utf8");
 // Not included on purpose: the backfill (the local database has no clients or booking pages when the draft applies, so only the staging
 // read-back can check it); the "Client not found." check in the owner function (the foreign key refuses the row anyway); the index (speed only);
@@ -40,7 +40,7 @@ const mutants = [
   ["row level security is off", `alter table public.client_products enable row level security;\n`, ``],
 ];
 const runAll = () => spawnSync("node", ["scripts/test-local-full-schema.mjs"], { encoding: "utf8", env: { ...process.env, NXQ_LOCAL_PG_OS_USER: process.env.NXQ_LOCAL_PG_OS_USER || "postgres" }, maxBuffer: 64 * 1024 * 1024 });
-const testOk = (out) => /PASS draft 25_client_products_and_booking_gate\.sql passes its sidecar test/.test(out);
+const testOk = (out) => /PASS regression 312_client_products_and_booking_gate\.test\.sql/.test(out);
 
 let bad = 0;
 try {
@@ -48,7 +48,7 @@ try {
   const baseOut = `${base.stdout}${base.stderr}`;
   console.log(testOk(baseOut) ? "PASS  untouched draft: its test is green" : "FAIL  untouched draft: its test is not green");
   if (!testOk(baseOut)) bad += 1;
-  // Optional filter: node scripts/control-draft-client-products.mjs "part of a mutant name" ... runs only the matching mutants (the full run is the proof).
+  // Optional filter: node scripts/control-client-products.mjs "part of a mutant name" ... runs only the matching mutants (the full run is the proof).
   const only = process.argv.slice(2);
   for (const [name, from, to] of mutants.filter(([n]) => !only.length || only.some((o) => n.includes(o)))) {
     const count = original.split(from).length - 1;

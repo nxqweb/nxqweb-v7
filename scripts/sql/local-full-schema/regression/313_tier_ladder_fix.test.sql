@@ -1,4 +1,4 @@
--- Sidecar test for draft 26. Rolled-back transaction. Must end by selecting DRAFT_TEST_OK.
+-- Regression test for migration 313 (promoted from draft 26). Rolled-back transaction. Must end by selecting DRAFT_TEST_OK.
 begin;
 do $$
 declare breaks text;

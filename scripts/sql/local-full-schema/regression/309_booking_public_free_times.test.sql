@@ -7,6 +7,10 @@ insert into auth.users(id,instance_id,aud,role,email,encrypted_password,email_co
  ('ffffffff-0000-0000-0000-0000000022a2','00000000-0000-0000-0000-000000000000','authenticated','authenticated','free-two@synthetic.invalid','',now(),'{}','{"business_name":"Free Salon Two","product_family_slug":"business"}');
 insert into public.projects(client_id, project_name) select c.id, 'Free times test site' from public.clients c where c.auth_user_id in ('ffffffff-0000-0000-0000-0000000022a1','ffffffff-0000-0000-0000-0000000022a2');
 update public.clients set status = 'approved' where auth_user_id in ('ffffffff-0000-0000-0000-0000000022a1','ffffffff-0000-0000-0000-0000000022a2');
+-- Since migration 312 a business needs the Booking product to use booking (decisions G1, G2). Every business in this test is a booking client.
+insert into public.client_products (client_id, product_family_slug, tier_key, status, source)
+select c.id, 'booking', 'starter', 'active', 'owner' from public.clients c where c.auth_user_id in ('ffffffff-0000-0000-0000-0000000022a1','ffffffff-0000-0000-0000-0000000022a2')
+on conflict (client_id, product_family_slug) do nothing;
 insert into public.booking_workspaces(client_id, project_id, status, public_slug, public_enabled)
 select c.id, p.id, 'ready', case c.auth_user_id when 'ffffffff-0000-0000-0000-0000000022a1' then 'free-salon-one' else 'free-salon-two' end, true
 from public.clients c join public.projects p on p.client_id = c.id where c.auth_user_id in ('ffffffff-0000-0000-0000-0000000022a1','ffffffff-0000-0000-0000-0000000022a2');

@@ -1,6 +1,7 @@
--- DRAFT 25 (NOT a migration, NOT applied): per-client products ("what did this client buy?") and the Booking gate.
--- Follows decision G1 (docs/OWNER_DECISIONS_2026-12.md) and Option A of docs/PRODUCT_GATING_DESIGN.md (Claude's pick; the owner has not chosen yet).
--- Promote only after the owner picks Option A. Applying it is a gated step (dry run, owner phrase, Approve).
+-- 312: promoted from draft 25 on 2026-12-15 (owner approved in chat); NOT applied until the guarded staging run. Per-client products ("what did
+-- this client buy?") and the Booking gate. Follows decisions G1 and G2 (docs/OWNER_DECISIONS_2026-12.md; G2 = Option A of docs/PRODUCT_GATING_DESIGN.md).
+-- Applying it is a gated step (read-only validation first, the confirmation phrase, the owner's Approve click). Test: scripts/sql/local-full-schema/
+-- regression/312_client_products_and_booking_gate.test.sql; planted-bug control: scripts/control-client-products.mjs.
 --
 -- The problem it fixes: Booking was open to every client. The screens sit behind one global switch and the database functions only asked
 -- "is this a client with a project?". Nothing recorded which products a client has, and one client could hold only ONE product family and tier.

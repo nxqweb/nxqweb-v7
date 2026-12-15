@@ -1,4 +1,4 @@
-// What the signed-in client has bought (draft 25, list_my_products). Plain data, no imports, so a Node test can load it.
+// What the signed-in client has bought (migration 312, list_my_products). Plain data, no imports, so a Node test can load it.
 // "known: false" means the database could not say (the draft is not applied yet, the call failed, or the answer was junk). The portal then keeps
 // today's behaviour (every switched-on card is shown) instead of hiding things a client may have paid for. Only a clear answer hides a card.
 export type MyProduct = { product: string; tier: string; status: string; usable: boolean };

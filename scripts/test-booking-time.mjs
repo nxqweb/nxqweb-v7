@@ -63,7 +63,7 @@ check("database rows become tidy objects and junk rows are dropped", (() => {
   return page.services.length === 1 && page.hours.length === 1 && pageFromRow({}) === null && pageFromRow(null) === null && setupFromRow({ has_workspace: false }).hasWorkspace === false && setupFromRow("x").hasWorkspace === false && hoursFromRows("x").length === 0 && requestRowsFromRows([{ id: "a", contact_name: "P" }, {}, null]).length === 1;
 })());
 
-check("Booking as its own product (draft 25): 'available: false' closes the setup, a database without the field still counts as available", (() => {
+check("Booking as its own product (migration 312): 'available: false' closes the setup, a database without the field still counts as available", (() => {
   const off = setupFromRow({ has_workspace: false, available: false });
   const offEvenWithWorkspace = setupFromRow({ has_workspace: true, available: false, public_slug: "x", services: [{ service_key: "cut", name: "Cut", duration_minutes: 30 }] });
   const oldDb = setupFromRow({ has_workspace: true, status: "ready" });

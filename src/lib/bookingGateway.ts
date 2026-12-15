@@ -8,7 +8,7 @@ export type BookingPage = {
   displayName: string; intro: string; timezone: string; minimumLeadMinutes: number; maximumAdvanceDays: number; cancellationPolicy: string;
   services: BookingService[]; hours: HoursPeriod[];
 };
-// available: false means the client does not have the Booking product (draft 25). A database without that draft never sends the field, so missing means available.
+// available: false means the client does not have the Booking product (migration 312). A database without 312 applied never sends the field, so missing means available.
 export type BookingSetup = BookingPage & { hasWorkspace: boolean; available: boolean; status: string; publicSlug: string; publicEnabled: boolean; newRequests: number };
 export type BookingRequestRow = {
   id: string; requestCode: string; status: string; serviceName: string; requestedStartAt: string; timezone: string;

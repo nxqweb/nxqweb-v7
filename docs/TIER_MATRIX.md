@@ -8,8 +8,8 @@ How to read it: **yes** means the plan has the feature in the database. **Checke
 
 | Product | Shown on the site as | Tiers in the database | Per-client gate |
 |---|---|---|---|
-| NXQX-Business | Available now (available) | 150 rows | the client's main plan |
-| NXQX-Booking | Early access, request-only (planned) | none | draft 25 (not applied): only clients the owner gives Booking |
+| NXQX-Business | Available now (available) | 154 rows | the client's main plan |
+| NXQX-Booking | Early access, request-only (planned) | none | migration 312: only clients the owner gives Booking |
 | NXQX-Commerce | Available by request (planned) | 4 rows | the client's main plan |
 | NXQX-Menu | In development (planned) | none | none yet |
 | NXQX-Property | In development (planned) | none | none yet |
@@ -40,9 +40,9 @@ How to read it: **yes** means the plan has the feature in the database. **Checke
 | SSL and security basics `ssl_security` | yes | yes | yes | yes | nothing (description only) |
 | Technical maintenance `technical_maintenance` | yes | yes | yes | yes | database 246, database 287, database 304 |
 | Uptime checks `uptime_monitoring` | yes | yes | yes | yes | nothing (description only) |
-| Basic lead scoring `lead_scoring_basic` | · | yes | · | · | nothing (description only) |
+| Basic lead scoring `lead_scoring_basic` | · | yes | yes | yes | nothing (description only) |
 | Click, scroll and form tracking `event_conversion_tracking` | no | yes | yes | yes | nothing (description only) |
-| Competitor opportunities `competitor_opportunities` | · | yes | · | · | nothing (description only) |
+| Competitor opportunities `competitor_opportunities` | · | yes | yes | yes | nothing (description only) |
 | Content improvements `content_optimization` | · | yes | yes | yes | nothing (description only) |
 | Growth reporting `growth_reporting` | · | yes | yes | yes | nothing (description only) |
 | Page, click and scroll summaries `advanced_analytics` | no | yes | yes | yes | database 131, database 174, screen ClientBusinessAnalytics, screen ClientBusinessDashboard, screen ClientVisitsGraph |
@@ -89,8 +89,8 @@ How to read it: **yes** means the plan has the feature in the database. **Checke
 
 ## 4. Gaps this table shows (keep this list honest)
 
-- **"Everything in the plan below" breaks (4):** business/competitor_opportunities: Growth has it, Intelligence does not; business/competitor_opportunities: Growth has it, Enterprise does not; business/lead_scoring_basic: Growth has it, Intelligence does not; business/lead_scoring_basic: Growth has it, Enterprise does not. Nothing uses these features yet, so no client is affected today; the day one is built with the usual deny-by-default check, the higher plan would be refused. The fix is a small migration that adds the missing rows (draft 26).
+- **"Everything in the plan below" holds:** every higher Business plan has every feature of the plan below it (migration 313 added the four rows that were missing). `scripts/test-tier-matrix.mjs` fails if a new break appears.
 - **Higher-plan features that nothing checks yet (28):** A/B testing, Click, scroll and form tracking, Competitor opportunities, Content improvements, Growth reporting, Basic lead scoring, Where leads come from, Reputation checks, Search health checks, Service-area search setup, AI improvement suggestions, Unusual-change alerts, Conversion improvements, Funnel analysis, Landing page experiments, Advanced lead scoring, Frustrated-click detection, Search intelligence, Advanced reporting, CRM sync, Custom AI agents, Custom integrations, Custom portals, Custom workflows, More than one website, Predictive analytics, Priority support, Team roles and permissions. A lower plan does not have them in the table, but nothing refuses it either; harmless today only because none of them has a screen or a worker yet. Each needs its check the day it is built (`current_client_feature_access` in the screen, `nxq_authorize_paid_capability` in the worker).
 - **Page counts in the table (Starter 5, Growth 12, Intelligence 25, Enterprise custom)** are not read by the builder; the plans page promises "Premium one-page website" for Starter. The table is the over-promise (audit B2); nothing shows it to clients.
-- **Booking, Members, Menu and the receptionist** have no tier rows: they are gated by switches and, for Booking, by draft 25. Their prices are not in the database.
+- **Booking, Members, Menu and the receptionist** have no tier rows: they are gated by switches and, for Booking, by migration 312. Their prices are not in the database.
 

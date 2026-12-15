@@ -147,7 +147,7 @@ export function buildTierMatrixDoc({ rows, enforcement, catalog }) {
   out.push("|---|---|---|---|");
   for (const f of catalog.families) {
     const n = rows.filter((r) => r.family === f.slug).length;
-    const gate = f.slug === "booking" ? "draft 25 (not applied): only clients the owner gives Booking" : f.slug === "business" || f.slug === "commerce" ? "the client's main plan" : "none yet";
+    const gate = f.slug === "booking" ? "migration 312: only clients the owner gives Booking" : f.slug === "business" || f.slug === "commerce" ? "the client's main plan" : "none yet";
     out.push(`| ${f.name} | ${f.eyebrow} (${f.status}) | ${n ? `${n} rows` : "none"} | ${gate} |`);
   }
   out.push("");
@@ -176,12 +176,14 @@ export function buildTierMatrixDoc({ rows, enforcement, catalog }) {
   out.push("## 4. Gaps this table shows (keep this list honest)");
   out.push("");
   const breaks = ladderBreaks(rows);
-  out.push(`- **"Everything in the plan below" breaks (${breaks.length}):** ${breaks.join("; ") || "none"}. Nothing uses these features yet, so no client is affected today; the day one is built with the usual deny-by-default check, the higher plan would be refused. The fix is a small migration that adds the missing rows (draft 26).`);
+  out.push(breaks.length
+    ? `- **"Everything in the plan below" breaks (${breaks.length}):** ${breaks.join("; ")}. The day a feature is built with the usual deny-by-default check, the higher plan would be refused. The fix is a small migration that adds the missing rows (as migration 313 did for the first four).`
+    : `- **"Everything in the plan below" holds:** every higher Business plan has every feature of the plan below it (migration 313 added the four rows that were missing). \`scripts/test-tier-matrix.mjs\` fails if a new break appears.`);
   const unchecked = uncheckedTierFeatures(rows, enforcement);
   out.push(`- **Higher-plan features that nothing checks yet (${unchecked.length}):** ${unchecked.map((k) => LABELS[k] || k).join(", ") || "none"}. A lower plan does not have them in the table, but nothing refuses it either; harmless today only because none of them has a screen or a worker yet. Each needs its check the day it is built (\`current_client_feature_access\` in the screen, \`nxq_authorize_paid_capability\` in the worker).`);
   const pages = rows.filter((r) => r.family === "business" && r.feature === "managed_website").map((r) => `${TIER_NAMES[r.tier]} ${r.limits?.core_pages ?? "?"}`).join(", ");
   out.push(`- **Page counts in the table (${pages})** are not read by the builder; the plans page promises "Premium one-page website" for Starter. The table is the over-promise (audit B2); nothing shows it to clients.`);
-  out.push("- **Booking, Members, Menu and the receptionist** have no tier rows: they are gated by switches and, for Booking, by draft 25. Their prices are not in the database.");
+  out.push("- **Booking, Members, Menu and the receptionist** have no tier rows: they are gated by switches and, for Booking, by migration 312. Their prices are not in the database.");
   out.push("");
   return `${out.join("\n")}\n`;
 }

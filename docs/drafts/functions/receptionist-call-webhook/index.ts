@@ -107,7 +107,7 @@ Deno.serve(async (req) => {
           let booking: KnowledgeBooking | null = null;
           if (!workspace.error && workspace.data) {
             const w = workspace.data as { id: string; timezone: string; minimum_lead_minutes: number; maximum_advance_days: number; cancellation_policy: string | null };
-            // Appointments are only mentioned when the public page would accept a request right now (account in good standing and, with draft 25, Booking on the plan).
+            // Appointments are only mentioned when the public page would accept a request right now (account in good standing and, with migration 312, Booking among the client's products).
             const [ok, services, hours] = await Promise.all([
               admin.rpc("nxq_booking_client_ok", { client_uuid: clientId }),
               admin.from("booking_service_definitions").select("name,duration_minutes,active").eq("workspace_id", w.id).limit(40),

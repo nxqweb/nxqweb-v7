@@ -15,7 +15,7 @@ export type KnowledgeAnswer = { question: string; answer: string };
 export type KnowledgeBookingService = { name: string; durationMinutes: number; active: boolean };
 export type KnowledgeBookingHours = { weekday: number; start: string; end: string };
 export type KnowledgeBooking = {
-  open: boolean; // the page is on, ready, and the client's Booking is usable (draft 25); false = say nothing about appointments
+  open: boolean; // the page is on, ready, and the client's Booking is usable (migration 312); false = say nothing about appointments
   timezone: string;
   services: KnowledgeBookingService[];
   hours: KnowledgeBookingHours[];

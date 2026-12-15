@@ -12,6 +12,10 @@ insert into public.projects(client_id, project_name)
 select c.id, 'Booking test site' from public.clients c where c.auth_user_id in ('eeeeeeee-0000-0000-0000-0000000000c1','eeeeeeee-0000-0000-0000-0000000000c2');
 
 update public.clients set status = 'approved' where auth_user_id in ('eeeeeeee-0000-0000-0000-0000000000c1','eeeeeeee-0000-0000-0000-0000000000c2');
+-- Since migration 312 a business needs the Booking product to use booking (decisions G1, G2). Every business in this test is a booking client (the no-project client too, so its own refusal is still the project check).
+insert into public.client_products (client_id, product_family_slug, tier_key, status, source)
+select c.id, 'booking', 'starter', 'active', 'owner' from public.clients c where c.auth_user_id in ('eeeeeeee-0000-0000-0000-0000000000c1','eeeeeeee-0000-0000-0000-0000000000c2','eeeeeeee-0000-0000-0000-0000000000c3')
+on conflict (client_id, product_family_slug) do nothing;
 
 create or replace function pg_temp.as_user(uid uuid) returns void language plpgsql as $f$
 begin

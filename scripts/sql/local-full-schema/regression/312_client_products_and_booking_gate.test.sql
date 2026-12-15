@@ -1,4 +1,4 @@
--- Sidecar test for draft 25 (per-client products and the Booking gate). Rolled-back transaction. Must end by selecting DRAFT_TEST_OK.
+-- Regression test for migration 312 (per-client products and the Booking gate; promoted from draft 25). Rolled-back transaction. Must end by selecting DRAFT_TEST_OK.
 begin;
 select set_config('request.jwt.claim.role', 'service_role', true);
 
@@ -177,7 +177,7 @@ begin
   res := public.owner_list_client_products(c_has);
   if jsonb_array_length(res) < 3 then raise exception 'owner list is short: %', res; end if;
 exception when others then
-  raise exception 'draft 25 test failed at stage "%": %', stage, sqlerrm;
+  raise exception 'migration 312 test failed at stage "%": %', stage, sqlerrm;
 end $$;
 
 select 'DRAFT_TEST_OK';

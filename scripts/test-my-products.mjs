@@ -19,13 +19,13 @@ check("a paused Booking keeps the card (the page explains the pause); a cancelle
 check("rows with odd product names are dropped, not trusted", productsFromRows([{ product: "<b>booking</b>", status: "active" }, { product: "", status: "active" }, null, 7]).items.length === 0);
 check("usable is only true when the database says exactly true", productsFromRows([{ ...booking, usable: "true" }]).items[0].usable === false && productsFromRows([booking]).items[0].usable === true);
 
-// The portal wiring waits as a parked patch until draft 25 is a real migration (the source may only call functions a real migration defines).
-const patch = fs.readFileSync("docs/drafts/patches/25_portal_products.patch", "utf8");
-const added = patch.split("\n").filter((l) => l.startsWith("+") && !l.startsWith("+++")).join("\n");
-check("the parked portal patch asks list_my_products once per page load and treats any failure as unknown", /rpc\("list_my_products"\)/.test(added) && /productsRead \?\?=/.test(added) && /res\.error \? unknownProducts/.test(added) && /\(\) => unknownProducts\)/.test(added));
+// The portal wiring (parked as a patch until draft 25 became migration 312 on 2026-12-15) now lives in the real component.
+const added = fs.readFileSync("src/components/QuickLinks.tsx", "utf8");
+check("the portal asks list_my_products once per page load and treats any failure as unknown", /rpc\("list_my_products"\)/.test(added) && /productsRead \?\?=/.test(added) && /res\.error \? unknownProducts/.test(added) && /\(\) => unknownProducts\)/.test(added));
 check("the Booking card needs BOTH the Booking switch and the product", /booking: Boolean\(ownerBookingGateway\) && showsProduct\(products, "booking"\)/.test(added));
 check("only the portal home asks (the Commerce pages do not show a Booking card)", /if \(!onPortalHome \|\| !ownerBookingGateway\) return;/.test(added));
-check("until then no page calls list_my_products", !fs.readFileSync("src/components/QuickLinks.tsx", "utf8").includes("list_my_products"));
+check("a real migration defines list_my_products (the source may only call functions a migration defines)", fs.readdirSync("supabase/migrations").some((f) => /^312_client_products/.test(f) && /function public\.list_my_products\(/.test(fs.readFileSync(`supabase/migrations/${f}`, "utf8"))));
+check("the parked patch is gone now that it is applied", !fs.existsSync("docs/drafts/patches/25_portal_products.patch"));
 
 console.log(failures ? `\n${failures} check(s) failed.` : "\nAll my-products checks passed (offline).");
 process.exit(failures ? 1 : 0);

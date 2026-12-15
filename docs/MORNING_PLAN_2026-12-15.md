@@ -46,8 +46,8 @@ group by 1, 2 order by 1, 2;
 ```
 
 ## Step 3: decisions (each is a real fork; answer A, B or C)
-1. **ANSWERED 2026-12-15: A** (decision G2). **Gating model** (`docs/PRODUCT_GATING_DESIGN.md`, Decision 1): A add-on rows per client (my pick; draft 25 is already written this way and proven locally), B extra feature rows in the business family, C a separate project per product. A means: promote draft 25 as the next migration number, dry run, your phrase and Approve.
-2. **Tier ladder fix** (draft 26): A promote it with the next migration (my pick; additive, two features for the two top plans), B leave it until lead scoring is built.
+1. **ANSWERED 2026-12-15: A** (decision G2); draft 25 promoted to migration 312 (not applied). **Gating model** (`docs/PRODUCT_GATING_DESIGN.md`, Decision 1): A add-on rows per client (my pick; draft 25 is already written this way and proven locally), B extra feature rows in the business family, C a separate project per product. A means: promote draft 25 as the next migration number, dry run, your phrase and Approve.
+2. **ANSWERED 2026-12-15: A**, draft 26 promoted to migration 313 (not applied). **Tier ladder fix** (draft 26): A promote it with the next migration (my pick; additive, two features for the two top plans), B leave it until lead scoring is built.
 3. **Monthly report on Starter** (audit T3): A Starter keeps it, and the plans page says so (my pick: the table already allows it, so nothing changes for anyone), B switch it off for Starter (a migration), C leave the page as is (gives more than promised).
 4. **Two products for one business** (answer in chat, not in the repo): how is the second one priced, and is any website tier supposed to include booking?
 5. **Wording batch** (audit A3, B1, B2): A one small local change so the Booking and Commerce card wording and the Enterprise vs Web Pro overlap say what exists, plus one migration later for the stored tier text (my pick); B only the screen wording now; C leave it until the gating work.

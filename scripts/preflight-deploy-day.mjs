@@ -13,7 +13,7 @@ import path from "node:path";
 import { functionsChangedSince } from "./deploy-day-functions.mjs";
 
 // Update these two lines when the plan changes (they are checked against the files on disk).
-const expectedPendingMigrations = []; // 2026-12-14: 311 applied in run #324 (owner-approved, log read, no error); staging is up to date through 311.
+const expectedPendingMigrations = ["312_client_products_and_booking_gate.sql", "313_tier_ladder_fix.sql"]; // 2026-12-15: drafts 25 and 26 promoted (owner approved in chat), not applied. Earlier, 2026-12-14: 311 applied in run #324; staging is up to date through 311.
 const lastAppliedMigration = 311; // 2026-12-14: 311 applied in run #324 (log read: one "Applying migration 311_booking_no_double_booking_finish.sql..." line, no error), dry run validated first by read-only run #323. Earlier, 2026-12-12: 310 applied in run #322 (log read: one "Applying migration 310_shop_places_setup.sql..." line, no error), dry run validated first by read-only run #321. Earlier, 2026-12-11: 306, 307, 308, 309 applied in run #319 (log read: one "Applying migration ..." line each, btree_gist already existed, no error). Earlier, 2026-12-07: 304 and 305 applied in run #315 (log read: "Applying migration 304_maintenance_off_client_allowance.sql..." and "Applying migration 305_uptime_check_default_60_minutes.sql...", no error). Earlier: 303 applied in run #309 (2026-12-04).
 const lastFunctionsDeploy = "95746a83"; // run #325 (2026-12-14, owner-approved deploy_functions: all 45 deployed from this commit; only build-business-website and prepare-build-plan changed; log read). Before it: run #316, 30a90494.
 
