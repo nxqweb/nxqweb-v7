@@ -387,7 +387,7 @@ export function PublicCommerceStorefront() {
   };
 
   if (loading) return <StoreSkeleton />;
-  if (!data) return <main className="nxq-page store-theme"><section className="portal-shell"><div className="auth-error" role="alert">{error || "Store unavailable."}</div><p className="subtle">If a shop gave you this link, please check back soon.</p></section></main>;
+  if (!data) return <main className="nxq-page store-theme"><section className="portal-shell"><h1>Store unavailable</h1><div className="auth-error" role="alert">{error || "Store unavailable."}</div><p className="subtle">If a shop gave you this link, please check back soon.</p></section></main>;
 
   const currency = data.store.currency;
   // Showcase stores: the header search filters the products by name or description (no server call, nothing is stored).

@@ -27,7 +27,7 @@ const checks = [
   ["Viewport title and description are present", html.includes('name="viewport"') && html.includes("<title>") && html.includes('name="description"')],
   ["Skip link targets a focusable application landmark", html.includes('class="nxq-skip-link" href="#main-content"') && app.includes('id="main-content" tabIndex={-1}')],
   ["Every route page provides semantic main content", pageFiles.every((file) => read(file).includes("<main"))],
-  ["Loading fallback announces its status", app.includes('role="status">Loading NXQ')],
+  ["Loading fallback announces its status", /role="status">Loading [^<{]/.test(app)],
   ["Global keyboard focus is highly visible", css.includes(":where(a, button, input, select, textarea, [tabindex]):focus-visible") && css.includes("outline: 3px solid")],
   ["Reduced-motion mode suppresses animation and transitions", css.includes("@media (prefers-reduced-motion: reduce)") && css.includes("transition-duration: 0.01ms") && css.includes("animation-duration: 0.01ms")],
   ["Tutorial dialog is labelled and described", tutorial.includes('aria-labelledby="nxq-client-tutorial-title"') && tutorial.includes('aria-describedby="nxq-client-tutorial-description"')],

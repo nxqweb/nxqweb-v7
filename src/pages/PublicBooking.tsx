@@ -21,6 +21,7 @@ export function PublicBooking({ slug, gateway }: { slug: string; gateway: Public
   const keyRef = useRef(newIdempotencyKey());
   const [nowMs, setNowMs] = useState(() => Date.now());
   const doneRef = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { if (page?.displayName) document.title = `Book with ${page.displayName}`; }, [page?.displayName]); // the visitor's tab shows the business, not the platform
   useEffect(() => { if (done) doneRef.current?.focus(); }, [done]); // the form disappears on success, so keyboard and screen-reader users land on the confirmation
 
   useEffect(() => {

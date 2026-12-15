@@ -14,6 +14,7 @@ export function ClientBooking({ gateway }: { gateway: OwnerBookingGateway | null
   const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
+  const [noBusiness, setNoBusiness] = useState(false);
   const [notice, setNotice] = useState("");
   const [copied, setCopied] = useState(false);
   const copiedTimer = useRef<number | undefined>(undefined);
@@ -49,7 +50,12 @@ export function ClientBooking({ gateway }: { gateway: OwnerBookingGateway | null
   useEffect(() => {
     (async () => {
       if (!gateway) { setLoaded(true); return; }
-      try { const next = await gateway.load(); adopt(next, { settings: true, hours: true }); if (next.hasWorkspace) await loadRequests(""); } catch { setError("Your booking settings could not be loaded right now. Please try again shortly."); }
+      try { const next = await gateway.load(); adopt(next, { settings: true, hours: true }); if (next.hasWorkspace) await loadRequests(""); }
+      catch (e) {
+        // An account with no business behind it (for example the owner's own login) cannot have a booking page: say so instead of "try again".
+        if (/Client workspace not found/i.test(String((e as Error)?.message ?? e))) setNoBusiness(true);
+        else setError("Your booking settings could not be loaded right now. Please try again shortly.");
+      }
       setLoaded(true);
     })();
     return () => window.clearTimeout(copiedTimer.current);
@@ -139,7 +145,9 @@ export function ClientBooking({ gateway }: { gateway: OwnerBookingGateway | null
       {notice ? <div className="auth-success" role="status">{notice}</div> : null}
       {gateway && !loaded ? <div className="empty-state" role="status">Loading...</div> : null}
 
-      {gateway && loaded && !ready ? (
+      {noBusiness ? <div className="empty-state" role="status" data-testid="booking-no-business">This account is not linked to a business, so it has no booking page. Sign in with your business account to set up appointment requests.</div> : null}
+
+      {gateway && loaded && !ready && !noBusiness ? (
         <section className="panel panel-wide" data-testid="booking-start">
           <h2>Start taking appointment requests</h2>
           <p className="subtle">Choose your time zone. You can change everything later.</p>

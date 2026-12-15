@@ -1,0 +1,7 @@
+{
+  "company": "NXQX",
+  "product": "NXQX-Web",
+  "familyPrefix": "NXQX",
+  "about": "The customer-facing brand. Change it ONLY with: node scripts/rename-brand.mjs --company \"New Name\" (dry run), then the same with --apply. See docs/BRAND_RENAME_RUNBOOK.md.",
+  "history": []
+}

@@ -18,6 +18,7 @@ import { QuickLinksFooter } from "./components/QuickLinks";
 import { ReferralClaimer } from "./components/ReferralClaimer";
 import { PremiumBackdrop } from "./components/PremiumBackdrop";
 import { ClientPortalTopCards } from "./components/ClientPortalTopCards";
+import { normalizePath } from "./lib/pageMeta";
 import { ClientPortalTutorialOverlay } from "./components/ClientPortalTutorialOverlay";
 import { OwnerCommandCenter } from "./components/OwnerCommandCenter";
 import { OwnerProtectedRoute } from "./components/OwnerProtectedRoute";
@@ -108,9 +109,10 @@ const PublicHome = named(() => import("./pages/PublicHome"), "PublicHome");
 const PublicPlans = named(() => import("./pages/PublicPlans"), "PublicPlans");
 const PublicExamples = named(() => import("./pages/PublicExamples"), "PublicExamples");
 const ResetPassword = named(() => import("./pages/ResetPassword"), "ResetPassword");
+const NotFound = named(() => import("./pages/NotFound"), "NotFound");
 
 function AppRoutes() {
-  const path = window.location.pathname;
+  const path = normalizePath(window.location.pathname);
   if (path === "/owner/login") { window.location.replace("/portal/login"); return null; }
   if (path === "/owner/product-families") return <OwnerProtectedRoute><OwnerProductFamilies /></OwnerProtectedRoute>;
   if (path === "/owner/billing") return <OwnerProtectedRoute><OwnerBillingLifecycle /></OwnerProtectedRoute>;
@@ -202,7 +204,8 @@ function AppRoutes() {
   if (path === "/portal/reset-password") return <ResetPassword />;
   if (path === "/portal") return <PortalLanding />;
   if (path.startsWith("/portal/")) { window.location.replace("/portal"); return null; }
-  return <PublicHome />;
+  if (path === "/" || path === "/index.html") return <PublicHome />;
+  return <NotFound />;
 }
 
 // The emblem backdrop sits behind every page except public storefronts, which keep their own look.

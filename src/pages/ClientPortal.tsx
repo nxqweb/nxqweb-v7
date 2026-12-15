@@ -37,6 +37,7 @@ import { uploadDeniedFromError } from "../lib/uploadDenied";
 import { LogoSpotPicker } from "../components/LogoSpotPicker";
 import { SiteStylePicker } from "../components/SiteStylePicker";
 import { ScrollEffectsPicker } from "../components/ScrollEffectsPicker";
+import { appConfig } from "../lib/appConfig";
 
 type ClientRow = {
   id: string;
@@ -1205,7 +1206,7 @@ export function ClientPortal() {
 
   const hasDomainRequests = domainsVerified && clientDomains.length > 0;
   const latestDomain = clientDomains[0] || null;
-  const supportEmail = "NXQweb@protonmail.com";
+  const supportEmail = appConfig.supportEmail;
   const clientDecisionStatus = (client?.status || "").toLowerCase();
   const setupWasReopenedForMoreInfo = clientDecisionStatus === "intake_sent" && Boolean(client?.notes?.includes("NXQ WEB WEBSITE SETUP REPORT"));
   const latestMoreInfoRequest = getLatestMoreInfoRequest(client?.notes);
