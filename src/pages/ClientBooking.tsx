@@ -141,7 +141,7 @@ export function ClientBooking({ gateway }: { gateway: OwnerBookingGateway | null
     <main className="nxq-page"><section className="portal-shell">
       <div className="panel-title panel-title-row">
         <div className="panel-title"><CalendarCheck size={22} /><div><h1>Appointment requests</h1><p className="subtle">Customers pick a time and send a request. You reply yourself. Nothing is confirmed or charged automatically.</p></div></div>
-        <div className="client-control-row"><a className="icon-btn" href="/client"><ArrowLeft size={16} /> Portal</a></div>
+        <div className="client-control-row"><a className="icon-btn" href="/client"><ArrowLeft size={16} /> Portal</a>{gateway && ready ? <a className="icon-btn" href="/client/today"><CalendarCheck size={16} /> Today</a> : null}</div>
       </div>
       {!gateway ? <div className="empty-state" role="status" data-testid="booking-unavailable">This feature is not open yet. Check back soon.</div> : null}
       {error ? <div className="auth-error" role="alert">{error}</div> : null}

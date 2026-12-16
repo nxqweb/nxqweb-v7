@@ -16,6 +16,7 @@ The owner wants requests removed after a set time, with a list of the appointmen
 - Retention length and what the report holds go to the lawyer (question 45).
 
 ## 3. A phone or desk view for the shop
+STEP ONE BUILT 2026-12-16 (source only, not deployed): `/client/today`, a phone-friendly read-only page with today's confirmed appointments (next one marked), the requests still waiting, tap-to-call links for plain phone numbers, and an automatic refresh every minute. It uses only functions that already exist, and the booking screen has a "Today" button. Still to do: the install-from-the-browser (web app) wrapper and the arrival nudge (needs the email provider).
 The portal works, but an owner should not open it every morning. First step: a "today's requests" screen that works on a phone and can be installed from the browser (no app store). Later: a push or email nudge when a request arrives (needs the email provider). A native app only if clients ask for it.
 
 ## 4. A supplies list ("we are running low on gel")

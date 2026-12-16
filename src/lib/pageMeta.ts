@@ -30,6 +30,7 @@ const exactTitles: Record<string, (b: BrandNames) => string> = {
 // Longest prefix wins.
 const prefixTitles: Array<[string, (b: BrandNames) => string]> = [
   ["/client/booking", (b) => `Appointment requests | ${b.product}`],
+  ["/client/today", (b) => `Today | ${b.product}`],
   ["/client/members", (b) => `Members | ${b.product}`],
   ["/client/assistant", (b) => `Site assistant | ${b.product}`],
   ["/client/receptionist", (b) => `Receptionist | ${b.product}`],

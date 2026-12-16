@@ -66,6 +66,7 @@ const ClientAssistantRoute = named(() => import("./pages/ClientAssistantRoute"),
 const ClientReceptionistRoute = named(() => import("./pages/ClientReceptionistRoute"), "ClientReceptionistRoute");
 const ClientAttentionRoute = named(() => import("./pages/ClientAttentionRoute"), "ClientAttentionRoute");
 const ClientBookingRoute = named(() => import("./pages/ClientBookingRoute"), "ClientBookingRoute");
+const ClientBookingTodayRoute = named(() => import("./pages/ClientBookingToday"), "ClientBookingTodayRoute");
 const ClientMembershipRoute = named(() => import("./pages/ClientMembershipRoute"), "ClientMembershipRoute");
 const PublicBookingRoute = named(() => import("./pages/PublicBookingRoute"), "PublicBookingRoute");
 const ClientSecurityPrivacy = named(() => import("./pages/ClientSecurityPrivacy"), "ClientSecurityPrivacy");
@@ -158,6 +159,7 @@ function AppRoutes() {
   if (path === "/client/receptionist") return <ClientReceptionistRoute />;
   if (path === "/client/attention") return <ClientAttentionRoute />;
   if (path === "/client/booking") return <ClientBookingRoute />;
+  if (path === "/client/today") return <ClientBookingTodayRoute />;
   if (path === "/client/members") return <ClientMembershipRoute />;
   if (path === "/client/business/leads") return <ClientBusinessLeads />;
   if (path === "/client/business/changes") return <ClientBusinessChanges />;
