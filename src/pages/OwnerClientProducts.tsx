@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowLeft } from "lucide-react";
 import { productFamilyCatalog, productTiers } from "../lib/productCatalog";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
@@ -23,6 +23,7 @@ export function OwnerClientProducts() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const loadSeq = useRef(0); // only the newest client's answer may fill the list (quick switching must never show the previous client's rows)
 
   useEffect(() => {
     let live = true;
@@ -37,15 +38,18 @@ export function OwnerClientProducts() {
   }, []);
 
   async function loadRows(id: string) {
+    const seq = ++loadSeq.current;
     setRows([]);
     if (!id || !gateway) return;
     setBusy(true); setError("");
-    try { setRows(await gateway.list(id)); } catch (e) { setError(e instanceof Error ? e.message : "Could not load this client's products."); }
-    setBusy(false);
+    try { const next = await gateway.list(id); if (seq === loadSeq.current) setRows(next); }
+    catch (e) { if (seq === loadSeq.current) setError(e instanceof Error ? e.message : "Could not load this client's products."); }
+    if (seq === loadSeq.current) setBusy(false);
   }
 
   async function save() {
     if (!gateway || !pickId) return;
+    if (status !== "active" && !window.confirm(`${status === "paused" ? "Pause" : "Cancel"} ${nameOf(product)} for ${picked?.business_name || "this client"}? They can no longer use it right away (their data is kept).`)) return;
     setBusy(true); setError(""); setMessage("");
     try {
       await gateway.set(pickId, product, tier, status, note);

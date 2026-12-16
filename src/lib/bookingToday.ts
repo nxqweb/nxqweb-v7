@@ -1,5 +1,5 @@
 // The "Today" view for a business with Booking: what is on the calendar today and which requests are still waiting for an answer. Plain logic so a Node test can check it.
-// Read-only: nothing here confirms, cancels, charges or messages anyone (the full booking screen does the answering).
+// Pass every upcoming appointment (not only today's) so confirmed requests can be told apart from waiting ones. Read-only: nothing here confirms, cancels, charges or messages anyone (the full booking screen does the answering).
 import type { AppointmentRow } from "./bookingAppointments";
 import type { BookingRequestRow } from "./bookingGateway";
 
@@ -22,6 +22,8 @@ const contactOf = (r: BookingRequestRow | undefined) => (r ? r.contactEmail || r
 export function buildTodayView(appointments: AppointmentRow[], requests: BookingRequestRow[], timeZone: string, nowMs: number): TodayView {
   const today = dayKey(nowMs, timeZone);
   const byId = new Map(requests.map((r) => [r.id, r]));
+  // A confirmed request keeps its status; "confirmed" is read from the appointments (owner decision B1), so a request that already has an appointment is not waiting for an answer.
+  const confirmed = new Set(appointments.flatMap((a) => (a.requestId ? [a.requestId] : [])));
   const todays = appointments
     .filter((a) => dayKey(a.startsAtMs, timeZone) === today)
     .sort((a, b) => a.startsAtMs - b.startsAtMs)
@@ -30,7 +32,7 @@ export function buildTodayView(appointments: AppointmentRow[], requests: Booking
       return { id: a.id, startsAtMs: a.startsAtMs, endsAtMs: a.endsAtMs, name: r?.contactName || "A customer", serviceName: r?.serviceName || "", contact: contactOf(r), phoneHref: phoneHref(r?.contactPhone ?? "") };
     });
   const waiting = requests
-    .filter((r) => (r.status === "requested" || r.status === "needs_review") && Number.isFinite(Date.parse(r.requestedStartAt)) && Date.parse(r.requestedStartAt) >= nowMs - 3600000)
+    .filter((r) => !confirmed.has(r.id) && (r.status === "requested" || r.status === "needs_review") && Number.isFinite(Date.parse(r.requestedStartAt)) && Date.parse(r.requestedStartAt) >= nowMs - 3600000)
     .map((r): TodayRequest => ({ id: r.id, requestedStartAt: r.requestedStartAt, startMs: Date.parse(r.requestedStartAt), name: r.contactName || "A customer", serviceName: r.serviceName, contact: contactOf(r), phoneHref: phoneHref(r.contactPhone), status: r.status }))
     .sort((a, b) => a.startMs - b.startMs);
   const next = todays.find((a) => a.endsAtMs > nowMs) ?? null;

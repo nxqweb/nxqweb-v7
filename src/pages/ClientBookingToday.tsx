@@ -24,7 +24,7 @@ export function ClientBookingToday({ gateway }: { gateway: OwnerBookingGateway |
       if (!setup.hasWorkspace) { setState("ready"); setView(buildTodayView([], [], setup.timezone || emptyBookingSetup.timezone, Date.now())); setZone(setup.timezone || emptyBookingSetup.timezone); return; }
       const tz = setup.timezone || emptyBookingSetup.timezone;
       const requests = await gateway.listRequests("");
-      const from = new Date(Date.now() - 86400000).toISOString(); const to = new Date(Date.now() + 2 * 86400000).toISOString();
+      const from = new Date(Date.now() - 86400000).toISOString(); const to = new Date(Date.now() + 91 * 86400000).toISOString();
       const appointments = gateway.appointments ? await gateway.appointments.listAppointments(from, to) : [];
       setZone(tz); setView(buildTodayView(appointments, requests, tz, Date.now())); setState("ready"); setMessage("");
       setUpdated(timeOnly(Date.now(), tz));

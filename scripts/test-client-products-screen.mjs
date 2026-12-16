@@ -27,5 +27,7 @@ check("the route is owner-protected and the owner menu links to it", /path === "
 check("the page has a main landmark, one h1, labelled fields and no raw error from the client list", /<main/.test(page) && (page.match(/<h1>/g) || []).length === 1 && (page.match(/<label className="field">/g) || []).length >= 5 && /Could not load the client list\./.test(page));
 check("a product the owner sets is explained as never overwritten by a plan change", /never overwritten when the client changes their main plan/.test(page) && /owner-managed rows are never overwritten|source = 'plan'/.test(sql));
 
+check("pausing or cancelling asks for confirmation first, and turning a product on does not", /status !== "active" && !window\.confirm\(/.test(page));
+check("quick switching between clients can never show the previous client's rows (only the newest answer is used)", /const seq = \+\+loadSeq\.current/.test(page) && /if \(seq === loadSeq\.current\) setRows\(next\)/.test(page));
 console.log(failures ? `\n${failures} check(s) failed.` : "\nAll client-products screen checks passed (offline).");
 process.exit(failures ? 1 : 0);

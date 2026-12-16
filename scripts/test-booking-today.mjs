@@ -30,19 +30,22 @@ const requests = [
   req("old", { requestedStartAt: "2026-12-10T17:00:00Z" }),
   req("declined", { status: "declined" }), req("cancelled", { status: "cancelled" }), req("bad-date", { requestedStartAt: "not a date" }),
 ];
-const view = buildTodayView(appointments, requests, tz, now);
+// a request that already has a confirmed appointment (even one weeks away) is not waiting for an answer
+const farAppointments = [...appointments, appt("far", "2027-01-20T18:00:00Z", "2027-01-20T19:00:00Z", "w1")];
+const view = buildTodayView(farAppointments, requests, tz, now);
 
 check("the day label is the business's local day", view.dayLabel === "Wednesday, December 16", view.dayLabel);
 check("only today's appointments in the business time zone (late last night and tomorrow are out, 11:30 PM tonight is in)", JSON.stringify(view.appointments.map((a) => a.id)) === JSON.stringify(["a", "b", "c", "late-tonight"]), view.appointments.map((a) => a.id).join(","));
 check("appointments join their request for name, service and contact", view.appointments[0].name === "Name r1" && view.appointments[0].serviceName === "Test haircut" && view.appointments[0].contact === "555 010 2030" && view.appointments[0].phoneHref === "tel:5550102030" && view.appointments[1].contact === "r2@example.com" && view.appointments[1].phoneHref === "");
 check("an appointment without a known request still shows as a customer", view.appointments[3].name === "A customer" && view.appointments[3].contact === "");
 check("the next appointment skips the one that already ended", view.nextUpId === "b", String(view.nextUpId));
-check("waiting requests are only new or in progress, in the future, soonest first (declined, cancelled, old and bad dates are out)", JSON.stringify(view.waiting.map((r) => r.id)) === JSON.stringify(["w2", "r1", "r2", "r3", "w1"]), view.waiting.map((r) => r.id).join(","));
+check("waiting requests are only new or in progress, in the future, soonest first, and not already confirmed (r1 to r3 and w1 have appointments; declined, cancelled, old and bad dates are out)", JSON.stringify(view.waiting.map((r) => r.id)) === JSON.stringify(["w2"]), view.waiting.map((r) => r.id).join(","));
 check("no waiting request is declined, cancelled, old or invalid", !view.waiting.some((r) => ["declined", "cancelled", "old", "bad-date"].includes(r.id)));
 check("waiting requests are sorted soonest first", view.waiting.every((r, i, all) => i === 0 || all[i - 1].startMs <= r.startMs));
 check("an empty day gives empty lists and no next appointment", (() => { const v = buildTodayView([], [], tz, now); return v.appointments.length === 0 && v.waiting.length === 0 && v.nextUpId === null; })());
 
 const page = read("src/pages/ClientBookingToday.tsx");
+check("the page loads the next 90 days of appointments so far-off confirmations are recognised", /91 \* 86400000/.test(read("src/pages/ClientBookingToday.tsx")));
 check("the page is read-only: it never confirms, cancels, deletes or updates anything", !/confirmRequest|cancelAppointment|updateRequest|deleteRequest|saveSettings|setPublic|\.rpc\(|\.from\(/.test(page));
 check("the page has a main landmark and no raw HTML", /<main/.test(page) && !/dangerouslySetInnerHTML|innerHTML/.test(page));
 check("the page refreshes by itself every minute and clears its timer", /setInterval\(/.test(page) && /60000/.test(page) && /clearInterval/.test(page));
