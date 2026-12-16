@@ -68,7 +68,7 @@ Live Stripe, the AI key, the voice account, the email provider, a production dat
 Done on your say-so, all local and tested:
 - **Plans page:** Starter now says it gets a monthly website health report (it really does: the worker is on for every plan). Enterprise and Web Pro each say how they differ (Enterprise = multi-location companies and teams; Web Pro = one local business, hands-on).
 - **Owner screen "Products per client"** at `/owner/client-products` (link in the owner menu): add, pause or cancel Booking or any product for one client. It works once migration 312 is applied and the site is deployed.
-- **Members gated per client** as draft 27 (not promoted), proven with 10 planted bugs, plus a parked portal patch.
+- **Members gated per client** as draft 27, proven with 10 planted bugs; PROMOTED 2026-12-16 to migration 314 (portal patch applied), not yet applied to staging.
 - **Membership product plan:** `docs/MEMBERSHIP_PRODUCT_PLAN.md` (your commerce link, wallet and tap ideas, with honest notes; per-member fee amounts stay in chat).
 - **Legal pre-lawyer brief:** `docs/LEGAL_PREP_BRIEF_2026-12.md` (US first, then other regions; not legal advice; a lawyer still decides).
 - **Launch checklist** now lists migrations 288 to 313.
@@ -76,7 +76,7 @@ Done on your say-so, all local and tested:
 Still needs YOU (each is a real choice; reply A, B or C):
 1. **Install 312 and 313 on staging?** A: yes, start the read-only dry run (my pick). B: wait until the booking test is finished.
 2. **Membership first release** (`docs/MEMBERSHIP_PRODUCT_PLAN.md` section 6): A gate plus QR pass plus shop link (my pick); B gate only; C wallet first.
-3. **Promote draft 27 (Members gate)** as migration 314: A yes, after 312 and 313 are on staging (my pick); B later.
+3. **DONE 2026-12-16: draft 27 promoted as migration 314** (local proof only; the dry run and apply are still the owner's yes).
 4. **Logos and backgrounds** (`docs/DETOUR_LIST_2026-12.md`): A hand-made backgrounds for the first clients plus a code-made text wordmark when a client has no logo (my pick, no outside account needed); B build the automatic generator sooner (needs a provider account and spending cap, so not before the hold ends); C also generate logos (not recommended: trademark risk).
 5. **Wording leftovers** (audit A3, B2): A use the card words visitors read as the truth and make the stored status and the database tier text match (one local change, then one gated migration later; my pick); B leave it.
 6. **Before you buy anything with the new company name:** run the trademark search on the NEW name first (`docs/LEGAL_PREP_BRIEF_2026-12.md`, section 2).

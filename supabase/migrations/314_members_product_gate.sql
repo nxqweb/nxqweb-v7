@@ -1,6 +1,7 @@
--- DRAFT 27 (NOT a migration, NOT applied): Membership becomes its own product, per client (decision G2, same pattern as Booking in migration 312).
--- Depends on 312 (client_products, client_has_product). Promote only with the owner's approval; applying it is a gated step (read-only validation,
--- the confirmation phrase, the owner's Approve click). Test: 27_members_product_gate.test.sql; planted-bug control: scripts/control-draft-members-gate.mjs.
+-- 314: promoted from draft 27 on 2026-12-16 (owner approved in chat); NOT applied until the guarded staging run. Membership becomes its own product,
+-- per client (decision G2, same pattern as Booking in migration 312). Depends on 312 (applied on staging). Applying it is a gated step (read-only
+-- validation, the confirmation phrase, the owner's Approve click). Test: scripts/sql/local-full-schema/regression/314_members_product_gate.test.sql;
+-- planted-bug control: scripts/control-members-gate.mjs.
 --
 -- What it changes (two functions of migration 284, everything else in them is the 284 text, verified by diff):
 --  * nxq_member_owner_store(): the one helper every owner membership function goes through (list, save tier, save member, remove member,

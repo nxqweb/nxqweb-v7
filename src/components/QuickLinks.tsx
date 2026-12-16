@@ -33,12 +33,12 @@ export function QuickLinksFooter() {
   const onPortalHome = path.replace(/\/+$/, "") === "/client";
   const [products, setProducts] = useState<MyProducts>(unknownProducts);
   useEffect(() => {
-    if (!onPortalHome || !ownerBookingGateway) return;
+    if (!onPortalHome || (!ownerBookingGateway && !ownerMembershipGateway)) return;
     let live = true;
     void readMyProducts().then((next) => { if (live) setProducts(next); });
     return () => { live = false; };
   }, [onPortalHome]);
-  const set = quickLinksForPath(path, { assistant: Boolean(siteAssistantGateway), attention: Boolean(screenAttentionGateway), booking: Boolean(ownerBookingGateway) && showsProduct(products, "booking"), members: Boolean(ownerMembershipGateway) });
+  const set = quickLinksForPath(path, { assistant: Boolean(siteAssistantGateway), attention: Boolean(screenAttentionGateway), booking: Boolean(ownerBookingGateway) && showsProduct(products, "booking"), members: Boolean(ownerMembershipGateway) && showsProduct(products, "membership") });
   if (!set) return null;
   const here = path.length > 1 ? path.replace(/\/+$/, "") : path;
   return (

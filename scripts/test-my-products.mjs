@@ -23,7 +23,7 @@ check("usable is only true when the database says exactly true", productsFromRow
 const added = fs.readFileSync("src/components/QuickLinks.tsx", "utf8");
 check("the portal asks list_my_products once per page load and treats any failure as unknown", /rpc\("list_my_products"\)/.test(added) && /productsRead \?\?=/.test(added) && /res\.error \? unknownProducts/.test(added) && /\(\) => unknownProducts\)/.test(added));
 check("the Booking card needs BOTH the Booking switch and the product", /booking: Boolean\(ownerBookingGateway\) && showsProduct\(products, "booking"\)/.test(added));
-check("only the portal home asks (the Commerce pages do not show a Booking card)", /if \(!onPortalHome \|\| !ownerBookingGateway\) return;/.test(added));
+check("only the portal home asks (the Commerce pages do not show a Booking card)", /if \(!onPortalHome \|\| \(!ownerBookingGateway && !ownerMembershipGateway\)\) return;/.test(added));
 check("a real migration defines list_my_products (the source may only call functions a migration defines)", fs.readdirSync("supabase/migrations").some((f) => /^312_client_products/.test(f) && /function public\.list_my_products\(/.test(fs.readFileSync(`supabase/migrations/${f}`, "utf8"))));
 check("the parked patch is gone now that it is applied", !fs.existsSync("docs/drafts/patches/25_portal_products.patch"));
 

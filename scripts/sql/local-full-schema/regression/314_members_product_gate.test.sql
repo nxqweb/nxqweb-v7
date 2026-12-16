@@ -1,4 +1,4 @@
--- Sidecar test for draft 27 (Membership as its own product). Rolled-back transaction. Must end by selecting DRAFT_TEST_OK.
+-- Regression test for migration 314 (Membership as its own product; promoted from draft 27). Rolled-back transaction. Must end by selecting DRAFT_TEST_OK.
 begin;
 select set_config('request.jwt.claim.role', 'service_role', true);
 
@@ -98,7 +98,7 @@ begin
   if public.get_my_membership_status('gate-b') ? 'tier' then raise exception 'B must reveal nothing about a member row'; end if;
   if (public.get_my_membership_status('gate-c')->>'is_member')::boolean is not false then raise exception 'C is cancelled: not a member'; end if;
 exception when others then
-  raise exception 'draft 27 test failed at stage "%": %', stage, sqlerrm;
+  raise exception 'migration 314 test failed at stage "%": %', stage, sqlerrm;
 end $$;
 
 select 'DRAFT_TEST_OK';

@@ -10,6 +10,12 @@ insert into auth.users(id,instance_id,aud,role,email,encrypted_password,email_co
  ('eeeeeeee-0000-0000-0000-0000000000b2','00000000-0000-0000-0000-000000000000','authenticated','authenticated','outsider@synthetic.invalid','',now(),'{}','{}'),
  ('eeeeeeee-0000-0000-0000-0000000000b3','00000000-0000-0000-0000-000000000000','authenticated','authenticated','unconfirmed@synthetic.invalid','',null,'{}','{}');
 
+-- Since 314, Membership is its own product per client: give the three owners the product (a3 is the "no store" owner and must still get its own error).
+insert into public.client_products (client_id, product_family_slug, tier_key, status, source)
+select c.id, 'membership', 'starter', 'active', 'owner' from public.clients c
+where c.auth_user_id in ('eeeeeeee-0000-0000-0000-0000000000a1','eeeeeeee-0000-0000-0000-0000000000a2','eeeeeeee-0000-0000-0000-0000000000a3')
+on conflict (client_id, product_family_slug) do nothing;
+
 insert into public.commerce_storefronts (client_id, store_name, store_slug, status, customer_accounts_enabled)
 select c.id, v.name, v.slug, 'active', true
 from (values ('eeeeeeee-0000-0000-0000-0000000000a1'::uuid, 'Club One', 'club-one'),

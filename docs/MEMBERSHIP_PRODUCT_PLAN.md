@@ -5,7 +5,7 @@ Owner idea (2026-12-15, 2am): a Membership product that links to Commerce. A gym
 ## 1. The idea in four layers (smallest first)
 | Layer | What it is | Needs an outside account or hardware? | Honest difficulty |
 |---|---|---|---|
-| 1. Member list (EXISTS) | `/client/members`: tiers, members, renewal dates, member-only products, CSV export | No | Done, but open to every client until draft 27 gates it |
+| 1. Member list (EXISTS) | `/client/members`: tiers, members, renewal dates, member-only products, CSV export | No | Done, but open to every client until migration 314 (promoted, not yet applied) gates it |
 | 2. Phone pass with QR (W7 design) | Member opens a private link, shows a QR and short code; staff scan or type it at the door; every check is logged | No | Medium. New tables, a public pass function, a staff check-in page |
 | 3. Link to the shop | The store knows who is a member: member-only products (exists), member prices, "sign in as member" at checkout, order history tied to the member | No (shopper accounts exist, migration 268) | Medium to large. Needs a decision on member prices (section 3) |
 | 4. Wallet card and tap | The pass lives in Apple Wallet or Google Wallet; tapping a phone on a terminal verifies it | Yes: Apple and Google developer programs, plus hardware for taps | Large. See section 2 |
@@ -29,7 +29,7 @@ Everything here is from general knowledge and is **unverified**: read Apple's an
 - Legal wording, retention and the data processing agreement are in `docs/LEGAL_PREP_BRIEF_2026-12.md` section 3.
 
 ## 5. Build order (each step is local until a gated one)
-1. **Gate Membership per client** (draft 27, same pattern as Booking). Needed before any real client sees it.
+1. **Gate Membership per client** (migration 314, promoted 2026-12-16, same pattern as Booking). Needed before any real client sees it.
 2. **Pass tokens, pass page and staff check-in** per `docs/W7_MEMBERSHIP_PASS_DESIGN.md`, with its planted-bug tests. Needs a migration, then a site deploy.
 3. **Shop link, step 1:** member-only price rule (decision 1 above) and the checkout match (decision 2).
 4. **Wallet pass file** (QR/barcode inside): needs the owner's Apple and Google developer accounts, so it waits for the spending hold (decision A1).

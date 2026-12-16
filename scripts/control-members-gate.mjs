@@ -1,12 +1,11 @@
-// CONTROL RUN for docs/drafts/migrations/27_members_product_gate.test.sql. Needs local Postgres 16 (run with NXQ_LOCAL_PG_OS_USER=postgres), like the full-schema test.
-// It breaks ONE rule in draft 27 at a time, runs the full-schema test, and demands that draft 27's own test goes red. The file is always restored afterwards. NEVER interrupt it (it edits the file it tests).
-// After promotion (draft 27 becomes a real migration) point `file` and `testOk` at the migration and its regression test, like scripts/control-client-products.mjs.
+// CONTROL RUN for scripts/sql/local-full-schema/regression/314_members_product_gate.test.sql. Needs local Postgres 16 (run with NXQ_LOCAL_PG_OS_USER=postgres), like the full-schema test.
+// It breaks ONE rule in migration 314 at a time, runs the full-schema test, and demands that migration 314's own test goes red. The file is always restored afterwards. NEVER interrupt it (it edits the file it tests).
 import fs from "node:fs";
 import { spawnSync } from "node:child_process";
 
-const file = "docs/drafts/migrations/27_members_product_gate.sql";
+const file = "supabase/migrations/314_members_product_gate.sql";
 const original = fs.readFileSync(file, "utf8");
-// Not included on purpose: the backfill (the local database has no member tiers when the draft applies, so only the staging read-back can check it).
+// Not included on purpose: the backfill (the local database has no member tiers when the migration applies, so only the staging read-back can check it).
 const mutants = [
   ["the owner helper ignores the product", `  if not public.client_has_product(client_uuid, 'membership') then raise exception 'Membership is not available for your account right now. Please contact us.'; end if;\n`, ``],
   ["the owner helper checks the wrong product", `client_has_product(client_uuid, 'membership') then raise exception`, `client_has_product(client_uuid, 'booking') then raise exception`],
@@ -20,7 +19,7 @@ const mutants = [
   ["a cancelled product stays usable (helper)", `if not public.client_has_product(client_uuid, 'membership') then raise exception`, `if not exists (select 1 from public.client_products p where p.client_id = client_uuid and p.product_family_slug = 'membership' and p.status <> 'paused') then raise exception`],
 ];
 const runAll = () => spawnSync("node", ["scripts/test-local-full-schema.mjs"], { encoding: "utf8", env: { ...process.env, NXQ_LOCAL_PG_OS_USER: process.env.NXQ_LOCAL_PG_OS_USER || "postgres" }, maxBuffer: 64 * 1024 * 1024 });
-const testOk = (out) => /PASS draft 27_members_product_gate\.sql passes its sidecar test/.test(out);
+const testOk = (out) => /PASS regression 314_members_product_gate\.test\.sql/.test(out);
 
 let bad = 0;
 try {
