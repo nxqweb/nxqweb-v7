@@ -5,7 +5,7 @@ Owner idea (2026-12-15, 2am): a Membership product that links to Commerce. A gym
 ## 1. The idea in four layers (smallest first)
 | Layer | What it is | Needs an outside account or hardware? | Honest difficulty |
 |---|---|---|---|
-| 1. Member list (EXISTS) | `/client/members`: tiers, members, renewal dates, member-only products, CSV export | No | Done, but open to every client until migration 314 (promoted, not yet applied) gates it |
+| 1. Member list (EXISTS) | `/client/members`: tiers, members, renewal dates, member-only products, CSV export | No | Done, but open to every client until the site deploy; migration 314 is applied on staging (2026-12-16) |
 | 2. Phone pass with QR (W7 design) | Member opens a private link, shows a QR and short code; staff scan or type it at the door; every check is logged | No | Medium. New tables, a public pass function, a staff check-in page |
 | 3. Link to the shop | The store knows who is a member: member-only products (exists), member prices, "sign in as member" at checkout, order history tied to the member | No (shopper accounts exist, migration 268) | Medium to large. Needs a decision on member prices (section 3) |
 | 4. Wallet card and tap | The pass lives in Apple Wallet or Google Wallet; tapping a phone on a terminal verifies it | Yes: Apple and Google developer programs, plus hardware for taps | Large. See section 2 |

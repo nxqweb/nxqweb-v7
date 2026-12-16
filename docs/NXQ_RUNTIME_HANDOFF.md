@@ -1606,7 +1606,7 @@ checks exercise it, not that it's guessed to work):
 - [x] 310 — shop places setup. APPLIED to staging 2026-12-12, run #322, read back
 - [x] 311 — booking form refuses taken times, declining frees the time. APPLIED to staging 2026-12-14, run #324 (dry run #323), read back
 - [x] 312 and 313 — per-client products with the Booking gate (decision G2), and the tier ladder fix. APPLIED to staging 2026-12-16, run #327 (read-only dry run #326 listed exactly these two; log read: one "Applying migration ..." line each, no error). Read-back of the table, grants and tier rows is the owner's read-only SQL (pending). The portal's Booking-card wiring needs the owner-approved site deploy. Draft 27 (Membership gate) is written and NOT promoted
-- [ ] 314 — Membership as its own product per client (draft 27, same pattern as Booking in 312). PROMOTED 2026-12-16 (owner approved in chat), NOT applied: needs the read-only dry run, the guarded apply with the owner's Approve click, then the site deploy for the portal card.
+- [x] 314 — Membership as its own product per client (draft 27, same pattern as Booking in 312). APPLIED to staging 2026-12-16, run #329 (read-only dry run #328 listed exactly 314; log read: one "Applying migration 314_members_product_gate.sql..." line, no error). Read-back: owner helper and shopper check both gated, 0 membership rows and 0 clients with members (nothing to backfill). Site deploy for the portal card still pending.
 - [x] ONE site deploy (15 Netlify credits): DONE 2026-10-29, commit `b74bd2f`, owner published by hand 2:33 PM. Live check of the new screens by screenshot is still pending
 
 **C. Live launch verification — requires staging/external access, not

@@ -68,7 +68,7 @@ Live Stripe, the AI key, the voice account, the email provider, a production dat
 Done on your say-so, all local and tested:
 - **Plans page:** Starter now says it gets a monthly website health report (it really does: the worker is on for every plan). Enterprise and Web Pro each say how they differ (Enterprise = multi-location companies and teams; Web Pro = one local business, hands-on).
 - **Owner screen "Products per client"** at `/owner/client-products` (link in the owner menu): add, pause or cancel Booking or any product for one client. It works once migration 312 is applied and the site is deployed.
-- **Members gated per client** as draft 27, proven with 10 planted bugs; PROMOTED 2026-12-16 to migration 314 (portal patch applied), not yet applied to staging.
+- **Members gated per client** as draft 27, proven with 10 planted bugs; PROMOTED 2026-12-16 to migration 314 and APPLIED to staging the same day (run #329); the portal card needs the site deploy.
 - **Membership product plan:** `docs/MEMBERSHIP_PRODUCT_PLAN.md` (your commerce link, wallet and tap ideas, with honest notes; per-member fee amounts stay in chat).
 - **Legal pre-lawyer brief:** `docs/LEGAL_PREP_BRIEF_2026-12.md` (US first, then other regions; not legal advice; a lawyer still decides).
 - **Launch checklist** now lists migrations 288 to 313.
