@@ -4,6 +4,7 @@ import { appConfig } from "../lib/appConfig";
 import { serviceKeyFromName, timeZoneChoices, weekdayDisplayOrder, weekdayNames } from "../lib/bookingForm";
 import { defaultDay, draftToHours, hoursProblem, hoursToDraft, type DayDraft } from "../lib/bookingHours";
 import { formatSlot, isValidTimeZone, type HoursPeriod } from "../lib/bookingTime";
+import { BookingParallelSlots } from "../components/BookingParallelSlots";
 import { appointmentForRequest, friendlyAppointmentError, groupAppointmentsByDay, type AppointmentRow } from "../lib/bookingAppointments";
 import { bookingStatusLabel, emptyBookingSetup, friendlyOwnerBookingError, type BookingRequestRow, type BookingRequestStatus, type BookingSetup, type OwnerBookingGateway } from "../lib/bookingGateway";
 
@@ -182,6 +183,8 @@ export function ClientBooking({ gateway }: { gateway: OwnerBookingGateway | null
           </> : <p className="subtle">Fill in the page name, address, a service and your hours below, then turn it on.</p>}
           <button className="icon-btn" type="button" disabled={Boolean(busy)} onClick={() => void run("public", async () => adopt(await gateway.setPublic(!setup.publicEnabled)), setup.publicEnabled ? "Your page is off. Visitors can no longer send requests." : "Your page is on. Share the link.")}>{setup.publicEnabled ? "Turn page off" : "Turn page on"}</button>
         </section>
+
+        {gateway.parallel ? <BookingParallelSlots api={gateway.parallel} /> : null}
 
         {appointmentsApi ? (
           <section className="panel panel-wide" data-testid="booking-appointments" aria-labelledby="appt-title">

@@ -4,7 +4,7 @@ Status: IDEAS ONLY. Nothing here is built, promoted or decided. Each needs the o
 
 ## 1. More than one person per time slot (several barbers on shift)
 Today the booking page treats a business as one chair: one confirmed appointment blocks the time for everyone.
-- Option A (recommended first step): one setting per business, "how many people can be booked at the same time". The owner sets it once. BUILT AS DRAFT 28 on 2026-12-16 (local proof only, not promoted; see `docs/BOOKING_PARALLEL_SLOTS_DESIGN.md`).
+- Option A (recommended first step): one setting per business, "how many people can be booked at the same time". The owner sets it once. BUILT AS DRAFT 28 and PROMOTED to migration 315 on 2026-12-16 (local proof only, not applied; see `docs/BOOKING_PARALLEL_SLOTS_DESIGN.md`).
 - Option B: real staff, each with their own hours; a customer picks a person or "anyone".
 - Option C: leave it as one chair for now.
 - Owner's follow-on idea: staff clock in and out (phone, or a screen in the back) and that count sets how many people can be booked right now. This sits on top of A or B. Open questions: how staff clock in without a shared password, and whether time records need the lawyer.

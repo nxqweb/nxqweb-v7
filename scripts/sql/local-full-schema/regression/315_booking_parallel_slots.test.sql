@@ -1,4 +1,4 @@
--- Sidecar test for draft 28 (how many people can be booked at the same time). Rolled-back transaction. Must end by selecting DRAFT_TEST_OK.
+-- Regression test for migration 315 (how many people can be booked at the same time; promoted from draft 28). Rolled-back transaction. Must end by selecting DRAFT_TEST_OK.
 begin;
 select set_config('request.jwt.claim.role', 'service_role', true);
 
@@ -173,7 +173,7 @@ begin
   if not pg_temp.sub_fails('par-barbers-one', 'cut', (d + time '15:00') at time zone tz, 'outside the business') then raise exception 'opening hours must still be enforced'; end if;
   if not pg_temp.sub_fails('par-barbers-one', 'cut', (d + time '10:03') at time zone tz, '5-minute mark') then raise exception 'five minute marks must still be enforced'; end if;
   if exists (select 1 from pg_proc p where p.proname in ('confirm_my_booking_request','get_public_booking_slots','get_public_booking_busy','submit_public_booking_request') and pg_get_functiondef(p.oid) not like '%parallel_slots%') then raise exception 'all four replaced functions must read parallel_slots'; end if;
-exception when others then raise exception 'draft 28 test failed at [%]: %', stage, sqlerrm;
+exception when others then raise exception 'migration 315 test failed at [%]: %', stage, sqlerrm;
 end $$;
 
 select 'DRAFT_TEST_OK';

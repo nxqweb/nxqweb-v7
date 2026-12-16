@@ -1,6 +1,6 @@
 # Booking: how many people at the same time (design, 2026-12-16)
 
-Status: DRAFT 28 written and proven locally (`docs/drafts/migrations/28_booking_parallel_slots.sql` plus its sidecar test and a planted-bug control). NOT promoted, NOT applied, no screen yet. Owner idea from the staging booking test: a shop with several barbers on shift should not be limited to one booking per time.
+Status: PROMOTED 2026-12-16 to migration 315 (`supabase/migrations/315_booking_parallel_slots.sql`, regression test and a planted-bug control); the owner card is applied in source. NOT applied to staging, NOT deployed. Owner idea from the staging booking test: a shop with several barbers on shift should not be limited to one booking per time.
 
 ## The problem
 Booking treats a business as one chair. One confirmed appointment blocks that time for everybody, even if three people are working. (A named staff member already has their own calendar in the database, but the public form has no person picker, so the shared calendar is what visitors see.)
@@ -14,7 +14,7 @@ Booking treats a business as one chair. One confirmed appointment blocks that ti
 - A named staff member keeps one calendar, as before.
 
 ## What it does not do (yet)
-- The owner screen field exists as a PARKED patch (`docs/drafts/patches/28_booking_parallel_slots_card.patch`, checked to compile and lint); it is applied when the draft is promoted.
+- The owner screen field is in source (`src/components/BookingParallelSlots.tsx`), shown only when the gateway offers it; it needs the migration applied and a site deploy to work.
 - No staff list, no "pick a person", no clock-in. The owner's clock-in idea sits on top of this setting: clocking in and out would change the number automatically. That needs its own design, and staff time records may need the lawyer.
 - Group classes with several seats per service (the `capacity` column) are still refused by confirm, as before.
 

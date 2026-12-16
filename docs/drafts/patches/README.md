@@ -7,7 +7,6 @@ so the screens wait here until the owner approves promoting the draft.
 | Patch | Needs draft | What it adds |
 |---|---|---|
 | `16_owner_redesign_card.patch` | `16_owner_redesign_rebuild.sql` | Owner card on `/owner/exceptions`: "Redesign requests waiting for you" with an Approve and rebuild button (finding F13). New file `src/components/OwnerRedesignRequests.tsx` plus two lines in `OwnerExceptionCenter.tsx`. Guarded by `test:parked-patches` (+ `scripts/control-parked-patches.mjs`) |
-| `28_booking_parallel_slots_card.patch` | `28_booking_parallel_slots.sql` | Owner card on the booking screen: "People at the same time" (a number from 1 to 20, saved through the two owner functions of draft 28). New files `src/lib/bookingParallel.ts` and `src/components/BookingParallelSlots.tsx`, plus small additions in `bookingGateway.ts`, `bookingSupabaseGateway.ts` and `ClientBooking.tsx`. Shows only when the gateway offers it. Checked to compile and lint (2026-12-16). |
 
 To apply after the draft is promoted to a real migration: `git apply docs/drafts/patches/<name>.patch`, then `npm run test:ci-parity`.
 If the patch no longer applies because the files changed, re-make the same edits by hand; the patch is the reference.
@@ -35,3 +34,5 @@ Patches 15_builder_brand and 15_portal_brand (2026-12-02): both wait for draft 1
 **Adopted 2026-12-15:** `25_portal_products.patch` was applied to `src/components/QuickLinks.tsx` together with migration 312 (promoted from draft 25); the patch file and its entry in `scripts/test-parked-patches.mjs` were removed, and `scripts/test-my-products.mjs` now checks the real component. NOT live until migration 312 is applied and the site is deployed (before that, the read fails and the portal keeps today's cards). Nothing is parked in this folder.
 
 **Applied 2026-12-16:** the Members portal patch was applied to `src/components/QuickLinks.tsx` together with the promotion of draft 27 to migration 314, and the patch file was deleted.
+
+**Applied 2026-12-16:** the booking "People at the same time" card (`28_booking_parallel_slots_card.patch`) was applied together with the promotion of draft 28 to migration 315, and the patch file was deleted.

@@ -2,6 +2,7 @@
 // The real connections (src/lib/bookingSupabaseGateway.ts) are switched on in src/lib/bookingConfig.ts once migration 283 is applied.
 import type { HoursPeriod } from "./bookingTime";
 import type { AppointmentsApi } from "./bookingAppointments";
+import type { ParallelSlotsApi } from "./bookingParallel";
 
 export type BookingService = { serviceKey: string; name: string; durationMinutes: number; active: boolean };
 export type BookingPage = {
@@ -34,6 +35,8 @@ export type OwnerBookingGateway = {
   deleteRequest: (id: string) => Promise<void>;
   // Optional: confirmed appointments (migration 308). Absent until 308 is applied and the switch in bookingConfig.ts is on.
   appointments?: AppointmentsApi;
+  // Optional: how many people can be booked at the same time (draft 28). Absent until the migration is applied.
+  parallel?: ParallelSlotsApi;
 };
 
 const text = (value: unknown) => (typeof value === "string" ? value : "");

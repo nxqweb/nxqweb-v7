@@ -1,10 +1,9 @@
-// CONTROL RUN for docs/drafts/migrations/28_booking_parallel_slots.test.sql. Needs local Postgres 16 (run with NXQ_LOCAL_PG_OS_USER=postgres), like the full-schema test.
-// It breaks ONE rule in draft 28 at a time, runs the full-schema test, and demands that draft 28's own test goes red. The file is always restored afterwards. NEVER interrupt it (it edits the file it tests).
-// After promotion (draft 28 becomes a real migration) point `file` and `testOk` at the migration and its regression test, like scripts/control-members-gate.mjs.
+// CONTROL RUN for scripts/sql/local-full-schema/regression/315_booking_parallel_slots.test.sql. Needs local Postgres 16 (run with NXQ_LOCAL_PG_OS_USER=postgres), like the full-schema test.
+// It breaks ONE rule in migration 315 at a time, runs the full-schema test, and demands that migration 315's own test goes red. The file is always restored afterwards. NEVER interrupt it (it edits the file it tests).
 import fs from "node:fs";
 import { spawnSync } from "node:child_process";
 
-const file = "docs/drafts/migrations/28_booking_parallel_slots.sql";
+const file = "supabase/migrations/315_booking_parallel_slots.sql";
 const original = fs.readFileSync(file, "utf8");
 const mutants = [
   ["confirming only ever tries the first place", `(case when p_staff_profile_id is null and req.staff_profile_id is null then ws.parallel_slots else 1 end)`, `1`],
@@ -23,13 +22,13 @@ const mutants = [
   ["visitors can set the number", `revoke all on function public.set_my_booking_parallel_slots(integer) from public, anon;`, ``],
 ];
 const runAll = () => spawnSync("node", ["scripts/test-local-full-schema.mjs"], { encoding: "utf8", env: { ...process.env, NXQ_LOCAL_PG_OS_USER: process.env.NXQ_LOCAL_PG_OS_USER || "postgres" }, maxBuffer: 64 * 1024 * 1024 });
-const testOk = (out) => /PASS draft 28_booking_parallel_slots\.sql passes its sidecar test/.test(out);
+const testOk = (out) => /PASS regression 315_booking_parallel_slots\.test\.sql/.test(out);
 
 let bad = 0;
 try {
   const base = runAll();
   const baseOut = `${base.stdout}${base.stderr}`;
-  console.log(testOk(baseOut) ? "PASS  untouched draft: its test is green" : "FAIL  untouched draft: its test is not green");
+  console.log(testOk(baseOut) ? "PASS  untouched migration: its test is green" : "FAIL  untouched draft: its test is not green");
   if (!testOk(baseOut)) bad += 1;
   const only = process.argv.slice(2);
   for (const [name, from, to] of mutants.filter(([n]) => !only.length || only.some((o) => n.includes(o)))) {

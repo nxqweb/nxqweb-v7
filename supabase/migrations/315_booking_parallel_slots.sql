@@ -1,6 +1,6 @@
--- DRAFT 28 (NOT a migration, NOT applied): "how many people can be booked at the same time" for the shared business calendar (owner idea, 2026-12-16: a shop with several barbers on shift).
--- Depends on 308, 309 and 311 (all applied on staging). Promote only with the owner's approval; applying it is a gated step (read-only validation, the confirmation phrase, the owner's Approve click).
--- Test: 28_booking_parallel_slots.test.sql; planted-bug control: scripts/control-draft-booking-parallel.mjs.
+-- 315: promoted from draft 28 on 2026-12-16 (owner approved in chat); NOT applied until the guarded staging run. "How many people can be booked at the same time" for the shared business calendar (owner idea, 2026-12-16: a shop with several barbers on shift).
+-- Depends on 308, 309 and 311 (all applied on staging). Applying it is a gated step (read-only validation, the confirmation phrase, the owner's Approve click).
+-- Test: scripts/sql/local-full-schema/regression/315_booking_parallel_slots.test.sql; planted-bug control: scripts/control-booking-parallel.mjs.
 --
 -- DESIGN (docs/BOOKING_PARALLEL_SLOTS_DESIGN.md): the shared calendar gets parallel_slots lanes (default 1, so nothing changes for any existing business). Lane 1 is the business id itself (exactly
 -- the 308 calendar); lane 2 and up are derived ids, so the existing "no overlap per calendar" database rule still protects every lane. Confirming puts the appointment in the first free lane, the free-times list

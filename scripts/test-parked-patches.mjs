@@ -13,7 +13,6 @@ const srcFiles = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((
 // patch file -> the draft it waits for, and the word in a real migration's file name that means the draft was promoted.
 // orderingOnly: the patch calls only functions a real migration already defines; it waits for the draft because the draft's backfill must exist first.
 const parked = [
-  { patch: "28_booking_parallel_slots_card.patch", draft: "28_booking_parallel_slots.sql", promotedName: /booking_parallel_slots/ },
 ];
 
 const onDisk = fs.readdirSync("docs/drafts/patches").filter((f) => f.endsWith(".patch")).sort();
@@ -45,17 +44,20 @@ for (const { patch, draft, promotedName, orderingOnly } of parked) {
   check(`${patch}: still applies cleanly to the current pages`, applies.status === 0, (applies.stderr || "").split("\n")[0]);
 }
 
-// Patch 28 (owner field "People at the same time"): what the card may and may not do, checked on the patch text while it is parked.
-if (onDisk.includes("28_booking_parallel_slots_card.patch")) {
-  const text = read("docs/drafts/patches/28_booking_parallel_slots_card.patch");
-  const added = text.split("\n").filter((l) => l.startsWith("+") && !l.startsWith("+++")).join("\n");
+// Patch 28 (owner field "People at the same time") is now LIVE source (draft 28 became migration 315 on 2026-12-16): what the card may and may not do.
+{
+  const component = read("src/components/BookingParallelSlots.tsx");
+  const lib = read("src/lib/bookingParallel.ts");
+  const added = `${component}\n${lib}`;
   const rpcs = [...added.matchAll(/\.rpc\("(\w+)"/g)].map((m) => m[1]).sort();
-  check("patch 28: the card talks only to the two owner functions (read and set the number)", JSON.stringify(rpcs) === JSON.stringify(["get_my_booking_parallel_slots", "set_my_booking_parallel_slots"]), rpcs.join(","));
+  check("patch 28 (live): the card talks only to the two owner functions (read and set the number)", JSON.stringify(rpcs) === JSON.stringify(["get_my_booking_parallel_slots", "set_my_booking_parallel_slots"]), rpcs.join(","));
   check("patch 28: no direct table access, no raw HTML, no secret or provider call", !/\.from\(/.test(added) && !/dangerouslySetInnerHTML|innerHTML/.test(added) && !/fetch\(|functions\.invoke|Deno\.env|SECRET|TOKEN/i.test(added));
-  check("patch 28: the number is checked as a whole number from 1 to 20 before saving", /\^\\d\{1,2\}\$/.test(added) && /n >= parallelSlotsMin && n <= parallelSlotsMax/.test(added) && /const n = parseParallelSlots\(value\);\n\s*\+?\s*if \(n === null\)/.test(added.replace(/\n\+?/g, "\n")));
-  check("patch 28: the lowering refusal and the range refusal have plain-words messages", /Cancel or move them first, then lower the number/.test(added) && /Choose a number from 1 to 20/.test(added));
-  check("patch 28: the card shows only when the gateway offers it (optional field, the screen works without it)", /\+\s+parallel\?: ParallelSlotsApi;/.test(text) && /\{gateway\.parallel \? <BookingParallelSlots api=\{gateway\.parallel\} \/> : null\}/.test(added));
-  check("patch 28: the card cannot be saved while loading or saving", /disabled=\{saved === null \|\| busy\}/.test(added));
+  check("patch 28: the number is checked as a whole number from 1 to 20 before saving", /\^\\d\{1,2\}\$/.test(lib) && /n >= parallelSlotsMin && n <= parallelSlotsMax/.test(lib) && /parseParallelSlots\(value\)/.test(component) && /if \(n === null\)/.test(component));
+  check("patch 28: the lowering refusal and the range refusal have plain-words messages", /Cancel or move them first, then lower the number/.test(lib) && /Choose a number from 1 to 20/.test(lib));
+  check("patch 28: the card shows only when the gateway offers it (optional field, the screen works without it)", /parallel\?: ParallelSlotsApi;/.test(read("src/lib/bookingGateway.ts")) && /\{gateway\.parallel \? <BookingParallelSlots api=\{gateway\.parallel\} \/> : null\}/.test(read("src/pages/ClientBooking.tsx")));
+  check("patch 28: the card cannot be saved while loading or saving", /disabled=\{saved === null \|\| busy\}/.test(component));
+  const sql = read("supabase/migrations/315_booking_parallel_slots.sql");
+  check("patch 28: the two functions the card calls exist in migration 315", /function public\.get_my_booking_parallel_slots\(/.test(sql) && /function public\.set_my_booking_parallel_slots\(/.test(sql));
 }
 
 // Patch 16 (owner card for blocked redesign requests, finding F13) is now LIVE source (migration 303 and the card were adopted 2026-12-04): what the card may and may not do.
