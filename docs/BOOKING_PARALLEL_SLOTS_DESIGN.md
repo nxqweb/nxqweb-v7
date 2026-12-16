@@ -14,7 +14,7 @@ Booking treats a business as one chair. One confirmed appointment blocks that ti
 - A named staff member keeps one calendar, as before.
 
 ## What it does not do (yet)
-- No owner screen field (a small patch once the draft is promoted, same pattern as the other parked patches).
+- The owner screen field exists as a PARKED patch (`docs/drafts/patches/28_booking_parallel_slots_card.patch`, checked to compile and lint); it is applied when the draft is promoted.
 - No staff list, no "pick a person", no clock-in. The owner's clock-in idea sits on top of this setting: clocking in and out would change the number automatically. That needs its own design, and staff time records may need the lawyer.
 - Group classes with several seats per service (the `capacity` column) are still refused by confirm, as before.
 
