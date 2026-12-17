@@ -101,3 +101,5 @@ Note: draft 24 was promoted to real migration 311 on 2026-12-12 (owner approved 
 **Draft 28 (2026-12-16) was PROMOTED the same day to `supabase/migrations/315_booking_parallel_slots.sql`** (owner approved in chat; local proof only, not applied). Its test is `scripts/sql/local-full-schema/regression/315_booking_parallel_slots.test.sql`, its control is `scripts/control-booking-parallel.mjs` (14 of 14 caught). Design: `docs/BOOKING_PARALLEL_SLOTS_DESIGN.md`.
 
 Note: draft 29 (open booking requests count toward the same-time number; cap raised to 200) was promoted to real migration 316 on 2026-12-17 (owner approved in chat; local proof only, NOT applied).
+
+| `30_booking_staff_list.sql` | Staff list step 1 (owner adds, renames, pauses names; public read of active names; no booking rule change; added 2026-12-17, NOT applied, local harness 88/88 and 4 of 4 planted bugs caught) | `docs/PRODUCT_SCENARIOS_AND_ROADMAP_2026-12.md` J4 |
