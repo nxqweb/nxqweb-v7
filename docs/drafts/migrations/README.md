@@ -103,3 +103,5 @@ Note: draft 24 was promoted to real migration 311 on 2026-12-12 (owner approved 
 Note: draft 29 (open booking requests count toward the same-time number; cap raised to 200) was promoted to real migration 316 on 2026-12-17 (owner approved in chat; local proof only, NOT applied).
 
 | `30_booking_staff_list.sql` | Staff list step 1 (owner adds, renames, pauses names; public read of active names; no booking rule change; added 2026-12-17, NOT applied, local harness 88/88 and 4 of 4 planted bugs caught) | `docs/PRODUCT_SCENARIOS_AND_ROADMAP_2026-12.md` J4 |
+
+| `31_manage_my_booking.sql` | Manage my booking: a visitor looks up and cancels their own request with the request code plus the email used; every mismatch gets the same not-found answer; no internal ids or contact data returned; moving = cancel then ask again (added 2026-12-17, NOT applied, local harness 90/90, 8 of 8 planted bugs caught) | `docs/PRODUCT_SCENARIOS_AND_ROADMAP_2026-12.md` J4 |

@@ -14,6 +14,7 @@ const srcFiles = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((
 // orderingOnly: the patch calls only functions a real migration already defines; it waits for the draft because the draft's backfill must exist first.
 const parked = [
   { patch: "30_booking_staff_card.patch", draft: "30_booking_staff_list.sql", promotedName: /booking_staff_list/ },
+  { patch: "31_booking_manage_card.patch", draft: "31_manage_my_booking.sql", promotedName: /manage_my_booking/ },
 ];
 
 const onDisk = fs.readdirSync("docs/drafts/patches").filter((f) => f.endsWith(".patch")).sort();
@@ -74,6 +75,23 @@ for (const { patch, draft, promotedName, orderingOnly } of parked) {
   check("patch 30: it says visitors cannot pick a person yet (no false promise)", /Visitors cannot pick a person yet/.test(added));
   const draft30 = read("docs/drafts/migrations/30_booking_staff_list.sql");
   check("patch 30: the four functions it calls exist in draft 30", ["get_my_booking_staff", "add_my_booking_staff", "rename_my_booking_staff", "set_my_booking_staff_status"].every((f) => new RegExp(`function public\\.${f}\\(`).test(draft30)));
+}
+
+// Patch 31 (visitor "Check or cancel your request" on the public booking page): what the parked screen may and may not do.
+{
+  const patchFile = "docs/drafts/patches/31_booking_manage_card.patch";
+  const added = read(patchFile).split("\n").filter((l) => l.startsWith("+") && !l.startsWith("+++")).join("\n");
+  const rpcs = [...new Set([...added.matchAll(/\.rpc\("(\w+)"/g)].map((m) => m[1]))].sort();
+  check("patch 31: the screen talks only to the two public manage functions", JSON.stringify(rpcs) === JSON.stringify(["cancel_my_public_booking", "lookup_my_public_booking"]), rpcs.join(","));
+  check("patch 31: no direct table access, no raw HTML, no secret or provider call", !/\.from\(/.test(added) && !/dangerouslySetInnerHTML|innerHTML/.test(added) && !/fetch\(|functions\.invoke|Deno\.env/.test(added));
+  check("patch 31: the visitor must confirm before cancelling", /if \(!c \|\| !e \|\| !window\.confirm\("Cancel this request/.test(added));
+  check("patch 31: code and email are cleaned before any call", /cleanBookingCode\(code\)/.test(added) && /cleanBookingEmail\(email\)/.test(added));
+  check("patch 31: the cancel button shows only when the server says it can be cancelled", /result\.canCancel \?/.test(added));
+  check("patch 31: a not-found lookup shows one fixed sentence", /friendlyManageError\("could not find that booking"\)/.test(added));
+  check("patch 31: the screen shows only when the gateway offers it", /manage\?: ManageApi;/.test(added) && /\{gateway\?\.manage \? <BookingManage api=\{gateway\.manage\} slug=\{slug\} \/> : null\}/.test(added));
+  check("patch 31: it does not claim the business was messaged", !/was (emailed|notified|messaged)/i.test(added) && /The business was not messaged/.test(added));
+  const draft31 = read("docs/drafts/migrations/31_manage_my_booking.sql");
+  check("patch 31: the two functions it calls exist in draft 31", ["lookup_my_public_booking", "cancel_my_public_booking"].every((f) => new RegExp(`function public\\.${f}\\(`).test(draft31)));
 }
 
 // Patch 16 (owner card for blocked redesign requests, finding F13) is now LIVE source (migration 303 and the card were adopted 2026-12-04): what the card may and may not do.
