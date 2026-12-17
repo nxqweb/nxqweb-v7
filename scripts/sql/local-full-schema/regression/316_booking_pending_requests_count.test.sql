@@ -1,4 +1,4 @@
--- Sidecar test for draft 29 (open requests count toward the number; cap raised to 200). Rolled-back transaction. Must end by selecting DRAFT_TEST_OK.
+-- Regression test for migration 316 (open requests count toward the number; cap raised to 200; promoted from draft 29). Rolled-back transaction. Must end by selecting DRAFT_TEST_OK.
 begin;
 select set_config('request.jwt.claim.role', 'service_role', true);
 
@@ -125,14 +125,34 @@ begin
   if not pg_temp.listed('pend-barbers-one', 'cut', d3, (d3 + time '12:00') at time zone tz) then raise exception '12:00 only touches the 11:00 request and must stay free'; end if;
   perform pg_temp.age_all();
 
+  stage := 'cancelling a confirmed appointment frees the time (the request does not become an open hold)';
+  perform pg_temp.as_user(null);
+  res := pg_temp.sub('pend-barbers-two', 'cut', (d3 + time '13:00') at time zone tz); rc := pg_temp.rid(res);
+  perform pg_temp.as_user(o2);
+  res := public.confirm_my_booking_request(rc);
+  perform pg_temp.as_user(null);
+  if pg_temp.listed('pend-barbers-two', 'cut', d3, (d3 + time '13:00') at time zone tz) then raise exception 'a confirmed time must leave the free list'; end if;
+  perform pg_temp.as_user(o2);
+  perform public.cancel_my_booking_appointment((res->>'appointment_id')::uuid);
+  perform pg_temp.as_user(null);
+  if not pg_temp.listed('pend-barbers-two', 'cut', d3, (d3 + time '13:00') at time zone tz) then raise exception 'after cancelling the appointment the time must be free again, even though the request is still New'; end if;
+
   stage := 'lowering the number is still refused while a confirmed appointment would be removed';
+  perform pg_temp.as_user(null);
+  res := pg_temp.sub('pend-barbers-one', 'cut', (d3 + time '09:00') at time zone tz); ra := pg_temp.rid(res);
+  res := pg_temp.sub('pend-barbers-one', 'cut', (d3 + time '09:00') at time zone tz); rb := pg_temp.rid(res);
   perform pg_temp.as_user(o1);
+  perform public.confirm_my_booking_request(ra);
+  perform public.confirm_my_booking_request(rb);
+  if (select parallel_slots from public.booking_workspaces where id = w1) <> 2 then raise exception 'the number should still be 2 here'; end if;
+  if not pg_temp.fails('select public.set_my_booking_parallel_slots(1)', 'Cancel or move them first') then raise exception 'lowering must be refused while an upcoming appointment sits in the place being removed'; end if;
+  if (select parallel_slots from public.booking_workspaces where id = w1) <> 2 then raise exception 'a refused change must not change the number'; end if;
   perform public.set_my_booking_parallel_slots(3);
 
   stage := 'functions are still granted correctly';
   if not has_function_privilege('anon', 'public.submit_public_booking_request(text,text,timestamptz,text,text,text,text,text,text)', 'execute') then raise exception 'visitors must still send requests'; end if;
   if not has_function_privilege('anon', 'public.get_public_booking_slots(text,text,date,date)', 'execute') then raise exception 'visitors must still read the free times'; end if;
-exception when others then raise exception 'draft 29 test failed at [%]: %', stage, sqlerrm;
+exception when others then raise exception 'migration 316 test failed at [%]: %', stage, sqlerrm;
 end $$;
 
 select 'DRAFT_TEST_OK';

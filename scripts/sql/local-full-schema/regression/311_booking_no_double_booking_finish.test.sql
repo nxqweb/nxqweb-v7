@@ -115,6 +115,8 @@ begin
   reset role;
   select count(*) into n from public.booking_appointment_requests where workspace_id = w1 and requested_start_at = (d + time '10:30') at time zone tz; if n <> 0 then raise exception 'a refused request must not be stored'; end if;
   perform pg_temp.age_all();
+  -- migration 316: an open request now holds its time, so the earlier open requests are declined here before the buffer checks below start from a clean calendar (the buffer rules themselves are unchanged).
+  update public.booking_appointment_requests set status = 'declined' where workspace_id = w1 and status = 'requested' and not exists (select 1 from public.booking_confirmed_appointments a where a.request_id = booking_appointment_requests.id);
 
   stage := 'G1: buffers count. A ''colour'' service blocks 15 minutes be';
   -- ---- G1: buffers count. A 'colour' service blocks 15 minutes before and 30 after
@@ -160,7 +162,7 @@ begin
   select min(slot_start), max(slot_start) into first_slot, last_slot from public.get_public_booking_slots('fin-salon-one', 'cut', d, d);
   if first_slot is null then raise exception 'the free list must not be empty on this day'; end if;
   foreach k in array array['first', 'last', 'middle'] loop
-    select slot_start into slot from public.get_public_booking_slots('fin-salon-one', 'cut', d, d) order by slot_start offset (case k when 'first' then 0 when 'last' then (select count(*) - 1 from public.get_public_booking_slots('fin-salon-one', 'cut', d, d)) else 1 end) limit 1;
+    select slot_start into slot from public.get_public_booking_slots('fin-salon-one', 'cut', d, d) order by slot_start offset (case k when 'first' then 0 when 'last' then (select count(*) - 1 from public.get_public_booking_slots('fin-salon-one', 'cut', d, d)) else (select count(*) / 2 from public.get_public_booking_slots('fin-salon-one', 'cut', d, d)) end) limit 1; -- migration 316: the middle time is taken from the CURRENT list, far from the two already requested (an open request holds its time)
     res := pg_temp.sub('fin-salon-one', 'cut', slot.slot_start);
     if (res->>'ok') is distinct from 'true' then raise exception 'a listed time (%) must be accepted: %', k, res; end if;
   end loop;

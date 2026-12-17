@@ -136,17 +136,23 @@ begin
   -- ---- every listed time is accepted by the real request form (so the list never offers something the form refuses)
   perform pg_temp.as_user(null);
   execute 'set local role anon';
-  for rec in select slot_start from public.get_public_booking_slots('free-salon-one', 'cut', d, d) order by 1 limit 3 loop
+  if pg_temp.nslots('free-salon-one', 'cut', d, d) <> 9 then raise exception 'visitors (anon) must read free times'; end if;
+  -- migration 316: an open request holds its time, so each submission takes the EARLIEST time still listed (the list shrinks as requests come in) instead of walking a frozen list of overlapping times.
+  for i in 1 .. 3 loop
+    select slot_start into rec from public.get_public_booking_slots('free-salon-one', 'cut', d, d) order by 1 limit 1;
+    if not found then raise exception 'a free time must be listed for request %', i; end if;
     k := k + 1;
     perform public.submit_public_booking_request('free-salon-one', 'cut', rec.slot_start, 'Pat Visitor', 'free' || k || '@synthetic.invalid', null, null, 'free-times-key-' || repeat('a', 12) || k, null);
   end loop;
-  for rec in select slot_start from public.get_public_booking_slots('free-salon-one', 'cut', dst, dst) g where (g.slot_start at time zone tz)::time < time '06:00' order by 1 loop
+  loop
+    select slot_start into rec from public.get_public_booking_slots('free-salon-one', 'cut', dst, dst) g where (g.slot_start at time zone tz)::time < time '06:00' order by 1 limit 1;
+    exit when not found;
     k := k + 1;
     perform public.submit_public_booking_request('free-salon-one', 'cut', rec.slot_start, 'Pat Visitor', 'free' || k || '@synthetic.invalid', null, null, 'free-times-key-' || repeat('b', 12) || k, null);
+    exit when k > 40;
   end loop;
-  if pg_temp.nslots('free-salon-one', 'cut', d, d) <> 9 then raise exception 'visitors (anon) must read free times'; end if;
   reset role;
-  if k <> 16 then raise exception 'expected 16 form submissions, did %', k; end if;
+  if k < 5 or k > 40 then raise exception 'expected a handful of form submissions (every listed time was accepted when listed), did %', k; end if;
 end $$;
 
 select 'DRAFT_TEST_OK';

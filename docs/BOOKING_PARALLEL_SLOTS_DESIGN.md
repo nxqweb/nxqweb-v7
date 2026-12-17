@@ -25,10 +25,10 @@ Booking treats a business as one chair. One confirmed appointment blocks that ti
 
 ## Follow-up from the owner's staging test (2026-12-17): draft 29
 
-The owner applied 315 and tested it with two places: confirming worked, but four customers could still SEND a request for the same hour, because only confirmed appointments used up a place. The owner expected the public page to stop at the number. Draft 29 (`docs/drafts/migrations/29_booking_pending_requests_count.sql`, NOT applied) changes that:
+The owner applied 315 and tested it with two places: confirming worked, but four customers could still SEND a request for the same hour, because only confirmed appointments used up a place. The owner expected the public page to stop at the number. Draft 29 was promoted on 2026-12-17 to migration 316 (`supabase/migrations/316_booking_pending_requests_count.sql`, NOT applied) and changes that:
 
 - A place is used by a confirmed appointment OR by an open request (New or In progress) that has not been confirmed. A confirmed request counts once (as its appointment). Declined, cancelled and deleted requests use no place.
 - A time stays on the free list, and the form accepts it, only while the busiest moment inside that time (service buffers included) is below the number. Two requests at 10:00 and 11:00 never count as two at once.
-- This applies to every business, including those with one place: an open request now holds its time until the owner answers. That ends "two people ask for the same time and the owner picks" for everyone. **OWNER DECISION before promotion:** A, apply to everyone (the draft as written); B, apply only when the number is above 1, so one-person businesses keep today's behaviour; C, leave requests unlimited as now.
+- This applies to every business, including those with one place: an open request now holds its time until the owner answers. That ends "two people ask for the same time and the owner picks" for everyone. **DECIDED 2026-12-17: option A, apply to everyone** (B, only above one place, and C, leave unlimited, were the alternatives).
 - The number can be 1 to 200 (was 1 to 20). 200 is a technical ceiling, not a rule about the business; it can be raised later if a client needs it.
-- At promotion the older regression tests that send several requests for one time (283, 308, 309, 311 and 315's own) must be updated to the new rule, and the public page copy should say a time can fill up with requests.
+- Done at promotion: the older regression tests 309, 311 and 315 were updated to the new rule (283 and 308 needed no change). A request that was ever confirmed never counts as open, so cancelling a confirmed appointment frees the time. Still to do: the public page copy could say a time can fill up with requests.

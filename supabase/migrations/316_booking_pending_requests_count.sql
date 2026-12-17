@@ -1,11 +1,11 @@
--- Draft 29 (2026-12-17, from the owner's staging test of migration 315): two changes to the "people at the same time" number.
+-- 316: promoted from draft 29 on 2026-12-17 (owner approved in chat: "Promote draft 29", and decision A, apply to everyone); NOT applied until the guarded staging run.
+-- From the owner's staging test of migration 315: two changes to the "people at the same time" number.
 -- (1) The number is no longer capped at 20: any business can set 1 to 200.
 -- (2) Open requests now count toward it. Before, only CONFIRMED appointments used up a place, so with two people working four customers could still ask for the same hour.
---     Now a time stays listed, and a request is accepted, only while fewer than that many places are used by confirmed appointments plus open requests (New or In progress) that
---     overlap it. Declining, cancelling or deleting a request frees its place at once. A confirmed request is counted once (as its appointment, not again as a request).
--- Applies after 315. NOT applied: a gated step. Replaces the three applied 315 functions below. At promotion the older regression tests that send several requests for one
--- time (283, 308, 309, 311 and 315's own) must be updated to the new rule: that is listed in docs/BOOKING_PARALLEL_SLOTS_DESIGN.md.
--- Test: docs/drafts/migrations/29_booking_pending_requests_count.test.sql
+--     Now a time stays listed, and a request is accepted, only while the busiest moment inside it is below the number, counting confirmed appointments plus open requests
+--     (New or In progress) that have not been confirmed. Declining, cancelling or deleting a request frees its place at once. A request that was ever confirmed is never counted as an open request: while the appointment stands it counts once (as the appointment), and cancelling the appointment frees the time.
+-- Depends on 308, 309, 311 and 315 (all applied on staging). Replaces three applied 315 functions. Applying it is a gated step (read-only validation, the confirmation phrase, the owner's Approve click).
+-- Test: scripts/sql/local-full-schema/regression/316_booking_pending_requests_count.test.sql; planted-bug control: scripts/control-booking-pending.mjs.
 
 alter table public.booking_workspaces drop constraint if exists booking_workspaces_parallel_slots_check;
 alter table public.booking_workspaces add constraint booking_workspaces_parallel_slots_check check (parallel_slots between 1 and 200);
@@ -29,7 +29,7 @@ as $$
     select tstzrange(q.requested_start_at - make_interval(mins => coalesce(sd.buffer_before_minutes, 0)), q.requested_end_at + make_interval(mins => coalesce(sd.buffer_after_minutes, 0)), '[)')
     from w join public.booking_appointment_requests q on q.workspace_id = w.id and q.status in ('requested', 'needs_review')
     left join public.booking_service_definitions sd on sd.id = q.service_definition_id
-    where not exists (select 1 from public.booking_confirmed_appointments a2 where a2.request_id = q.id and a2.status = 'confirmed')
+    where not exists (select 1 from public.booking_confirmed_appointments a2 where a2.request_id = q.id)
       and tstzrange(q.requested_start_at - make_interval(mins => coalesce(sd.buffer_before_minutes, 0)), q.requested_end_at + make_interval(mins => coalesce(sd.buffer_after_minutes, 0)), '[)') && tstzrange(p_from, p_to, '[)')
   ), pts as (
     select p_from as t

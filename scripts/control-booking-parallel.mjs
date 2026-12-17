@@ -5,19 +5,14 @@ import { spawnSync } from "node:child_process";
 
 const file = "supabase/migrations/315_booking_parallel_slots.sql";
 const original = fs.readFileSync(file, "utf8");
+// Superseded 2026-12-17: migration 316 replaces get_public_booking_slots, submit_public_booking_request and set_my_booking_parallel_slots, so planted bugs in those three functions as written in 315 can no
+// longer change the outcome. The same behaviours (free list, request form, setter limit, lowering refusal, one business only) are planted in scripts/control-booking-pending.mjs against 316.
 const mutants = [
   ["confirming only ever tries the first place", `(case when p_staff_profile_id is null and req.staff_profile_id is null then ws.parallel_slots else 1 end)`, `1`],
   ["every place is the same calendar (lane 2 is lane 1)", `case when p_lane <= 1 then p_workspace else md5(p_workspace::text || ':lane:' || p_lane::text)::uuid end`, `p_workspace`],
   ["a named person's appointment goes to a shared place", `else res end,\n              req.requested_start_at`, `else public.nxq_booking_lane(ws.id, lane) end,\n              req.requested_start_at`],
-  ["the free-times list treats a time as free only with no place free (inverted to always full at 1)", `) < u.lanes`, `) < 1`],
-  ["the free-times list never hides a time", `) < u.lanes`, `) <= u.lanes`],
-  ["the request form refuses as soon as one place is taken", `) >= workspace.parallel_slots`, `) >= 1`],
-  ["the request form never refuses", `) >= workspace.parallel_slots`, `) > workspace.parallel_slots`],
   ["the busy list for one place disappears", `where w.parallel_slots = 1 and w.public_slug`, `where w.parallel_slots = 2 and w.public_slug`],
   ["the busy list shows ranges where only one place is taken", `>= (select max(n) from r)`, `>= 1`],
-  ["lowering the number ignores upcoming appointments", `and a.resource_id in (select public.nxq_booking_lane(ws.id, g) from generate_series(p_slots + 1, 20) g)`, `and false`],
-  ["the number can be set above the limit", `p_slots > 20 then raise exception`, `p_slots > 99 then raise exception`],
-  ["setting the number changes every business", `where id = ws.id;\n  return jsonb_build_object('ok', true, 'parallel_slots', p_slots);`, `where true;\n  return jsonb_build_object('ok', true, 'parallel_slots', p_slots);`],
   ["the lane helper is open to clients", `revoke all on function public.nxq_booking_lane(uuid, integer) from public, anon, authenticated;`, ``],
   ["visitors can set the number", `revoke all on function public.set_my_booking_parallel_slots(integer) from public, anon;`, ``],
 ];

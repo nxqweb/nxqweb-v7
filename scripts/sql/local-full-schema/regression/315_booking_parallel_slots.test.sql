@@ -43,6 +43,17 @@ create or replace function pg_temp.listed(slug text, svc text, d date, t timesta
 $f$;
 create or replace function pg_temp.lane_of(rid uuid) returns uuid language sql as $f$ select resource_id from public.booking_confirmed_appointments where request_id = rid and status = 'confirmed' $f$;
 
+-- migration 316: the request form now refuses a request once every place is used (open requests count). These tests still need EXTRA open requests for one time to prove the confirmation rules
+-- (a confirmation is refused by the database even when the form was bypassed), so this helper sends the request for a free parking day and then moves it to the wanted time.
+create or replace function pg_temp.sub_hold(slug text, svc text, s timestamptz) returns jsonb language plpgsql as $f$
+declare n bigint := nextval('pg_temp.seq28'); res jsonb; park timestamptz; dur interval;
+begin
+  park := ((now() at time zone 'America/Los_Angeles')::date + 30 + n::integer + time '10:00') at time zone 'America/Los_Angeles';
+  res := public.submit_public_booking_request(slug, svc, park, 'Pat Visitor', 'hold' || n || '@synthetic.invalid', null, null, 'k28-' || md5(n::text || random()::text), null);
+  update public.booking_appointment_requests set requested_start_at = s, requested_end_at = s + (requested_end_at - requested_start_at) where request_code = res->>'request_code';
+  return res;
+end $f$;
+
 do $$
 declare
   o1 uuid := 'ffffffff-0000-0000-0000-0000000028a1';
@@ -74,7 +85,7 @@ begin
   if (select parallel_slots from public.booking_workspaces where id = w1) <> 1 then raise exception 'the default must be 1'; end if;
   perform pg_temp.as_user(null);
   res := pg_temp.sub('par-barbers-one', 'cut', (d + time '10:00') at time zone tz); ra := pg_temp.rid(res);
-  res := pg_temp.sub('par-barbers-one', 'cut', (d + time '10:00') at time zone tz); rb := pg_temp.rid(res);
+  res := pg_temp.sub_hold('par-barbers-one', 'cut', (d + time '10:00') at time zone tz); rb := pg_temp.rid(res);
   perform pg_temp.as_user(o1);
   perform public.confirm_my_booking_request(ra);
   if pg_temp.lane_of(ra) <> w1 then raise exception 'with one place the appointment sits on the business calendar itself'; end if;
@@ -86,12 +97,15 @@ begin
   if cnt <> 1 then raise exception 'with one place the busy list is the plain appointment list'; end if;
   perform pg_temp.age_all();
 
+  -- migration 316: the held request rb (refused at confirmation) would still be an open request and fill the second place, so it is declined before the number is raised.
+  update public.booking_appointment_requests set status = 'declined' where id = rb;
+
   stage := 'the owner sets the number';
   perform pg_temp.as_user(o1);
   if public.get_my_booking_parallel_slots() <> 1 then raise exception 'reading the number'; end if;
-  if not pg_temp.fails('select public.set_my_booking_parallel_slots(0)', 'from 1 to 20') then raise exception '0 must be refused'; end if;
-  if not pg_temp.fails('select public.set_my_booking_parallel_slots(21)', 'from 1 to 20') then raise exception '21 must be refused'; end if;
-  if not pg_temp.fails('select public.set_my_booking_parallel_slots(null)', 'from 1 to 20') then raise exception 'null must be refused'; end if;
+  if not pg_temp.fails('select public.set_my_booking_parallel_slots(0)', 'from 1 to 200') then raise exception '0 must be refused'; end if;
+  if not pg_temp.fails('select public.set_my_booking_parallel_slots(201)', 'from 1 to 200') then raise exception '201 must be refused (migration 316 raised the limit from 20 to 200)'; end if;
+  if not pg_temp.fails('select public.set_my_booking_parallel_slots(null)', 'from 1 to 200') then raise exception 'null must be refused'; end if;
   perform public.set_my_booking_parallel_slots(2);
   if (select parallel_slots from public.booking_workspaces where id = w1) <> 2 then raise exception 'the number must be saved'; end if;
   if (select parallel_slots from public.booking_workspaces where id = w2) <> 1 then raise exception 'one business must never change another business''s number'; end if;
@@ -105,7 +119,7 @@ begin
   res := pg_temp.sub('par-barbers-one', 'cut', (d + time '10:00') at time zone tz);
   if (res->>'ok') is distinct from 'true' then raise exception 'a time with a free place must be accepted: %', res; end if;
   rb := pg_temp.rid(res);
-  res := pg_temp.sub('par-barbers-one', 'cut', (d + time '10:00') at time zone tz); rc := pg_temp.rid(res);
+  res := pg_temp.sub_hold('par-barbers-one', 'cut', (d + time '10:00') at time zone tz); rc := pg_temp.rid(res);
   perform pg_temp.age_all();
   perform pg_temp.as_user(o1);
   perform public.confirm_my_booking_request(rb);
@@ -132,7 +146,7 @@ begin
   perform pg_temp.as_user(null);
   res := pg_temp.sub('par-barbers-one', 'cut', (d2 + time '10:00') at time zone tz); ra := pg_temp.rid(res);
   res := pg_temp.sub('par-barbers-one', 'cut', (d2 + time '10:30') at time zone tz); rb := pg_temp.rid(res);
-  res := pg_temp.sub('par-barbers-one', 'cut', (d2 + time '10:00') at time zone tz); rc := pg_temp.rid(res);
+  res := pg_temp.sub_hold('par-barbers-one', 'cut', (d2 + time '10:00') at time zone tz); rc := pg_temp.rid(res);
   perform pg_temp.age_all();
   perform pg_temp.as_user(o1);
   perform public.confirm_my_booking_request(ra);
