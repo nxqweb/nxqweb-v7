@@ -218,5 +218,5 @@ Waitlist; seats and group classes; bundled services; view-as-client; family memb
 
 ## 8. What was built or fixed overnight (2026-12-16)
 - Bug fixes with tests: the Today page no longer lists already-confirmed requests as waiting; the owner "Products per client" screen ignores stale answers and asks before pausing or cancelling.
-- Portal search logic (`src/lib/portalSearch.ts`, 10 offline checks) and the search box (`src/components/PortalFindBar.tsx`) with a "Needs you" list (`src/lib/needsYou.ts`, 12 offline checks); mounted at the top of the portal home, source only until the next site deploy. The Needs you list shows new appointment requests today; more signals (new leads, low stock, failed payment) each need a small read function and stay on the list above.
+- Portal search logic (`src/lib/portalSearch.ts`, 10 offline checks) and the search box (`src/components/PortalFindBar.tsx`) with a "Needs you" list (`src/lib/needsYou.ts`, 12 offline checks); mounted at the top of the portal home, source only until the next site deploy. The Needs you list shows four signals today (new appointment requests, orders waiting for payment, new leads, new customer requests); low stock and failed payment each need a small read function and stay on the list above.
 - Everything pushed on the safe branch; nothing applied to staging or deployed.

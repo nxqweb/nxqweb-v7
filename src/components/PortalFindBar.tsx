@@ -5,6 +5,8 @@ import { Search } from "lucide-react";
 import { commerceQuickLinks, portalQuickLinks, assistantQuickLink, bookingQuickLink, membersQuickLink, todayQuickLink, type QuickLinkItem } from "../lib/quickLinks";
 import { searchPortal } from "../lib/portalSearch";
 import { buildNeedsYou } from "../lib/needsYou";
+import { readNeedsYouCounts, type NeedsYouCounts } from "../lib/needsYouReaders";
+import { supabase } from "../lib/supabaseClient";
 import { ownerBookingGateway } from "../lib/bookingConfig";
 import { ownerMembershipGateway } from "../lib/membershipConfig";
 import { siteAssistantGateway } from "../lib/siteAssistantConfig";
@@ -15,10 +17,19 @@ export function PortalFindBar() {
   const [products, setProducts] = useState<MyProducts>(unknownProducts);
   const [newRequests, setNewRequests] = useState<number | null>(null);
   const [query, setQuery] = useState("");
+  const [counts, setCounts] = useState<NeedsYouCounts>({ newLeads: null, newCustomerRequests: null, unpaidOrders: null });
 
   useEffect(() => {
     let live = true;
     void readMyProducts().then((next) => { if (live) setProducts(next); });
+    return () => { live = false; };
+  }, []);
+
+  // Leads, customer requests and unpaid orders: three read-only counts. A failure or a missing product leaves that line off the list.
+  useEffect(() => {
+    if (!supabase) return;
+    let live = true;
+    void readNeedsYouCounts(supabase).then((next) => { if (live) setCounts(next); }, () => undefined);
     return () => { live = false; };
   }, []);
 
@@ -41,7 +52,7 @@ export function PortalFindBar() {
   ], [hasBooking, hasMembers]);
 
   const results = useMemo(() => searchPortal(query, links, 6), [query, links]);
-  const needs = useMemo(() => buildNeedsYou({ newBookingRequests: newRequests }), [newRequests]);
+  const needs = useMemo(() => buildNeedsYou({ newBookingRequests: newRequests, newLeads: counts.newLeads, newCustomerRequests: counts.newCustomerRequests, unpaidOrders: counts.unpaidOrders }), [newRequests, counts]);
   const typed = query.trim().length >= 2;
 
   return (

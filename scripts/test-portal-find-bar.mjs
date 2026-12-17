@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { buildNeedsYou } from "../src/lib/needsYou.ts";
+import { countNewLeads, countNewCustomerRequests, countUnpaidOrders } from "../src/lib/needsYouReaders.ts";
 
 let n = 0;
 const ok = (name, fn) => { fn(); n++; console.log("PASS", name); };
@@ -15,6 +16,44 @@ ok("a huge count is capped so the line stays short", () => assert.equal(buildNee
 ok("a fractional count is truncated to a whole number", () => assert.equal(buildNeedsYou({ newBookingRequests: 2.9 })[0].count, 2));
 
 const bar = read("src/components/PortalFindBar.tsx");
+ok("all four signals show in the fixed order: booking, unpaid orders, leads, customer requests", () => {
+  const items = buildNeedsYou({ newBookingRequests: 1, unpaidOrders: 2, newLeads: 3, newCustomerRequests: 4 });
+  assert.deepEqual(items.map((i) => i.id), ["booking-requests", "unpaid-orders", "new-leads", "customer-requests"]);
+  assert.deepEqual(items.map((i) => i.href), ["/client/booking", "/client/commerce/orders", "/client/business/leads", "/client/commerce/requests"]);
+});
+ok("the order does not depend on the counts (a bigger count never jumps the queue)", () => assert.deepEqual(buildNeedsYou({ newCustomerRequests: 50, newLeads: 40, unpaidOrders: 30, newBookingRequests: 1 }).map((i) => i.id), ["booking-requests", "unpaid-orders", "new-leads", "customer-requests"]));
+ok("labels read naturally in singular and plural", () => {
+  assert.equal(buildNeedsYou({ unpaidOrders: 1 })[0].label, "1 order waiting for payment");
+  assert.equal(buildNeedsYou({ unpaidOrders: 5 })[0].label, "5 orders waiting for payment");
+  assert.equal(buildNeedsYou({ newLeads: 1 })[0].label, "1 new lead");
+  assert.equal(buildNeedsYou({ newLeads: 7 })[0].label, "7 new leads");
+  assert.equal(buildNeedsYou({ newCustomerRequests: 1 })[0].label, "1 new customer request");
+  assert.equal(buildNeedsYou({ newCustomerRequests: 2 })[0].label, "2 new customer requests");
+});
+ok("100 leads means 100 or more", () => { assert.equal(buildNeedsYou({ newLeads: 100 })[0].label, "100+ new leads"); assert.equal(buildNeedsYou({ newLeads: 99 })[0].label, "99 new leads"); });
+ok("a failed or missing read (null) hides only its own line", () => assert.deepEqual(buildNeedsYou({ newBookingRequests: 2, newLeads: null, unpaidOrders: undefined, newCustomerRequests: 0 }).map((i) => i.id), ["booking-requests"]));
+ok("leads: only rows still marked new are counted", () => { assert.equal(countNewLeads({ rows: [{ status: "new" }, { status: "contacted" }, { status: "new" }, { status: "won" }] }), 2); assert.equal(countNewLeads({}), 0); assert.equal(countNewLeads(null), 0); assert.equal(countNewLeads("x"), 0); assert.equal(countNewLeads({ rows: "no" }), 0); });
+ok("customer requests: only new ones are counted, junk is ignored", () => { assert.equal(countNewCustomerRequests([{ status: "new" }, { status: "quoted" }, { status: "new" }, null, 5, "x"]), 2); assert.equal(countNewCustomerRequests({}), 0); assert.equal(countNewCustomerRequests(undefined), 0); });
+ok("orders: paid, cancelled and test orders are never counted as waiting", () => {
+  const orders = [
+    { payment_status: "unpaid", fulfillment_status: "new", is_test: false },
+    { payment_status: "paid", fulfillment_status: "new", is_test: false },
+    { payment_status: "unpaid", fulfillment_status: "cancelled", is_test: false },
+    { payment_status: "unpaid", fulfillment_status: "new", is_test: true },
+    { payment_status: "pending", fulfillment_status: "packed", is_test: false },
+  ];
+  assert.equal(countUnpaidOrders({ orders }), 2);
+  assert.equal(countUnpaidOrders({}), 0); assert.equal(countUnpaidOrders(null), 0); assert.equal(countUnpaidOrders({ orders: "x" }), 0);
+});
+ok("the readers only call the three existing read functions and never write", () => {
+  const src = read("src/lib/needsYouReaders.ts");
+  assert.deepEqual([...src.matchAll(/\.rpc\("(\w+)"/g)].map((m) => m[1]).sort(), ["current_client_leads_page", "get_my_commerce_orders", "list_my_commerce_customer_requests"]);
+  assert.ok(!/\.(insert|update|delete|upsert|from)\(/.test(src) && !/fetch\(|functions\.invoke|innerHTML/.test(src));
+  const fns = ["current_client_leads_page", "get_my_commerce_orders", "list_my_commerce_customer_requests"];
+  const all = fs.readdirSync(new URL("../supabase/migrations/", import.meta.url)).map((f) => read(`supabase/migrations/${f}`)).join("\n");
+  for (const f of fns) assert.ok(new RegExp(`function public\\.${f}\\(`).test(all), `no migration defines ${f}`);
+});
+ok("the bar asks for the counts once, and a failure stays quiet", () => { const bar2 = read("src/components/PortalFindBar.tsx"); assert.match(bar2, /readNeedsYouCounts\(supabase\)/); assert.match(bar2, /if \(!supabase\) return;/); });
 ok("the bar only reads: no write, send, confirm or provider call", () => {
   assert.ok(!/\.(insert|update|delete|upsert)\(/.test(bar));
   assert.ok(!/fetch\(|functions\.invoke|dangerouslySetInnerHTML|innerHTML|SECRET|TOKEN/i.test(bar));
