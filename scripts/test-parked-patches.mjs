@@ -89,8 +89,8 @@ for (const { patch, draft, promotedName, orderingOnly } of parked) {
   check("patch 30: buttons are off while loading or saving", /disabled=\{people === null \|\| busy\}/.test(added));
   check("patch 30: the card shows only when the gateway offers it", /staff\?: StaffApi;/.test(added) && /\{gateway\.staff \? <BookingStaffList api=\{gateway\.staff\} \/> : null\}/.test(added));
   check("patch 30: it says visitors cannot pick a person yet (no false promise)", /Visitors cannot pick a person yet/.test(added));
-  const draft30 = read("docs/drafts/migrations/30_booking_staff_list.sql");
-  check("patch 30: the four functions it calls exist in draft 30", ["get_my_booking_staff", "add_my_booking_staff", "rename_my_booking_staff", "set_my_booking_staff_status"].every((f) => new RegExp(`function public\\.${f}\\(`).test(draft30)));
+  const draft30 = read("supabase/migrations/317_booking_staff_list.sql");
+  check("patch 30: the four functions it calls exist in migration 317", ["get_my_booking_staff", "add_my_booking_staff", "rename_my_booking_staff", "set_my_booking_staff_status"].every((f) => new RegExp(`function public\\.${f}\\(`).test(draft30)));
 }
 
 // Patch 31 (visitor "Check or cancel your request" on the public booking page): what the parked screen may and may not do.
@@ -121,8 +121,8 @@ for (const { patch, draft, promotedName, orderingOnly } of parked) {
   check("patch 32: choosing a person clears the picked time and starts a new request key", /function pickPerson\(key: string\) \{ touch\(\);[^\n]*setStartIso\(""\)/.test(added));
   check("patch 32: the free times are read again for the chosen person", /\[gateway, slug, serviceKey, staffKey, daySignature, freeTick\]/.test(added) && /staffKey \|\| undefined/.test(added));
   check("patch 32: the picker only shows when there is at least one person, and starts on Anyone", /people\.length > 0 \?/.test(added) && /<option value="">Anyone<\/option>/.test(added));
-  const sql = read("docs/drafts/migrations/32_booking_pick_a_person.sql") + read("docs/drafts/migrations/30_booking_staff_list.sql");
-  check("patch 32: the three functions it calls exist in drafts 30 and 32", ["get_public_booking_slots_for_person", "submit_public_booking_request_for_person", "get_public_booking_staff"].every((f) => new RegExp(`function public\\.${f}\\(`).test(sql)));
+  const sql = read("docs/drafts/migrations/32_booking_pick_a_person.sql") + read("supabase/migrations/317_booking_staff_list.sql");
+  check("patch 32: the three functions it calls exist in migration 317 and draft 32", ["get_public_booking_slots_for_person", "submit_public_booking_request_for_person", "get_public_booking_staff"].every((f) => new RegExp(`function public\\.${f}\\(`).test(sql)));
   const argNames = (name) => [...(sql.match(new RegExp(`function public\\.${name}\\(([^)]*)\\)`))?.[1] ?? "").matchAll(/\b(p_\w+|\w+_value)\b/g)].map((m) => m[1]);
   check("patch 32: the argument names it sends are the ones the SQL defines", ["p_slug", "p_service_key", "p_date_from", "p_date_to", "p_staff_key"].every((a) => argNames("get_public_booking_slots_for_person").includes(a) && added.includes(a)) && ["slug_value", "service_key_value", "requested_start_value", "staff_key_value", "contact_name_value", "idempotency_key_value", "website_value"].every((a) => argNames("submit_public_booking_request_for_person").includes(a)) && argNames("get_public_booking_staff").includes("p_slug"));
 }

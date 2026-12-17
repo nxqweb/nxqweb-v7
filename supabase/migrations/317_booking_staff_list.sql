@@ -1,4 +1,4 @@
--- DRAFT 30 (staff list, step 1 of 2). NOT applied. Adds an owner-managed list of staff names for a booking business, plus a public read of the active names.
+-- 317 (staff list, step 1 of 2): promoted from draft 30 on 2026-12-17 (owner approved in chat). NOT applied until the guarded staging run. Adds an owner-managed list of staff names for a booking business, plus a public read of the active names.
 -- Step 2 (a later draft) lets a visitor pick a person; this draft changes no booking rule, so nothing a visitor sees changes yet.
 -- Uses the existing booking_staff_profiles table (no table change). Appointments for a named person already keep one calendar each (308/315).
 

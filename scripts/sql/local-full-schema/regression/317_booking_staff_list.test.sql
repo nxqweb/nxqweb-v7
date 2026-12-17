@@ -1,4 +1,4 @@
--- Sidecar test for draft 30 (staff list, step 1). Rolled-back transaction. Must end by selecting DRAFT_TEST_OK.
+-- Regression test for migration 317 (staff list, step 1; promoted from draft 30). Rolled-back transaction. Must end by selecting DRAFT_TEST_OK.
 begin;
 select set_config('request.jwt.claim.role', 'service_role', true);
 
@@ -111,7 +111,7 @@ begin
   if not pg_temp.fails('select public.add_my_booking_staff(''One too many'')', 'up to 50') then raise exception 'limit not enforced'; end if;
   reset role;
 exception when others then
-  raise exception 'draft 30 test failed at stage "%": %', stage, sqlerrm;
+  raise exception 'migration 317 test failed at stage "%": %', stage, sqlerrm;
 end $$;
 
 rollback;
