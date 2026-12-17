@@ -21,7 +21,8 @@ check("usable is only true when the database says exactly true", productsFromRow
 
 // The portal wiring (parked as a patch until draft 25 became migration 312 on 2026-12-15) now lives in the real component.
 const added = fs.readFileSync("src/components/QuickLinks.tsx", "utf8");
-check("the portal asks list_my_products once per page load and treats any failure as unknown", /rpc\("list_my_products"\)/.test(added) && /productsRead \?\?=/.test(added) && /res\.error \? unknownProducts/.test(added) && /\(\) => unknownProducts\)/.test(added));
+const read = fs.readFileSync("src/lib/myProductsRead.ts", "utf8"); // moved out of the component on 2026-12-17 so the portal "Find anything" bar can share the same single read
+check("the portal asks list_my_products once per page load and treats any failure as unknown", /rpc\("list_my_products"\)/.test(read) && /productsRead \?\?=/.test(read) && /res\.error \? unknownProducts/.test(read) && /\(\) => unknownProducts\)/.test(read) && /import \{ readMyProducts \} from "..\/lib\/myProductsRead";/.test(added) && !/rpc\("list_my_products"\)/.test(added));
 check("the Booking card needs BOTH the Booking switch and the product", /booking: Boolean\(ownerBookingGateway\) && showsProduct\(products, "booking"\)/.test(added));
 check("only the portal home asks (the Commerce pages do not show a Booking card)", /if \(!onPortalHome \|\| \(!ownerBookingGateway && !ownerMembershipGateway\)\) return;/.test(added));
 check("a real migration defines list_my_products (the source may only call functions a migration defines)", fs.readdirSync("supabase/migrations").some((f) => /^312_client_products/.test(f) && /function public\.list_my_products\(/.test(fs.readFileSync(`supabase/migrations/${f}`, "utf8"))));

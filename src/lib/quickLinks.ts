@@ -35,6 +35,8 @@ export const assistantQuickLink: QuickLinkItem = { href: "/client/assistant", la
 // Shown only when the Booking and Members switches (src/lib/bookingConfig.ts, src/lib/membershipConfig.ts) are on.
 export const bookingQuickLink: QuickLinkItem = { href: "/client/booking", label: "Appointment requests", hint: "Let customers ask for a time; you follow up", icon: "booking" };
 export const membersQuickLink: QuickLinkItem = { href: "/client/members", label: "Members", hint: "Track your store's members and renewals", icon: "members" };
+// Reached from the booking screen, so it has no card in the grid; the portal search can still find it (only for clients who have Booking).
+export const todayQuickLink: QuickLinkItem = { href: "/client/today", label: "Today", hint: "Who is booked today and what is waiting", icon: "booking" };
 export const attentionQuickLink: QuickLinkItem = { href: "/client/attention", label: "Screen attention map", hint: "Where visitors look on the screen (Intelligence)", icon: "attention" };
 
 export const commerceQuickLinks: QuickLinkItem[] = [

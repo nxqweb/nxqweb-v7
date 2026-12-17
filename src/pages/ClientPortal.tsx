@@ -11,6 +11,7 @@ import {
   UploadCloud,
 } from "lucide-react";
 import { ClientWebsiteSecurity } from "../components/ClientWebsiteSecurity";
+import { PortalFindBar } from "../components/PortalFindBar";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
 import { signupPrefillForSetup } from "../lib/signupPrefill";
 import {
@@ -1251,6 +1252,7 @@ export function ClientPortal() {
         {errorMessage ? <div className="notice-card error">{errorMessage}</div> : null}
         {notice ? <div className="notice-card success">{notice}</div> : null}
         {portalDecisionNotice ? <div className={`notice-card portal-decision-notice ${portalDecisionNotice.tone}`}><strong>{portalDecisionNotice.title}</strong><p>{portalDecisionNotice.body}</p></div> : null}
+        <PortalFindBar />
         <ClientWebsiteSecurity />
 
         {notifications.length > 0 ? (

@@ -161,7 +161,7 @@ Kits exist (`docs/CREATOR_*`, `docs/FOUNDING_CLIENT_PROGRAM_PLAN.md`). Gaps: a c
 Six rules, each with the concrete thing to build.
 
 1. **One front door.** Every signed-in person lands on a home that answers "what do I do next?" in one list (the needs-you inbox for clients, the owner home for you). Cards are for "I want to go somewhere"; the inbox is for "tell me".
-2. **Search before menus.** One search box in the header of every signed-in page. It finds pages ("billing"), actions ("change my hours", "add a product"), help terms and, for owners, clients by name. Typing three letters shows results; Enter opens the first one. The ranking logic is built tonight (`src/lib/portalSearch.ts`, 10 offline checks); the visible search box that uses it is the next small Local step.
+2. **Search before menus.** One search box in the header of every signed-in page. It finds pages ("billing"), actions ("change my hours", "add a product"), help terms and, for owners, clients by name. Typing three letters shows results; Enter opens the first one. The ranking logic is built tonight (`src/lib/portalSearch.ts`, 10 offline checks); the visible "Find anything" box and a first "Needs you" list are built too (`src/components/PortalFindBar.tsx`, mounted at the top of the portal home; source only until the next site deploy).
 3. **Group, do not pile up.** Replace the flat grid of about 19 cards with the proposed tabs from the master plan (W8): Website, Shop, Bookings, Members, Assistant, Reports, Settings, shown only for what the client has. Keep search as the shortcut.
 4. **Same pattern everywhere.** A page has a title, one main button, a back link, plain empty states ("Nothing booked yet. Share your link."), plain errors (what happened, what to do), and an undo or a confirm for anything that closes or deletes something.
 5. **Plain words and few words.** One reading level, no internal terms ("workspace", "capability", "entitlement") on client screens; a test that scans client pages for a banned-words list — **Local**.
@@ -218,5 +218,5 @@ Waitlist; seats and group classes; bundled services; view-as-client; family memb
 
 ## 8. What was built or fixed overnight (2026-12-16)
 - Bug fixes with tests: the Today page no longer lists already-confirmed requests as waiting; the owner "Products per client" screen ignores stale answers and asks before pausing or cancelling.
-- Portal search logic (`src/lib/portalSearch.ts`) with an offline test; the search box UI is not mounted yet.
+- Portal search logic (`src/lib/portalSearch.ts`, 10 offline checks) and the search box (`src/components/PortalFindBar.tsx`) with a "Needs you" list (`src/lib/needsYou.ts`, 12 offline checks); mounted at the top of the portal home, source only until the next site deploy. The Needs you list shows new appointment requests today; more signals (new leads, low stock, failed payment) each need a small read function and stay on the list above.
 - Everything pushed on the safe branch; nothing applied to staging or deployed.
