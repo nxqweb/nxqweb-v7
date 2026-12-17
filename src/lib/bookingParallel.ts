@@ -3,17 +3,17 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 export const parallelSlotsMin = 1;
-export const parallelSlotsMax = 20;
+export const parallelSlotsMax = 200;
 
 export type ParallelSlotsApi = {
   load: () => Promise<number>;
   save: (slots: number) => Promise<number>;
 };
 
-// Accepts what the owner typed; returns a whole number from 1 to 20, or null when it is not one.
+// Accepts what the owner typed; returns a whole number from 1 to 200, or null when it is not one.
 export function parseParallelSlots(value: string): number | null {
   const t = String(value ?? "").trim();
-  if (!/^\d{1,2}$/.test(t)) return null;
+  if (!/^\d{1,3}$/.test(t)) return null;
   const n = Number(t);
   return n >= parallelSlotsMin && n <= parallelSlotsMax ? n : null;
 }
@@ -21,7 +21,8 @@ export function parseParallelSlots(value: string): number | null {
 export function friendlyParallelSlotsError(message: string | null | undefined): string {
   const t = String(message ?? "");
   if (/Cancel or move them first/i.test(t)) return "Some confirmed appointments use the places you are removing. Cancel or move them first, then lower the number.";
-  if (/from 1 to 20/i.test(t)) return "Choose a number from 1 to 20.";
+  const range = /from 1 to (\d{1,3})/i.exec(t);
+  if (range) return `Choose a number from 1 to ${range[1]}.`;
   if (/Set up booking first/i.test(t)) return "Set up booking first.";
   return "That could not be saved right now. Please try again shortly.";
 }

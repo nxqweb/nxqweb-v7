@@ -52,8 +52,8 @@ for (const { patch, draft, promotedName, orderingOnly } of parked) {
   const rpcs = [...added.matchAll(/\.rpc\("(\w+)"/g)].map((m) => m[1]).sort();
   check("patch 28 (live): the card talks only to the two owner functions (read and set the number)", JSON.stringify(rpcs) === JSON.stringify(["get_my_booking_parallel_slots", "set_my_booking_parallel_slots"]), rpcs.join(","));
   check("patch 28: no direct table access, no raw HTML, no secret or provider call", !/\.from\(/.test(added) && !/dangerouslySetInnerHTML|innerHTML/.test(added) && !/fetch\(|functions\.invoke|Deno\.env|SECRET|TOKEN/i.test(added));
-  check("patch 28: the number is checked as a whole number from 1 to 20 before saving", /\^\\d\{1,2\}\$/.test(lib) && /n >= parallelSlotsMin && n <= parallelSlotsMax/.test(lib) && /parseParallelSlots\(value\)/.test(component) && /if \(n === null\)/.test(component));
-  check("patch 28: the lowering refusal and the range refusal have plain-words messages", /Cancel or move them first, then lower the number/.test(lib) && /Choose a number from 1 to 20/.test(lib));
+  check("patch 28: the number is checked as a whole number from 1 to 200 before saving", /\^\\d\{1,3\}\$/.test(lib) && /n >= parallelSlotsMin && n <= parallelSlotsMax/.test(lib) && /parseParallelSlots\(value\)/.test(component) && /if \(n === null\)/.test(component));
+  check("patch 28: the lowering refusal and the range refusal have plain-words messages", /Cancel or move them first, then lower the number/.test(lib) && /Choose a number from 1 to \$\{range\[1\]\}/.test(lib));
   check("patch 28: the card shows only when the gateway offers it (optional field, the screen works without it)", /parallel\?: ParallelSlotsApi;/.test(read("src/lib/bookingGateway.ts")) && /\{gateway\.parallel \? <BookingParallelSlots api=\{gateway\.parallel\} \/> : null\}/.test(read("src/pages/ClientBooking.tsx")));
   check("patch 28: the card cannot be saved while loading or saving", /disabled=\{saved === null \|\| busy\}/.test(component));
   const sql = read("supabase/migrations/315_booking_parallel_slots.sql");
