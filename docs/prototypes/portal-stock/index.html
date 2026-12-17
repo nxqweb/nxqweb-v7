@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Portal stock sketch</title>
+<style>
+:root{--bg:#f6f5f2;--card:#fff;--ink:#1d1b18;--muted:#5f5a52;--line:#e0dbd0;--accent:#2b5fd9;--accent-ink:#fff;--ok:#17653a;--bad:#a8231b;--warn:#8a5a00;--warnbg:#fff2d6;--soft:#eef2fd}
+@media (prefers-color-scheme:dark){:root{--bg:#161513;--card:#201f1c;--ink:#f1eee8;--muted:#b0aa9f;--line:#37342e;--accent:#8fb0ff;--accent-ink:#10131c;--ok:#74d6a0;--bad:#ff9d95;--warn:#f2c46b;--warnbg:#3a2f12;--soft:#232c45}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+.wrap{max-inline-size:1000px;margin-inline:auto;padding:16px}
+h1{font-size:1.35rem;margin:0 0 4px}
+.note{color:var(--muted);margin:0 0 12px;font-size:.92rem}
+.banner{background:var(--card);border:1px dashed var(--line);border-radius:10px;padding:8px 12px;margin-block-end:12px;font-size:.88rem}
+.layout{display:grid;gap:14px;grid-template-columns:minmax(0,1fr) minmax(0,340px)}
+@media (max-width:820px){.layout{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-block-end:12px}
+.card h2{font-size:1rem;margin:0 0 8px}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--card);border-radius:8px;padding:8px 12px;min-block-size:44px}
+button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);inline-size:100%;margin-block-start:10px;font-weight:700}
+button[aria-pressed="true"]{outline:2px solid var(--accent)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-block-end:10px}
+.loc{border:1px solid var(--line);border-radius:10px;padding:10px;margin-block-end:8px}
+.loc h3{margin:0 0 4px;font-size:.98rem;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;text-align:center}
+.nums div{background:var(--bg);border-radius:8px;padding:6px}
+.nums b{display:block;font-size:1.2rem}
+.nums span{font-size:.78rem;color:var(--muted)}
+.badge{font-size:.75rem;border-radius:999px;padding:2px 8px;background:var(--warnbg);color:var(--warn);font-weight:700}
+.labels{font-size:.82rem;color:var(--muted);margin-block-start:6px}
+.labels .priv{border:1px dashed var(--line);border-radius:6px;padding:0 6px}
+label{display:block;font-weight:600;margin-block:10px 4px;font-size:.92rem}
+select,input[type=number],input[type=text]{inline-size:100%;border:1px solid var(--line);background:var(--card);border-radius:8px;padding:10px;min-block-size:44px}
+.msg{font-weight:600;margin-block:8px}
+.msg.ok{color:var(--ok)} .msg.bad{color:var(--bad)} .msg:empty{display:none}
+.hidden{display:none}
+ol.log{margin:0;padding-inline-start:20px;font-size:.88rem}
+ol.log li{margin-block:3px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Stock</h1>
+  <p class="note">Sketch of the portal's stock page. Invented sample data that lives only in this page.</p>
+  <div class="banner">Not connected to anything. The rules match the parked draft 20: stock never goes below zero, units reserved for orders cannot be moved, a return can never exceed what that order sold, and every change is written to the log.</div>
+  <div class="layout">
+    <div>
+      <div class="card"><h2 id="ph">Product</h2><div class="chips" id="prods" role="group" aria-labelledby="ph"></div><div id="locs"></div></div>
+      <div class="card"><h2>Recent changes</h2><ol class="log" id="log"></ol></div>
+    </div>
+    <div class="card"><h2>Change stock</h2>
+      <form id="form" novalidate>
+        <label for="act">What happened?</label>
+        <select id="act"><option value="receive">Received a delivery</option><option value="count">Counted the shelf</option><option value="damage">Damaged or lost</option><option value="move">Move to another place</option><option value="return">Return to stock (refund)</option></select>
+        <label for="from" id="fromlbl">Where</label><select id="from"></select>
+        <div id="tobox" class="hidden"><label for="to">Move to</label><select id="to"></select></div>
+        <div id="ordbox" class="hidden"><label for="ord">Order</label><select id="ord"></select><p class="note" id="ordnote"></p></div>
+        <label for="qty" id="qtylbl">How many</label><input id="qty" type="number" min="0" step="1" inputmode="numeric">
+        <label for="note">Note (optional)</label><input id="note" type="text" maxlength="200">
+        <div class="msg" id="msg" role="status" aria-live="polite"></div>
+        <button class="primary" type="submit">Save</button>
+      </form>
+    </div>
+  </div>
+</div>
+<script>
+(function(){
+  var places=[{id:'main',name:'Main Street',pub:'Aisle 7',priv:'Back storage shelf C'},{id:'second',name:'Second Street',pub:'Counter',priv:'Cupboard under the stairs'}];
+  var prods=[{id:'candle',name:'Candle, large',low:3},{id:'soap',name:'Soap bar',low:3}];
+  var stock={candle:{main:{q:10,r:4},second:{q:3,r:0}},soap:{main:{q:2,r:0},second:{q:8,r:0}}};
+  var orders=[{id:'1001',prod:'candle',place:'main',sold:2,back:0,label:'#1001 · Candle, large · Main Street · sold 2'},{id:'1002',prod:'soap',place:'second',sold:1,back:0,label:'#1002 · Soap bar · Second Street · sold 1'}];
+  var log=[], cur='candle';
+  var $=function(i){return document.getElementById(i);};
+  function pname(id){return places.filter(function(p){return p.id===id;})[0].name;}
+  function say(t,k){var m=$('msg');m.textContent=t;m.className='msg '+(k||'');}
+  function addLog(t){log.unshift(t);if(log.length>8)log.pop();renderLog();}
+  function renderLog(){var o=$('log');o.textContent='';if(!log.length){var li=document.createElement('li');li.textContent='Nothing yet.';o.appendChild(li);return;}log.forEach(function(t){var li=document.createElement('li');li.textContent=t;o.appendChild(li);});}
+  function renderProds(){var b=$('prods');b.textContent='';prods.forEach(function(p){var c=document.createElement('button');c.type='button';c.textContent=p.name;c.setAttribute('aria-pressed',String(cur===p.id));c.onclick=function(){cur=p.id;renderAll();};b.appendChild(c);});}
+  function renderLocs(){
+    var box=$('locs');box.textContent='';var pr=prods.filter(function(p){return p.id===cur;})[0];
+    places.forEach(function(pl){
+      var s=stock[cur][pl.id],free=s.q-s.r,d=document.createElement('div');d.className='loc';
+      var h=document.createElement('h3');h.textContent=pl.name;if(free<=pr.low){var bd=document.createElement('span');bd.className='badge';bd.textContent=free<=0?'Out':'Low';h.appendChild(bd);}d.appendChild(h);
+      var n=document.createElement('div');n.className='nums';
+      [['On hand',s.q],['Reserved',s.r],['Free',free]].forEach(function(x){var c=document.createElement('div');var b=document.createElement('b');b.textContent=x[1];var sp=document.createElement('span');sp.textContent=x[0];c.appendChild(b);c.appendChild(sp);n.appendChild(c);});
+      d.appendChild(n);
+      var lb=document.createElement('div');lb.className='labels';
+      lb.appendChild(document.createTextNode('Shoppers see: '+pl.pub+'  ·  '));
+      var pv=document.createElement('span');pv.className='priv';pv.textContent='Private: '+pl.priv+' (never shown)';lb.appendChild(pv);d.appendChild(lb);
+      box.appendChild(d);
+    });
+  }
+  function fillSelect(sel,opts,val){sel.textContent='';opts.forEach(function(o){var e=document.createElement('option');e.value=o[0];e.textContent=o[1];sel.appendChild(e);});if(val)sel.value=val;}
+  function renderForm(){
+    var a=$('act').value;
+    $('tobox').className=a==='move'?'':'hidden';$('ordbox').className=a==='return'?'':'hidden';
+    var placeOpts=places.map(function(p){return [p.id,p.name];});
+    var fromVal=$('from').value;
+    fillSelect($('from'),placeOpts,fromVal);$('fromlbl').textContent=a==='move'?'Move from':'Where';
+    fillSelect($('to'),placeOpts,$('to').value||places[1].id);
+    var ords=orders.filter(function(o){return o.prod===cur;}).map(function(o){return [o.id,o.label+(o.back?' · returned '+o.back:'')];});
+    fillSelect($('ord'),ords.length?ords:[['','No delivered orders for this product']]);
+    $('qtylbl').textContent=a==='count'?'How many are on the shelf now':'How many';
+    var o=orders.filter(function(x){return x.id===$('ord').value;})[0];
+    $('ordnote').textContent=a==='return'&&o?'You can return up to '+(o.sold-o.back)+' for this order. Returns are never automatic.':'';
+  }
+  function renderAll(){renderProds();renderLocs();renderForm();say('');}
+  $('act').onchange=function(){renderForm();say('');};
+  $('ord').onchange=renderForm;
+  $('form').addEventListener('submit',function(e){
+    e.preventDefault();
+    var a=$('act').value,from=$('from').value,to=$('to').value,q=parseInt($('qty').value,10),note=$('note').value.trim();
+    if(a==='count'){if(isNaN(q)||q<0){say('Enter how many are on the shelf (zero or more).','bad');return;}}
+    else if(isNaN(q)||q<=0){say('The amount must be more than zero.','bad');return;}
+    var s=stock[cur][from],pn=prods.filter(function(p){return p.id===cur;})[0].name,tail=note?' ("'+note+'")':'';
+    if(a==='receive'){s.q+=q;addLog('Received '+q+' '+pn+' at '+pname(from)+tail);say('Saved. '+pname(from)+' now has '+s.q+' on hand.','ok');}
+    else if(a==='damage'){if(s.q-q<0){say('Stock cannot go below zero.','bad');return;}if(s.q-q<s.r){say('Stock cannot go below what is already reserved.','bad');return;}s.q-=q;addLog('Removed '+q+' '+pn+' (damaged or lost) at '+pname(from)+tail);say('Saved. '+pname(from)+' now has '+s.q+' on hand.','ok');}
+    else if(a==='count'){if(q<s.r){say('Stock cannot go below what is already reserved.','bad');return;}var diff=q-s.q;if(diff===0){say('The count matches. Nothing was changed.','ok');return;}s.q=q;addLog('Counted '+pn+' at '+pname(from)+': '+(diff>0?'+':'')+diff+tail);say('Saved. The difference ('+(diff>0?'+':'')+diff+') is logged.','ok');}
+    else if(a==='move'){if(from===to){say('Choose two different places.','bad');return;}if(q>s.q-s.r){say('Not enough free stock to move. Units reserved for orders stay where they are.','bad');return;}s.q-=q;stock[cur][to].q+=q;addLog('Moved '+q+' '+pn+' from '+pname(from)+' to '+pname(to)+tail);say('Saved. The total is unchanged.','ok');}
+    else if(a==='return'){var o=orders.filter(function(x){return x.id===$('ord').value;})[0];if(!o){say('Choose an order.','bad');return;}if(q>o.sold-o.back){say('Cannot return more than was sold for that order.','bad');return;}stock[cur][o.place].q+=q;o.back+=q;addLog('Returned '+q+' '+pn+' to stock at '+pname(o.place)+' from order #'+o.id+tail);say('Saved. '+pname(o.place)+' now has '+stock[cur][o.place].q+' on hand.','ok');}
+    $('qty').value='';$('note').value='';renderLocs();renderForm();
+  });
+  renderAll();renderLog();
+  window.__stock={state:function(){return JSON.parse(JSON.stringify(stock));}};
+})();
+</script>
+</body>
+</html>

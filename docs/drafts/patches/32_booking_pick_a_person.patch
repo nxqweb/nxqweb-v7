@@ -1,0 +1,182 @@
+diff --git a/src/lib/bookingFree.ts b/src/lib/bookingFree.ts
+index ae3efec0..6197b8d4 100644
+--- a/src/lib/bookingFree.ts
++++ b/src/lib/bookingFree.ts
+@@ -40,8 +40,11 @@ export function parseFreeStarts(rows: unknown): number[] {
+ 
+ // The call to migration 309. Used by the public gateway only when the switch in bookingConfig.ts is on. A database error is thrown; the page then hides nothing.
+ export function createFreeTimesFetcher(client: Pick<SupabaseClient, "rpc">) {
+-  return async function freeTimes(slug: string, serviceKey: string, dateFrom: string, dateTo: string): Promise<number[]> {
+-    const result = await client.rpc("get_public_booking_slots", { p_slug: slug, p_service_key: serviceKey, p_date_from: dateFrom, p_date_to: dateTo });
++  return async function freeTimes(slug: string, serviceKey: string, dateFrom: string, dateTo: string, staffKey?: string): Promise<number[]> {
++    // A named person has their own list (draft 32); "anyone" keeps the shared list.
++    const result = staffKey
++      ? await client.rpc("get_public_booking_slots_for_person", { p_slug: slug, p_service_key: serviceKey, p_date_from: dateFrom, p_date_to: dateTo, p_staff_key: staffKey })
++      : await client.rpc("get_public_booking_slots", { p_slug: slug, p_service_key: serviceKey, p_date_from: dateFrom, p_date_to: dateTo });
+     if (result.error) throw new Error(result.error.message);
+     return parseFreeStarts(result.data);
+   };
+diff --git a/src/lib/bookingGateway.ts b/src/lib/bookingGateway.ts
+index 06c61506..3f64edab 100644
+--- a/src/lib/bookingGateway.ts
++++ b/src/lib/bookingGateway.ts
+@@ -5,6 +5,7 @@ import type { AppointmentsApi } from "./bookingAppointments";
+ import type { ParallelSlotsApi } from "./bookingParallel";
+ import type { StaffApi } from "./bookingStaff";
+ import type { ManageApi } from "./bookingManage";
++import type { PersonChoice } from "./bookingPeopleRules";
+ 
+ export type BookingService = { serviceKey: string; name: string; durationMinutes: number; active: boolean };
+ export type BookingPage = {
+@@ -22,10 +23,12 @@ export type BookingRequestStatus = "requested" | "needs_review" | "declined" | "
+ export type PublicBookingGateway = {
+   loadPage: (slug: string) => Promise<BookingPage | null>;
+   // Optional: the start times (UTC milliseconds) still free in a date range of at most 14 days. Absent until migration 309 is applied and the switch in bookingConfig.ts is on.
+-  freeTimes?: (slug: string, serviceKey: string, dateFrom: string, dateTo: string) => Promise<number[]>;
++  freeTimes?: (slug: string, serviceKey: string, dateFrom: string, dateTo: string, staffKey?: string) => Promise<number[]>;
++  // Optional: the people a visitor may pick (drafts 30 and 32). Absent until both are applied.
++  people?: (slug: string) => Promise<PersonChoice[]>;
+   // Optional: visitors look up and cancel their own request (draft 31). Absent until the migration is applied.
+   manage?: ManageApi;
+-  submit: (input: { slug: string; serviceKey: string; startIso: string; name: string; email: string; phone: string; notes: string; idempotencyKey: string; website: string }) => Promise<{ requestCode: string; status: string }>;
++  submit: (input: { slug: string; serviceKey: string; startIso: string; name: string; email: string; phone: string; notes: string; idempotencyKey: string; website: string; staffKey?: string }) => Promise<{ requestCode: string; status: string }>;
+ };
+ export type OwnerBookingGateway = {
+   load: () => Promise<BookingSetup>;
+diff --git a/src/lib/bookingPeople.ts b/src/lib/bookingPeople.ts
+new file mode 100644
+index 00000000..7c1cceb7
+--- /dev/null
++++ b/src/lib/bookingPeople.ts
+@@ -0,0 +1,11 @@
++// The public list of people a visitor may pick (draft 30 function get_public_booking_staff). Read only.
++import type { SupabaseClient } from "@supabase/supabase-js";
++import { parsePublicStaff, type PersonChoice } from "./bookingPeopleRules";
++
++export function createPeopleReader(client: Pick<SupabaseClient, "rpc">) {
++  return async function people(slug: string): Promise<PersonChoice[]> {
++    const result = await client.rpc("get_public_booking_staff", { p_slug: slug });
++    if (result.error) throw new Error(result.error.message);
++    return parsePublicStaff(result.data);
++  };
++}
+diff --git a/src/lib/bookingSupabaseGateway.ts b/src/lib/bookingSupabaseGateway.ts
+index 0b95e947..88f307a4 100644
+--- a/src/lib/bookingSupabaseGateway.ts
++++ b/src/lib/bookingSupabaseGateway.ts
+@@ -7,6 +7,7 @@ import { createAppointmentsApi } from "./bookingAppointments";
+ import { createParallelSlotsApi } from "./bookingParallel";
+ import { createStaffApi } from "./bookingStaff";
+ import { createManageApi } from "./bookingManage";
++import { createPeopleReader } from "./bookingPeople";
+ 
+ function check<T>(result: { data: T; error: { message: string } | null }): T {
+   if (result.error) throw new Error(result.error.message);
+@@ -15,15 +16,19 @@ function check<T>(result: { data: T; error: { message: string } | null }): T {
+ 
+ export function createPublicBookingGateway(client: SupabaseClient, options: { freeTimes?: boolean } = {}): PublicBookingGateway {
+   return {
++    people: createPeopleReader(client),
+     ...(options.freeTimes ? { freeTimes: createFreeTimesFetcher(client) } : {}),
+     manage: createManageApi(client),
+     async loadPage(slug) { return pageFromRow(check(await client.rpc("get_public_booking_page", { slug_value: slug }))); },
+     async submit(input) {
+-      const data = check(await client.rpc("submit_public_booking_request", {
++      const fields = {
+         slug_value: input.slug, service_key_value: input.serviceKey, requested_start_value: input.startIso, contact_name_value: input.name,
+         contact_email_value: input.email || null, contact_phone_value: input.phone || null, notes_value: input.notes || null,
+         idempotency_key_value: input.idempotencyKey, website_value: input.website || null,
+-      })) as { request_code?: string; status?: string } | null;
++      };
++      const data = check(input.staffKey
++        ? await client.rpc("submit_public_booking_request_for_person", { ...fields, staff_key_value: input.staffKey })
++        : await client.rpc("submit_public_booking_request", fields)) as { request_code?: string; status?: string } | null;
+       return { requestCode: String(data?.request_code ?? ""), status: String(data?.status ?? "requested") };
+     },
+   };
+diff --git a/src/pages/PublicBooking.tsx b/src/pages/PublicBooking.tsx
+index 3a2ab023..cfd29166 100644
+--- a/src/pages/PublicBooking.tsx
++++ b/src/pages/PublicBooking.tsx
+@@ -5,12 +5,15 @@ import { checkBookingRequest, friendlyBookingError, newIdempotencyKey, type Book
+ import { generateSlots } from "../lib/bookingTime";
+ import type { BookingPage, PublicBookingGateway } from "../lib/bookingGateway";
+ import { freeTimeWindows, keepFreeSlots } from "../lib/bookingFree";
++import { chosenPersonKey, type PersonChoice } from "../lib/bookingPeopleRules";
+ 
+ // The public "request an appointment" page (/book/<slug>). It sends a REQUEST: nothing is confirmed, paid or emailed by NXQX-Web. The business replies itself.
+ export function PublicBooking({ slug, gateway }: { slug: string; gateway: PublicBookingGateway | null }) {
+   const [page, setPage] = useState<BookingPage | null>(null);
+   const [state, setState] = useState<"loading" | "ready" | "closed">("loading");
+   const [serviceKey, setServiceKey] = useState("");
++  const [people, setPeople] = useState<PersonChoice[]>([]);
++  const [picked, setPicked] = useState(""); // "" = anyone
+   const [dayKey, setDayKey] = useState("");
+   const [startIso, setStartIso] = useState("");
+   const [freeSet, setFreeSet] = useState<ReadonlySet<number> | null>(null); // null = no server list (not switched on, or it could not be loaded): nothing is hidden
+@@ -27,19 +30,23 @@ export function PublicBooking({ slug, gateway }: { slug: string; gateway: Public
+ 
+   useEffect(() => {
+     let alive = true;
+-    setState("loading"); setPage(null); setDone(null); setServiceKey(""); setDayKey(""); setStartIso(""); setError(""); setErrors({}); setNowMs(Date.now());
++    setState("loading"); setPage(null); setPeople([]); setPicked(""); setDone(null); setServiceKey(""); setDayKey(""); setStartIso(""); setError(""); setErrors({}); setNowMs(Date.now());
+     (async () => {
+       if (!gateway) { setState("closed"); return; }
+       try {
+         const loaded = await gateway.loadPage(slug);
+         if (!alive) return;
+         if (!loaded || loaded.services.length === 0) { setState("closed"); return; }
+-        setPage(loaded); setServiceKey(loaded.services.length === 1 ? loaded.services[0].serviceKey : ""); setState("ready");
++        setPage(loaded);
++        // the people list is optional: if it cannot be read the page works exactly as before ("anyone")
++        void gateway.people?.(slug).then((list) => { if (alive) setPeople(list); }, () => undefined);
++        setServiceKey(loaded.services.length === 1 ? loaded.services[0].serviceKey : ""); setState("ready");
+       } catch { if (alive) setState("closed"); }
+     })();
+     return () => { alive = false; };
+   }, [gateway, slug]);
+ 
++  const staffKey = chosenPersonKey(picked, people);
+   const service = page?.services.find((s) => s.serviceKey === serviceKey) ?? null;
+   const allDays = useMemo(() => (page && service ? generateSlots({ hours: page.hours, durationMinutes: service.durationMinutes, timeZone: page.timezone, nowMs, minimumLeadMinutes: page.minimumLeadMinutes, maximumAdvanceDays: page.maximumAdvanceDays, maxDays: 56 }) : []), [page, service, nowMs]);
+   const days = useMemo(() => (freeSet ? keepFreeSlots(allDays, freeSet) : allDays), [allDays, freeSet]);
+@@ -56,12 +63,13 @@ export function PublicBooking({ slug, gateway }: { slug: string; gateway: Public
+     const windows = freeTimeWindows(daySignature.split(","));
+     if (windows.length === 0) return;
+     let alive = true;
+-    void Promise.all(windows.map((w) => free(slug, serviceKey, w.from, w.to))).then((lists) => { if (alive) setFreeSet(new Set(lists.flat())); }).catch(() => { if (alive) setFreeSet(null); });
++    void Promise.all(windows.map((w) => free(slug, serviceKey, w.from, w.to, staffKey || undefined))).then((lists) => { if (alive) setFreeSet(new Set(lists.flat())); }).catch(() => { if (alive) setFreeSet(null); });
+     return () => { alive = false; };
+-  }, [gateway, slug, serviceKey, daySignature, freeTick]);
++  }, [gateway, slug, serviceKey, staffKey, daySignature, freeTick]);
+ 
+   const touch = () => { keyRef.current = newIdempotencyKey(); };
+   function pickService(key: string) { touch(); setNowMs(Date.now()); setServiceKey(key); setDayKey(""); setStartIso(""); setErrors((e) => ({ ...e, service: undefined, time: undefined })); }
++  function pickPerson(key: string) { touch(); setNowMs(Date.now()); setPicked(key); setDayKey(""); setStartIso(""); setErrors((e) => ({ ...e, time: undefined })); }
+   function pickDay(key: string) { touch(); setNowMs(Date.now()); setDayKey(key); setStartIso(""); setErrors((e) => ({ ...e, time: undefined })); }
+   const setField = (key: keyof typeof form, value: string) => { if (key !== "website") touch(); setForm((c) => ({ ...c, [key]: value })); if (key !== "website") setErrors((e) => ({ ...e, [key]: undefined, contact: key === "email" || key === "phone" ? undefined : e.contact })); };
+ 
+@@ -80,7 +88,7 @@ export function PublicBooking({ slug, gateway }: { slug: string; gateway: Public
+     }
+     setBusy(true);
+     try {
+-      const result = await gateway.submit({ slug, serviceKey, startIso, name: form.name.trim(), email: form.email.trim(), phone: form.phone.trim(), notes: form.notes.trim(), idempotencyKey: keyRef.current, website: form.website });
++      const result = await gateway.submit({ slug, serviceKey, startIso, name: form.name.trim(), email: form.email.trim(), phone: form.phone.trim(), notes: form.notes.trim(), idempotencyKey: keyRef.current, website: form.website, ...(staffKey ? { staffKey } : {}) });
+       setDone({ requestCode: result.requestCode });
+     } catch (failure) {
+       const message = failure instanceof Error ? failure.message : "";
+@@ -119,6 +127,14 @@ export function PublicBooking({ slug, gateway }: { slug: string; gateway: Public
+           </select>
+           {errors.service ? <p className="field-error" id="err-service" role="alert">{errors.service}</p> : null}
+ 
++          {people.length > 0 ? <>
++            <label className="auth-label" htmlFor="book-person"><span>Who would you like to see?</span></label>
++            <select id="book-person" className="auth-input" value={staffKey} onChange={(e) => pickPerson(e.target.value)}>
++              <option value="">Anyone</option>
++              {people.map((p) => <option key={p.staffKey} value={p.staffKey}>{p.displayName}</option>)}
++            </select>
++          </> : null}
++
+           {service ? <>
+             <label className="auth-label" htmlFor="book-day"><span>Day</span></label>
+             {days.length === 0 ? <p className="subtle" role="status" data-testid="booking-no-times">There are no open times in the next 8 weeks. Please contact {page.displayName} directly.</p> : <>
