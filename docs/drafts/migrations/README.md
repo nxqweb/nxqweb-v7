@@ -113,3 +113,5 @@ Note: draft 29 (open booking requests count toward the same-time number; cap rai
 
 
 **Draft 32 (2026-12-17) was PROMOTED the same day to `supabase/migrations/319_booking_pick_a_person.sql`** (owner approved in chat; local proof only, not applied). Its test is `scripts/sql/local-full-schema/regression/319_booking_pick_a_person.test.sql`.
+
+| `33_booking_person_hours.sql` | Per-person working hours: owner sets a weekly list per person (empty = business hours); a person with hours is offered only inside them AND inside the business hours; replaces two functions from 319, adds one server-only helper and two owner functions; needs 317 and 319 applied (added 2026-12-17, NOT applied, local harness 91/91, 11 of 12 planted bugs caught, the other is an equivalent seatbelt). Known edge: saving EMPTY business hours does not switch the page off while a person still has hours of their own (the page then simply offers no times); fix when this is promoted | `docs/PRODUCT_SCENARIOS_AND_ROADMAP_2026-12.md` J4 |
