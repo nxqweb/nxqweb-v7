@@ -1,4 +1,4 @@
--- Sidecar test for draft 31 (manage my booking). Rolled-back transaction. Must end by selecting DRAFT_TEST_OK.
+-- Regression test for migration 318 (manage my booking; promoted from draft 31). Rolled-back transaction. Must end by selecting DRAFT_TEST_OK.
 begin;
 select set_config('request.jwt.claim.role', 'service_role', true);
 
@@ -123,7 +123,7 @@ begin
   update public.booking_appointment_requests set contact_email = null, contact_phone = '555-0100' where id = r2;
   if public.lookup_my_public_booking('mine-barbers-one', code2, '') <> '{"found": false}'::jsonb then raise exception 'no-email request matched a blank email'; end if;
 exception when others then
-  raise exception 'draft 31 test failed at stage "%": %', stage, sqlerrm;
+  raise exception 'migration 318 test failed at stage "%": %', stage, sqlerrm;
 end $$;
 
 rollback;

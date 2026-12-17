@@ -103,9 +103,11 @@ Note: draft 24 was promoted to real migration 311 on 2026-12-12 (owner approved 
 Note: draft 29 (open booking requests count toward the same-time number; cap raised to 200) was promoted to real migration 316 on 2026-12-17 (owner approved in chat; local proof only, NOT applied).
 
 
-| `31_manage_my_booking.sql` | Manage my booking: a visitor looks up and cancels their own request with the request code plus the email used; every mismatch gets the same not-found answer; no internal ids or contact data returned; moving = cancel then ask again (added 2026-12-17, NOT applied, local harness 90/90, 8 of 8 planted bugs caught) | `docs/PRODUCT_SCENARIOS_AND_ROADMAP_2026-12.md` J4 |
 
 | `32_booking_pick_a_person.sql` | Staff list step 2: a visitor picks a person. Adds a person-specific free-times list and a person-specific request function that calls the existing submit (so every existing rule, including the shared same-time number, still applies); replaces nothing that is live; needs draft 30 (added 2026-12-17, NOT applied, local harness 92/92, 10 of 12 planted bugs caught; the other two cannot show in a one-session test) | `docs/PRODUCT_SCENARIOS_AND_ROADMAP_2026-12.md` J4 |
 
 
 **Draft 30 (2026-12-17) was PROMOTED the same day to `supabase/migrations/317_booking_staff_list.sql`** (owner approved in chat; local proof only, not applied). Its test is `scripts/sql/local-full-schema/regression/317_booking_staff_list.test.sql`. Draft 32 (pick a person) needs it.
+
+
+**Draft 31 (2026-12-17) was PROMOTED the same day to `supabase/migrations/318_manage_my_booking.sql`** (owner approved in chat; local proof only, not applied). Its test is `scripts/sql/local-full-schema/regression/318_manage_my_booking.test.sql`.

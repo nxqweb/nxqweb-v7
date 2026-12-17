@@ -1,4 +1,4 @@
--- DRAFT 31 (manage my booking). NOT applied. A visitor can look up their own request and cancel it, using the request code they were given plus the email they used.
+-- 318 (manage my booking): promoted from draft 31 on 2026-12-17 (owner approved in chat). NOT applied until the guarded staging run. A visitor can look up their own request and cancel it, using the request code they were given plus the email they used.
 -- No table change. Two public functions. Anything that does not match (wrong code, wrong email, wrong business address) gets the SAME "not found" answer, so nobody can probe for codes.
 -- What a visitor learns: the service name, the start time, the plain status. Never the business's notes, never contact details, never any internal id.
 -- Moving a booking is "cancel, then ask again": it keeps the approval-first rule (D8) and needs no new function.

@@ -106,8 +106,8 @@ for (const { patch, draft, promotedName, orderingOnly } of parked) {
   check("patch 31: a not-found lookup shows one fixed sentence", /friendlyManageError\("could not find that booking"\)/.test(added));
   check("patch 31: the screen shows only when the gateway offers it", /manage\?: ManageApi;/.test(added) && /\{gateway\?\.manage \? <BookingManage api=\{gateway\.manage\} slug=\{slug\} \/> : null\}/.test(added));
   check("patch 31: it does not claim the business was messaged", !/was (emailed|notified|messaged)/i.test(added) && /The business was not messaged/.test(added));
-  const draft31 = read("docs/drafts/migrations/31_manage_my_booking.sql");
-  check("patch 31: the two functions it calls exist in draft 31", ["lookup_my_public_booking", "cancel_my_public_booking"].every((f) => new RegExp(`function public\\.${f}\\(`).test(draft31)));
+  const draft31 = read("supabase/migrations/318_manage_my_booking.sql");
+  check("patch 31: the two functions it calls exist in migration 318", ["lookup_my_public_booking", "cancel_my_public_booking"].every((f) => new RegExp(`function public\\.${f}\\(`).test(draft31)));
 }
 
 // Patch 32 (visitor picks a person on the public booking page): what the parked screen may and may not do.
