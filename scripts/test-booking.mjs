@@ -23,7 +23,8 @@ const css = read("src/styles/plan-forms.css");
 const app = read("src/App.tsx");
 
 const sqlArgs = (s, name) => { const m = s.match(new RegExp(`function public\\.${name}\\(([^)]*)\\)`)); return m ? [...m[1].matchAll(/(?:^|,)\s*(\w+_value)\s/g)].map((x) => x[1]).sort().join(",") : ""; };
-const gatewayArgs = (g, name) => { const m = g.match(new RegExp(`rpc\\("${name}",\\s*\\{([\\s\\S]*?)\\}\\)`)); return m ? [...m[1].matchAll(/(\w+_value)\s*:/g)].map((x) => x[1]).sort().join(",") : ""; };
+// The submit call may send its fields through a shared `const fields = {...}` object (when the parked "pick a person" screen is applied); read that object then.
+const gatewayArgs = (g, name) => { const shared = new RegExp(`rpc\\("${name}",\\s*fields\\)`).test(g) ? g.match(/const fields = \{([\s\S]*?)\};/) : null; const m = shared ?? g.match(new RegExp(`rpc\\("${name}",\\s*\\{([\\s\\S]*?)\\}\\)`)); return m ? [...m[1].matchAll(/(\w+_value)\s*:/g)].map((x) => x[1]).sort().join(",") : ""; };
 const wired = ["get_public_booking_page", "submit_public_booking_request", "ensure_my_booking_workspace", "save_my_booking_settings", "save_my_booking_service", "set_my_booking_public", "list_my_booking_requests", "update_my_booking_request", "delete_my_booking_request"];
 const noArg = ["get_my_booking_setup"];
 const checks = (s, g, o, p, t, c, a, cfg = read("src/lib/bookingConfig.ts")) => ({
@@ -94,7 +95,7 @@ const pageChecks = (o, p, t) => ({
   focusWorks: /first === "time" \? \(dayKey \? "time" : "day"\)/.test(p),
   honeypotOutOfReach: /className="booking-hp" aria-hidden="true" inert>/.test(p) && /name="nxq_extra_field"/.test(p) && !/name="website"/.test(p),
   editedRetryIsNewRequest: /const touch = \(\) => \{ keyRef\.current = newIdempotencyKey\(\); \};/.test(p) && /if \(key !== "website"\) touch\(\);/.test(p),
-  resetsOnSlugChange: /setState\("loading"\); setPage\(null\); setDone\(null\);/.test(p),
+  resetsOnSlugChange: /setState\("loading"\); setPage\(null\); (setPeople\(\[\]\); setPicked\(""\); )?setDone\(null\);/.test(p),
   eightWeeks: /maxDays: 56/.test(p),
   yearAware: /withYear = false/.test(t) && /year: "numeric" as const/.test(t),
 });

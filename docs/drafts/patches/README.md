@@ -41,3 +41,5 @@ Patches 15_builder_brand and 15_portal_brand (2026-12-02): both wait for draft 1
 **Applied 2026-12-16:** the booking "People at the same time" card (`28_booking_parallel_slots_card.patch`) was applied together with the promotion of draft 28 to migration 315, and the patch file was deleted.
 
 **Apply the parked screen patches in number order** (30, then 31, then 32), each only after its own draft is a real, applied migration (31 and 32 were cut on top of the ones before them; the guard test checks them in that order). Patch 32 also needs draft 30 (it reads the public people list).
+
+Checked 2026-12-17: patches 30, 31 and 32 applied together in number order compile, lint and pass every store test (`scripts/test-booking.mjs` was loosened so it passes with or without them). No test edits are needed when applying them.
