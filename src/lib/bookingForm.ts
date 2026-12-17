@@ -44,6 +44,7 @@ const known: [RegExp, string][] = [
   [/not open right now/i, "This booking page is not open right now."],
   [/too soon/i, "That time is too soon. Please choose a later time."],
   [/too far ahead/i, "That time is too far ahead. Please choose an earlier time."],
+  [/no longer available/i, "That time was just taken. Please choose another time."],
   [/opening hours|5-minute mark/i, "That time is not available. Please choose another time."],
   [/listed services/i, "Please choose one of the listed services."],
   [/several open requests/i, "You already have several open requests. Please wait to hear back."],

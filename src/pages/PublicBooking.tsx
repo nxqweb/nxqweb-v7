@@ -47,6 +47,7 @@ export function PublicBooking({ slug, gateway }: { slug: string; gateway: Public
   useEffect(() => { if (startIso && freeSet && !freeSet.has(Date.parse(startIso))) setStartIso(""); }, [freeSet, startIso]);
   // When the server can list free times (migration 309), hide the times already taken by a confirmed appointment. If it cannot answer, nothing is hidden: this stays a request.
   const daySignature = allDays.map((d) => d.dateKey).join(",");
+  const [freeTick, setFreeTick] = useState(0); // bumped after a refusal so the list of free times is read again
   useEffect(() => {
     setFreeSet(null);
     const free = gateway?.freeTimes;
@@ -56,7 +57,7 @@ export function PublicBooking({ slug, gateway }: { slug: string; gateway: Public
     let alive = true;
     void Promise.all(windows.map((w) => free(slug, serviceKey, w.from, w.to))).then((lists) => { if (alive) setFreeSet(new Set(lists.flat())); }).catch(() => { if (alive) setFreeSet(null); });
     return () => { alive = false; };
-  }, [gateway, slug, serviceKey, daySignature]);
+  }, [gateway, slug, serviceKey, daySignature, freeTick]);
 
   const touch = () => { keyRef.current = newIdempotencyKey(); };
   function pickService(key: string) { touch(); setNowMs(Date.now()); setServiceKey(key); setDayKey(""); setStartIso(""); setErrors((e) => ({ ...e, service: undefined, time: undefined })); }
@@ -80,7 +81,12 @@ export function PublicBooking({ slug, gateway }: { slug: string; gateway: Public
     try {
       const result = await gateway.submit({ slug, serviceKey, startIso, name: form.name.trim(), email: form.email.trim(), phone: form.phone.trim(), notes: form.notes.trim(), idempotencyKey: keyRef.current, website: form.website });
       setDone({ requestCode: result.requestCode });
-    } catch (failure) { setError(friendlyBookingError(failure instanceof Error ? failure.message : "")); }
+    } catch (failure) {
+      const message = failure instanceof Error ? failure.message : "";
+      setError(friendlyBookingError(message));
+      // The time was taken while the visitor filled in the form: clear the pick and read the free times again so the list is honest.
+      if (/no longer available/i.test(message)) { setStartIso(""); setFreeTick((t) => t + 1); }
+    }
     setBusy(false);
   }
   function another() { keyRef.current = newIdempotencyKey(); setNowMs(Date.now()); setDone(null); setStartIso(""); setDayKey(""); setForm({ name: "", email: "", phone: "", notes: "", website: "" }); setErrors({}); setError(""); }
