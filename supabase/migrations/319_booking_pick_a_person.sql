@@ -1,4 +1,4 @@
--- DRAFT 32 (staff list, step 2: a visitor picks a person). NOT applied. Depends on draft 30 (the names) and on the applied 316.
+-- 319 (staff list, step 2: a visitor picks a person): promoted from draft 32 on 2026-12-17 (owner approved in chat). NOT applied until the guarded staging run. Depends on the applied 317 (the names) and 316.
 -- It ADDS two public functions and replaces nothing that is live:
 --   get_public_booking_slots_for_person: the free times of the shared list, minus the times that person already has (a confirmed appointment or an open request for them).
 --   submit_public_booking_request_for_person: checks the person is free, then calls the existing submit function (so every rule there still applies, including the shared "people at the same time" number), then records which person was asked for.

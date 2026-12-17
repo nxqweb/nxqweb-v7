@@ -1,4 +1,4 @@
--- Sidecar test for draft 32 (a visitor picks a person). Rolled-back transaction. Must end by selecting DRAFT_TEST_OK.
+-- Regression test for migration 319 (a visitor picks a person; promoted from draft 32). Rolled-back transaction. Must end by selecting DRAFT_TEST_OK.
 begin;
 select set_config('request.jwt.claim.role', 'service_role', true);
 
@@ -139,7 +139,7 @@ begin
   if res->>'request_code' is distinct from 'BOOK-RECEIVED' then raise exception 'honeypot answer: %', res; end if;
   if exists (select 1 from public.booking_appointment_requests where idempotency_key = 'k32-honeypot-key-1') then raise exception 'honeypot stored a request'; end if;
 exception when others then
-  raise exception 'draft 32 test failed at stage "%": %', stage, sqlerrm;
+  raise exception 'migration 319 test failed at stage "%": %', stage, sqlerrm;
 end $$;
 
 rollback;
