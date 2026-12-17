@@ -13,6 +13,7 @@ const srcFiles = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((
 // patch file -> the draft it waits for, and the word in a real migration's file name that means the draft was promoted.
 // orderingOnly: the patch calls only functions a real migration already defines; it waits for the draft because the draft's backfill must exist first.
 const parked = [
+  { patch: "30_booking_staff_card.patch", draft: "30_booking_staff_list.sql", promotedName: /booking_staff_list/ },
 ];
 
 const onDisk = fs.readdirSync("docs/drafts/patches").filter((f) => f.endsWith(".patch")).sort();
@@ -58,6 +59,21 @@ for (const { patch, draft, promotedName, orderingOnly } of parked) {
   check("patch 28: the card cannot be saved while loading or saving", /disabled=\{saved === null \|\| busy\}/.test(component));
   const sql = read("supabase/migrations/315_booking_parallel_slots.sql");
   check("patch 28: the two functions the card calls exist in migration 315", /function public\.get_my_booking_parallel_slots\(/.test(sql) && /function public\.set_my_booking_parallel_slots\(/.test(sql));
+}
+
+// Patch 30 (owner card "Your people", booking staff list): what the parked screen may and may not do.
+{
+  const patchFile = "docs/drafts/patches/30_booking_staff_card.patch";
+  const added = read(patchFile).split("\n").filter((l) => l.startsWith("+") && !l.startsWith("+++")).join("\n");
+  const rpcs = [...new Set([...added.matchAll(/\.rpc\("(\w+)"/g)].map((m) => m[1]))].sort();
+  check("patch 30: the screen talks only to the four owner staff functions", JSON.stringify(rpcs) === JSON.stringify(["add_my_booking_staff", "get_my_booking_staff", "rename_my_booking_staff", "set_my_booking_staff_status"]), rpcs.join(","));
+  check("patch 30: no direct table access, no raw HTML, no secret or provider call", !/\.from\(/.test(added) && !/dangerouslySetInnerHTML|innerHTML/.test(added) && !/fetch\(|functions\.invoke|Deno\.env/.test(added));
+  check("patch 30: names are cleaned to 2 to 60 characters before saving", /cleanStaffName\(name\)/.test(added) && /cleanStaffName\(editing\.value\)/.test(added));
+  check("patch 30: buttons are off while loading or saving", /disabled=\{people === null \|\| busy\}/.test(added));
+  check("patch 30: the card shows only when the gateway offers it", /staff\?: StaffApi;/.test(added) && /\{gateway\.staff \? <BookingStaffList api=\{gateway\.staff\} \/> : null\}/.test(added));
+  check("patch 30: it says visitors cannot pick a person yet (no false promise)", /Visitors cannot pick a person yet/.test(added));
+  const draft30 = read("docs/drafts/migrations/30_booking_staff_list.sql");
+  check("patch 30: the four functions it calls exist in draft 30", ["get_my_booking_staff", "add_my_booking_staff", "rename_my_booking_staff", "set_my_booking_staff_status"].every((f) => new RegExp(`function public\\.${f}\\(`).test(draft30)));
 }
 
 // Patch 16 (owner card for blocked redesign requests, finding F13) is now LIVE source (migration 303 and the card were adopted 2026-12-04): what the card may and may not do.
