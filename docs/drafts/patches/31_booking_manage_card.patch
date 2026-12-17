@@ -66,18 +66,18 @@ index 00000000..8dde301a
 +  );
 +}
 diff --git a/src/lib/bookingGateway.ts b/src/lib/bookingGateway.ts
-index e50f1d28..a7a7bd36 100644
+index fc66a69f..06c61506 100644
 --- a/src/lib/bookingGateway.ts
 +++ b/src/lib/bookingGateway.ts
-@@ -3,6 +3,7 @@
- import type { HoursPeriod } from "./bookingTime";
+@@ -4,6 +4,7 @@ import type { HoursPeriod } from "./bookingTime";
  import type { AppointmentsApi } from "./bookingAppointments";
  import type { ParallelSlotsApi } from "./bookingParallel";
+ import type { StaffApi } from "./bookingStaff";
 +import type { ManageApi } from "./bookingManage";
  
  export type BookingService = { serviceKey: string; name: string; durationMinutes: number; active: boolean };
  export type BookingPage = {
-@@ -21,6 +22,8 @@ export type PublicBookingGateway = {
+@@ -22,6 +23,8 @@ export type PublicBookingGateway = {
    loadPage: (slug: string) => Promise<BookingPage | null>;
    // Optional: the start times (UTC milliseconds) still free in a date range of at most 14 days. Absent until migration 309 is applied and the switch in bookingConfig.ts is on.
    freeTimes?: (slug: string, serviceKey: string, dateFrom: string, dateTo: string) => Promise<number[]>;
@@ -115,18 +115,18 @@ index 00000000..b3933a86
 +  };
 +}
 diff --git a/src/lib/bookingSupabaseGateway.ts b/src/lib/bookingSupabaseGateway.ts
-index efec30a2..02493736 100644
+index 93873e88..0b95e947 100644
 --- a/src/lib/bookingSupabaseGateway.ts
 +++ b/src/lib/bookingSupabaseGateway.ts
-@@ -5,6 +5,7 @@ import { pageFromRow, requestRowsFromRows, setupFromRow, type OwnerBookingGatewa
- import { createFreeTimesFetcher } from "./bookingFree";
+@@ -6,6 +6,7 @@ import { createFreeTimesFetcher } from "./bookingFree";
  import { createAppointmentsApi } from "./bookingAppointments";
  import { createParallelSlotsApi } from "./bookingParallel";
+ import { createStaffApi } from "./bookingStaff";
 +import { createManageApi } from "./bookingManage";
  
  function check<T>(result: { data: T; error: { message: string } | null }): T {
    if (result.error) throw new Error(result.error.message);
-@@ -14,6 +15,7 @@ function check<T>(result: { data: T; error: { message: string } | null }): T {
+@@ -15,6 +16,7 @@ function check<T>(result: { data: T; error: { message: string } | null }): T {
  export function createPublicBookingGateway(client: SupabaseClient, options: { freeTimes?: boolean } = {}): PublicBookingGateway {
    return {
      ...(options.freeTimes ? { freeTimes: createFreeTimesFetcher(client) } : {}),

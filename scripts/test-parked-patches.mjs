@@ -4,6 +4,8 @@
 //   2. the patch still applies cleanly to the current pages, so it is ready on the day it is needed instead of found broken.
 import fs from "node:fs";
 import { spawnSync } from "node:child_process";
+import os from "node:os";
+import path from "node:path";
 
 let failures = 0;
 function check(name, ok, detail = "") { if (ok) console.log(`PASS  ${name}`); else { failures += 1; console.log(`FAIL  ${name}${detail ? ` - ${detail}` : ""}`); } }
@@ -15,7 +17,23 @@ const srcFiles = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((
 const parked = [
   { patch: "30_booking_staff_card.patch", draft: "30_booking_staff_list.sql", promotedName: /booking_staff_list/ },
   { patch: "31_booking_manage_card.patch", draft: "31_manage_my_booking.sql", promotedName: /manage_my_booking/ },
+  { patch: "32_booking_pick_a_person.patch", draft: "32_booking_pick_a_person.sql", promotedName: /booking_pick_a_person/ },
 ];
+
+// Parked patches are applied one after another in number order (they touch the same files), so each one is checked on top of the ones before it, in a scratch copy of only the files they touch.
+const orderedResults = new Map();
+function checkInOrder() {
+  const names = fs.readdirSync("docs/drafts/patches").filter((f) => f.endsWith(".patch")).sort();
+  const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "nxq-patch-order-"));
+  const touched = new Set(names.flatMap((n) => [...read(`docs/drafts/patches/${n}`).matchAll(/^diff --git a\/(\S+) b\//gm)].map((m) => m[1])));
+  for (const f of touched) if (fs.existsSync(f)) { const to = path.join(scratch, f); fs.mkdirSync(path.dirname(to), { recursive: true }); fs.copyFileSync(f, to); }
+  for (const n of names) {
+    const r = spawnSync("git", ["apply", path.resolve(`docs/drafts/patches/${n}`)], { cwd: scratch, encoding: "utf8" });
+    orderedResults.set(n, { ok: r.status === 0, detail: (r.stderr || "").split("\n")[0] });
+  }
+  fs.rmSync(scratch, { recursive: true, force: true });
+}
+checkInOrder();
 
 const onDisk = fs.readdirSync("docs/drafts/patches").filter((f) => f.endsWith(".patch")).sort();
 check("every patch in the folder is listed here (so each one is guarded)", JSON.stringify(onDisk) === JSON.stringify(parked.map((p) => p.patch).sort()), onDisk.join(","));
@@ -32,8 +50,7 @@ for (const { patch, draft, promotedName, orderingOnly } of parked) {
     check(`${patch}: it calls only functions a real migration defines (it waits for the draft's backfill, not for new functions)`, calls.every((name) => new RegExp(`function\\s+public\\.${name}\\s*\\(`).test(realSql)), calls.join(","));
     check(`${patch}: the draft it waits for exists`, draftSql.length > 0);
     if (/members/.test(patch)) check(`${patch}: it adds the Members card rule (the card needs the Membership product) and widens the one read`, /^\+.*members: Boolean\(ownerMembershipGateway\) && showsProduct\(products, "membership"\)/m.test(read(`docs/drafts/patches/${patch}`)) && /^\+.*\(!ownerBookingGateway && !ownerMembershipGateway\)/m.test(read(`docs/drafts/patches/${patch}`)));
-    const ok = spawnSync("git", ["apply", "--check", `docs/drafts/patches/${patch}`], { encoding: "utf8" });
-    check(`${patch}: still applies cleanly to the current pages`, ok.status === 0, (ok.stderr || "").split("\n")[0]);
+    check(`${patch}: still applies cleanly to the current pages (after the patches before it)`, orderedResults.get(patch)?.ok === true, orderedResults.get(patch)?.detail);
     continue;
   }
   const draftOnly = [...draftSql.matchAll(/create or replace function public\.(\w+)/g)].map((m) => m[1]).filter((name) => !new RegExp(`function\\s+public\\.${name}\\s*\\(`).test(realSql));
@@ -42,8 +59,7 @@ for (const { patch, draft, promotedName, orderingOnly } of parked) {
   check(`${patch}: no page calls a draft-only function yet`, callers.length === 0, callers.join(","));
   const patchText = read(`docs/drafts/patches/${patch}`);
   check(`${patch}: the patch is what adds those calls`, draftOnly.some((name) => patchText.includes(`"${name}"`)));
-  const applies = spawnSync("git", ["apply", "--check", `docs/drafts/patches/${patch}`], { encoding: "utf8" });
-  check(`${patch}: still applies cleanly to the current pages`, applies.status === 0, (applies.stderr || "").split("\n")[0]);
+  check(`${patch}: still applies cleanly to the current pages (after the patches before it)`, orderedResults.get(patch)?.ok === true, orderedResults.get(patch)?.detail);
 }
 
 // Patch 28 (owner field "People at the same time") is now LIVE source (draft 28 became migration 315 on 2026-12-16): what the card may and may not do.
@@ -92,6 +108,23 @@ for (const { patch, draft, promotedName, orderingOnly } of parked) {
   check("patch 31: it does not claim the business was messaged", !/was (emailed|notified|messaged)/i.test(added) && /The business was not messaged/.test(added));
   const draft31 = read("docs/drafts/migrations/31_manage_my_booking.sql");
   check("patch 31: the two functions it calls exist in draft 31", ["lookup_my_public_booking", "cancel_my_public_booking"].every((f) => new RegExp(`function public\\.${f}\\(`).test(draft31)));
+}
+
+// Patch 32 (visitor picks a person on the public booking page): what the parked screen may and may not do.
+{
+  const added = read("docs/drafts/patches/32_booking_pick_a_person.patch").split("\n").filter((l) => l.startsWith("+") && !l.startsWith("+++")).join("\n");
+  const rpcs = [...new Set([...added.matchAll(/\.rpc\("(\w+)"/g)].map((m) => m[1]))].sort();
+  check("patch 32: it calls only the two existing public functions plus the person list, the person submit and the public people list", JSON.stringify(rpcs) === JSON.stringify(["get_public_booking_slots", "get_public_booking_slots_for_person", "get_public_booking_staff", "submit_public_booking_request", "submit_public_booking_request_for_person"]), rpcs.join(","));
+  check("patch 32: no direct table access, no raw HTML, no secret or provider call", !/\.from\(/.test(added) && !/dangerouslySetInnerHTML|innerHTML/.test(added) && !/fetch\(|functions\.invoke|Deno\.env/.test(added));
+  check("patch 32: the person list is optional and a failed read leaves the page as it was (anyone)", /void gateway\.people\?\.\(slug\)\.then\(\(list\) => \{ if \(alive\) setPeople\(list\); \}, \(\) => undefined\)/.test(added));
+  check("patch 32: a stale pick can never be sent (the key is checked against the list)", /const staffKey = chosenPersonKey\(picked, people\);/.test(added) && /\.\.\.\(staffKey \? \{ staffKey \} : \{\}\)/.test(added));
+  check("patch 32: choosing a person clears the picked time and starts a new request key", /function pickPerson\(key: string\) \{ touch\(\);[^\n]*setStartIso\(""\)/.test(added));
+  check("patch 32: the free times are read again for the chosen person", /\[gateway, slug, serviceKey, staffKey, daySignature, freeTick\]/.test(added) && /staffKey \|\| undefined/.test(added));
+  check("patch 32: the picker only shows when there is at least one person, and starts on Anyone", /people\.length > 0 \?/.test(added) && /<option value="">Anyone<\/option>/.test(added));
+  const sql = read("docs/drafts/migrations/32_booking_pick_a_person.sql") + read("docs/drafts/migrations/30_booking_staff_list.sql");
+  check("patch 32: the three functions it calls exist in drafts 30 and 32", ["get_public_booking_slots_for_person", "submit_public_booking_request_for_person", "get_public_booking_staff"].every((f) => new RegExp(`function public\\.${f}\\(`).test(sql)));
+  const argNames = (name) => [...(sql.match(new RegExp(`function public\\.${name}\\(([^)]*)\\)`))?.[1] ?? "").matchAll(/\b(p_\w+|\w+_value)\b/g)].map((m) => m[1]);
+  check("patch 32: the argument names it sends are the ones the SQL defines", ["p_slug", "p_service_key", "p_date_from", "p_date_to", "p_staff_key"].every((a) => argNames("get_public_booking_slots_for_person").includes(a) && added.includes(a)) && ["slug_value", "service_key_value", "requested_start_value", "staff_key_value", "contact_name_value", "idempotency_key_value", "website_value"].every((a) => argNames("submit_public_booking_request_for_person").includes(a)) && argNames("get_public_booking_staff").includes("p_slug"));
 }
 
 // Patch 16 (owner card for blocked redesign requests, finding F13) is now LIVE source (migration 303 and the card were adopted 2026-12-04): what the card may and may not do.
