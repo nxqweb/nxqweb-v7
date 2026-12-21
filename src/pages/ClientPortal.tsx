@@ -28,6 +28,7 @@ import { createPhotoUploader } from "../lib/sitePhotoUpload";
 import { authorizeStorageUpload, cancelStorageUpload, completeStorageUpload } from "../lib/storageUploadAuthorization";
 import { parseLaunchJourney, type ClientLaunchJourney } from "../lib/clientJourney";
 import { AssistantChat } from "../components/AssistantChat";
+import { activationRequestMessage } from "../lib/assistantAnswers";
 import { HelpTerm } from "../components/HelpTerm";
 import { clearPendingReferral } from "../lib/referralCode";
 import { inlineReportLines } from "../lib/setupReportLines";
@@ -726,7 +727,7 @@ export function ClientPortal() {
     const previousMoreInfoRequest = getLatestMoreInfoRequest(client.notes);
     const isMoreInfoResubmission = Boolean(previousMoreInfoRequest);
 
-    if (!paymentConfirmed(client.billing_status)) return setErrorMessage("Your plan has to be active before you can request your website. NXQX confirms payment by hand for now: message support below and we will switch it on. Everything you typed here is kept.");
+    if (!paymentConfirmed(client.billing_status)) return setErrorMessage("Your plan has to be active before you can request your website. NXQX confirms payment by hand for now. Paid already? Press the I have paid button above and a person will switch it on. Everything you typed here is kept.");
     if (!standardPackage) return setErrorMessage("Your plan is arranged by hand, so this form cannot send it (it would change your plan by mistake). Ask the NXQX assistant below and send your question to the team, and we will set up your website with you.");
     if (!cleanIndustry) return setErrorMessage("Enter the client's industry before submitting.");
     if (cleanIndustry.length < 2 || cleanIndustry.length > 120) return setErrorMessage("Industry must be between 2 and 120 characters, for example plumbing or tree service.");
@@ -1038,6 +1039,14 @@ export function ClientPortal() {
     }
   }
 
+  // "I have paid" on the plan step (audit P0): one press asks a person to check the payment and switch the plan on. Only runs on the button press.
+  const [activationAsk, setActivationAsk] = useState<"idle" | "sending" | "sent" | "failed">("idle");
+  async function askForActivation() {
+    if (activationAsk === "sending" || activationAsk === "sent") return;
+    setActivationAsk("sending");
+    setActivationAsk((await sendToTeam(activationRequestMessage())) ? "sent" : "failed");
+  }
+
   // Used by the assistant chat: only runs when the client presses "Send this to the NXQX team". Returns whether the message was sent.
   async function sendToTeam(text: string): Promise<boolean> {
     if (!supabase || !client) return false;
@@ -1315,7 +1324,7 @@ export function ClientPortal() {
               <div className="panel-title"><Send size={20} /><h2>{flow.title}</h2></div>
               <ol className="request-steps">
                 <li className="done"><strong>1. Account</strong><span>Done. We kept everything you told us at signup.</span></li>
-                <li className={planActive ? "done" : ""}><strong>2. Plan</strong><span>{planActive ? "Active." : "Not active yet. NXQX confirms payment by hand for now: message support below and we will switch it on."}</span></li>
+                <li className={planActive ? "done" : ""}><strong>2. Plan</strong><span>{planActive ? "Active." : "Not active yet. NXQX confirms payment by hand for now. Paid already? Press the button and a person will switch it on."}</span>{!planActive ? <span className="client-control-row" data-testid="activation-request"><button className="icon-btn" type="button" disabled={!client || activationAsk === "sending" || activationAsk === "sent"} onClick={() => void askForActivation()}>{activationAsk === "sent" ? "Sent to the team" : activationAsk === "sending" ? "Sending..." : "I have paid: switch my plan on"}</button>{activationAsk === "sent" ? <small role="status">A person will check your payment and reply in your message history below.</small> : activationAsk === "failed" ? <small role="alert">That did not send. Nothing was sent. Please try again.</small> : null}</span> : null}</li>
                 <li><strong>3. {flow.title}</strong><span>{flow.requestStep}</span></li>
               </ol>
               {flow.setupHref
@@ -1330,7 +1339,7 @@ export function ClientPortal() {
                 <strong>Only the fields marked (required) are needed.</strong>
                 <p>Everything else is optional. Skip what you do not know and add it later. We filled in what you told us at signup, and you can change it. What you type is kept on this device until you send it.</p>
               </div>
-              {!planActive ? <div className="notice-card warning" data-testid="plan-not-active-notice"><strong>Your plan is not active yet.</strong><p>You can fill this in now. The send button unlocks once NXQX confirms your payment (we do that by hand for now: message support below).</p></div> : null}
+              {!planActive ? <div className="notice-card warning" data-testid="plan-not-active-notice"><strong>Your plan is not active yet.</strong><p>You can fill this in now. The send button unlocks once NXQX confirms your payment (we do that by hand for now). Paid already? Use "I have paid: switch my plan on" in the checklist above.</p></div> : null}
               {hasSignupAnswers(signupAnswers) ? (
                 <details className="signup-answers-summary" data-testid="signup-answers-summary">
                   <summary>What you told us at signup (we use this, you do not need to type it again)</summary>

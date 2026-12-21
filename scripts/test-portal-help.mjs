@@ -1,7 +1,7 @@
 // Offline test: the portal assistant, "Report a problem", the "?" help words, and the plan-table wording. Answers must be true and safe, links must go
 // to real pages, anything needing a person must be offered to the team, and reports must never carry sign-in codes from the address bar.
 import fs from "node:fs";
-import { answerQuestion, faq, maxTeamQuestionLength, noAnswerText, suggestedQuestions, teamMessage } from "../src/lib/assistantAnswers.ts";
+import { activationRequestMessage, answerQuestion, faq, maxTeamQuestionLength, noAnswerText, personMessage, suggestedQuestions, teamMessage } from "../src/lib/assistantAnswers.ts";
 import { buildProblemReport, countProblemReports, parseProblemReport, problemCategories, problemLimits, safePath } from "../src/lib/problemReport.ts";
 import { helpTerms } from "../src/lib/helpTerms.ts";
 
@@ -35,8 +35,12 @@ check("four plain categories", problemCategories.length === 4 && problemCategori
 const portal = read("src/pages/ClientPortal.tsx");
 const chat = read("src/components/AssistantChat.tsx");
 const report = read("src/components/ReportProblem.tsx");
-check("the portal shows the assistant instead of a direct message box", /<AssistantChat canSend=\{Boolean\(client\)\} sendToTeam=\{sendToTeam\} \/>/.test(portal) && !/Type your message here/.test(portal) && !/Message support/.test(portal));
-check("nothing reaches the team unless the client presses the send button", /sendToTeam\(teamMessage\(turn\.offerTeam\)\)/.test(chat) && (chat.match(/sendToTeam\(/g) || []).length === 1 && /onClick=\{\(\) => void send\(turn\)\}/.test(chat));
+check("the portal shows the assistant (with its own 'Message a person' mode) and no loose message box", /<AssistantChat canSend=\{Boolean\(client\)\} sendToTeam=\{sendToTeam\} \/>/.test(portal) && !/Type your message here/.test(portal) && !/Message support/.test(portal));
+check("nothing reaches the team unless the client presses a send button (assistant answer button, or Send in person mode)", /const question = turn\.offerTeam \?\? turn\.offerPerson;/.test(chat) && /sendToTeam\(teamMessage\(question\)\)/.test(chat) && /sendToTeam\(personMessage\(clean\)\)/.test(chat) && (chat.match(/sendToTeam\(/g) || []).length === 2 && /onClick=\{\(\) => void send\(turn\)\}/.test(chat) && /function submit\(\) \{ if \(mode === "person"\) void sendToPerson\(draft\); else ask\(draft\); \}/.test(chat));
+check("talk to a human (audit P0): a 'Message a person' mode that says it reaches a real person, and every answered question can still go to a person", /Message a person/.test(chat) && /This goes to a real person on the NXQX team, not the assistant/.test(chat) && /offerPerson: !reply\.offerTeam && reply\.matched \? clean : undefined/.test(chat) && /Not what I needed: send my question to a person/.test(chat));
+check("Enter never sends a message to a person by accident (only the Send button does)", /if \(mode === "assistant" && event\.key === "Enter" && !event\.shiftKey\)/.test(chat));
+check("the plan step has one-press 'I have paid: switch my plan on' and it only sends on that press", /data-testid="activation-request"/.test(portal) && /onClick=\{\(\) => void askForActivation\(\)\}/.test(portal) && /sendToTeam\(activationRequestMessage\(\)\)/.test(portal) && !/message support below/i.test(portal));
+check("person and activation messages are labelled, flat and length-limited", personMessage("hi\n\n there").startsWith("[Message for the team] hi there") && personMessage("x".repeat(5000)).length <= "[Message for the team] ".length + maxTeamQuestionLength && activationRequestMessage().startsWith("[Activation request] "));
 check("the chat is a labelled live log, keyboard reachable, and Enter sends (Shift+Enter adds a line)", /role="log"/.test(chat) && /aria-live="polite"/.test(chat) && /tabIndex=\{0\}/.test(chat) && /event\.key === "Enter" && !event\.shiftKey/.test(chat));
 check("Report a problem shows on client pages only and uses the existing message function", /pathname\.startsWith\("\/client"\) \? <><ReportProblem \/>/.test(app) && /send_client_portal_message/.test(report) && !/\.from\(|insert\(/.test(report));
 check("the report dialog is a native dialog, labelled, and not force-closed by cleanup", /<dialog/.test(report) && /aria-labelledby="report-problem-title"/.test(report) && !/return \(\) => .*close\(\)/.test(report));

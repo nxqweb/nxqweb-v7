@@ -1,0 +1,79 @@
+import { useMemo, useState } from "react";
+import { BadgeDollarSign } from "lucide-react";
+import { supabase } from "../lib/supabaseClient";
+import { formatUsd as formatMoney } from "../lib/format";
+import { canMarkFirstPayment, checkFirstPayment, FIRST_PAYMENT_METHODS } from "../lib/firstPayment";
+
+type WaitingClient = { id: string; business_name: string; monthly_price: number; billing_status: string; qa_only: boolean | null };
+type PaymentForm = { amount: string; method: string; reference: string };
+
+// Owner card on /owner/billing: new clients waiting for their first payment. After the money arrives by hand, the owner records how it came and
+// switches billing to Active through the guarded owner function. Nothing is charged, and the client is NOT labeled complimentary.
+export function OwnerFirstPayment({ clients, onDone }: { clients: WaitingClient[]; onDone: (message: string) => Promise<void> | void }) {
+  const waiting = useMemo(() => clients.filter(canMarkFirstPayment), [clients]);
+  const [forms, setForms] = useState<Record<string, PaymentForm>>({});
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+
+  if (waiting.length === 0) return null;
+  const formFor = (c: WaitingClient): PaymentForm => forms[c.id] ?? { amount: Number(c.monthly_price) > 0 ? String(Number(c.monthly_price)) : "", method: "", reference: "" };
+  const setForm = (c: WaitingClient, patch: Partial<PaymentForm>) => setForms((all) => ({ ...all, [c.id]: { ...formFor(c), ...patch } }));
+
+  async function mark(client: WaitingClient) {
+    if (!supabase || busyId) return;
+    const checked = checkFirstPayment(formFor(client));
+    if (!checked.ok) { setErrors((e) => ({ ...e, [client.id]: checked.error })); return; }
+    setErrors((e) => ({ ...e, [client.id]: "" }));
+    const sure = window.confirm([
+      `Mark the first payment as received for ${client.business_name}?`,
+      "",
+      `${formatMoney(checked.amount)} via ${checked.method}.`,
+      "Billing switches to Active and the client can request their website. They count as a paying customer.",
+      "This does not charge anyone and does not approve the client.",
+    ].join("\n"));
+    if (!sure) return;
+    setBusyId(client.id);
+    const result = await supabase.rpc("owner_set_client_billing_state", {
+      target_client_id: client.id,
+      next_billing_status: "active",
+      next_billing_provider: "manual",
+      billing_note: checked.note,
+    });
+    setBusyId(null);
+    if (result.error) { setErrors((e) => ({ ...e, [client.id]: "Billing could not be switched on. Nothing changed. Refresh and try again." })); return; }
+    await onDone(`${client.business_name}: first payment recorded, billing is Active.`);
+  }
+
+  return (
+    <section className="panel panel-wide" aria-labelledby="first-payment-title" data-testid="owner-first-payment">
+      <div className="panel-title">
+        <BadgeDollarSign size={20} />
+        <div>
+          <h2 id="first-payment-title">Waiting for a first payment</h2>
+          <p className="subtle">When a new client has paid you by hand, record how the money came and switch their billing on. Nothing is charged here.</p>
+        </div>
+      </div>
+      <div className="owner-message-list">
+        {waiting.map((client) => {
+          const form = formFor(client);
+          const busy = busyId === client.id;
+          return (
+            <article className="owner-message-card" key={client.id}>
+              <div className="owner-message-top">
+                <strong>{client.business_name}</strong>
+                <span>Plan price: {formatMoney(Number(client.monthly_price || 0))}/month</span>
+              </div>
+              <div className="setup-form-grid">
+                <label><span>Amount received</span><input className="auth-input" inputMode="decimal" maxLength={12} value={form.amount} disabled={busy} onChange={(e) => setForm(client, { amount: e.target.value })} /></label>
+                <label><span>How it arrived</span><select className="auth-input" value={form.method} disabled={busy} onChange={(e) => setForm(client, { method: e.target.value })}><option value="">Choose...</option>{FIRST_PAYMENT_METHODS.map((m) => <option key={m}>{m}</option>)}</select></label>
+                <label><span>Reference (optional)</span><input className="auth-input" maxLength={80} value={form.reference} disabled={busy} onChange={(e) => setForm(client, { reference: e.target.value })} /></label>
+              </div>
+              {errors[client.id] ? <p className="auth-error" role="alert">{errors[client.id]}</p> : null}
+              <button className="wide-btn" type="button" disabled={Boolean(busyId)} onClick={() => void mark(client)}>{busy ? "Saving..." : "Mark first payment received"}</button>
+            </article>
+          );
+        })}
+      </div>
+    </section>
+  );
+}

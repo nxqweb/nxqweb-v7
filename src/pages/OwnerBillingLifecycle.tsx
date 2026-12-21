@@ -3,6 +3,7 @@ import { ArrowLeft, CheckCircle2, Clock3, RefreshCcw, Snowflake } from "lucide-r
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
 import { formatStatus, formatUsd as formatMoney } from "../lib/format";
 import { OwnerStripeCustomerLinks } from "../components/OwnerStripeCustomerLinks";
+import { OwnerFirstPayment } from "../components/OwnerFirstPayment";
 
 type BillingStatus =
   | "not_configured"
@@ -294,6 +295,8 @@ export function OwnerBillingLifecycle() {
           <section className="panel"><CheckCircle2 size={20} /><h2>{clients.filter((client) => client.billing_status === "active").length}</h2><p className="subtle">Active accounts</p></section>
         </div>
 
+
+        {!loading ? <OwnerFirstPayment clients={clients} onDone={async (message) => { await loadClients(); setNotice(message); }} /> : null}
 
         {!loading ? <OwnerStripeCustomerLinks clients={clients} /> : null}
 
