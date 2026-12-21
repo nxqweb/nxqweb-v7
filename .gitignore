@@ -27,3 +27,9 @@ supabase/.temp/
 *.sw?
 
 .netlify/
+
+# Environment files (keep secrets out of the public repo; .env.example stays tracked)
+.env
+.env.*
+!.env.example
+supabase/.env*

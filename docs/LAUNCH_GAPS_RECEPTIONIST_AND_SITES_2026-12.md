@@ -1,5 +1,7 @@
 # What stands between today and "receptionist and websites ready, except Stripe and the AI keys" (2026-12-11)
 
+> **Status update 2026-12-21:** migrations 306 to 311 are applied to staging (checked 2026-12-21 with the read-only connector). Rows below that say "not applied" or "apply" for 306-311 are history from before those runs.
+
 Written after the owner asked for the receptionist and the websites to be launch-ready apart from payments and the AI provider key. This is an honest gap list, not a status claim: nothing here says "100%". Facts about outside vendors are general knowledge and UNVERIFIED (the session's network is limited); the lawyer and the vendor's own terms decide them.
 
 ## One thing to know first
