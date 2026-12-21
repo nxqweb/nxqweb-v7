@@ -10,6 +10,25 @@ state. Update this file, not a new one, at every handoff.
 > "below" about one of those headings, look there. The run ledger, canonical launch checklist, staging
 > preflight plan, decisions, blockers, next tasks and setup sections stay in this file.
 
+## HANDOFF 2026-12-21 (owner moving to a Claude Code Project, "Web-Work"). READ THIS FIRST.
+
+- **Branch / HEAD:** `safe/checkpoint-autonomy-wave35-sales` at the commit that adds this section (parent `f7c18f10`). Working tree clean, nothing stashed. Verify with `git fetch`, `git rev-parse HEAD`, `git ls-remote origin refs/heads/safe/checkpoint-autonomy-wave35-sales`.
+- **Staging database:** through migration **319**, nothing pending (`scripts/preflight-deploy-day.mjs`: `expectedPendingMigrations = []`, `lastAppliedMigration = 319`). 317 (staff list), 318 (manage my booking) and 319 (visitor picks a person) were each applied after a read-only dry run listing exactly that migration, owner Approve click, log read and read-back. 319: run #339 (dry run #338); read-back via the read-only Supabase connector: last version 319, 3 functions present, 2 public ones open to visitors, the internal busy helper not.
+- **Site:** NOT redeployed since the last published deploy; Netlify credits cover about one deploy and expire in December. Builds stay OFF. Any deploy needs the owner's yes.
+- **Done since the 2026-12-17 overnight report** (`docs/OVERNIGHT_REPORT_2026-12-17.md`):
+  - Migration 319 applied and verified (above).
+  - Agent team set up (commit `60af0774`): helpers in `.claude/agents/` (`architect` read-only auditor, `backend` drafts only, `frontend` screens, `janitor` clean-up; all on Opus by owner choice), commands `/audit` and `/janitor` in `.claude/commands/`, root `DESIGN.md`, `docs/AGENT_TEAM.md`, `docs/INDEX.md`, and the CLAUDE.md section "Agent team and Supabase connector".
+  - A read-only Supabase connector (staging project) is connected in the owner's app. Read-only, SELECT-style only; see CLAUDE.md.
+- **Checks:** `npm run test:ci-parity` printed "All 74 CI commands passed." before each push this chat.
+- **Rules in force:** everything in `CLAUDE.md` (gates, one migration at a time with an explicit owner yes, Claude starts runs itself and gives the full run link, the Approve click is the owner's, public-repo writing rule, only the head pushes, no file deletion without an owner-approved list).
+- **Parked, in order:** screen patches `docs/drafts/patches/30_booking_staff_card.patch`, `31_booking_manage_card.patch`, `32_booking_pick_a_person.patch` (apply with `git apply` in that order; all their migrations are now applied, so they are ready to go into `src/`, then they ship on one owner-approved deploy). Draft `docs/drafts/migrations/33_booking_person_hours.sql` (per-person hours; promotable now that 319 is applied, needs the owner's yes; fix the known empty-business-hours edge at promotion).
+- **Blockers / risks:** the scheduled "Staging Worker Dispatcher" run on `main` failed 2026-12-20 (looks like the known `nxq-staging` branch rule; confirm in the audit). Gaps in the staging migration history numbering (probably skipped numbers; confirm in the audit). Netlify credits nearly gone. Projects in the app is Beta.
+- **Next 3 safe tasks:**
+  1. First `/audit` (architect, read-only: whole repo plus staging read-only; start with the failed dispatcher run and the history gaps). Full findings to the owner in chat; safe summary in `docs/AUDIT_SUMMARY.md`.
+  2. Apply screen patches 30, 31, 32 to `src/` (frontend), run tsc, lint and CI parity, commit and push. No deploy without the owner's yes.
+  3. First `/janitor` pass on docs: propose a merge/archive list from `docs/INDEX.md`; delete nothing until the owner approves the list.
+- **Next session instruction:** read `CLAUDE.md` and this file, inspect live git state against `origin` (commands above), confirm the 74 of 74 parity baseline, then resume with task 1.
+
 ## START HERE (2026-12-10): short current state; older blocks below are history
 - **LATEST (2026-12-11, read first):** the full new-chat handoff is `docs/NEW_CHAT_HANDOFF.md` (rewritten 2026-12-11). Migrations 306 to 309 are promoted locally and a read-only `validate_foundation` run (#317) listed exactly those four; NOTHING is applied. The older bullets in this block are 2026-12-10 history; the dated notes at the end of this file carry the newest detail.
 - **Branch:** `safe/checkpoint-autonomy-wave35-sales`. Verify with `git fetch`, `git rev-parse HEAD` and `git ls-remote origin refs/heads/safe/checkpoint-autonomy-wave35-sales` before trusting anything here. Last known parity: 74 of 74.
