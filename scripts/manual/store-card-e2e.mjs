@@ -52,7 +52,7 @@ async function openStore(browser, options, rpc = {}) {
     seen.calls.push(body);
     if (body.action === "start") { if (seen.start) return json(route, seen.start); return json(route, { ok: true, state: "pay", url: "https://checkout.stripe.com/c/pay/cs_live_pretend1", session_id: "cs_live_pretend1", order_number: "MW-7F3A21" }); }
     if (body.action === "leave" && seen.state === "open") seen.state = "closed";
-    return json(route, { ok: true, state: seen.state, order_number: "MW-7F3A21", total: 59, currency: "USD", test: false });
+    return json(route, { ok: true, state: seen.state, order_number: "MW-7F3A21", total: 61, currency: "USD", test: false });
   });
   return { page, seen, context };
 }

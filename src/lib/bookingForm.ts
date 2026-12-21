@@ -1,5 +1,6 @@
 // Booking request form: the checks mirror the database rules (draft 06_booking_requests) so a visitor gets a friendly message before anything is sent.
 // The database applies the same rules again, and decides everything that matters.
+import { connectionLimitPattern, notConfirmedMessage, notConfirmedPattern, tooManyMessage } from "./formGuardRules.ts";
 
 export type BookingRequestInput = { serviceKey: string; startIso: string; name: string; email: string; phone: string; notes: string };
 export type BookingFieldErrors = Partial<Record<"service" | "time" | "name" | "contact" | "email" | "phone" | "notes", string>>;
@@ -48,6 +49,9 @@ const known: [RegExp, string][] = [
   [/opening hours|5-minute mark/i, "That time is not available. Please choose another time."],
   [/listed services/i, "Please choose one of the listed services."],
   [/several open requests/i, "You already have several open requests. Please wait to hear back."],
+  [connectionLimitPattern, tooManyMessage],
+  [/lot sent from your connection/i, tooManyMessage],
+  [notConfirmedPattern, notConfirmedMessage],
   [/a lot of requests/i, "There are a lot of requests right now. Please try again in a little while."],
   [/valid email/i, "Please enter a valid email address."],
   [/valid phone/i, "Please enter a valid phone number."],

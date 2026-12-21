@@ -136,7 +136,7 @@ export function ClientDomainStatus() {
 
         <div className="domain-guide-list">
           {domains.map((domain) => {
-            const connected = domain.automation_state === "connected" && domain.ssl_status === "ready";
+            const connected = domain.automation_state === "connected" && ["active", "ready"].includes(domain.ssl_status);
             const action = domain.automation_state === "action_required" || Boolean(domain.action_required_message);
             const guide = getDomainGuide(domain.registrar_name, domain.dns_provider);
             return (

@@ -2,7 +2,7 @@
 // portal is one tap away. Plain data (no React) so a test can check every address against the real routes in App.tsx.
 export type QuickLinkIcon =
   | "business" | "leads" | "changes" | "analytics" | "reports" | "funnel" | "seo" | "locations" | "health" | "domain" | "files" | "billing" | "journey" | "history"
-  | "notifications" | "privacy" | "rewards" | "reviews" | "settings" | "assistant" | "attention" | "booking" | "members"
+  | "shield" | "notifications" | "privacy" | "rewards" | "reviews" | "settings" | "assistant" | "attention" | "booking" | "members"
   | "dashboard" | "tutorial" | "products" | "photos" | "store" | "orders" | "setup" | "inventory" | "categories" | "catalog" | "preview" | "content" | "requests" | "usage" | "readiness";
 
 export type QuickLinkItem = { href: string; label: string; hint: string; icon: QuickLinkIcon };
@@ -16,7 +16,8 @@ export const portalQuickLinks: QuickLinkItem[] = [
   { href: "/client/business/funnel", label: "Lead funnel", hint: "Where your leads come from", icon: "funnel" },
   { href: "/client/business/seo", label: "SEO", hint: "How you show up in search", icon: "seo" },
   { href: "/client/business/locations", label: "Locations", hint: "Your business locations", icon: "locations" },
-  { href: "/client/health", label: "Website health", hint: "Uptime, SSL and security", icon: "health" },
+  { href: "/client/shield", label: "Shield", hint: "What we watch and what we kept out", icon: "shield" },
+  { href: "/client/health", label: "Website health", hint: "Uptime, SSL and every recent check", icon: "health" },
   { href: "/client/domain", label: "Domain", hint: "Connect your own web address", icon: "domain" },
   { href: "/client/files", label: "Files", hint: "Logos, photos and documents", icon: "files" },
   { href: "/client/billing", label: "Billing", hint: "Your plan and payments", icon: "billing" },
@@ -62,7 +63,7 @@ export type QuickLinkSet = { id: string; title: string; intro: string; links: Qu
 // Which set (if any) belongs on a page. Only the portal home and the Commerce pages get one.
 export function quickLinksForPath(pathname: string, options: { assistant?: boolean; attention?: boolean; booking?: boolean; members?: boolean } = {}): QuickLinkSet | null {
   const path = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
-  if (path === "/client") return { id: "portal", title: "Everything in your portal", intro: "Tap any card to go straight there.", links: [...portalQuickLinks.slice(0, 15), ...(options.assistant ? [assistantQuickLink] : []), ...(options.attention ? [attentionQuickLink] : []), ...(options.booking ? [bookingQuickLink] : []), ...(options.members ? [membersQuickLink] : []), ...portalQuickLinks.slice(15)] };
+  if (path === "/client") return { id: "portal", title: "Everything in your portal", intro: "Tap any card to go straight there.", links: [...portalQuickLinks.slice(0, 16), ...(options.assistant ? [assistantQuickLink] : []), ...(options.attention ? [attentionQuickLink] : []), ...(options.booking ? [bookingQuickLink] : []), ...(options.members ? [membersQuickLink] : []), ...portalQuickLinks.slice(16)] };
   if (path === "/client/commerce" || path.startsWith("/client/commerce/")) return { id: "commerce", title: "Everything in your store", intro: "Tap any card to go straight there.", links: commerceQuickLinks };
   return null;
 }

@@ -35,7 +35,7 @@ export function OrderRefund({ orderId, orderNumber, currency, total, refunded, s
     <article className="settings-card" data-testid="order-refund" style={{ marginTop: "1rem" }}>
       <span>Refund to the customer's card</span>
       <div className="setup-form-grid">
-        <label><span>Amount (empty = all {formatMoney(left, currency)})</span><input className="auth-input" inputMode="decimal" autoComplete="off" disabled={busy} value={amount} placeholder={String(left)} onChange={(event) => setAmount(event.target.value)} /></label>
+        <label><span>Amount (empty = all {formatMoney(left, currency)})</span><input className="auth-input" inputMode="decimal" autoComplete="off" disabled={busy} value={amount} placeholder={String(left)} onChange={(event) => { setAmount(event.target.value); setError(""); }} /></label>
       </div>
       {error ? <div className="auth-error" role="alert">{error}</div> : null}
       <button className="icon-btn" type="button" disabled={busy} onClick={() => void refund()}><Undo2 size={16} /> {busy ? "Sending the refund..." : "Refund"}</button>

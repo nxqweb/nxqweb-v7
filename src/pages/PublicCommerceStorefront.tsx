@@ -24,6 +24,7 @@ import {
 } from "../lib/storeCatalog";
 import { recentOrderKey, recentOrderMinutesLeft, restoreRecentOrder, serializeRecentOrder, type RecentOrder } from "../lib/recentOrder";
 import { cutoutLogo } from "../lib/logoCutout";
+import { checkPublicForm, withFormPass } from "../lib/formGuard";
 import { accentFromLogoUrl, autoLookVars } from "../lib/logoPalette";
 import { noShipping, shippingFor, shippingHint, shippingRuleActive, shippingRuleFromRow, type DeliveryMethod, type ShippingRule } from "../lib/storeShipping";
 
@@ -386,6 +387,8 @@ export function PublicCommerceStorefront() {
       shipping_address: { address: form.address },
       ...(shippingOn ? { delivery_method: delivery } : {}),
     };
+    const guard = await checkPublicForm("order", slug);
+    if (!guard.allowed) { setError(guard.message); setBusy(false); return; }
     if (cardMode !== "off" && !byLink) {
       try { await saveDetailsToAccount(); } catch { /* never in the way of paying */ }
       const problem = await card.pay({ items, customer });
@@ -395,11 +398,11 @@ export function PublicCommerceStorefront() {
       return;
     }
     if (!checkoutKeyRef.current) checkoutKeyRef.current = newCheckoutKey();
-    const result = await supabase.rpc(shippingOn ? "create_public_store_order_with_shipping" : "create_public_stripe_ready_direct_payment_order", {
+    const result = await withFormPass(supabase.rpc(shippingOn ? "create_public_store_order_with_shipping" : "create_public_stripe_ready_direct_payment_order", {
       store_slug_value: slug,
       items_payload: items,
       customer_payload: { ...customer, idempotency_key: checkoutKeyRef.current },
-    });
+    }), guard.pass);
     if (result.error) {
       let message = friendlyCheckoutError(result.error.message);
       if (isStockRefusal(result.error.message) && await refitToStock()) message = `${message} Your cart was updated to what is available now.`;

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { ArrowLeft, Bell, FileText, Globe2, KeyRound, Mail, Moon, Save, ShieldCheck, Sun } from "lucide-react";
 import { ClientPlanManagement } from "../components/ClientPlanManagement";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
+import { authBotCheck } from "../lib/botCheck";
 
 type ClientDomainRow = { id: string; domain_name: string; status: string; };
 
@@ -34,7 +35,7 @@ export function ClientSettings() {
   async function confirmCurrentPassword(password: string) {
     if (!supabase) return false;
     if (!email || !password) { setError("Enter your current password to confirm it is you."); return false; }
-    const check = await supabase.auth.signInWithPassword({ email, password });
+    const check = await supabase.auth.signInWithPassword({ email, password, options: await authBotCheck() });
     if (check.error || !check.data.user) { setError("Your current password was not accepted. Nothing was changed."); return false; }
     return true;
   }

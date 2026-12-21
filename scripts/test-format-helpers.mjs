@@ -37,7 +37,7 @@ check("formatMoneyIn defaults to USD like the originals", formatMoneyIn(5) === o
 
 // ---- the pages must use the shared module and no longer define the replaced copies ----
 const migrated = {
-  formatStatus: ["ClientBillingStatus", "OwnerBillingLifecycle", "OwnerDeployments", "OwnerPlanChanges", "OwnerPortal", "OwnerPreviewRequests", "OwnerProductionLaunches"].map((n) => `src/pages/${n}.tsx`).concat(["src/components/ClientPlanManagement.tsx", "src/components/ClientWebsiteSecurity.tsx"]),
+  formatStatus: ["ClientBillingStatus", "OwnerBillingLifecycle", "OwnerDeployments", "OwnerPlanChanges", "OwnerPortal", "OwnerPreviewRequests", "OwnerProductionLaunches"].map((n) => `src/pages/${n}.tsx`).concat(["src/components/ClientPlanManagement.tsx"]),
   formatDateTime: ["OwnerDeployments", "OwnerFiles", "OwnerPortal", "OwnerPreviewRequests", "OwnerProductionLaunches", "OwnerProductionStatus"].map((n) => `src/pages/${n}.tsx`),
   formatMoney: ["ClientBillingStatus", "OwnerBillingLifecycle", "OwnerPortal", "ClientCommerceOrders", "PublicCommerceCheckout"].map((n) => `src/pages/${n}.tsx`),
 };

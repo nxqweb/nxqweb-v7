@@ -1,6 +1,7 @@
 // Pure logic for the public store: product facts, stock limits, the cart, the checkout form, and plain-words checkout errors. No network, no
 // browser calls except the optional storage helpers, so every rule here is easy to test. The server still re-checks everything (prices,
 // stock, quantities); these rules exist so a customer is told early and kindly instead of getting a failed order.
+import { connectionLimitPattern, notConfirmedMessage, notConfirmedPattern, tooManyMessage } from "./formGuardRules.ts";
 
 export type StoreVariant = { id: string; title: string; price: number; available_quantity: number; inventory_policy: string };
 export type StoreProduct = {
@@ -14,7 +15,7 @@ export type StoreProduct = {
   image_url?: string | null;
   image_urls?: unknown;
   requires_shipping?: boolean | null;
-  category?: { slug: string; name: string; sort_order?: number | null } | null; // sent once draft migration 40 is live; without it the store simply has no category chips
+  category?: { slug: string; name: string; sort_order?: number | null } | null; // sent once draft migration 41 is live; without it the store simply has no category chips
   created_at?: string | null;
   variants: StoreVariant[];
 };
@@ -186,6 +187,8 @@ const checkoutSafe: Array<[RegExp, string | null]> = [
   [/phone must be 80 characters or fewer/i, "Your phone number is too long (80 characters at most)."],
   [/Order note must be 2000 characters or fewer/i, "Your order note is too long (2000 characters at most)."],
   [/Shipping address is invalid or too large/i, "Your address is too long. Please shorten it."],
+  [connectionLimitPattern, tooManyMessage],
+  [notConfirmedPattern, notConfirmedMessage],
   [/Too many recent order attempts/i, "Several orders were tried with this email recently. Please wait a little and try again."],
   [/too many order attempts right now/i, "This store is very busy right now. Please try again in a few minutes."],
 ];

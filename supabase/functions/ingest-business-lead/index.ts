@@ -15,14 +15,15 @@ function secret(name:string){const v=Deno.env.get(name)?.trim();if(!v)throw new 
 function response(body:unknown,status=200,origin=""){return new Response(JSON.stringify(body),{status,headers:cors(origin)});}
 function clean(value:unknown,max:number){return typeof value==="string"?value.trim().slice(0,max):"";}
 async function sha256(value:string){const bytes=new TextEncoder().encode(value);const digest=await crypto.subtle.digest("SHA-256",bytes);return Array.from(new Uint8Array(digest)).map((b)=>b.toString(16).padStart(2,"0")).join("");}
+// One visitor's own limit is counted first, so a single sender who hits it cannot use up the form's hourly total and lock real customers out.
 async function reserveLeadQuota(admin:SupabaseClient,form:FormRow,fingerprint:string){
+  const perFingerprint=await admin.rpc("nxq_reserve_ingress_capacity",{target_scope_key:`lead-form:${form.id}`,target_operation_key:"lead_fingerprint_hourly",target_identity_hash:fingerprint,target_units:1,target_limit_units:Math.min(8,form.hourly_limit),target_window_seconds:3600});
+  if(perFingerprint.error){console.error("Lead quota reservation failed:",perFingerprint.error.message);throw new Error("Lead quota reservation failed.");}
+  if(!(perFingerprint.data as QuotaReservation|null)?.allowed)return perFingerprint.data as QuotaReservation;
   const totalIdentity=await sha256(`lead-form:${form.id}`);
   const total=await admin.rpc("nxq_reserve_ingress_capacity",{target_scope_key:`lead-form:${form.id}`,target_operation_key:"lead_total_hourly",target_identity_hash:totalIdentity,target_units:1,target_limit_units:form.hourly_limit,target_window_seconds:3600});
   if(total.error){console.error("Lead quota reservation failed:",total.error.message);throw new Error("Lead quota reservation failed.");}
-  if(!(total.data as QuotaReservation|null)?.allowed)return total.data as QuotaReservation;
-  const perFingerprint=await admin.rpc("nxq_reserve_ingress_capacity",{target_scope_key:`lead-form:${form.id}`,target_operation_key:"lead_fingerprint_hourly",target_identity_hash:fingerprint,target_units:1,target_limit_units:Math.min(8,form.hourly_limit),target_window_seconds:3600});
-  if(perFingerprint.error){console.error("Lead quota reservation failed:",perFingerprint.error.message);throw new Error("Lead quota reservation failed.");}
-  return perFingerprint.data as QuotaReservation;
+  return total.data as QuotaReservation;
 }
 function emailOkay(v:string){return !v||/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);}
 function phoneOkay(v:string){return !v||/^[+()\-\s\d.]{7,32}$/.test(v);}
@@ -83,6 +84,8 @@ Deno.serve(async(req)=>{
     const name=clean(p.name,160),email=clean(p.email,200).toLowerCase(),phone=clean(p.phone,40),service=clean(p.service,120),message=clean(p.message,form.max_message_length),serviceArea=clean(p.service_area,300);
     if(!name||(!email&&!phone)||message.length<3)return response({ok:false,error:"Name, contact method, and message are required."},400,origin);if(!emailOkay(email)||!phoneOkay(phone))return response({ok:false,error:"Contact information is invalid."},400,origin);
     if((form.allowed_service_keys||[]).length>0&&service&&!form.allowed_service_keys!.includes(service))return response({ok:false,error:"Selected service is unavailable."},400,origin);
+    // A form that asks for the bot check and got no answer to it is refused here, before any of the client's monthly allowance is reserved.
+    if(form.require_challenge&&!clean(p.challenge_token,4000)){await admin.from("business_lead_intake_attempts").insert({form_id:form.id,client_id:form.client_id,request_fingerprint_hash:fingerprint,outcome:"rejected",reason:"challenge_missing"});return response({ok:false,error:"Verification is required."},403,origin);}
     const challengeReservationKey=`lead-challenge:${form.id}:${crypto.randomUUID()}`;
     const challengeAuthorization=await admin.rpc("nxq_authorize_paid_capability",{target_client_id:form.client_id,target_feature_key:"lead_capture",target_resources:{api_requests:1},target_estimated_provider_cost_cents:1,target_idempotency_key:challengeReservationKey,target_metadata:{form_id:form.id}});
     if(challengeAuthorization.error||challengeAuthorization.data?.allowed!==true)return response({ok:false,error:"Lead verification is unavailable under the current subscription, billing state, or resource limits."},409,origin);
@@ -102,5 +105,5 @@ Deno.serve(async(req)=>{
     await admin.from("notification_deliveries").insert({client_id:form.client_id,project_id:form.project_id,channel:"in_app",recipient_kind:"client",template_key:leadUrgency==="urgent"||leadUrgency==="emergency"?"urgent_new_lead":"new_lead",subject:leadUrgency==="urgent"||leadUrgency==="emergency"?"Urgent new website lead":"New website lead",body:`${name} submitted a website inquiry${service?` about ${service}`:""}.`,priority:leadUrgency==="emergency"?"urgent":leadUrgency==="urgent"?"high":"normal",metadata:{lead_id:insert.data.id,lead_code:insert.data.lead_code,urgency:leadUrgency}});
     await admin.rpc("increment_client_usage",{target_client_id:form.client_id,target_usage_key:"leads_received",target_quantity:1,target_unit:"lead",target_product_family_slug:"business"});
     return response({ok:true,accepted:true,lead_reference:insert.data.lead_code},201,origin);
-  }catch(error){return response({ok:false,error:error instanceof Error?error.message:"Lead intake failed."},500,origin);}
+  }catch(error){console.error("Lead intake failed:",error instanceof Error?error.message:"unknown error");return response({ok:false,error:"We could not send your message right now. Please try again in a moment."},500,origin);}
 });
