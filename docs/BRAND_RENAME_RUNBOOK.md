@@ -42,3 +42,5 @@ Proven on 2026-12-15: a rehearsal rename to "Bright Wave" / "Bright Wave Studio"
 ## Known limits
 - The header on the public pages shows the company word with a small "Web" under it; that "Web" is separate text. If the new product name is not "<company> Web", Claude adjusts that one spot by hand.
 - A product name containing a space ends up inside a few outbound User-Agent strings (for example `New Name Web-Provider-Health`). Harmless, but a name without spaces reads cleaner there.
+- **Database messages (checked read-only on staging 2026-12-21):** about 43 database functions still build customer-facing messages with the OLDER word "NXQ" (portal notices, notification e-mail subjects, approval messages), and 2 use "NXQX". The rename command does not reach them (applied migrations are history). They need a new migration: either one that rewrites their text on rename day, or one that makes them read the name from a single stored setting so later renames are a one-row change. Both are gated and need the owner's yes.
+- Re-proven 2026-12-21: rehearsal to "Bright Wave" made 933 replacements in 256 files and all 74 CI checks passed in the copy.

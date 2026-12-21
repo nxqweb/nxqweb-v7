@@ -596,7 +596,7 @@ async function publishGalleryPhotos(admin: AdminClient, job: AutomationJob, owne
   const existing = await listRepoDirectory(owner, repo, branch, "gallery", token);
   for (const stale of existing.filter((file) => staleGalleryFiles([file.name], published.map((item) => item.name)).length > 0)) {
     await assertProviderMutationAllowed(admin, job);
-    await deleteRepoFile(owner, repo, branch, `gallery/${stale.name}`, stale.sha, token, `NXQ Business v1: remove website photo ${stale.name}`);
+    await deleteRepoFile(owner, repo, branch, `gallery/${stale.name}`, stale.sha, token, `NXQX Business v1: remove website photo ${stale.name}`);
   }
   return { config: buildGalleryConfig(published) as JsonRecord | null, published: published.length, skipped: notes };
 }
@@ -634,7 +634,7 @@ async function publishBrandPictures(admin: AdminClient, job: AutomationJob, owne
   const existing = await listRepoDirectory(owner, repo, branch, "brand", token);
   for (const stale of existing.filter((file) => staleBrandFiles([file.name], Object.values(published)).length > 0)) {
     await assertProviderMutationAllowed(admin, job);
-    await deleteRepoFile(owner, repo, branch, `brand/${stale.name}`, stale.sha, token, `NXQ Business v1: remove website picture ${stale.name}`);
+    await deleteRepoFile(owner, repo, branch, `brand/${stale.name}`, stale.sha, token, `NXQX Business v1: remove website picture ${stale.name}`);
   }
   return { config: buildBrandConfig({ published, settings }) as unknown as JsonRecord, published: Object.keys(published).length, skipped: notes };
 }
