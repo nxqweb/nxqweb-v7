@@ -1,4 +1,4 @@
--- DRAFT 42 (NOT a real migration, NOT applied): shoppers pay by card, straight into the store's OWN Stripe account (owner decision D4, 2026-12-21).
+-- Migration 325 (promoted from draft 42 on 2026-12-21, owner chose Option A on the decision card): shoppers pay by card, straight into the store's OWN Stripe account (owner decision D4, 2026-12-21).
 --
 -- Pairs with the draft functions in docs/drafts/functions/store-card-payments. Nothing in this file talks to Stripe and no key or card number is ever stored.
 -- It records which Stripe account belongs to which client, prices the order, holds the stock, and accepts "paid" or "refunded" only from the server functions.
