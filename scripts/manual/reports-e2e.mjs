@@ -14,6 +14,8 @@ const full = { generated_from_real_data: true, tracking: true, page_views: 1284,
   calls: { answered: 37, prev_answered: 41 }, call_taps: { count: 22, prev: 15 }, bookings: { requested: 18, prev_requested: 11, confirmed: 15, waiting: 1 },
   sales: { orders: 26, prev_orders: 19, totals: [{ currency: "USD", cents: 184250 }], prev_totals: [{ currency: "USD", cents: 131000 }] }, won: { count: 6, prev: 4 } } };
 const older = { generated_from_real_data: true, tracking: false, leads: 1, prev_leads: 0, value: null };
+// With the parked customer-value screen (docs/drafts/patches/39_report_customer_value.patch) applied, set ESTIMATE=1 to check it on a business without a store.
+const service = { ...full, value: { ...full.value, sales: null } };
 const headers = { "access-control-allow-origin": "*", "access-control-allow-headers": "*" };
 const json = (r, body) => r.fulfill({ status: 200, contentType: "application/json", headers, body: JSON.stringify(body) });
 const browser = await chromium.launch();
@@ -24,6 +26,30 @@ for (const [name, width, theme] of [["desktop", 1200, "dark"], ["phone", 360, "d
   await page.addInitScript((s) => localStorage.setItem("sb-mock-auth-token", JSON.stringify(s)), session);
   await page.route("**/auth/v1/**", (r) => json(r, r.request().url().includes("/user") ? user : {}));
   await page.route("**/rest/v1/**", (r) => json(r, r.request().url().includes("website_monthly_reports") ? [row(month(1), full), row(month(2), older)] : r.request().url().includes("website_maintenance_plans") ? { status: "active", monthly_report_enabled: true, next_monthly_report_at: `${month(-1)}T00:00:00Z` } : []));
+  if (process.env.ESTIMATE) {
+    let stored = null;
+    await page.route("**/rest/v1/rpc/get_my_report_settings", (r) => json(r, { customer_value_cents: stored }));
+    await page.route("**/rest/v1/rpc/save_my_report_settings", (r) => { if (r.request().method() === "POST") stored = r.request().postDataJSON().customer_value_cents_value; return json(r, { customer_value_cents: stored }); });
+    await page.route("**/rest/v1/website_monthly_reports*", (r) => json(r, [row(month(1), service)]));
+    await page.goto(`${base}/client/business/reports`);
+    const box = page.getByTestId("report-value");
+    const field = box.getByLabel(/one job or customer usually worth/);
+    await field.waitFor({ timeout: 15000 });
+    ok(`${name}: no number yet, so no estimate`, /18 booking requests/.test(await box.innerText()) && (await box.getByTestId("report-estimate").count()) === 0);
+    await field.fill("lots"); await box.getByRole("button", { name: "Save" }).click();
+    ok(`${name}: junk is refused in plain words`, /Type an amount from 1 to 100,000/.test(await box.innerText()) && stored === null);
+    await field.fill("$200"); await box.getByRole("button", { name: "Save" }).click();
+    await box.getByTestId("report-estimate").waitFor();
+    ok(`${name}: the estimate appears and is labeled`, /brought in about \$3,000 of work/.test(await box.innerText()) && /Estimate: \$3,000\. 15 confirmed bookings × \$200/.test(await box.innerText()) && stored === 20000);
+    ok(`${name}: nothing runs off the side`, (await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)) <= 0);
+    if (theme === "light") await page.evaluate(() => { document.body.dataset.nxqTheme = "light"; });
+    if (process.env.OUT) await box.screenshot({ path: `${process.env.OUT}/estimate-${name}.png` });
+    await field.fill(""); await box.getByRole("button", { name: "Save" }).click();
+    await box.getByText(/Removed\./).waitFor();
+    ok(`${name}: clearing it removes the estimate`, stored === null && (await box.getByTestId("report-estimate").count()) === 0);
+    ok(`${name}: no page errors`, errors.length === 0, errors.join());
+    continue;
+  }
   await page.goto(`${base}/client/business/reports`);
   const box = page.getByTestId("report-value");
   await box.waitFor({ timeout: 15000 });

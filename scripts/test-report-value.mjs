@@ -3,7 +3,7 @@
 import fs from "node:fs";
 import { readReportValue, savedCallTaps, sumOrders } from "../supabase/functions/_shared/report-value.ts";
 import { reportWindow } from "../supabase/functions/_shared/report-insights.mjs";
-import { buildValueView } from "../src/lib/reportValue.ts";
+import { buildValueView, parseCustomerValue, readCustomerValue } from "../src/lib/reportValue.ts";
 
 let failures = 0;
 function check(name, ok, detail = "") { if (ok) console.log(`PASS  ${name}`); else { failures += 1; console.log(`FAIL  ${name}${detail ? ` - ${detail}` : ""}`); } }
@@ -113,6 +113,16 @@ check("zero phone taps are hidden (older websites cannot count them)", !tile(bui
 check("two currencies are listed, never added or compared", (() => { const t = tile(buildValueView(perf({ value: { ...none, sales: { orders: 2, totals: [{ currency: "USD", cents: 1000 }, { currency: "EUR", cents: 500 }], prev_totals: [{ currency: "USD", cents: 1 }] } } }), "x"), "sales"); return t.value === "$10.00 + €5.00" && t.change === null; })());
 check("unreadable numbers are said to be unreadable; older reports without them are not", buildValueView(perf({ value: null }), "x").unreadable === true && buildValueView(perf({ value: undefined }), "x").unreadable === false);
 check("junk or unmarked summaries show nothing and never crash", [null, undefined, "x", [], {}, { page_views: 5 }, { generated_from_real_data: true }].every((p) => buildValueView(p, "x") === null) && buildValueView(perf({ value: { calls: "x", bookings: [], sales: { orders: -1, totals: "x" }, won: 4 } }), "x").tiles.map((t) => t.key).join() === "inquiries,views");
+
+// ---- the estimate from "what is one job or customer worth?" (draft 39)
+const service = { ...none, bookings: { requested: 5, confirmed: 4 }, won: { count: 6, prev: 1 } };
+const est = (value, cents) => buildValueView(perf({ value }), "May 2026", cents);
+check("the estimate uses the bigger of confirmed bookings and inquiries marked won, never the two added", est(service, 20000).estimate.amount === "$1,200" && /^6 new customers × \$200, the amount you typed\.$/.test(est(service, 20000).estimate.how) && est({ ...service, won: { count: 2 } }, 20000).estimate.how.startsWith("4 confirmed bookings ×"));
+check("an estimate headline says about; a real sales headline is never replaced by an estimate", est(service, 20000).headline === "Your website brought in about $1,200 of work in May 2026." && est({ ...service, sales: { orders: 1, totals: [{ currency: "USD", cents: 5000 }], prev_totals: [] } }, 20000).headline === "Your website brought in $50.00 in May 2026.");
+check("no number typed, or no new customers, means no estimate", est(service, null).estimate === null && est(none, 20000).estimate === null && buildValueView(perf({ value: null }), "x", 20000).estimate === null);
+check("typed amounts are read as cents", [["200", 20000], ["$1,250.50", 125050], [" 99.9 ", 9990], ["1", 100], ["100000", 10000000], ["100,000", 10000000], ["", null], ["  ", null]].every(([t, c]) => parseCustomerValue(t) === c));
+check("anything else is refused before saving", ["0", "0.99", "-5", "100000.01", "1e5", "abc", "1.234", "1,2", "12,34", "200 dollars", "€200"].every((t) => parseCustomerValue(t) === undefined));
+check("a saved number outside the allowed range or of the wrong type is ignored", readCustomerValue({ customer_value_cents: 20000 }) === 20000 && [null, {}, { customer_value_cents: "20000" }, { customer_value_cents: 5 }, { customer_value_cents: 1.5 }].every((d) => readCustomerValue(d) === null));
 
 // ---- wiring
 const worker = fs.readFileSync("supabase/functions/run-website-maintenance/index.ts", "utf8");

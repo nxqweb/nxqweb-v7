@@ -17,7 +17,9 @@ const srcFiles = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((
 // Patches 30, 31 and 32 were applied to src/ on 2026-12-21 (migrations 317 to 319 are live on staging); their files moved to
 // docs/drafts/patches/applied/ (kept, not deleted) and the checks below still read them as the reference for what the screens may do.
 // Patch 35 was applied on 2026-12-21 together with the promotion of draft 35 to migration 321; its file moved to docs/drafts/patches/applied/.
-const parked = [];
+const parked = [
+  { patch: "39_report_customer_value.patch", draft: "39_report_customer_value.sql", promotedName: /_report_customer_value\.sql$/ },
+];
 
 // Parked patches are applied one after another in number order (they touch the same files), so each one is checked on top of the ones before it, in a scratch copy of only the files they touch.
 const orderedResults = new Map();
@@ -90,6 +92,16 @@ for (const { patch, draft, promotedName, orderingOnly } of parked) {
   check("patch 30 (live, with 32): the card now says visitors can pick a person, since patch 32 shipped the picker", /Visitors can pick one of the active people/.test(read("src/components/BookingStaffList.tsx")) && !/Visitors cannot pick a person yet/.test(read("src/components/BookingStaffList.tsx")));
   const draft30 = read("supabase/migrations/317_booking_staff_list.sql");
   check("patch 30: the four functions it calls exist in migration 317", ["get_my_booking_staff", "add_my_booking_staff", "rename_my_booking_staff", "set_my_booking_staff_status"].every((f) => new RegExp(`function public\\.${f}\\(`).test(draft30)));
+}
+
+// Patch 39 ("What is one job or customer usually worth?" on the Reports page): what the parked screen may and may not do.
+if (fs.existsSync("docs/drafts/patches/39_report_customer_value.patch")) {
+  const added = read("docs/drafts/patches/39_report_customer_value.patch").split("\n").filter((l) => l.startsWith("+") && !l.startsWith("+++")).join("\n");
+  const rpcs = [...new Set([...added.matchAll(/\.rpc\("(\w+)"/g)].map((m) => m[1]))].sort();
+  check("patch 39: the screen talks only to the client's own two report-setting functions", JSON.stringify(rpcs) === JSON.stringify(["get_my_report_settings", "save_my_report_settings"]), rpcs.join(","));
+  check("patch 39: no direct table access, no raw HTML, no secret or provider call", !/\.from\(/.test(added) && !/dangerouslySetInnerHTML|innerHTML/.test(added) && !/fetch\(|functions\.invoke|Deno\.env/.test(added));
+  check("patch 39: the amount is checked before saving, and the box stays hidden when the saved number could not be read", /parseCustomerValue\(value\)/.test(added) && /if \(cents === undefined\)/.test(added) && /customerValue!==undefined\?<ReportCustomerValue/.test(added) && /v\.error\?undefined/.test(added));
+  check("patch 39: the money is always labeled as an estimate", /Estimate: \{value\.estimate\.amount\}/.test(added));
 }
 
 // Patch 31 (visitor "Check or cancel your request" on the public booking page): what the parked screen may and may not do.

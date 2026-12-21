@@ -3,7 +3,8 @@
 // unreadable, and different kinds of numbers are never added together (one phone call can also be a booking).
 
 export type ValueTile = { key: string; label: string; value: string; change: string | null; hint: string };
-export type ReportValueView = { headline: string; tiles: ValueTile[]; unreadable: boolean };
+export type ValueEstimate = { amount: string; how: string };
+export type ReportValueView = { headline: string; tiles: ValueTile[]; unreadable: boolean; estimate: ValueEstimate | null };
 
 type Money = { currency: string; cents: number };
 const record = (value: unknown): Record<string, unknown> => (value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {});
@@ -31,7 +32,35 @@ function moneyChange(now: Money[], before: Money[]): string | null {
   return change(now[0]?.cents ?? 0, before[0]?.cents ?? 0, (cents) => money({ currency, cents }));
 }
 
-export function buildValueView(performanceSummary: unknown, monthLabel: string): ReportValueView | null {
+// "What is one job or customer usually worth?" (draft 39): US dollars, kept in whole cents.
+export const customerValueMin = 100;
+export const customerValueMax = 10_000_000;
+
+// "" means "remove it" (null). Anything that is not a plain amount from 1 to 100,000 dollars is undefined, so the screen can say so before saving.
+export function parseCustomerValue(text: string): number | null | undefined {
+  const clean = text.trim();
+  if (!clean) return null;
+  const match = /^\$?\s*(\d{1,6}|\d{1,3}(?:,\d{3})+)(?:\.(\d{1,2}))?$/.exec(clean);
+  if (!match) return undefined;
+  const cents = Number(match[1].replaceAll(",", "")) * 100 + Number((match[2] ?? "").padEnd(2, "0"));
+  return cents >= customerValueMin && cents <= customerValueMax ? cents : undefined;
+}
+
+export const readCustomerValue = (data: unknown): number | null => {
+  const cents = record(data).customer_value_cents;
+  return typeof cents === "number" && Number.isInteger(cents) && cents >= customerValueMin && cents <= customerValueMax ? cents : null;
+};
+
+// The same person can be a confirmed booking AND an inquiry marked won, so the bigger count is used and the two are never added: this can only be too low.
+function estimateFor(confirmed: number, won: number, customerValueCents: number | null): ValueEstimate | null {
+  const jobs = Math.max(confirmed, won);
+  if (!customerValueCents || jobs === 0) return null;
+  const what = confirmed >= won ? plural(jobs, "confirmed booking", "confirmed bookings") : plural(jobs, "new customer", "new customers");
+  const dollars = (cents: number) => money({ currency: "USD", cents }).replace(/\.00$/, "");
+  return { amount: dollars(jobs * customerValueCents), how: `${what} × ${dollars(customerValueCents)}, the amount you typed.` };
+}
+
+export function buildValueView(performanceSummary: unknown, monthLabel: string, customerValueCents: number | null = null): ReportValueView | null {
   const perf = record(performanceSummary);
   if (perf.generated_from_real_data !== true) return null;
   const value = record(perf.value);
@@ -85,7 +114,9 @@ export function buildValueView(performanceSummary: unknown, monthLabel: string):
   }
   if (tiles.length === 0) return null;
 
+  const estimate = estimateFor(count(booking.confirmed) ?? 0, won ?? 0, customerValueCents);
   const headline = totals.length ? `Your website brought in ${moneyText(totals)} in ${monthLabel}.`
+    : estimate ? `Your website brought in about ${estimate.amount} of work in ${monthLabel}.`
     : bookings ? `Your website brought you ${plural(bookings, "booking request", "booking requests")} in ${monthLabel}.`
     : answered ? `Your phone receptionist answered ${plural(answered, "call", "calls")} in ${monthLabel}.`
     : won ? `You won ${plural(won, "new customer", "new customers")} in ${monthLabel}.`
@@ -94,5 +125,5 @@ export function buildValueView(performanceSummary: unknown, monthLabel: string):
     : `${monthLabel} was a quiet month.`;
 
   // null = the worker tried and could not read them. Missing = a report made before these numbers existed, which needs no warning.
-  return { headline, tiles, unreadable: perf.value === null };
+  return { headline, tiles, unreadable: perf.value === null, estimate };
 }
