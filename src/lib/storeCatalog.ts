@@ -15,7 +15,7 @@ export type StoreProduct = {
   image_url?: string | null;
   image_urls?: unknown;
   requires_shipping?: boolean | null;
-  category?: { slug: string; name: string; sort_order?: number | null } | null; // sent once draft migration 41 is live; without it the store simply has no category chips
+  category?: { slug: string; name: string; sort_order?: number | null } | null; // sent once migration 324 is live; without it the store simply has no category chips
   created_at?: string | null;
   variants: StoreVariant[];
 };
