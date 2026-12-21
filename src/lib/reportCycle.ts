@@ -20,7 +20,7 @@ export type CycleReport = {
 
 export type MonthStatus = "delivered" | "ready" | "draft" | "blocked" | "failed" | "missing";
 
-export type CycleMonth = { month: string; status: MonthStatus; generatedAt: string | null; deliveredAt: string | null; summary: ReportSummary | null };
+export type CycleMonth = { month: string; status: MonthStatus; generatedAt: string | null; deliveredAt: string | null; summary: ReportSummary | null; performance: unknown };
 
 export type CycleState = "no_plan" | "paused" | "off" | "active";
 
@@ -64,22 +64,8 @@ export function summarizeReport(row: Pick<CycleReport, "health_summary" | "recom
     : [];
   const perf = row.performance_summary && typeof row.performance_summary === "object" ? (row.performance_summary as Record<string, unknown>) : {};
   const hasActivity = perf.generated_from_real_data === true;
-  if (checks === null && recommendations.length === 0 && !hasActivity) return null;
+  if (checks === null && recommendations.length === 0 && !hasActivity) return null; // visits, inquiries, calls, bookings and sales are shown by reportValue.ts
   const sentences: string[] = [];
-  if (hasActivity) {
-    const views = count(perf.page_views);
-    const before = count(perf.prev_page_views);
-    if (perf.tracking === true && views !== null) {
-      let line = `Your website had ${views} visit${views === 1 ? "" : "s"} this month.`;
-      if (before !== null && before > 0 && views !== before) line += ` That is ${views > before ? "up" : "down"} from ${before} last month.`;
-      sentences.push(line);
-    }
-    const leads = count(perf.leads);
-    if (leads !== null) {
-      const urgent = count(perf.urgent_leads) ?? 0;
-      sentences.push(`${leads} ${leads === 1 ? "inquiry" : "inquiries"} came in through your website${urgent > 0 ? `, ${urgent} marked urgent` : ""}.`);
-    }
-  }
   if (checks !== null) {
     sentences.push(checks === 0 ? "No website checks were needed this month." : `${checks} website check${checks === 1 ? " was" : "s were"} run this month.`);
     if (completed !== null && checks > 0) sentences.push(`${completed} finished without a problem.`);
@@ -108,6 +94,7 @@ export function buildCycle(plan: CyclePlan | null, reports: CycleReport[], nowMs
       generatedAt: report?.generated_at ?? null,
       deliveredAt: report?.delivered_at ?? null,
       summary: report && (status === "ready" || status === "delivered") ? summarizeReport(report) : null,
+      performance: report?.performance_summary ?? null,
     });
   }
 

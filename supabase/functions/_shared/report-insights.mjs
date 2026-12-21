@@ -43,17 +43,19 @@ export function reportWindow(reportMonth, now = new Date()) {
 const pct = (now, before) => (before > 0 ? Math.round(((now - before) / before) * 100) : null);
 
 // Up to 5 short, plain suggestions. Each rule fires only on real numbers; a month with nothing to say gets one calm line.
-/** @param {any} summary @param {any} [health] @returns {string[]} */
-export function buildRecommendations(summary, health = {}) {
+/** @param {any} summary @param {any} [health] @param {any} [value] calls, bookings and sales (report-value.ts) @returns {string[]} */
+export function buildRecommendations(summary, health = {}, value = null) {
   const out = [];
   // summary === null means the visits and inquiries could not be read this time: say so plainly, never "everything looks healthy".
   const activityKnown = summary !== null && summary !== undefined;
   const unresolved = num(health.unresolved_checks);
   if (unresolved > 0) out.push(`${unresolved} website ${unresolved === 1 ? "check needs" : "checks need"} attention. The NXQX team is looking into ${unresolved === 1 ? "it" : "them"}.`);
   if (activityKnown && summary.still_new_leads > 0) out.push(`${summary.still_new_leads} ${summary.still_new_leads === 1 ? "inquiry is" : "inquiries are"} still marked New. Open your Leads page and reply, then mark ${summary.still_new_leads === 1 ? "it" : "them"} as contacted.`);
+  const waiting = num(value?.bookings?.waiting);
+  if (waiting > 0) out.push(`${waiting} booking ${waiting === 1 ? "request from this month was" : "requests from this month were"} still waiting for your answer. Open your Booking page and confirm or decline ${waiting === 1 ? "it" : "them"}.`);
   if (activityKnown && summary.tracking) {
-    if (summary.leads === 0 && summary.page_views >= 30) out.push("People visited your website but nobody sent an inquiry. Make sure your phone number and Contact button are easy to see at the top of the home page.");
-    else if (summary.page_views < 30) out.push("Your website had few visits this month. Put your website link on your Google profile, social pages, invoices and business cards.");
+    if (summary.leads === 0 && summary.page_views >= 30 && num(value?.bookings?.requested) === 0 && num(value?.sales?.orders) === 0) out.push("People visited your website but nobody sent an inquiry. Make sure your phone number and Contact button are easy to see at the top of the home page.");
+    if (summary.page_views < 30) out.push("Your website had few visits this month. Put your website link on your Google profile, social pages, invoices and business cards.");
     const change = pct(summary.page_views, summary.prev_page_views ?? 0);
     if (change !== null && change >= 20) out.push(`Visits are up ${change}% from last month. Keep sharing your link.`);
     if (change !== null && change <= -20) out.push(`Visits are down ${Math.abs(change)}% from last month. Fresh photos or an updated services section can help. Send us a change request and we will take care of it.`);
