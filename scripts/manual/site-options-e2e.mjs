@@ -103,6 +103,15 @@ for (const theme of ["charcoal_gold", "forest_emerald", "royal_violet"]) {
   await ctx.close();
 }
 
+// The six themes a client can tap: full palettes, checked with axe and by the browser bar's color.
+for (const theme of ["navy_gold", "warm_earth", "fresh_green", "bold_red", "soft_pastel", "ocean_blue"]) for (const colorMode of ["light", "dark"]) {
+  ({ page, ctx } = await open({ ...baseConfig, design: { themeKey: theme, colorMode } }));
+  const paper = lum(await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor));
+  ok(`${colorMode} + ${theme}: the page is ${colorMode}, and the browser bar has the page's color`, (colorMode === "light" ? paper > 0.85 : paper < 0.2) && await page.evaluate(() => document.querySelector('meta[name="theme-color"]').content === getComputedStyle(document.documentElement).getPropertyValue("--bg").trim()));
+  await axe(page, `${colorMode} + ${theme}`);
+  await ctx.close();
+}
+
 // 3. both
 const bothConfig = { ...baseConfig, design: { themeKey: "midnight_blue", colorMode: "both" } };
 ({ page, ctx } = await open(bothConfig, { scheme: "light" }));

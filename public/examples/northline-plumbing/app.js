@@ -34,7 +34,7 @@ function applyColorMode(design) {
   const set = (mode) => {
     document.documentElement.dataset.mode = mode;
     document.dispatchEvent(new Event('nxq-mode-change'));
-    if (themeColor) themeColor.setAttribute('content', mode === 'light' ? '#f5f6fa' : '#070b12');
+    if (themeColor) themeColor.setAttribute('content', getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() || (mode === 'light' ? '#f5f6fa' : '#070b12'));
     if (toggle) {
       toggle.textContent = mode === 'light' ? 'Dark mode' : 'Light mode';
       toggle.setAttribute('aria-label', mode === 'light' ? 'Switch to dark mode' : 'Switch to light mode');
@@ -317,11 +317,11 @@ function renderReviews(reviews) {
 
 function render() {
   const { business, brand, services = [], trust, about, seo, design, site, gallery, reviews } = siteConfig;
-  applyColorMode(design);
-  if (site?.smoothScroll === false) document.documentElement.dataset.smooth = 'off';
-  const allowedThemes = new Set(['midnight_blue', 'charcoal_gold', 'forest_emerald', 'royal_violet']);
+  const allowedThemes = new Set(['midnight_blue', 'charcoal_gold', 'forest_emerald', 'royal_violet', 'navy_gold', 'warm_earth', 'fresh_green', 'bold_red', 'soft_pastel', 'ocean_blue']);
   const themeKey = allowedThemes.has(design?.themeKey) ? design.themeKey : 'midnight_blue';
   document.documentElement.dataset.theme = themeKey;
+  applyColorMode(design);
+  if (site?.smoothScroll === false) document.documentElement.dataset.smooth = 'off';
 
   document.title = seo?.title || `${business.name} | Local Services`;
   const description = document.querySelector('meta[name="description"]');

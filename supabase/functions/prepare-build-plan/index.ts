@@ -51,7 +51,7 @@ const workerName = "prepare-build-plan";
 const workerVersion = "v4-grounded-ai-business";
 const adapterSchemaVersion = "nxq-business-build-plan-v1";
 const minimumConfidence = 0.82;
-const supportedThemes = new Set(["midnight_blue", "charcoal_gold", "forest_emerald", "royal_violet"]);
+const supportedThemes = new Set(["midnight_blue", "charcoal_gold", "forest_emerald", "royal_violet", "navy_gold", "warm_earth", "fresh_green", "bold_red", "soft_pastel", "ocean_blue"]);
 const headers = { "Content-Type": "application/json" };
 
 function requiredSecret(name: string) {

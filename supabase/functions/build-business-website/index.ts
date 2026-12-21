@@ -29,7 +29,7 @@ const workerName = "build-business-website";
 const headers = { "Content-Type": "application/json" };
 // "_headers" is synced with the rest: the client repo is generated from an older template repository whose security headers did not allow the Cloudflare verification script, so a contact form with Turnstile never loaded (found 2026-12-06).
 const blueprintFiles = ["_headers", "index.html", "app.js", "styles.css", "lead-form.js", "analytics.js", "assistant.js"];
-const supportedThemeKeys = new Set(["midnight_blue", "charcoal_gold", "forest_emerald", "royal_violet"]);
+const supportedThemeKeys = new Set(["midnight_blue", "charcoal_gold", "forest_emerald", "royal_violet", "navy_gold", "warm_earth", "fresh_green", "bold_red", "soft_pastel", "ocean_blue"]);
 
 function requiredSecret(name: string) {
   const value = Deno.env.get(name)?.trim();
@@ -326,7 +326,7 @@ function buildSiteConfig(buildPlan: JsonRecord, runtime: JsonRecord = {}, extras
   const tierKey = clean(buildPlan.product_tier_key).toLowerCase() || "starter";
   const siteOptions = normalizeSiteOptions(buildPlan.site_options);
   const requestedThemeKey = clean(designStrategy.theme_key).toLowerCase();
-  // The color theme the client tapped themselves (as the closest ready-made look) wins over the plan's suggestion.
+  // The color theme the client tapped themselves wins over the plan's suggestion.
   const themeKey = siteOptions.theme_key || (supportedThemeKeys.has(requestedThemeKey) ? requestedThemeKey : "midnight_blue");
   const analyticsEndpoint = clean(runtime.analytics_endpoint);
   const analyticsIngestKey = clean(runtime.analytics_ingest_key);
@@ -387,7 +387,7 @@ function buildSiteConfig(buildPlan: JsonRecord, runtime: JsonRecord = {}, extras
     },
     design: {
       themeKey,
-      colorMode: resolveColourMode(siteOptions.color_mode),
+      colorMode: resolveColourMode(siteOptions.color_mode, themeKey),
       logoSpot: siteOptions.logo_spot,
       styleKey: siteOptions.site_style,
       scrollEffects: siteOptions.scroll_effects,
@@ -704,9 +704,10 @@ async function processBuild(admin: AdminClient, job: AutomationJob) {
 
   await updateStep(admin, runId, "generate_website_draft", "running");
   // Options a crawler or the first paint must see WITHOUT running scripts (a "no search listing" tag, a light-only page) are written into index.html itself.
-  const pageOptions = normalizeSiteOptions((projectRes.data.build_plan as JsonRecord).site_options);
+  const siteConfig = buildSiteConfig(projectRes.data.build_plan as JsonRecord, runtimeConfig);
+  const pageOptions = { ...normalizeSiteOptions((projectRes.data.build_plan as JsonRecord).site_options), theme_key: siteConfig.design.themeKey };
   // The real title, description, share tags, structured data and headline are also written into the saved page itself, so link previews and crawlers that do not run scripts see them (audit F3).
-  const staticFacts = staticSeoFacts(buildSiteConfig(projectRes.data.build_plan as JsonRecord, runtimeConfig));
+  const staticFacts = staticSeoFacts(siteConfig);
   let staticSeoReport: JsonRecord = {};
   // Multi-page (parked template v2, docs/MULTI_PAGE_TEMPLATE_PLAN.md): only a plan that says exactly "business-v2" uses it; every existing client stays on v1.
   // The pages a client gets come from the planner's page names and the plan's tier; only those pages are copied, and the links to the others are removed from the saved HTML.

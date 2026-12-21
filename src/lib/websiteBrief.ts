@@ -5,7 +5,7 @@
 export type ColourMode = "recommend" | "dark" | "light" | "both";
 
 export const colourModeOptions: { value: ColourMode; label: string; hint: string }[] = [
-  { value: "recommend", label: "NXQX recommends", hint: "We pick what suits your business (a dark look today)." },
+  { value: "recommend", label: "NXQX recommends", hint: "We match your color theme: light for soft pastel and warm earth, dark for the rest." },
   { value: "dark", label: "Dark", hint: "A dark look." },
   { value: "light", label: "Light", hint: "A light look." },
   { value: "both", label: "Both (visitors can switch)", hint: "Visitors get a button to switch between light and dark." },

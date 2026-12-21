@@ -14,5 +14,6 @@ declare module "*/page-copy.mjs" {
 declare module "*/site-options.mjs" {
   export function themeKeyFromLabel(label: unknown): string;
   export function colourModeForBackground(mode: string, backgroundLabel: unknown): string;
-  export function resolveColourMode(mode: unknown): string;
+  export function themeKeyFromStyle(styleDirection: unknown): string;
+  export function resolveColourMode(mode: unknown, themeKey?: string): string;
 }

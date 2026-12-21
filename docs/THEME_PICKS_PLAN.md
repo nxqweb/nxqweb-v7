@@ -1,6 +1,6 @@
 # Making the color picks apply to generated sites: the real footprint and a decision (written 2026-11-04)
 
-**Status: PLAN ONLY, nothing built.** This is task 3 from the 2026-10-29 handoff. It was looked at overnight and deliberately NOT built unattended: it touches the core build path and needs look-and-feel choices that are the owner's. Nothing here is gated by itself, but shipping any of it needs a `deploy_functions` run (an approval) and one site build.
+**Status: BUILT 2026-12-21 as Option B (see the end of this file); the text below is the original plan.** This is task 3 from the 2026-10-29 handoff. It was looked at overnight and deliberately NOT built unattended: it touches the core build path and needs look-and-feel choices that are the owner's. Nothing here is gated by itself, but shipping any of it needs a `deploy_functions` run (an approval) and one site build.
 
 ## What exists today
 The "Request your website" form lets a client pick a **color theme** (six named themes plus "NXQX picks for me"), a **background** (five plus "NXQX picks"), type **own colors** as free text, and pick **light / dark / both**. Only light / dark / both reaches the generated site today (`supabase/functions/_shared/site-options.mjs` -> `site.config.js` and the page's `data-mode`). The theme, background and own colors are written into the signed setup report for the owner and the AI build plan, and nothing applies them (`src/lib/websiteBrief.ts`).
@@ -40,3 +40,6 @@ New themes also need dark AND light variants whose text passes contrast (WCAG AA
 
 ## DECISION 2026-11-12 (owner took the defaults)
 Option C for the first creators (looks set by hand per creator when approving); Option A (map the picks to the closest template theme) only after the first creators show which themes people choose. Nothing to build now.
+
+## DONE 2026-12-21 (owner chose the full version, Option B)
+All six themes now have their own palettes, dark and light, in both templates and in the setup preview. Source only until the next approved deploy; see the "real palettes" bullet in `docs/NXQ_RUNTIME_HANDOFF.md`. Own colors as free text and gradient or photo backgrounds are still notes to the team.

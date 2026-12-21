@@ -48,6 +48,8 @@ const cases = {
   "tree-growth": answers,
   "starter-light-elegant": { ...answers, tierKey: "starter", industry: "Dental office", services: "Cleanings", colourTheme: "fresh_green", background: "clean_white", colourMode: "recommend", siteStyle: "signature", reviewsText: "", creatorLinksText: "", phone: "", email: "" },
   "creator-gold": { ...answers, industry: "Podcast studio", services: "Weekly show\nLive events", colourTheme: "warm_earth", siteStyle: "signature", locations: "" },
+  "red-default-mode": { ...answers, colourTheme: "bold_red", colourMode: "recommend" },
+  "pastel-default-mode": { ...answers, colourTheme: "soft_pastel", colourMode: "recommend", siteStyle: "signature" },
   empty: { ...answers, industry: "", services: "", locations: "", phone: "", email: "", brandNotes: "", styleDirection: "", reviewsText: "", creatorLinksText: "", tierKey: "starter" },
 };
 const template = { pages: Object.fromEntries(["home", "services", "about", "contact"].map((id) => [id, fs.readFileSync(`${templateDir}/${id === "home" ? "index" : id}.html`, "utf8")])), styles: fs.readFileSync(`${templateDir}/styles.css`, "utf8"), a11y: fs.readFileSync(`${templateDir}/a11y.css`, "utf8") };
@@ -159,7 +161,7 @@ await page.getByLabel("Fresh green").check();
 await page.getByTestId("site-style").getByLabel(/Elegant and centered/).check();
 await page.getByRole("radio", { name: /^Light/ }).check();
 await settle(page);
-ok("tapping a look changes the preview: colors, style and light mode", (await root("data-theme")) === "forest_emerald" && (await root("data-style")) === "signature" && (await root("data-mode")) === "light");
+ok("tapping a look changes the preview: colors, style and light mode", (await root("data-theme")) === "fresh_green" && (await root("data-style")) === "signature" && (await root("data-mode")) === "light");
 if (shot) await page.screenshot({ path: `${shot}/wizard-style.png` });
 await page.waitForTimeout(1800);
 await context.close();
@@ -173,7 +175,7 @@ ok("on a phone the preview waits behind a button", !(await page.getByTestId("sit
 await page.getByTestId("preview-toggle").click();
 await frame.locator("#hero-headline").waitFor();
 await settle(page);
-ok("the phone preview shows the site at phone size", (await page.locator(".site-preview-stage iframe").evaluate((node) => node.contentWindow.innerWidth)) === 390 && (await root("data-theme")) === "forest_emerald");
+ok("the phone preview shows the site at phone size", (await page.locator(".site-preview-stage iframe").evaluate((node) => node.contentWindow.innerWidth)) === 390 && (await root("data-theme")) === "fresh_green");
 if (shot) await page.screenshot({ path: `${shot}/wizard-phone.png` });
 await context.close();
 

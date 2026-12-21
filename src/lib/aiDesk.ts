@@ -31,7 +31,7 @@ export type DeskRequest = {
   };
 };
 
-export const DESK_THEMES = ["midnight_blue", "charcoal_gold", "forest_emerald", "royal_violet"];
+export const DESK_THEMES = ["midnight_blue", "charcoal_gold", "forest_emerald", "royal_violet", "navy_gold", "warm_earth", "fresh_green", "bold_red", "soft_pastel", "ocean_blue"];
 
 export const DESK_RULES = [
   "You are NXQX-Web's Business website strategy engine.",

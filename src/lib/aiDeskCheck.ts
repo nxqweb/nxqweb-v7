@@ -9,7 +9,7 @@ type Loose = any;
 
 export const DESK_SCHEMA_VERSION = "nxq-business-build-plan-v1";
 export const DESK_MINIMUM_CONFIDENCE = 0.82;
-export const DESK_THEMES = ["midnight_blue", "charcoal_gold", "forest_emerald", "royal_violet"];
+export const DESK_THEMES = ["midnight_blue", "charcoal_gold", "forest_emerald", "royal_violet", "navy_gold", "warm_earth", "fresh_green", "bold_red", "soft_pastel", "ocean_blue"];
 export const DESK_TOP_LEVEL_KEYS = "confidence,request_fingerprint,risk_flags,schema_version,strategy";
 
 // [path, min, max] for text, [path, minItems, maxItems, itemMax] for lists. Same numbers as the aiText/aiTextList calls in prepare-build-plan.
@@ -91,7 +91,7 @@ export function validateDeskRequest(root: Loose): string[] {
   const contract = isRecord(root.contract) ? root.contract : {};
   listRule("contract.allowed_services", contract.allowed_services, 1, 8, 120);
   listRule("contract.allowed_pages", contract.allowed_pages, 4, 8, 80);
-  listRule("contract.allowed_theme_keys", contract.allowed_theme_keys, 1, 4, 80);
+  listRule("contract.allowed_theme_keys", contract.allowed_theme_keys, 1, DESK_THEMES.length, 80);
   const same = (a: Loose, b: Loose) => Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((x, i) => x === b[i]);
   if (!same(input.services, contract.allowed_services) || !same(input.approved_pages, contract.allowed_pages)) errors.push("The contract lists must match the input services and pages exactly.");
   if (Array.isArray(contract.allowed_theme_keys) && contract.allowed_theme_keys.some((t) => !DESK_THEMES.includes(t))) errors.push("The contract asks for a theme outside the NXQX list.");

@@ -12,7 +12,7 @@ function check(name, ok, detail = "") {
 }
 
 const pages = ["Home", "Services", "About", "Service Areas", "Contact"];
-const themes = ["midnight_blue", "charcoal_gold", "forest_emerald", "royal_violet"];
+const themes = ["midnight_blue", "charcoal_gold", "forest_emerald", "royal_violet", "navy_gold", "warm_earth", "fresh_green", "bold_red", "soft_pastel", "ocean_blue"];
 const cases = [
   { n: "NXQ QA Disposable QA-E45F85D69C9A", t: "Local service business", a: "", s: ["General service", "Consultation"], style: "modern dark" },
   { n: "Acme Plumbing", t: "plumbing", a: "Butte County, California", s: ["Drain cleaning", "Water heater repair", "Leak detection"], style: "gold" },

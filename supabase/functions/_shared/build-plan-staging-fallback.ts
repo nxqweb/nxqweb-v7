@@ -1,3 +1,5 @@
+import { themeKeyFromStyle } from "./site-options.mjs";
+
 export type FallbackRequest = {
   request_fingerprint: string;
   input: { business_name: string; business_type: string; service_area: string; desired_style: string };
@@ -15,11 +17,7 @@ export function stagingFallback(request: FallbackRequest) {
   const a = request.input.service_area;
   const services = request.contract.allowed_services;
   const pages = request.contract.allowed_pages;
-  const style = request.input.desired_style.toLowerCase();
-  const theme = style.includes("gold") ? "charcoal_gold"
-    : style.includes("green") ? "forest_emerald"
-    : style.includes("purple") || style.includes("violet") ? "royal_violet"
-    : "midnight_blue";
+  const theme = themeKeyFromStyle(request.input.desired_style);
   const clip = (value: string, max: number) => {
     const normalized = value.replace(/\s+/g, " ").trim();
     if (normalized.length <= max) return normalized;

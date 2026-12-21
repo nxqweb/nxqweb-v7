@@ -7,7 +7,7 @@ import * as defaultCopy from "../../supabase/functions/_shared/business-default-
 import { choosePages, stripDisabledLinks } from "../../supabase/functions/_shared/multi-page.mjs";
 import { suggestedPages } from "../../supabase/functions/_shared/page-plan.mjs";
 import { applyPageCopyToHtml, pageCopyConfigExtra, pageCopyFor } from "../../supabase/functions/_shared/page-copy.mjs";
-import { colourModeForBackground, resolveColourMode, themeKeyFromLabel } from "../../supabase/functions/_shared/site-options.mjs";
+import { colourModeForBackground, resolveColourMode, themeKeyFromLabel, themeKeyFromStyle } from "../../supabase/functions/_shared/site-options.mjs";
 import { parseReviews, reviewsConfigExtra } from "../../supabase/functions/_shared/reviews.mjs";
 import { creatorLinksConfigExtra, parseCreatorLinks } from "../../supabase/functions/_shared/creator-links.mjs";
 import { backgroundOptions, colourThemeOptions, type BackgroundStyle, type ColourMode, type ColourTheme, type LogoSpot, type SiteStyle } from "./websiteBrief.ts";
@@ -46,12 +46,6 @@ export function listFromAnswer(value: string) {
 export const PLACEHOLDER_SERVICES = ["Your first service", "Your second service", "Your third service"];
 const PLACEHOLDER_DESCRIPTION = "Type your services in the form and they show up here.";
 
-// The look when the client taps no theme: the same words-to-look rule the planner's no-AI fallback uses (build-plan-staging-fallback.ts).
-export function themeKeyFromStyle(styleDirection: string) {
-  const style = styleDirection.toLowerCase();
-  return style.includes("gold") ? "charcoal_gold" : style.includes("green") ? "forest_emerald" : style.includes("purple") || style.includes("violet") ? "royal_violet" : "midnight_blue";
-}
-
 const themeLabel = (theme: ColourTheme) => colourThemeOptions.find((option) => option.value === theme)?.label ?? "";
 const backgroundLabel = (background: BackgroundStyle) => backgroundOptions.find((option) => option.value === background)?.label ?? "";
 
@@ -62,6 +56,8 @@ export function previewConfig(answers: PreviewAnswers): PreviewConfig {
   const goals = clean(answers.brandNotes);
   const services = listFromAnswer(answers.services).slice(0, 8);
   const preset = getBusinessIndustryPreset(businessType);
+  // The look when the client taps no theme: the same words-to-look rule as the planner's no-AI fallback.
+  const themeKey = themeKeyFromLabel(themeLabel(answers.colourTheme)) || themeKeyFromStyle(answers.styleDirection);
   return {
     business: { name: businessName, type: businessType, phone: clean(answers.phone), email: clean(answers.email), serviceArea },
     brand: {
@@ -77,8 +73,8 @@ export function previewConfig(answers: PreviewAnswers): PreviewConfig {
     trust: { points: preset?.trustPoints || defaultCopy.defaultTrustPoints(serviceArea) },
     about: { heading: defaultCopy.defaultAboutHeading(businessName), body: goals || preset?.aboutBody(businessName, serviceArea) || defaultCopy.defaultAboutBody(businessName, businessType) },
     design: {
-      themeKey: themeKeyFromLabel(themeLabel(answers.colourTheme)) || themeKeyFromStyle(answers.styleDirection),
-      colorMode: resolveColourMode(colourModeForBackground(answers.colourMode, backgroundLabel(answers.background))),
+      themeKey,
+      colorMode: resolveColourMode(colourModeForBackground(answers.colourMode, backgroundLabel(answers.background)), themeKey),
       logoSpot: answers.logoSpot,
       styleKey: answers.siteStyle,
     },
@@ -96,8 +92,6 @@ export function previewPages(answers: Pick<PreviewAnswers, "services" | "industr
 // Plain words about what the preview cannot show, so nobody reads more into it than there is.
 export function previewNotes(answers: PreviewAnswers, colourNotes: string): string[] {
   const notes: string[] = [];
-  if (answers.colourTheme === "bold_red") notes.push("Your black and red colors are set by your team, so this preview keeps our standard colors.");
-  else if (answers.colourTheme !== "recommend") notes.push("Colors show our closest ready-made look to the theme you picked.");
   if (colourNotes.trim()) notes.push("Your own colors go to your team as a note. The preview does not show them yet.");
   if (answers.background === "gradient" || answers.background === "photo") notes.push("Your background choice goes to your team as a note. To see one here, use the logo and background box in step 4.");
   return notes;

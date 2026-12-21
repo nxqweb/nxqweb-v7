@@ -8,8 +8,8 @@
   --bg-deep: #05080e;
   --text: #f7f9fc;
   --muted: #9ba7b7;
-  --line: rgba(255,255,255,.11);
-  --panel: rgba(255,255,255,.045);
+  --line: rgba(var(--ink),.11);
+  --panel: rgba(var(--ink),.045);
   --accent: #8fd3ff;
   --accent-2: #b59cff;
   --button-start: #a8ddff;
@@ -20,29 +20,49 @@
   --surface: #0a0f18;
   --text-soft: #d5dce6;
   --faint: #8796a9;
-  --ghost: rgba(255,255,255,.055);
-  --glass: rgba(10,16,26,.76);
-  --header-bg: rgba(7,11,18,.78);
-  --grid: rgba(255,255,255,.07);
-  --tint: rgba(255,255,255,.035);
+  --ghost: rgba(var(--ink),.055);
+  --glass: rgba(var(--paper),.76);
+  --header-bg: rgba(var(--paper),.78);
+  --grid: rgba(var(--ink),.07);
+  --tint: rgba(var(--ink),.035);
   --foot: #8896a8;
   --shadow: rgba(0,0,0,.28);
+  --on-button: #06101a;
+  /* Lines and see-through panels are mixed from these two, so a theme only has to name them once. */
+  --ink: 255,255,255;
+  --paper: 7,11,18;
+  --glow-a: 143,211,255;
+  --glow-b: 181,156,255;
 }
 :root[data-theme="charcoal_gold"] { --bg: #0b0a08; --bg-top: #211b11; --bg-deep: #050403; --accent: #f2c66d; --accent-2: #d78e45; --button-start: #f5d38c; --button-end: #eaaa62; }
-:root[data-theme="forest_emerald"] { --bg: #06100d; --bg-top: #0c2a20; --bg-deep: #030806; --accent: #72e1b4; --accent-2: #7fb7ff; --button-start: #94ebc7; --button-end: #9dc9ff; }
+:root[data-theme="forest_emerald"] { --bg: #06100d; --bg-top: #0c281f; --bg-deep: #030806; --accent: #72e1b4; --accent-2: #7fb7ff; --button-start: #94ebc7; --button-end: #9dc9ff; }
 :root[data-theme="royal_violet"] { --bg: #0a0712; --bg-top: #21143b; --bg-deep: #050308; --accent: #c0a0ff; --accent-2: #ff8fc7; --button-start: #ccb3ff; --button-end: #ffabd2; }
+/* The client's own six themes (src/lib/websiteBrief.ts colourThemeOptions): each one sets EVERY color, dark here and light below. scripts/test-theme-palettes.mjs checks that all text stays readable. */
+:root[data-theme="navy_gold"] { --bg: #0f1c33; --bg-top: #1d2f4f; --bg-deep: #0a1424; --text: #fdf9f6; --muted: #b4bfd0; --accent: #e0bd6a; --accent-2: #8fa9d6; --button-start: #e3c477; --button-end: #c9a24a; --on-button: #14213a; --nav: #d3dae6; --em: #e9d9b0; --meta: #cdd5e2; --surface: #13233e; --text-soft: #e6e9ef; --faint: #98a6bc; --foot: #a3afc2; --ink: 255,255,255; --paper: 15,28,51; --glow-a: 224,189,106; --glow-b: 143,169,214; }
+:root[data-theme="warm_earth"] { --bg: #1c1410; --bg-top: #35251b; --bg-deep: #120c09; --text: #faf6ef; --muted: #cbb8a6; --accent: #dfb58c; --accent-2: #b9764a; --button-start: #d9b99b; --button-end: #c99a6f; --on-button: #2a1a10; --nav: #e0d0c0; --em: #e6cdb3; --meta: #dccab8; --surface: #241a14; --text-soft: #eee2d5; --faint: #b09d8b; --foot: #b5a292; --ink: 255,240,224; --paper: 28,20,16; --glow-a: 217,185,155; --glow-b: 185,118,74; }
+:root[data-theme="fresh_green"] { --bg: #0d1f17; --bg-top: #1b4431; --bg-deep: #081410; --text: #f4faf5; --muted: #afc8b9; --accent: #9bd3a8; --accent-2: #4f9d75; --button-start: #aee0b9; --button-end: #7cc493; --on-button: #0b2417; --nav: #cfe2d5; --em: #c3e3cb; --meta: #c8dccf; --surface: #11281e; --text-soft: #e0eee4; --faint: #a5bfb0; --foot: #a8c2b3; --ink: 255,255,255; --paper: 13,31,23; --glow-a: 155,211,168; --glow-b: 79,157,117; }
+:root[data-theme="bold_red"] { --bg: #0e0e0e; --bg-top: #2a0d13; --bg-deep: #050505; --text: #ffffff; --muted: #b8b8b8; --accent: #ff5263; --accent-2: #c4122f; --button-start: #c4122f; --button-end: #d61f3d; --on-button: #ffffff; --nav: #d6d6d6; --em: #ff5263; --meta: #cfcfcf; --surface: #161616; --text-soft: #ececec; --faint: #9a9a9a; --foot: #a6a6a6; --ink: 255,255,255; --paper: 14,14,14; --glow-a: 196,18,47; --glow-b: 255,82,99; }
+:root[data-theme="soft_pastel"] { --bg: #231c29; --bg-top: #3d2d40; --bg-deep: #17121c; --text: #fffaf5; --muted: #cfc0cd; --accent: #f4b6c2; --accent-2: #b8d8e8; --button-start: #f4b6c2; --button-end: #b8d8e8; --on-button: #2c1c2b; --nav: #e3d6e0; --em: #b8d8e8; --meta: #dccfda; --surface: #2b2232; --text-soft: #f0e6ec; --faint: #b7a7b5; --foot: #b9a9b7; --ink: 255,240,248; --paper: 35,28,41; --glow-a: 244,182,194; --glow-b: 184,216,232; }
+:root[data-theme="ocean_blue"] { --bg: #06213a; --bg-top: #0b4069; --bg-deep: #041526; --text: #f3f9fd; --muted: #abc7dc; --accent: #84c8ed; --accent-2: #2fb8c4; --button-start: #96d0f0; --button-end: #6bb7e0; --on-button: #04203a; --nav: #cde0ee; --em: #b5ddf4; --meta: #c3d9e9; --surface: #0a2a47; --text-soft: #deecf6; --faint: #a3bfd4; --foot: #a8c3d7; --ink: 255,255,255; --paper: 6,33,58; --glow-a: 107,183,224; --glow-b: 47,184,196; }
 /* Light mode (the client chose Light or Both): the same layout with a light palette. Accent colours are darkened so text on the page stays readable. */
 :root[data-mode="light"] {
   color-scheme: light;
   --bg: #f5f6fa; --bg-top: #ffffff; --bg-deep: #e9ecf3;
-  --text: #0e1624; --muted: #4a5a6c; --line: rgba(14,22,36,.16); --panel: rgba(14,22,36,.04);
+  --text: #0e1624; --muted: #4a5a6c; --line: rgba(var(--ink),.16); --panel: rgba(var(--ink),.04);
   --accent: #0a5fa3; --accent-2: #6b4bd6;
-  --nav: #33425a; --em: #3b4a62; --meta: #33425a; --surface: #ffffff; --text-soft: #1c283a; --faint: #56657a; --ghost: rgba(14,22,36,.07);
-  --glass: rgba(255,255,255,.88); --header-bg: rgba(255,255,255,.86); --grid: rgba(14,22,36,.08); --tint: rgba(14,22,36,.03); --foot: #4a5a6c; --shadow: rgba(14,22,36,.12);
+  --nav: #33425a; --em: #3b4a62; --meta: #33425a; --surface: #ffffff; --text-soft: #1c283a; --faint: #56657a; --ghost: rgba(var(--ink),.07);
+  --glass: rgba(var(--paper),.88); --header-bg: rgba(var(--paper),.86); --grid: rgba(var(--ink),.08); --tint: rgba(var(--ink),.03); --foot: #4a5a6c; --shadow: rgba(var(--ink),.12);
+  --ink: 14,22,36; --paper: 255,255,255;
 }
 :root[data-mode="light"][data-theme="charcoal_gold"] { --accent: #7a4f06; --accent-2: #a65b12; }
 :root[data-mode="light"][data-theme="forest_emerald"] { --accent: #0a6b4a; --accent-2: #1f5fa8; }
 :root[data-mode="light"][data-theme="royal_violet"] { --accent: #5b34c4; --accent-2: #b1306f; }
+:root[data-mode="light"][data-theme="navy_gold"] { --bg: #fdf9f6; --bg-top: #ffffff; --bg-deep: #f3ece3; --text: #14213a; --muted: #4b586d; --accent: #7a5a10; --accent-2: #1d2f4f; --button-start: #1d2f4f; --button-end: #2f4a78; --on-button: #fdf9f6; --nav: #2c3b57; --em: #7a5a10; --meta: #34435d; --surface: #ffffff; --text-soft: #22304a; --faint: #566277; --foot: #4b586d; --ink: 29,47,79; --paper: 255,255,255; --glow-a: 201,162,74; --glow-b: 29,47,79; }
+:root[data-mode="light"][data-theme="warm_earth"] { --bg: #faf6ef; --bg-top: #fffdf8; --bg-deep: #f1e7d8; --text: #35241a; --muted: #665040; --accent: #8a4f2c; --accent-2: #c08a5c; --button-start: #8a5a3c; --button-end: #9a6543; --on-button: #fffaf3; --nav: #4b3627; --em: #7a5138; --meta: #553f30; --surface: #fffdf9; --text-soft: #3f2c20; --faint: #6d5848; --foot: #665040; --ink: 74,48,30; --paper: 255,253,248; --glow-a: 192,138,92; --glow-b: 138,90,60; }
+:root[data-mode="light"][data-theme="fresh_green"] { --bg: #f4faf5; --bg-top: #ffffff; --bg-deep: #e3f1e7; --text: #12291d; --muted: #47604f; --accent: #2a6447; --accent-2: #6fb586; --button-start: #2f6f4f; --button-end: #3a7d5b; --on-button: #ffffff; --nav: #2a4635; --em: #2f6f4f; --meta: #33503f; --surface: #ffffff; --text-soft: #1d3a2a; --faint: #506a59; --foot: #47604f; --ink: 18,50,34; --paper: 255,255,255; --glow-a: 111,181,134; --glow-b: 47,111,79; }
+:root[data-mode="light"][data-theme="bold_red"] { --bg: #ffffff; --bg-top: #ffffff; --bg-deep: #f1f1f1; --text: #111111; --muted: #4a4a4a; --accent: #b8102b; --accent-2: #111111; --button-start: #c4122f; --button-end: #d61f3d; --on-button: #ffffff; --nav: #2b2b2b; --em: #b8102b; --meta: #333333; --surface: #ffffff; --text-soft: #1c1c1c; --faint: #5a5a5a; --foot: #4a4a4a; --ink: 17,17,17; --paper: 255,255,255; --glow-a: 196,18,47; --glow-b: 17,17,17; }
+:root[data-mode="light"][data-theme="soft_pastel"] { --bg: #fffaf5; --bg-top: #fdeaed; --bg-deep: #eaf4f9; --text: #3d2f3a; --muted: #685663; --accent: #983a55; --accent-2: #8fc3dc; --button-start: #f4b6c2; --button-end: #b8d8e8; --on-button: #3a2231; --nav: #523f4d; --em: #983a55; --meta: #584553; --surface: #ffffff; --text-soft: #46343f; --faint: #6f5c69; --foot: #685663; --ink: 90,52,76; --paper: 255,255,255; --glow-a: 244,182,194; --glow-b: 184,216,232; }
+:root[data-mode="light"][data-theme="ocean_blue"] { --bg: #f3f9fd; --bg-top: #ffffff; --bg-deep: #deedf7; --text: #0a2238; --muted: #3f586e; --accent: #0b4f8a; --accent-2: #3a9cc9; --button-start: #0b4f8a; --button-end: #1768a8; --on-button: #ffffff; --nav: #223f58; --em: #0b4f8a; --meta: #2b475f; --surface: #ffffff; --text-soft: #143049; --faint: #4b6479; --foot: #3f586e; --ink: 10,50,84; --paper: 255,255,255; --glow-a: 107,183,224; --glow-b: 11,79,138; }
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
 body { margin: 0; min-width: 320px; background: radial-gradient(circle at top, var(--bg-top) 0, var(--bg) 38%, var(--bg-deep) 100%); color: var(--text); overflow-x: hidden; }
@@ -53,11 +73,11 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .ambient-two { bottom: -18rem; left: -10rem; background: var(--accent-2); }
 .site-header { width: min(1180px, calc(100% - 32px)); margin: 18px auto 0; min-height: 68px; padding: 12px 14px 12px 18px; display: flex; align-items: center; justify-content: space-between; gap: 20px; position: sticky; top: 14px; z-index: 20; border: 1px solid var(--line); border-radius: 22px; background: var(--header-bg); backdrop-filter: blur(22px); box-shadow: 0 20px 60px var(--shadow); }
 .brand { display: flex; align-items: center; gap: 11px; font-weight: 800; letter-spacing: -.02em; }
-.brand-mark { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 12px; background: linear-gradient(135deg, rgba(143,211,255,.22), rgba(181,156,255,.22)); border: 1px solid var(--line); }
+.brand-mark { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 12px; background: linear-gradient(135deg, rgba(var(--glow-a),.22), rgba(var(--glow-b),.22)); border: 1px solid var(--line); }
 nav { display: flex; gap: 24px; color: var(--nav); font-size: .92rem; }
 nav a:hover { color: var(--text); }
 .header-cta, .primary-button, .secondary-button { min-height: 46px; display: inline-flex; align-items: center; justify-content: center; padding: 0 18px; border-radius: 14px; font-weight: 750; transition: transform .18s ease, border-color .18s ease, background .18s ease; }
-.header-cta, .primary-button { color: #06101a; background: linear-gradient(135deg, var(--button-start), var(--button-end)); box-shadow: 0 12px 35px rgba(143,211,255,.16); }
+.header-cta, .primary-button { color: var(--on-button); background: linear-gradient(135deg, var(--button-start), var(--button-end)); box-shadow: 0 12px 35px rgba(var(--glow-a),.16); }
 .secondary-button { border: 1px solid var(--line); background: var(--tint); }
 .header-cta:hover, .primary-button:hover, .secondary-button:hover { transform: translateY(-2px); }
 .section-shell { width: min(1180px, calc(100% - 32px)); margin: 0 auto; }
@@ -88,7 +108,7 @@ nav a:hover { color: var(--text); }
 .service-card span { color: var(--faint); font-size: .75rem; font-weight: 800; letter-spacing: .12em; }
 .service-card h3 { margin: 60px 0 12px; font-size: 1.28rem; }
 .service-card p { margin: 0; color: var(--muted); line-height: 1.65; }
-.about-section { margin-bottom: 110px; padding: 62px; display: grid; grid-template-columns: .7fr 1.3fr; gap: 60px; align-items: end; border: 1px solid var(--line); border-radius: 28px; background: linear-gradient(130deg, rgba(143,211,255,.05), rgba(181,156,255,.035)); }
+.about-section { margin-bottom: 110px; padding: 62px; display: grid; grid-template-columns: .7fr 1.3fr; gap: 60px; align-items: end; border: 1px solid var(--line); border-radius: 28px; background: linear-gradient(130deg, rgba(var(--glow-a),.05), rgba(var(--glow-b),.035)); }
 .about-number { font-size: clamp(5rem, 12vw, 10rem); font-weight: 900; letter-spacing: -.08em; color: var(--ghost); line-height: .8; }
 .contact-section { margin-bottom: 80px; padding: 56px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 36px; border: 1px solid var(--line); border-radius: 28px; background: var(--tint); }
 .contact-section > div:first-child { max-width: 720px; }

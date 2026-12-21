@@ -1,7 +1,7 @@
 // The fictional example sites shown on /examples (and used when someone asks "what would my site look like?"). Each one is the REAL client-site template
 // (templates/business-v1) filled with an invented business, built into public/examples/<slug>/ by scripts/build-example-sites.mjs. They are labelled as examples,
 // never as client work, and contain no reviews, certifications, prices, guarantees or response times.
-export type ExampleTheme = "midnight_blue" | "charcoal_gold" | "forest_emerald" | "royal_violet";
+export type ExampleTheme = "midnight_blue" | "charcoal_gold" | "forest_emerald" | "royal_violet" | "navy_gold" | "warm_earth" | "fresh_green" | "bold_red" | "soft_pastel" | "ocean_blue";
 // template "v2" = the multi-page template (config path is relative to templates/business-v2); styleKey and scrollEffects only apply to it. Default is the single-page template.
 export type ExampleAudience = "creator" | "local";
 export type ExampleSite = { slug: string; audience: ExampleAudience; name: string; type: string; blurb: string; theme: ExampleTheme; config: string; template?: "v1" | "v2"; styleKey?: "modern" | "signature"; scrollEffects?: "off" | "gentle" };

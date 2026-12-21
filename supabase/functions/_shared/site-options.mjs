@@ -45,24 +45,35 @@ export function languagesFromReportText(text) {
   return normalizeLanguageList(codes);
 }
 
-// The color theme the client tapped (labels match src/lib/websiteBrief.ts colourThemeOptions), as the CLOSEST ready-made look the templates have. "" means no choice, or no close match
-// ("Bold black and red"): then the plan's own look is used and the team reads the client's choice in the report. The portal's live preview uses this same table, so it shows what gets built.
-export const SITE_THEME_KEYS = ["midnight_blue", "charcoal_gold", "forest_emerald", "royal_violet"];
+// The color theme the client tapped (labels match src/lib/websiteBrief.ts colourThemeOptions). Each of the six has its own full palette in both templates' styles.css, dark and light.
+// "" means no choice: then the plan's own look is used. The first four looks are only ever picked by the plan. The portal's live preview uses this same table, so it shows what gets built.
+export const SITE_THEME_KEYS = ["midnight_blue", "charcoal_gold", "forest_emerald", "royal_violet", "navy_gold", "warm_earth", "fresh_green", "bold_red", "soft_pastel", "ocean_blue"];
 const LABEL_TO_THEME_KEY = new Map([
-  ["classic navy and gold", "midnight_blue"],
-  ["warm earth", "charcoal_gold"],
-  ["fresh green", "forest_emerald"],
-  ["soft pastel", "royal_violet"],
-  ["ocean blue", "midnight_blue"],
+  ["classic navy and gold", "navy_gold"],
+  ["warm earth", "warm_earth"],
+  ["fresh green", "fresh_green"],
+  ["bold black and red", "bold_red"],
+  ["soft pastel", "soft_pastel"],
+  ["ocean blue", "ocean_blue"],
 ]);
 export function themeKeyFromLabel(label) {
   return LABEL_TO_THEME_KEY.get(String(label ?? "").trim().toLowerCase()) ?? "";
 }
 
-// A client who leaves the light/dark choice to us but taps a white or cream background is asking for a light site. An explicit light, dark or both choice always wins.
-const LIGHT_BACKGROUNDS = new Set(["clean white", "soft cream"]);
+// With no theme tapped and no AI plan, the client's own style words pick the look (the planner's no-AI fallback and the live preview both use this).
+const THEME_WORDS = {
+  navy_gold: /navy.*gold|gold.*navy/, charcoal_gold: /gold/, forest_emerald: /green/, royal_violet: /purple|violet/,
+  bold_red: /\bred\b|crimson/, soft_pastel: /pastel/, warm_earth: /\bearthy?\b|terracotta/, ocean_blue: /ocean/,
+};
+export function themeKeyFromStyle(styleDirection) {
+  const style = String(styleDirection ?? "").toLowerCase();
+  return Object.entries(THEME_WORDS).find(([, words]) => words.test(style))?.[0] ?? "midnight_blue";
+}
+
+// A client who leaves the light/dark choice to us but taps a white, cream or dark background has told us anyway. An explicit light, dark or both choice always wins.
+const BACKGROUND_TO_MODE = new Map([["clean white", "light"], ["soft cream", "light"], ["dark", "dark"]]);
 export function colourModeForBackground(mode, backgroundLabel) {
-  return mode === "recommend" && LIGHT_BACKGROUNDS.has(String(backgroundLabel ?? "").trim().toLowerCase()) ? "light" : mode;
+  return mode === "recommend" ? BACKGROUND_TO_MODE.get(String(backgroundLabel ?? "").trim().toLowerCase()) ?? mode : mode;
 }
 
 export const DEFAULT_SITE_OPTIONS = Object.freeze({ color_mode: "recommend", theme_key: "", seo: true, smooth_scroll: true, logo_spot: "header_panel", site_style: "modern", scroll_effects: "off", site_languages: Object.freeze(["en"]) });
@@ -103,14 +114,17 @@ export function normalizeSiteOptions(value) {
   };
 }
 
-// "NXQX recommends" builds the look the template has had from the start (dark) until a smarter choice exists.
-export function resolveColourMode(mode) {
-  return mode === "light" || mode === "both" ? mode : "dark";
+// When the choice is left to us, the theme decides: soft pastel and warm earth are light looks, every other theme (and no theme) starts dark.
+const LIGHT_FIRST_THEMES = new Set(["soft_pastel", "warm_earth"]);
+export function resolveColourMode(mode, themeKey = "") {
+  if (mode === "light" || mode === "dark" || mode === "both") return mode;
+  return LIGHT_FIRST_THEMES.has(themeKey) ? "light" : "dark";
 }
 
 // Options that must be visible WITHOUT running any script are written into the page itself when it is built:
 //  - SEO off: a static noindex tag (the template also adds one at run time, but a crawler that does not run scripts must see it too);
 //  - Light only: data-mode="light" on <html> and the light browser theme colour, so the first paint is already light (no dark flash).
+//  - The color theme: data-theme on <html>, so the first paint already has the client's colors.
 // "Both" is decided in the visitor's browser (their system setting and saved choice); no inline script is possible under the site's content security policy.
 // Each change needs its anchor text to exist exactly once; if the template changes and an anchor is missing, the page is left untouched rather than guessed at.
 const VIEWPORT = '<meta name="viewport" content="width=device-width, initial-scale=1.0" />';
@@ -125,8 +139,10 @@ export function applyStaticOptions(html, options) {
   if (!opts.seo && !/name="robots"/i.test(out) && once(out, VIEWPORT)) {
     out = out.replace(VIEWPORT, `${VIEWPORT}\n    <meta name="robots" content="noindex, nofollow" />`);
   }
-  if (resolveColourMode(opts.color_mode) === "light" && once(out, HTML_TAG) && once(out, THEME_COLOR)) {
-    out = out.replace(HTML_TAG, '<html lang="en" data-mode="light">').replace(THEME_COLOR, '<meta name="theme-color" content="#f5f6fa" />');
+  const light = resolveColourMode(opts.color_mode, opts.theme_key) === "light" && once(out, THEME_COLOR);
+  if ((light || opts.theme_key) && once(out, HTML_TAG)) {
+    if (light) out = out.replace(THEME_COLOR, '<meta name="theme-color" content="#f5f6fa" />');
+    out = out.replace(HTML_TAG, `<html lang="en"${light ? ' data-mode="light"' : ""}${opts.theme_key ? ` data-theme="${opts.theme_key}"` : ""}>`);
   }
   return out;
 }

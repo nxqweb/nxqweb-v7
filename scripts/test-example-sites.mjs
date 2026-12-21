@@ -8,7 +8,7 @@ import { buildExampleFiles, checkExampleFiles } from "./build-example-sites.mjs"
 let failures = 0;
 function check(name, ok, detail = "") { if (ok) console.log(`PASS  ${name}`); else { failures += 1; console.log(`FAIL  ${name}${detail ? ` - ${detail}` : ""}`); } }
 const read = (p) => fs.readFileSync(p, "utf8");
-const themes = new Set(["midnight_blue", "charcoal_gold", "forest_emerald", "royal_violet"]);
+const themes = new Set(["midnight_blue", "charcoal_gold", "forest_emerald", "royal_violet", "navy_gold", "warm_earth", "fresh_green", "bold_red", "soft_pastel", "ocean_blue"]);
 const forbidden = /\b(licensed|insured|bonded|certified|accredited|award[- ]winning|best in|number one|#1|guarantee[ds]?|money[- ]back|years of experience|since 19|since 20|free estimate|free quote|lowest price|cheapest|\d+\s*%|\$\s?\d|24\/7|same[- ]day|within \d+|reviews? from|five[- ]star|5[- ]star|testimonial)/i;
 
 check("there are at least five examples with unique slugs, valid colour themes, and a mix of business types", exampleSites.length >= 5 && new Set(exampleSites.map((s) => s.slug)).size === exampleSites.length && exampleSites.every((s) => themes.has(s.theme)) && new Set(exampleSites.map((s) => s.type)).size === exampleSites.length && new Set(exampleSites.map((s) => s.theme)).size >= 3);
@@ -26,7 +26,7 @@ const rules = (html, config) => ({
   noInventedClaims: !forbidden.test(config.replace(/^\/\/.*$/gm, "").replace(/without inventing [^."]*/gi, "")),
   scriptsOnlyFromItself: [...html.matchAll(/<script[^>]*>/g)].every((m) => /src="\.\/[a-z-]+\.js"/.test(m[0])) && !/<script(?![^>]*src=)[^>]*>\s*\S/.test(html),
   linksBackToNxqx: /href="\/examples">More examples<\/a><a href="\/plans">Plans<\/a>/.test(html) && /href="\/privacy">NXQX Privacy/.test(html) && /href="\/terms">NXQX Terms/.test(html),
-  themeApplied: /siteConfig\.design = \{ themeKey: "(midnight_blue|charcoal_gold|forest_emerald|royal_violet)"(, styleKey: "(modern|signature)", scrollEffects: "(off|gentle)")? \};\s*$/.test(config),
+  themeApplied: /siteConfig\.design = \{ themeKey: "(midnight_blue|charcoal_gold|forest_emerald|royal_violet|navy_gold|warm_earth|fresh_green|bold_red|soft_pastel|ocean_blue)"(, styleKey: "(modern|signature)", scrollEffects: "(off|gentle)")? \};\s*$/.test(config),
 });
 for (const site of exampleSites) for (const page of pagesOf(site.slug)) {
   const { html, config } = perSite(site.slug, page);

@@ -55,7 +55,7 @@ const allowedInputKeys = new Set([
   "approved_pages",
   "product_tier_key",
 ]);
-const allowedThemeKeys = new Set(["midnight_blue", "charcoal_gold", "forest_emerald", "royal_violet"]);
+const allowedThemeKeys = new Set(["midnight_blue", "charcoal_gold", "forest_emerald", "royal_violet", "navy_gold", "warm_earth", "fresh_green", "bold_red", "soft_pastel", "ocean_blue"]);
 const responseHeaders = { "Content-Type": "application/json" };
 
 function response(body: unknown, status = 200) {
@@ -174,7 +174,7 @@ function validateRequest(value: unknown): BuildPlanRequest {
   const rawContract = record(root.contract);
   const contractServices = textList(rawContract.allowed_services, "contract.allowed_services", 1, 8, 120);
   const contractPages = textList(rawContract.allowed_pages, "contract.allowed_pages", 3, 8, 80);
-  const contractThemes = textList(rawContract.allowed_theme_keys, "contract.allowed_theme_keys", 1, 4, 80);
+  const contractThemes = textList(rawContract.allowed_theme_keys, "contract.allowed_theme_keys", 1, allowedThemeKeys.size, 80);
   if (!sameStrings(services, contractServices) || !sameStrings(approvedPages, contractPages)) {
     throw new Error("AI contract allowlists do not match the sanitized intake.");
   }

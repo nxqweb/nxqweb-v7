@@ -7,14 +7,14 @@ import { stripTypeScriptTypes } from "node:module";
 import { getBusinessIndustryPreset, getPresetServiceDescription } from "../supabase/functions/_shared/business-industry-presets.ts";
 import * as defaultCopy from "../supabase/functions/_shared/business-default-copy.ts";
 import { stagingFallback } from "../supabase/functions/_shared/build-plan-staging-fallback.ts";
-import { normalizeSiteOptions, resolveColourMode, siteOptionsFromReport, SITE_THEME_KEYS } from "../supabase/functions/_shared/site-options.mjs";
+import { normalizeSiteOptions, resolveColourMode, siteOptionsFromReport, SITE_THEME_KEYS, themeKeyFromStyle } from "../supabase/functions/_shared/site-options.mjs";
 import { parseReviews, reviewsConfigExtra } from "../supabase/functions/_shared/reviews.mjs";
 import { creatorLinksConfigExtra, parseCreatorLinks } from "../supabase/functions/_shared/creator-links.mjs";
 import { pageCopyConfigExtra, pageCopyFor } from "../supabase/functions/_shared/page-copy.mjs";
 import { suggestedPages } from "../supabase/functions/_shared/page-plan.mjs";
 import { choosePages } from "../supabase/functions/_shared/multi-page.mjs";
 import { backgroundOptions, briefOptionLines, colourModeOptions, colourThemeOptions, logoSpotOptions, parseDraft, siteStyleOptions } from "../src/lib/websiteBrief.ts";
-import { listFromAnswer, NO_PREVIEW_BRAND, PLACEHOLDER_SERVICES, previewConfig, previewNotes, previewPages, renderPreviewPage, themeKeyFromStyle } from "../src/lib/sitePreview.ts";
+import { listFromAnswer, NO_PREVIEW_BRAND, PLACEHOLDER_SERVICES, previewConfig, previewNotes, previewPages, renderPreviewPage } from "../src/lib/sitePreview.ts";
 import { hasAnswerWord, minutesLeft, missingAnswers, normalizeStep, PAGE_WORDS, planPagesSentence, SETUP_STEPS, STYLE_WORDS, toggleAnswerWord } from "../src/lib/setupWizard.ts";
 
 let failures = 0;
@@ -63,7 +63,7 @@ const industries = ["Tree service", "Dental office", "Podcast studio", "Restaura
 const clients = [
   ...industries.map((industry) => ({ ...base, industry })),
   ...industries.map((industry) => ({ ...base, industry, locations: "", phone: "", email: "", reviewsText: "", creatorLinksText: "", tierKey: "starter" })),
-  ...colourThemeOptions.filter((o) => !["recommend", "bold_red"].includes(o.value)).flatMap((theme) => backgroundOptions.map((bg) => ({ ...base, colourTheme: theme.value, background: bg.value }))),
+  ...colourThemeOptions.flatMap((theme) => backgroundOptions.map((bg) => ({ ...base, colourTheme: theme.value, background: bg.value }))),
   ...colourModeOptions.flatMap((mode) => siteStyleOptions.flatMap((style) => logoSpotOptions.map((spot) => ({ ...base, colourMode: mode.value, siteStyle: style.value, logoSpot: spot.value })))),
   { ...base, services: Array.from({ length: 30 }, (_, i) => `Service ${i + 1}`).join(", ") },
 ];
@@ -79,9 +79,9 @@ check("control: a preview that drops the reviews is noticed", drift(buildSiteCon
 
 const texts = ["", "  ", "a, b;c|d\ne \u2022 f", ",,a,,", "one", Array.from({ length: 40 }, (_, i) => `s${i}`).join("\n")];
 check("services are split the same way as the planner splits them", texts.every((t) => same(listFromAnswer(t), listFromText(t))));
-const styles = ["", "Gold and black", "green, calm", "Purple", "violet haze", "Clean, bold", "GOLD green"];
+const styles = ["", "Gold and black", "green, calm", "Purple", "violet haze", "Clean, bold", "GOLD green", "navy and gold", "bold black and red", "tailored, inspired", "soft pastel", "earthy", "ocean"];
 const fallbackTheme = (style) => stagingFallback({ request_fingerprint: "f", input: { business_name: "A", business_type: "B", service_area: "C", desired_style: style }, contract: { allowed_services: ["x"], allowed_pages: ["Home"], allowed_theme_keys: SITE_THEME_KEYS } });
-check("with no theme tapped, the style words pick the same look as the planner's no-AI fallback", styles.every((s) => JSON.stringify(fallbackTheme(s)).includes(`"theme_key":"${themeKeyFromStyle(s)}"`)));
+check("with no theme tapped, the style words pick the same look as the planner's no-AI fallback", styles.every((s) => JSON.stringify(fallbackTheme(s)).includes(`"theme_key":"${themeKeyFromStyle(s)}"`)) && previewConfig({ ...base, colourTheme: "recommend", styleDirection: "bold black and red" }).design.themeKey === "bold_red" && themeKeyFromStyle("tailored, inspired") === "midnight_blue" && themeKeyFromStyle("Gold and black") === "charcoal_gold");
 check("the preview has exactly the pages the plan builds, on every tier", ["starter", "growth", "intelligence", "enterprise"].every((tierKey) => industries.every((industry) => same(previewPages({ services: base.services, industry, tierKey }), choosePages(suggestedPages(listFromText(base.services), industry), tierKey)))) && previewPages({ ...base, tierKey: "starter" }).length === 3 && previewPages(base).includes("about"));
 
 // ---- the page itself
@@ -99,7 +99,8 @@ const attack = { ...base, businessName: hostile, industry: hostile, services: ho
 const attackBrand = { logoUrl: hostile, logoTone: "", logoShowName: true, background: "image", backgroundUrl: `x");}</style><script>alert(1)</script>` };
 check("whatever a client types stays text: no tag, no script, no way out of the style block", siteStyleOptions.every(({ value }) => previewPages(attack).every((id) => { const { html } = renderPreviewPage(template, previewConfig({ ...attack, siteStyle: value }), id, previewPages(attack), { brand: attackBrand }); return !/<script|<img src=x|onerror=alert\(1\)>(?!&)/i.test(html) && (html.match(/<\/style>/g) || []).length === 1 && html.includes("&lt;img src=x onerror=alert(1)&gt;"); })));
 check("before anything is typed the page says what will go there and invents no service", (() => { const home = rendered.find((p) => p.client === empty && p.id === "home").html; return PLACEHOLDER_SERVICES.every((s) => home.includes(s)) && home.includes("Your business"); })());
-check("the preview says what it cannot show (bold red, own colors, gradient, photo) and stays quiet otherwise", previewNotes({ ...base, colourTheme: "recommend" }, "").length === 0 && /black and red/.test(previewNotes({ ...base, colourTheme: "bold_red" }, "").join()) && /own colors/i.test(previewNotes({ ...base, colourTheme: "recommend" }, "rose pink").join()) && ["gradient", "photo"].every((background) => /background/.test(previewNotes({ ...base, background }, "").join())));
+check("every theme the client can tap is drawn in the preview in its own colors, and the page carries it", colourThemeOptions.filter((o) => o.value !== "recommend").every((o) => { const client = { ...base, colourTheme: o.value }; const config = previewConfig(client); return config.design.themeKey === siteOptionsFromReport(readerFor([`Website colour theme: ${o.label}`])).theme_key && template.styles.includes(`:root[data-theme="${config.design.themeKey}"]`) && renderPreviewPage(template, config, "home", previewPages(client)).html.includes(`data-theme="${config.design.themeKey}"`); }));
+check("the preview says what it cannot show (own colors, gradient, photo) and stays quiet otherwise", colourThemeOptions.every((o) => previewNotes({ ...base, colourTheme: o.value }, "").length === 0) && /own colors/i.test(previewNotes({ ...base, colourTheme: "recommend" }, "rose pink").join()) && ["gradient", "photo"].every((background) => /background/.test(previewNotes({ ...base, background }, "").join())));
 
 // ---- the steps
 check("five steps that add up to the 10 minutes the page promises", SETUP_STEPS.length === 5 && SETUP_STEPS.every((s, i) => s.step === i + 1) && minutesLeft(1) === 10 && minutesLeft(5) === 1);

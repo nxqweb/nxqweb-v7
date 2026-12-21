@@ -15,7 +15,7 @@ const TOO_MANY = "That is a lot of questions for now. Please try again later.";
 const TIMEOUT_MS = 12000;
 
 const STYLE = `
-.nxq-ask-launch{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));z-index:60;min-height:48px;padding:0 18px;border-radius:999px;border:1px solid var(--line,rgba(255,255,255,.2));background:linear-gradient(135deg,var(--button-start,#94ebc7),var(--button-end,#9dc9ff));color:#06101a;font:inherit;font-weight:750;cursor:pointer;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.nxq-ask-launch{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));z-index:60;min-height:48px;padding:0 18px;border-radius:999px;border:1px solid var(--line,rgba(255,255,255,.2));background:linear-gradient(135deg,var(--button-start,#94ebc7),var(--button-end,#9dc9ff));color:var(--on-button,#06101a);font:inherit;font-weight:750;cursor:pointer;box-shadow:0 10px 30px rgba(0,0,0,.35)}
 .nxq-ask-launch:focus-visible,.nxq-ask-panel button:focus-visible,.nxq-ask-panel input:focus-visible,.nxq-ask-panel a:focus-visible{outline:3px solid var(--text,#fff);outline-offset:2px}
 .nxq-ask-panel{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:calc(max(16px,env(safe-area-inset-bottom)) + 60px);z-index:61;width:min(380px,calc(100vw - 32px));max-height:min(560px,calc(100vh - 110px));display:flex;flex-direction:column;border-radius:20px;border:1px solid var(--line,rgba(255,255,255,.2));background:var(--surface,#10151c);color:var(--text,#f3f6fa);box-shadow:0 20px 50px rgba(0,0,0,.45)}
 .nxq-ask-panel[hidden]{display:none}
@@ -25,11 +25,11 @@ const STYLE = `
 .nxq-ask-log{flex:1;overflow-y:auto;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
 .nxq-ask-msg{margin:0;padding:10px 12px;border-radius:14px;max-width:92%;line-height:1.45;overflow-wrap:anywhere}
 .nxq-ask-msg.bot{background:var(--tint,rgba(255,255,255,.07));align-self:flex-start}
-.nxq-ask-msg.you{background:linear-gradient(135deg,var(--button-start,#94ebc7),var(--button-end,#9dc9ff));color:#06101a;align-self:flex-end}
+.nxq-ask-msg.you{background:linear-gradient(135deg,var(--button-start,#94ebc7),var(--button-end,#9dc9ff));color:var(--on-button,#06101a);align-self:flex-end}
 .nxq-ask-contact{display:inline-block;margin-top:8px;font-weight:700;color:inherit}
 .nxq-ask-form{display:flex;gap:8px;padding:12px 16px 16px;border-top:1px solid var(--line,rgba(255,255,255,.2))}
 .nxq-ask-form input[type=text]{flex:1;min-width:0;min-height:44px;padding:0 12px;border-radius:12px;border:1px solid var(--line,rgba(255,255,255,.3));background:var(--bg,#0b0f14);color:var(--text,#f3f6fa);font:inherit}
-.nxq-ask-form button{min-height:44px;padding:0 16px;border-radius:12px;border:0;background:linear-gradient(135deg,var(--button-start,#94ebc7),var(--button-end,#9dc9ff));color:#06101a;font:inherit;font-weight:750;cursor:pointer}
+.nxq-ask-form button{min-height:44px;padding:0 16px;border-radius:12px;border:0;background:linear-gradient(135deg,var(--button-start,#94ebc7),var(--button-end,#9dc9ff));color:var(--on-button,#06101a);font:inherit;font-weight:750;cursor:pointer}
 .nxq-ask-form button[disabled]{opacity:.6;cursor:progress}
 .nxq-ask-note{margin:0;padding:0 16px 12px;font-size:.8rem;opacity:.75}
 .nxq-ask-hp{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}
