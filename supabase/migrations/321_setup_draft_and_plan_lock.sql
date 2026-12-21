@@ -1,4 +1,4 @@
--- DRAFT 35 (NOT a real migration; promote to supabase/migrations/321_setup_draft_and_plan_lock.sql only after the owner's explicit yes).
+-- Migration 321 (promoted from draft 35 on 2026-12-21; the owner chose "Yes, promote 321 + dry run" in the project chat).
 -- Audit 1 P0 trust fixes, 2026-12-21:
 --   1. Setup answers are saved on the server, so a half-filled setup sheet comes back on any device (not only the browser it was typed in).
 --      One row per client in a private table, reached only through two signed-in client functions. The signature and the agreement tick are
@@ -83,7 +83,7 @@ revoke all on function public.save_my_setup_draft(jsonb) from public, anon;
 grant execute on function public.get_my_setup_draft() to authenticated;
 grant execute on function public.save_my_setup_draft(jsonb) to authenticated;
 
--- 2. Same function as migration 183, word for word, plus ONE check after the tier lookup (marked "Draft 35").
+-- 2. Same function as migration 183, word for word, plus ONE check after the tier lookup (marked "Draft 35", now migration 321).
 create or replace function public.submit_current_client_website_setup(
   target_setup_report text,
   target_tier_key text,

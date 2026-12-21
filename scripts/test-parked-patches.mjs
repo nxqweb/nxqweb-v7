@@ -16,9 +16,8 @@ const srcFiles = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((
 // orderingOnly: the patch calls only functions a real migration already defines; it waits for the draft because the draft's backfill must exist first.
 // Patches 30, 31 and 32 were applied to src/ on 2026-12-21 (migrations 317 to 319 are live on staging); their files moved to
 // docs/drafts/patches/applied/ (kept, not deleted) and the checks below still read them as the reference for what the screens may do.
-const parked = [
-  { patch: "35_setup_draft_server_save.patch", draft: "35_setup_draft_and_plan_lock.sql", promotedName: /setup_draft_and_plan_lock/ },
-];
+// Patch 35 was applied on 2026-12-21 together with the promotion of draft 35 to migration 321; its file moved to docs/drafts/patches/applied/.
+const parked = [];
 
 // Parked patches are applied one after another in number order (they touch the same files), so each one is checked on top of the ones before it, in a scratch copy of only the files they touch.
 const orderedResults = new Map();
@@ -127,9 +126,10 @@ for (const { patch, draft, promotedName, orderingOnly } of parked) {
   check("patch 32: the argument names it sends are the ones the SQL defines", ["p_slug", "p_service_key", "p_date_from", "p_date_to", "p_staff_key"].every((a) => argNames("get_public_booking_slots_for_person").includes(a) && added.includes(a)) && ["slug_value", "service_key_value", "requested_start_value", "staff_key_value", "contact_name_value", "idempotency_key_value", "website_value"].every((a) => argNames("submit_public_booking_request_for_person").includes(a)) && argNames("get_public_booking_staff").includes("p_slug"));
 }
 
-// Patch 35 (setup sheet saved to the account, audit P0): what the parked screen may and may not do.
+// Patch 35 (setup sheet saved to the account, audit P0) is LIVE source now (migration 321): what the screen may and may not do.
 {
-  const added = read("docs/drafts/patches/35_setup_draft_server_save.patch").split("\n").filter((l) => l.startsWith("+") && !l.startsWith("+++")).join("\n");
+  check("patch 35 (live): the portal uses the account draft", /import \{ loadServerDraft, saveServerDraft \} from "\.\.\/lib\/setupDraftServer"/.test(read("src/pages/ClientPortal.tsx")) && fs.existsSync("src/lib/setupDraftServer.ts"));
+  const added = read("docs/drafts/patches/applied/35_setup_draft_server_save.patch").split("\n").filter((l) => l.startsWith("+") && !l.startsWith("+++")).join("\n");
   const rpcs = [...new Set([...added.matchAll(/\.rpc\("(\w+)"/g)].map((m) => m[1]))].sort();
   check("patch 35: it talks only to the two setup draft functions", JSON.stringify(rpcs) === JSON.stringify(["get_my_setup_draft", "save_my_setup_draft"]), rpcs.join(","));
   check("patch 35: no direct table access, no raw HTML, no secret or provider call", !/\.from\(/.test(added) && !/dangerouslySetInnerHTML|innerHTML/.test(added) && !/fetch\(|functions\.invoke|Deno\.env/.test(added));
@@ -137,7 +137,7 @@ for (const { patch, draft, promotedName, orderingOnly } of parked) {
   check("patch 35: a server draft that arrives late never overwrites typing, and only a newer one is used", /if \(typedSinceLoad\.current\) return;/.test(added) && /pickNewerDraft\(\{ local: draft, localAt, server: server\.draft, serverAt: server\.savedAt \}\) !== "server"/.test(added));
   check("patch 35: the account copy is cleared after the sheet is sent", /saveServerDraft\(supabase, \{\}\)/.test(added));
   check("patch 35: a failed save says plainly it is kept on this device only", /Saved on this device only for now/.test(added));
-  const sql = read("docs/drafts/migrations/35_setup_draft_and_plan_lock.sql");
+  const sql = read("supabase/migrations/321_setup_draft_and_plan_lock.sql");
   check("patch 35: the draft strips the signature and agreement on the server too, caps the size, and keeps the table private", /p_draft - 'typedSignature' - 'agreementAccepted'/.test(sql) && /octet_length\(clean::text\) > 65536/.test(sql) && /revoke all on table public\.client_setup_drafts from public, anon, authenticated;/.test(sql));
   check("patch 35: the draft also locks the plan on the setup submit", /client_row\.product_tier_id<>tier_row\.id then\s+raise exception 'Your plan cannot be changed from the setup form/.test(sql));
 }

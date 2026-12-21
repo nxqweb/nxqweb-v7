@@ -1,4 +1,4 @@
--- Sidecar test for draft 35 (server-saved setup draft + plan lock on the setup submit). Rolled-back transaction. Must end by selecting DRAFT_TEST_OK.
+-- Regression test for migration 321 (promoted from draft 35: server-saved setup draft + plan lock on the setup submit). Rolled-back transaction. Must end by selecting DRAFT_TEST_OK.
 begin;
 select set_config('request.jwt.claim.role', 'service_role', true);
 
