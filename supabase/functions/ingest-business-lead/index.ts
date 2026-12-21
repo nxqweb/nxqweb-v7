@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { requirePublicHttpsUrl } from "../_shared/outbound-security.ts";
+import { visitorAddress, visitorFingerprintSource } from "../_shared/visitor-address.mjs";
 
 type Payload={form_key?:string;name?:string;email?:string;phone?:string;service?:string;message?:string;service_area?:string;utm?:Record<string,unknown>;company_website?:string;challenge_token?:string};
 type FormRow={id:string;client_id:string;project_id:string;status:string;allowed_origins:string[]|null;allowed_service_keys:string[]|null;max_message_length:number;hourly_limit:number;require_challenge:boolean;challenge_provider:string|null};
@@ -75,7 +76,7 @@ Deno.serve(async(req)=>{
     const formRes=await admin.from("business_lead_forms").select("id,client_id,project_id,status,allowed_origins,allowed_service_keys,max_message_length,hourly_limit,require_challenge,challenge_provider").eq("form_key",formKey).single();
     if(formRes.error||!formRes.data)return response({ok:false,error:"Lead form is unavailable."},404,origin);const form=formRes.data as FormRow;if(form.status!=="active")return response({ok:false,error:"Lead form is paused."},409,origin);
     const allowed=form.allowed_origins||[];if(!allowed.includes(origin))return response({ok:false,error:"Origin is not allowed."},403,origin);
-    const forwarded=(req.headers.get("x-forwarded-for")||"").split(",")[0].trim();const ua=req.headers.get("user-agent")||"unknown";const fingerprint=await sha256(`${secret("NXQ_LEAD_FINGERPRINT_SALT")}|${forwarded}|${ua}`);
+    const forwarded=visitorAddress(req.headers);const fingerprint=await sha256(visitorFingerprintSource(secret("NXQ_LEAD_FINGERPRINT_SALT"),req.headers));
     const quota=await reserveLeadQuota(admin,form,fingerprint);
     if(!quota?.allowed){await admin.from("business_lead_intake_attempts").insert({form_id:form.id,client_id:form.client_id,request_fingerprint_hash:fingerprint,outcome:"rate_limited",reason:"hourly_limit"});return response({ok:false,error:"Too many requests. Try again later.",retry_after_seconds:quota?.retry_after_seconds||3600},429,origin);}
     if(clean(p.company_website,500)){await admin.from("business_lead_intake_attempts").insert({form_id:form.id,client_id:form.client_id,request_fingerprint_hash:fingerprint,outcome:"spam",reason:"honeypot"});return response({ok:true,accepted:true},200,origin);}

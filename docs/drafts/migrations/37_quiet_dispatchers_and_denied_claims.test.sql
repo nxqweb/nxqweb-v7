@@ -1,4 +1,4 @@
--- Sidecar test for DRAFT 36 (quiet dispatchers and denied claims). Rolled-back transaction. Must end by selecting DRAFT_TEST_OK.
+-- Sidecar test for DRAFT 37 (quiet dispatchers and denied claims). Rolled-back transaction. Must end by selecting DRAFT_TEST_OK.
 -- Runs in the local full-schema harness, where pg_net and pg_cron are stand-ins: inside this transaction net.http_post is
 -- replaced by a recorder (every outbound call is one row in t36_calls) and, when pg_cron is a stand-in, cron.schedule /
 -- cron.unschedule are replaced by recorders too. Everything is rolled back at the end.
@@ -25,7 +25,7 @@ begin
     'nxq_maintenance_edge_url','nxq_business_seo_edge_url','nxq_change_classifier_edge_url','nxq_domain_edge_url',
     'nxq_privacy_processor_edge_url','nxq_automation_worker_token'] loop
     if not exists (select 1 from vault.decrypted_secrets where name = n and nullif(btrim(decrypted_secret), '') is not null) then
-      perform vault.create_secret('https://local-placeholder.invalid/' || n, n, 'draft 36 test placeholder');
+      perform vault.create_secret('https://local-placeholder.invalid/' || n, n, 'draft 37 test placeholder');
     end if;
   end loop;
 end $$;
@@ -323,7 +323,7 @@ begin
       raise exception 'schedule: only jobs that exist may be unscheduled';
     end if;
   end if;
-  -- Lanes where someone waits keep their every-minute timer: draft 36 must not touch them.
+  -- Lanes where someone waits keep their every-minute timer: draft 37 must not touch them.
   if exists (select 1 from public.t36_cron where job_name in ('nxq-business-website-dispatch-every-minute','nxq-build-plan-dispatch-every-minute',
       'nxq-business-production-dispatch-every-minute','nxq-project-infrastructure-dispatch-every-minute','nxq-change-classifier-every-minute','nxq-dispatch-notifications')) then
     raise exception 'schedule: an every-minute lane that people wait on was changed';
