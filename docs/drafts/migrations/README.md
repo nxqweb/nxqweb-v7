@@ -125,4 +125,4 @@ Note: draft 29 (open booking requests count toward the same-time number; cap rai
 
 Draft 35 (setup sheet saved on the server + plan lock on the setup submit) was promoted on 2026-12-21 (owner chose Option A on the decision card) to real migration `321_setup_draft_and_plan_lock`; its test now lives in `scripts/sql/local-full-schema/regression/`. NOT applied until the guarded run.
 
-Draft 36 (bot protection for the public forms) was promoted on 2026-12-21 (owner chose Option A on the decision card) to real migration `323_public_form_visitor_limits`; its test now lives in `scripts/sql/local-full-schema/regression/`. NOT applied until the guarded run.
+Draft 36 (bot protection for the public forms) was promoted on 2026-12-21 (owner chose Option A on the decision card) to real migration `323_public_form_visitor_limits` and APPLIED to staging the same day (run #348); its test now lives in `scripts/sql/local-full-schema/regression/`.
