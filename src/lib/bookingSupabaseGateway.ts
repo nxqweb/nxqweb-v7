@@ -8,6 +8,7 @@ import { createParallelSlotsApi } from "./bookingParallel";
 import { createStaffApi } from "./bookingStaff";
 import { createManageApi } from "./bookingManage";
 import { createPeopleReader } from "./bookingPeople";
+import { checkPublicForm, withFormPass } from "./formGuard";
 
 function check<T>(result: { data: T; error: { message: string } | null }): T {
   if (result.error) throw new Error(result.error.message);
@@ -26,9 +27,11 @@ export function createPublicBookingGateway(client: SupabaseClient, options: { fr
         contact_email_value: input.email || null, contact_phone_value: input.phone || null, notes_value: input.notes || null,
         idempotency_key_value: input.idempotencyKey, website_value: input.website || null,
       };
+      const guard = await checkPublicForm("booking", input.slug, input.website || "");
+      if (!guard.allowed) throw new Error(guard.message);
       const data = check(input.staffKey
-        ? await client.rpc("submit_public_booking_request_for_person", { ...fields, staff_key_value: input.staffKey })
-        : await client.rpc("submit_public_booking_request", fields)) as { request_code?: string; status?: string } | null;
+        ? await withFormPass(client.rpc("submit_public_booking_request_for_person", { ...fields, staff_key_value: input.staffKey }), guard.pass)
+        : await withFormPass(client.rpc("submit_public_booking_request", fields), guard.pass)) as { request_code?: string; status?: string } | null;
       return { requestCode: String(data?.request_code ?? ""), status: String(data?.status ?? "requested") };
     },
   };

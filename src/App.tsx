@@ -57,6 +57,7 @@ const ClientDomainStatus = named(() => import("./pages/ClientDomainStatus"), "Cl
 const ClientLaunchJourneyPage = named(() => import("./pages/ClientLaunchJourney"), "ClientLaunchJourneyPage");
 const ClientFiles = named(() => import("./pages/ClientFiles"), "ClientFiles");
 const ClientNotificationPreferences = named(() => import("./pages/ClientNotificationPreferences"), "ClientNotificationPreferences");
+const ClientShield = named(() => import("./pages/ClientShield"), "ClientShield");
 const ClientPortal = named(() => import("./pages/ClientPortal"), "ClientPortal");
 // This one page takes a prop (which page to show), so it is loaded directly instead of through the prop-less `named` helper above.
 const PublicInfoPage = lazy(async () => ({ default: (await import("./pages/PublicInfoPage")).PublicInfoPage }));
@@ -147,6 +148,7 @@ function AppRoutes() {
 
   if (path === "/client/billing") return <ClientBillingStatus />;
   if (path === "/client/health") return <ClientWebsiteHealth />;
+  if (path === "/client/shield") return <ClientShield />;
   if (path === "/client/history") return <ClientValueHistory />;
   if (path === "/client/domain") return <ClientDomainStatus />;
   if (path === "/client/journey") return <ClientLaunchJourneyPage />;

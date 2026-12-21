@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ArrowLeft, MailCheck } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
+import { authBotCheck } from "../lib/botCheck";
 
 export function ForgotPassword() {
   const [email, setEmail] = useState("");
@@ -28,6 +29,7 @@ export function ForgotPassword() {
     setIsSubmitting(true);
 
     const { error } = await supabase.auth.resetPasswordForEmail(trimmedEmail, {
+      ...(await authBotCheck()),
       redirectTo: `${window.location.origin}/portal/reset-password`,
     });
 

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { ChangeEvent, FormEvent } from "react";
 import { ArrowLeft, CheckCircle2, ImagePlus, MessageSquareText, Send } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
+import { checkPublicForm, withFormPass } from "../lib/formGuard";
 import { descriptionWithLink, normalizeInspirationLink } from "../lib/commerceRequestExtras";
 
 type PublicRequestSettings = {
@@ -105,7 +106,9 @@ export function PublicCommerceRequest() {
     const details = descriptionWithLink(description, link.url);
     if (!details.ok) { setSubmitting(false); setError(details.error); return; }
 
-    const result = await supabase.rpc("submit_public_commerce_customer_request", {
+    const guard = await checkPublicForm("request", storeSlug, companyWebsite);
+    if (!guard.allowed) { setSubmitting(false); setError(guard.message); return; }
+    const result = await withFormPass(supabase.rpc("submit_public_commerce_customer_request", {
       store_slug_input: storeSlug,
       request_payload: {
         request_type: requestType,
@@ -120,7 +123,7 @@ export function PublicCommerceRequest() {
         reference_upload_count: referenceFiles.length,
         company_website: companyWebsite,
       },
-    });
+    }), guard.pass);
 
     if (result.error) {
       setSubmitting(false);

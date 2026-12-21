@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
 import { ArrowLeft, CheckCircle2, Minus, Plus, ShieldCheck, ShoppingCart, Trash2 } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
+import { checkPublicForm, withFormPass } from "../lib/formGuard";
 import { formatMoneyIn as formatMoney } from "../lib/format";
 import { StoreCredit } from "../components/StoreCredit";
 
@@ -139,7 +140,9 @@ export function PublicCommerceCheckout() {
     setError("");
     setSuccess(null);
 
-    const result = await supabase.rpc("create_public_protected_commerce_checkout", {
+    const guard = await checkPublicForm("order", storeSlug);
+    if (!guard.allowed) { setSubmitting(false); setError(guard.message); return; }
+    const result = await withFormPass(supabase.rpc("create_public_protected_commerce_checkout", {
       store_slug_input: storeSlug,
       idempotency_key_input: idempotencyKey,
       checkout_payload: {
@@ -162,7 +165,7 @@ export function PublicCommerceCheckout() {
           quantity: line.quantity,
         })),
       },
-    });
+    }), guard.pass);
 
     setSubmitting(false);
     if (result.error) {

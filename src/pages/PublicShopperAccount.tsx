@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { ArrowLeft, KeyRound, LogOut, Package, Save, Trash2, UserRound } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
 import { StoreCredit } from "../components/StoreCredit";
+import { authBotCheck } from "../lib/botCheck";
 import { deleteShopperProfile, fetchShopperOrders, fetchShopperProfile, saveShopperProfile } from "../lib/shopperApi";
 import {
   clearRecoveryPending, forgotPasswordSentMessage, formatOrderTotal, isRecoveryPending, markRecoveryPending, friendlyShopperError, isRecoveryUrl, normalizeProfileInput, orderStatusLabel, profileToCheckoutFields,
@@ -94,12 +95,12 @@ export function PublicShopperAccount() {
     setBusy("auth");
     if (mode === "signup") {
       // No user metadata on purpose: a shopper must never be turned into a business client by the signup trigger.
-      const result = await supabase.auth.signUp({ email: email.trim(), password, options: { emailRedirectTo: window.location.href } });
+      const result = await supabase.auth.signUp({ email: email.trim(), password, options: { ...(await authBotCheck()), emailRedirectTo: window.location.href } });
       if (result.error) setError(friendlyShopperError(result.error.message));
       else if (!result.data.session) setMessage("Almost there! We sent a confirmation link to your email. Confirm it, then come back here and sign in.");
       else { setSignedInEmail(result.data.user?.email || email.trim()); await loadAccount(); }
     } else {
-      const result = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+      const result = await supabase.auth.signInWithPassword({ email: email.trim(), password, options: await authBotCheck() });
       if (result.error) setError(friendlyShopperError(result.error.message));
       else { setSignedInEmail(result.data.user?.email || email.trim()); setPassword(""); await loadAccount(); }
     }
@@ -113,7 +114,7 @@ export function PublicShopperAccount() {
     const check = validateEmailOnly(email);
     if (!check.ok) { setError(check.error); return; }
     setBusy("auth");
-    const result = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: resetRedirectUrl(window.location.origin, slug) });
+    const result = await supabase.auth.resetPasswordForEmail(email.trim(), { ...(await authBotCheck()), redirectTo: resetRedirectUrl(window.location.origin, slug) });
     // Same answer whether or not the email has an account, so nobody can use this form to find out who shops here.
     const friendly = result.error ? friendlyShopperError(result.error.message) : "";
     if (friendly === tooManyAttemptsMessage) setError(friendly);

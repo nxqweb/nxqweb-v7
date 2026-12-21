@@ -20,6 +20,7 @@ import {
 } from "../lib/storeCatalog";
 import { recentOrderKey, recentOrderMinutesLeft, restoreRecentOrder, serializeRecentOrder, type RecentOrder } from "../lib/recentOrder";
 import { cutoutLogo } from "../lib/logoCutout";
+import { checkPublicForm, withFormPass } from "../lib/formGuard";
 import { accentFromLogoUrl, autoLookVars } from "../lib/logoPalette";
 import { noShipping, shippingFor, shippingHint, shippingRuleActive, shippingRuleFromRow, type DeliveryMethod, type ShippingRule } from "../lib/storeShipping";
 
@@ -340,7 +341,9 @@ export function PublicCommerceStorefront() {
     }
     setBusy(true); setError("");
     if (!checkoutKeyRef.current) checkoutKeyRef.current = newCheckoutKey();
-    const result = await supabase.rpc(shippingOn ? "create_public_store_order_with_shipping" : "create_public_stripe_ready_direct_payment_order", {
+    const guard = await checkPublicForm("order", slug);
+    if (!guard.allowed) { setError(guard.message); setBusy(false); return; }
+    const result = await withFormPass(supabase.rpc(shippingOn ? "create_public_store_order_with_shipping" : "create_public_stripe_ready_direct_payment_order", {
       store_slug_value: slug,
       items_payload: cart.map((item) => ({ variant_id: item.variant.id, quantity: item.quantity })),
       customer_payload: {
@@ -352,7 +355,7 @@ export function PublicCommerceStorefront() {
         idempotency_key: checkoutKeyRef.current,
         ...(shippingOn ? { delivery_method: delivery } : {}),
       },
-    });
+    }), guard.pass);
     if (result.error) {
       let message = friendlyCheckoutError(result.error.message);
       // Stock changed while the customer was shopping: get fresh numbers and fit the cart to them, so the next try can work.

@@ -9,6 +9,7 @@ import {
   type ProductTierKey,
 } from "../lib/productCatalog";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
+import { authBotCheck } from "../lib/botCheck";
 import { referralCodeFromSearch, savePendingReferral } from "../lib/referralCode";
 
 export function PortalSignup() {
@@ -154,6 +155,7 @@ export function PortalSignup() {
       email: trimmedEmail,
       password,
       options: {
+        ...(await authBotCheck()),
         emailRedirectTo: `${window.location.origin}/portal/login`,
         data: {
           business_name: trimmedBusinessName,
