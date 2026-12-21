@@ -62,14 +62,23 @@ check("the customer reviews and links boxes are kept in the draft too (audit P0:
   check("the plan sent with the setup is always the client's real plan, never one read back from an old report", /setSelectedPackage\(matchingPackage as PackageTier\)/.test(portal) && !/getSetupReportValue\(setupFields, "Selected package"\)/.test(portal));
   check("the setup form shows the current plan read-only and says it never changes the plan", /data-testid="setup-current-plan"/.test(portal) && /It never changes your plan or price/.test(portal));
 }
+{
+  const { pickNewerDraft } = await import("../src/lib/websiteBrief.ts");
+  const L = { industry: "Local" }, S = { industry: "Server" };
+  check("newer server draft (saved on another device) wins over an older device draft", pickNewerDraft({ local: L, localAt: 1000, server: S, serverAt: 2000 }) === "server");
+  check("a newer device draft wins over an older server draft", pickNewerDraft({ local: L, localAt: 3000, server: S, serverAt: 2000 }) === "local");
+  check("an empty or undated server draft never replaces the device draft", pickNewerDraft({ local: L, localAt: 1, server: {}, serverAt: 9e12 }) === "local" && pickNewerDraft({ local: L, localAt: 1, server: S, serverAt: null }) === "local");
+  check("no device draft, or an old undated one: the server draft is used", pickNewerDraft({ local: {}, localAt: null, server: S, serverAt: 5 }) === "server" && pickNewerDraft({ local: L, localAt: null, server: S, serverAt: 5 }) === "server");
+}
 check("drafts are kept per client", draftStorageKey("c1") !== draftStorageKey("c2") && draftStorageKey("c1").includes("c1"));
 
 const store = new Map();
 globalThis.window = { localStorage: { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, v), removeItem: (k) => store.delete(k) } };
 saveDraft("c1", { industry: "Candles", colourMode: "dark" });
 check("a saved draft loads back", loadDraft("c1").industry === "Candles" && loadDraft("c1").colourMode === "dark" && loadDraft("c2").industry === undefined);
+check("saving a draft also records when this device saved it", store.get("nxq-brief-draft-at-v1:c1") !== undefined && Number(store.get("nxq-brief-draft-at-v1:c1")) > 0);
 saveDraft("c1", {});
-check("saving an empty draft removes it", !store.has(draftStorageKey("c1")));
+check("saving an empty draft removes it", !store.has(draftStorageKey("c1")) && !store.has("nxq-brief-draft-at-v1:c1"));
 saveDraft("c1", { industry: "X" }); clearDraft("c1");
 check("clearing removes the draft", !store.has(draftStorageKey("c1")));
 globalThis.window = { localStorage: { getItem() { throw new Error("blocked"); }, setItem() { throw new Error("blocked"); }, removeItem() { throw new Error("blocked"); } } };

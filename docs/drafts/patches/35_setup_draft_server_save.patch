@@ -1,0 +1,124 @@
+diff --git a/src/lib/setupDraftServer.ts b/src/lib/setupDraftServer.ts
+new file mode 100644
+index 0000000..38e62f9
+--- /dev/null
++++ b/src/lib/setupDraftServer.ts
+@@ -0,0 +1,22 @@
++// Draft 35: the unfinished setup sheet is saved to the client's account, so it comes back on any device. Two signed-in client functions only;
++// no direct table access. The signature and agreement are never sent (the draft type does not have them, and the server strips them too).
++import type { SupabaseClient } from "@supabase/supabase-js";
++import { parseDraft, serializeDraft, type BriefDraft } from "./websiteBrief.ts";
++
++export type ServerDraft = { draft: BriefDraft; savedAt: number | null };
++
++export async function loadServerDraft(client: SupabaseClient): Promise<ServerDraft> {
++  const result = await client.rpc("get_my_setup_draft");
++  if (result.error) throw new Error(result.error.message);
++  const data = result.data && typeof result.data === "object" ? (result.data as Record<string, unknown>) : {};
++  const at = typeof data.updated_at === "string" ? Date.parse(data.updated_at) : NaN;
++  return { draft: parseDraft(JSON.stringify(data.draft ?? {})), savedAt: Number.isFinite(at) ? at : null };
++}
++
++export async function saveServerDraft(client: SupabaseClient, draft: BriefDraft): Promise<number | null> {
++  const result = await client.rpc("save_my_setup_draft", { p_draft: JSON.parse(serializeDraft(draft)) });
++  if (result.error) throw new Error(result.error.message);
++  const data = result.data && typeof result.data === "object" ? (result.data as Record<string, unknown>) : {};
++  const at = typeof data.updated_at === "string" ? Date.parse(data.updated_at) : NaN;
++  return Number.isFinite(at) ? at : null;
++}
+diff --git a/src/pages/ClientPortal.tsx b/src/pages/ClientPortal.tsx
+index ccde776..4c567ae 100644
+--- a/src/pages/ClientPortal.tsx
++++ b/src/pages/ClientPortal.tsx
+@@ -15,9 +15,10 @@ import { PortalFindBar } from "../components/PortalFindBar";
+ import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
+ import { signupPrefillForSetup } from "../lib/signupPrefill";
+ import {
+-  backgroundOptions, briefOptionLines, briefOptionsFromReport, clearDraft, colourModeOptions, colourThemeOptions, COLOUR_NOTES_MAX, defaultBriefOptions, hasSignupAnswers, loadDraft, paymentConfirmed,
++  backgroundOptions, briefOptionLines, briefOptionsFromReport, clearDraft, loadDraftSavedAt, pickNewerDraft, colourModeOptions, colourThemeOptions, COLOUR_NOTES_MAX, defaultBriefOptions, hasSignupAnswers, loadDraft, paymentConfirmed,
+   REPORT_SOFT_LIMIT, safeReportText, saveDraft, signupAnswerLines, signupAnswersFromMetadata, type BriefDraft, type BackgroundStyle, type LogoSpot, type SiteStyle, type ScrollEffects, type ColourMode, type ColourTheme, type SignupAnswers,
+ } from "../lib/websiteBrief";
++import { loadServerDraft, saveServerDraft } from "../lib/setupDraftServer";
+ import { OptionalSection } from "../components/OptionalSection";
+ import { ClientSitePhotos } from "../components/ClientSitePhotos";
+ import { ClientSiteBrand } from "../components/ClientSiteBrand";
+@@ -350,6 +351,10 @@ export function ClientPortal() {
+   const draftReadyFor = useRef("");
+   // A draft is written only after the client typed or chose something (otherwise the signup prefill itself would become a "draft" and the Request card would never show again).
+   const draftDirty = useRef(false);
++  // Draft 35: set by real typing in the setup sheet, so a server draft that arrives late never overwrites what the client is typing right now.
++  const typedSinceLoad = useRef(false);
++  const serverTimer = useRef<number | undefined>(undefined);
++  const [serverSave, setServerSave] = useState<{ state: "idle" | "saved" | "failed"; at: number | null }>({ state: "idle", at: null });
+   const [isLoading, setIsLoading] = useState(true);
+   const [isUploadingFile, setIsUploadingFile] = useState(false);
+   const [uploadStatus, setUploadStatus] = useState<{ tone: "success" | "error"; text: string } | null>(null);
+@@ -508,6 +513,17 @@ export function ClientPortal() {
+         const draft = loadDraft(loadedClient.id);
+         applyDraft(draft);
+         if (Object.keys(draft).length > 0) { draftDirty.current = true; setRequestOpen(true); }
++        // Draft 35: the same sheet may have been filled in on another device. The draft saved last wins; typing that already started always wins.
++        if (supabase) {
++          const localAt = loadDraftSavedAt(loadedClient.id);
++          void loadServerDraft(supabase).then((server) => {
++            if (typedSinceLoad.current) return;
++            if (pickNewerDraft({ local: draft, localAt, server: server.draft, serverAt: server.savedAt }) !== "server") return;
++            applyDraft(server.draft);
++            draftDirty.current = true; setRequestOpen(true);
++            setServerSave({ state: "saved", at: server.savedAt });
++          }, () => undefined);
++        }
+       }
+       draftReadyFor.current = loadedClient.id;
+ 
+@@ -648,11 +664,20 @@ export function ClientPortal() {
+   useEffect(() => {
+     if (!client || setupComplete || draftReadyFor.current !== client.id || !draftDirty.current) return;
+     const timer = window.setTimeout(() => {
+-      saveDraft(client.id, {
++      const draft = {
+         companyScale, locationType, locations, businessPhone, businessEmail, businessAddress, businessHours, emergencyAvailability, industry, services,
+         pagesNeeded, styleDirection, brandNotes, competitors, preferredContactMethod, urgentLeadRules, rejectedJobs, areasNotServed, aiCanAnswer,
+         aiNeverPromise, escalationRules, reviewsText, creatorLinksText, colourMode, seo: seoPreference, smoothScroll, colourTheme, background, logoSpot, siteStyle, scrollEffects, colourNotes,
+-      });
++      };
++      saveDraft(client.id, draft);
++      // Draft 35: also save to the account (after a short pause in typing), so the sheet can be finished on any device.
++      if (supabase && typedSinceLoad.current) {
++        window.clearTimeout(serverTimer.current);
++        serverTimer.current = window.setTimeout(() => {
++          if (!supabase) return;
++          void saveServerDraft(supabase, draft).then((at) => setServerSave({ state: "saved", at: at ?? Date.now() }), () => setServerSave((current) => ({ state: "failed", at: current.at })));
++        }, 1500);
++      }
+     }, 500);
+     return () => window.clearTimeout(timer);
+   }, [client, setupComplete, companyScale, locationType, locations, businessPhone, businessEmail, businessAddress, businessHours, emergencyAvailability, industry, services,
+@@ -809,6 +834,8 @@ export function ClientPortal() {
+       setAgreementAccepted(false);
+       setTypedSignature("");
+       clearDraft(client.id);
++      window.clearTimeout(serverTimer.current);
++      if (supabase) void saveServerDraft(supabase, {}).catch(() => undefined); // the sheet was sent: the saved draft is no longer needed
+       await loadClientPortalData({ keepNotice: true });
+     } catch {
+       setErrorMessage("Website setup could not be submitted. Nothing was approved, published, or activated.");
+@@ -1296,7 +1323,7 @@ export function ClientPortal() {
+                 : <button className="wide-btn" data-testid="request-website-button" onClick={() => setRequestOpen(true)} type="button">{flow.buttonLabel}</button>}
+             </section>
+           ) : !setupComplete ? (
+-            <section className="panel panel-wide" id="website-setup-sheet" onPointerDown={() => { draftDirty.current = true; }} onKeyDown={() => { draftDirty.current = true; }} onInput={() => { draftDirty.current = true; }}>
++            <section className="panel panel-wide" id="website-setup-sheet" onPointerDown={() => { draftDirty.current = true; }} onKeyDown={() => { draftDirty.current = true; }} onInput={() => { draftDirty.current = true; typedSinceLoad.current = true; }}>
+               <div className="panel-title"><Send size={20} /><h2>Request your website</h2></div>
+               <p className="subtle">Your website team will use these details to prepare a brand-new upgraded website based on your business details, locations, services, style direction, and project goals.</p>
+               <div className="notice-card success" data-testid="setup-sheet-quickstart">
+@@ -1400,7 +1427,8 @@ export function ClientPortal() {
+                 <label className="auth-label" htmlFor="typed-signature">Typed signature <em className="required-mark">(required)</em></label><input className="auth-input" id="typed-signature" maxLength={120} onChange={(event) => setTypedSignature(event.target.value)} placeholder="Type your full name" value={typedSignature} />
+               </div>
+ 
+-              {!planActive ? <p className="subtle" data-testid="submit-locked-note">Sending unlocks once your plan is active. Your answers are saved on this device in the meantime.</p> : null}
++              {!planActive ? <p className="subtle" data-testid="submit-locked-note">Sending unlocks once your plan is active. Your answers are saved to your account in the meantime, so you can finish on any device.</p> : null}
++              <p className="subtle" data-testid="setup-save-status" role="status">{serverSave.state === "saved" && serverSave.at ? `Saved to your account at ${new Date(serverSave.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}. Open the portal on any device to keep going.` : serverSave.state === "failed" ? "Saved on this device only for now (your account could not be reached). We will try again as you type." : "Your answers are saved as you type."}</p>
+               <button className="wide-btn" disabled={isSubmittingSetup || !client || !planActive} onClick={() => void submitWebsiteSetup()} type="button">{isSubmittingSetup ? "Submitting setup..." : planActive ? "Request my website" : "Request my website (unlocks when your plan is active)"}</button>
+             </section>
+           ) : (

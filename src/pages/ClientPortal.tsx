@@ -506,39 +506,7 @@ export function ClientPortal() {
       if (setupFields.size === 0 && draftReadyFor.current !== loadedClient.id) {
         // A brief that was started but not submitted comes back exactly as the client left it (typing always wins over signup answers).
         const draft = loadDraft(loadedClient.id);
-        const text = (key: keyof BriefDraft) => (typeof draft[key] === "string" ? (draft[key] as string) : "");
-        if (text("companyScale")) setCompanyScale(text("companyScale"));
-        if (text("locationType")) setLocationType(text("locationType"));
-        if (text("locations")) setLocations(text("locations"));
-        if (text("businessPhone")) setBusinessPhone(text("businessPhone"));
-        if (text("businessEmail")) setBusinessEmail(text("businessEmail"));
-        if (text("businessAddress")) setBusinessAddress(text("businessAddress"));
-        if (text("businessHours")) setBusinessHours(text("businessHours"));
-        if (text("emergencyAvailability")) setEmergencyAvailability(text("emergencyAvailability"));
-        if (text("industry")) setIndustry(text("industry"));
-        if (text("services")) setServices(text("services"));
-        if (text("pagesNeeded")) setPagesNeeded(text("pagesNeeded"));
-        if (text("styleDirection")) setStyleDirection(text("styleDirection"));
-        if (text("brandNotes")) setBrandNotes(text("brandNotes"));
-        if (text("competitors")) setCompetitors(text("competitors"));
-        if (text("preferredContactMethod")) setPreferredContactMethod(text("preferredContactMethod"));
-        if (text("urgentLeadRules")) setUrgentLeadRules(text("urgentLeadRules"));
-        if (text("rejectedJobs")) setRejectedJobs(text("rejectedJobs"));
-        if (text("areasNotServed")) setAreasNotServed(text("areasNotServed"));
-        if (text("aiCanAnswer")) setAiCanAnswer(text("aiCanAnswer"));
-        if (text("aiNeverPromise")) setAiNeverPromise(text("aiNeverPromise"));
-        if (text("escalationRules")) setEscalationRules(text("escalationRules"));
-        if (text("reviewsText")) setReviewsText(text("reviewsText"));
-        if (text("creatorLinksText")) setCreatorLinksText(text("creatorLinksText"));
-        if (draft.colourMode) setColourMode(draft.colourMode);
-        if (typeof draft.seo === "boolean") setSeoPreference(draft.seo);
-        if (typeof draft.smoothScroll === "boolean") setSmoothScroll(draft.smoothScroll);
-        if (draft.colourTheme) setColourTheme(draft.colourTheme);
-        if (draft.background) setBackground(draft.background);
-        if (draft.logoSpot) setLogoSpot(draft.logoSpot);
-        if (draft.siteStyle) setSiteStyle(draft.siteStyle);
-        if (draft.scrollEffects) setScrollEffects(draft.scrollEffects);
-        if (draft.colourNotes) setColourNotes(draft.colourNotes);
+        applyDraft(draft);
         if (Object.keys(draft).length > 0) { draftDirty.current = true; setRequestOpen(true); }
       }
       draftReadyFor.current = loadedClient.id;
@@ -635,6 +603,43 @@ export function ClientPortal() {
     } finally {
       setIsLoading(false);
     }
+  }
+
+  // Puts a saved setup draft back into the form (from this device, or from the account once draft 35 is live). Only fields the draft has are touched.
+  function applyDraft(draft: BriefDraft) {
+    const text = (key: keyof BriefDraft) => (typeof draft[key] === "string" ? (draft[key] as string) : "");
+    if (text("companyScale")) setCompanyScale(text("companyScale"));
+    if (text("locationType")) setLocationType(text("locationType"));
+    if (text("locations")) setLocations(text("locations"));
+    if (text("businessPhone")) setBusinessPhone(text("businessPhone"));
+    if (text("businessEmail")) setBusinessEmail(text("businessEmail"));
+    if (text("businessAddress")) setBusinessAddress(text("businessAddress"));
+    if (text("businessHours")) setBusinessHours(text("businessHours"));
+    if (text("emergencyAvailability")) setEmergencyAvailability(text("emergencyAvailability"));
+    if (text("industry")) setIndustry(text("industry"));
+    if (text("services")) setServices(text("services"));
+    if (text("pagesNeeded")) setPagesNeeded(text("pagesNeeded"));
+    if (text("styleDirection")) setStyleDirection(text("styleDirection"));
+    if (text("brandNotes")) setBrandNotes(text("brandNotes"));
+    if (text("competitors")) setCompetitors(text("competitors"));
+    if (text("preferredContactMethod")) setPreferredContactMethod(text("preferredContactMethod"));
+    if (text("urgentLeadRules")) setUrgentLeadRules(text("urgentLeadRules"));
+    if (text("rejectedJobs")) setRejectedJobs(text("rejectedJobs"));
+    if (text("areasNotServed")) setAreasNotServed(text("areasNotServed"));
+    if (text("aiCanAnswer")) setAiCanAnswer(text("aiCanAnswer"));
+    if (text("aiNeverPromise")) setAiNeverPromise(text("aiNeverPromise"));
+    if (text("escalationRules")) setEscalationRules(text("escalationRules"));
+    if (text("reviewsText")) setReviewsText(text("reviewsText"));
+    if (text("creatorLinksText")) setCreatorLinksText(text("creatorLinksText"));
+    if (draft.colourMode) setColourMode(draft.colourMode);
+    if (typeof draft.seo === "boolean") setSeoPreference(draft.seo);
+    if (typeof draft.smoothScroll === "boolean") setSmoothScroll(draft.smoothScroll);
+    if (draft.colourTheme) setColourTheme(draft.colourTheme);
+    if (draft.background) setBackground(draft.background);
+    if (draft.logoSpot) setLogoSpot(draft.logoSpot);
+    if (draft.siteStyle) setSiteStyle(draft.siteStyle);
+    if (draft.scrollEffects) setScrollEffects(draft.scrollEffects);
+    if (draft.colourNotes) setColourNotes(draft.colourNotes);
   }
 
   const planActive = paymentConfirmed(client?.billing_status);

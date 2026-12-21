@@ -233,16 +233,38 @@ export function loadDraft(clientId: string): BriefDraft {
   try { return parseDraft(window.localStorage.getItem(draftStorageKey(clientId))); } catch { return {}; }
 }
 
-export function saveDraft(clientId: string, draft: BriefDraft) {
+// When this device last saved its draft (ms since 1970), so a draft saved on the server from ANOTHER device can be compared with it (draft 35).
+export function draftSavedAtKey(clientId: string) {
+  return `nxq-brief-draft-at-v1:${clientId}`;
+}
+
+export function loadDraftSavedAt(clientId: string): number | null {
+  try {
+    const n = Number(window.localStorage.getItem(draftSavedAtKey(clientId)));
+    return Number.isFinite(n) && n > 0 ? n : null;
+  } catch { return null; }
+}
+
+export function saveDraft(clientId: string, draft: BriefDraft, nowMs: number = Date.now()) {
   try {
     const serialized = serializeDraft(draft);
-    if (serialized === "{}") window.localStorage.removeItem(draftStorageKey(clientId));
-    else window.localStorage.setItem(draftStorageKey(clientId), serialized);
+    if (serialized === "{}") { window.localStorage.removeItem(draftStorageKey(clientId)); window.localStorage.removeItem(draftSavedAtKey(clientId)); }
+    else { window.localStorage.setItem(draftStorageKey(clientId), serialized); window.localStorage.setItem(draftSavedAtKey(clientId), String(nowMs)); }
   } catch { /* private window or blocked storage: the brief still works, it just is not kept */ }
 }
 
 export function clearDraft(clientId: string) {
-  try { window.localStorage.removeItem(draftStorageKey(clientId)); } catch { /* ignore */ }
+  try { window.localStorage.removeItem(draftStorageKey(clientId)); window.localStorage.removeItem(draftSavedAtKey(clientId)); } catch { /* ignore */ }
+}
+
+// Which draft to show when this device and the server both have one: the one saved last wins. A server draft with no time, or an empty one, never
+// replaces what is on this device; a device draft with no time (saved before times were kept) loses to a real server draft.
+export function pickNewerDraft(input: { local: BriefDraft; localAt: number | null; server: BriefDraft; serverAt: number | null }): "local" | "server" {
+  const serverHas = Object.keys(input.server).length > 0 && input.serverAt !== null && Number.isFinite(input.serverAt);
+  if (!serverHas) return "local";
+  if (Object.keys(input.local).length === 0) return "server";
+  if (input.localAt === null) return "server";
+  return (input.serverAt as number) > input.localAt ? "server" : "local";
 }
 
 // ---- "Redesign my website" (after the first build): becomes a design change request with everything in the description ----
