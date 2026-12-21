@@ -30,6 +30,11 @@ ok("both public functions use the shared helper instead of reading x-forwarded-f
 });
 ok("draft 36 trusts only the Cloudflare address in the database too", () => {
   const sql = fs.readFileSync("docs/drafts/migrations/36_public_form_visitor_limits.sql", "utf8").replace(/^--.*$/gm, "");
-  assert.match(sql, /headers ->> 'cf-connecting-ip'/); assert.doesNotMatch(sql, /x-forwarded-for/);
+  assert.match(sql, /nxq_request_header\('cf-connecting-ip'\)/); assert.doesNotMatch(sql, /x-forwarded-for/);
+});
+ok("the contact form counts the visitor before the form's total, and refuses a missing bot check before it reserves any allowance", () => {
+  const lead = fs.readFileSync("supabase/functions/ingest-business-lead/index.ts", "utf8");
+  const [visitor, total, missing, allowance] = ['"lead_fingerprint_hourly"', '"lead_total_hourly"', '"challenge_missing"', '"nxq_authorize_paid_capability"'].map((text) => lead.indexOf(text));
+  assert.ok(visitor > 0 && total > visitor, "visitor first"); assert.ok(missing > 0 && allowance > missing, "missing check first");
 });
 console.log(`\nAll ${n} visitor address checks passed.`);

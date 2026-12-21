@@ -14,6 +14,7 @@ export const portalSearchPhrases: SearchPhrase[] = [
   { href: "/client/business/changes", phrases: ["edit my website", "change my site", "update text", "redesign"] },
   { href: "/client/domain", phrases: ["web address", "url", "dot com", "custom domain"] },
   { href: "/client/security-privacy", phrases: ["delete my data", "download my data", "export my data", "privacy"] },
+  { href: "/client/shield", phrases: ["security", "spam", "bots", "hacked", "is my site safe", "is my site down", "backup", "ssl"] },
   { href: "/client/members", phrases: ["membership", "member list", "renewals"] },
 ];
 

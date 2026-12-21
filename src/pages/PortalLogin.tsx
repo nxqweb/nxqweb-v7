@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ArrowRight, LockKeyhole } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
+import { authBotCheck } from "../lib/botCheck";
 import { appConfig } from "../lib/appConfig";
 
 export function PortalLogin() {
@@ -33,6 +34,7 @@ export function PortalLogin() {
     const { data, error } = await supabase.auth.signInWithPassword({
       email: trimmedEmail,
       password,
+      options: await authBotCheck(),
     });
 
     if (error || !data.user) {

@@ -11,7 +11,7 @@ const checks = [
   ["Domain view remains tenant-derived", page.includes('supabase.rpc("current_client_domain_page"') && !page.includes('.from("clients")') && !page.includes('.from("client_domains")') && tenantReads.includes("create or replace function public.current_client_domain_page") && tenantReads.includes("client_uuid := public.current_client_id()")],
   ["Client recheck remains a typed RPC", page.includes('supabase.rpc("current_client_request_domain_recheck"')],
   ["Recheck RPC cannot mark a domain connected", domainRpc.includes("client cannot mark its own domain connected") || !domainRpc.includes("automation_state = 'connected'"),],
-  ["Connection success requires DNS and SSL evidence", page.includes('automation_state === "connected" && domain.ssl_status === "ready"')],
+  ["Connection success requires DNS and SSL evidence", page.includes('automation_state === "connected" && ["active", "ready"].includes(domain.ssl_status)')],
   ["Action-required state comes from backend evidence", page.includes('automation_state === "action_required"') && page.includes("action_required_message")],
   ["Exact backend DNS instructions take visual priority", page.includes("Exact NXQX-Web instructions") && page.includes("domain.dns_instructions")],
   ["Missing exact instructions fail safely", page.includes("Do not guess or change records yet")],

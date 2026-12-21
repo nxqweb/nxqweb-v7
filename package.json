@@ -148,6 +148,8 @@
     "test:ci-parity": "node scripts/run-ci-parity.mjs",
     "test:lead-funnel": "node scripts/test-lead-funnel.mjs",
     "test:report-value": "node scripts/test-report-value.mjs",
+    "test:form-guard": "node scripts/test-form-guard.mjs",
+    "test:shield": "node scripts/test-shield.mjs",
     "test:report-cycle": "node scripts/test-report-cycle.mjs",
     "test:upload-feedback": "node scripts/test-client-upload-feedback.mjs",
     "test:notification-email": "node scripts/test-notification-email.mjs",
