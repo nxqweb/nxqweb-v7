@@ -1,4 +1,4 @@
--- DRAFT 37 (quiet dispatchers and denied claims). NOT applied, NOT a real migration. Needs 266 and 320 (both applied on staging).
+-- 322 (quiet dispatchers and denied claims): promoted from migration 322 on 2026-12-21 (owner chose Option A in chat). NOT applied until the guarded staging run. Needs 266 and 320 (both applied on staging).
 -- Disk IO step 2 (owner chose Option A on 2026-12-21: "make the every-minute timers run every 5 minutes or skip when there's no
 -- work, and stop the stuck job from retrying forever"). Three parts, one migration. No table, column or index change. No data deleted.
 --
@@ -181,7 +181,7 @@ $$;
 revoke all on function public.claim_next_external_automation_job(text, text, text[]) from public, anon, authenticated;
 grant execute on function public.claim_next_external_automation_job(text, text, text[]) to service_role;
 comment on function public.claim_next_external_automation_job(text,text,text[]) is
-  'Shared Edge/AI job claim. Records a worker heartbeat, then claims the first eligible job; a job the paid-capability guard refuses is backed off (draft 37) instead of failing the claim.';
+  'Shared Edge/AI job claim. Records a worker heartbeat, then claims the first eligible job; a job the paid-capability guard refuses is backed off (migration 322) instead of failing the claim.';
 
 -- v2 claim: identical to migration 266 except the refusal now uses the shared back-off helper (266 used a fixed 15 minutes).
 create or replace function public.claim_next_external_automation_job_v2(
@@ -616,7 +616,7 @@ $$;
 revoke all on function public.dispatch_privacy_request_processor() from public, anon, authenticated;
 grant execute on function public.dispatch_privacy_request_processor() to service_role;
 comment on function public.dispatch_privacy_request_processor() is
-  'Wakes the privacy request processor only when a privacy job it can actually claim is due (draft 37).';
+  'Wakes the privacy request processor only when a privacy job it can actually claim is due (migration 322).';
 
 -- ---------------------------------------------------------------------------------------------------------------------------
 -- Part 3. Quieter schedules. Same job names; unschedule-if-exists then schedule, as every earlier migration does.
@@ -654,7 +654,7 @@ end;
 $$;
 revoke all on function public.nxq_apply_quiet_dispatch_schedules() from public, anon, authenticated, service_role;
 comment on function public.nxq_apply_quiet_dispatch_schedules() is
-  'Owner-only. Sets the quieter schedules of draft 37 (same job names). Re-runnable.';
+  'Owner-only. Sets the quieter schedules of migration 322 (same job names). Re-runnable.';
 
 do $$
 begin
