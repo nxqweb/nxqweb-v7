@@ -24,7 +24,7 @@ const c = (live, orders, portal, tour, rewards, biz, locs, store, dialog, raw, d
   liveNoOverlap: !/disabled=\{busy === "settings"\}/.test(live) && !/disabled=\{busy === "mode"\}/.test(live),
   ordersKeepTyping: /const previousServer = serverDrafts\.current;/.test(orders) && /typed && before && \(typed\.status !== before\.status/.test(orders),
   portalNotice: /if \(!options\.keepNotice\) setNotice\(""\)/.test(portal) && (portal.match(/loadClientPortalData\(\{ keepNotice: true \}\)/g) || []).length === 3,
-  portalChatKeepsForms: /loadClientPortalData\(\{ keepNotice: true, keepForms: true \}\)/.test(portal) && /if \(!options\.keepForms\) setSelectedPackage/.test(portal),
+  portalChatKeepsForms: /loadClientPortalData\(\{ keepNotice: true, keepForms: true \}\)/.test(portal) && /setSelectedPackage\(matchingPackage as PackageTier\); \/\/ always the real plan/.test(portal),
   assistantRulesBox: /setAiCanAnswer\(value\); setAiNeverPromise\(""\); setEscalationRules\(""\);/.test(portal),
   tourStorageSafe: /function readTutorialDone\(\): boolean \{ try \{/.test(tour) && !/window\.localStorage\.getItem\(tutorialKey\) !== "true"/.test(tour) && !/^\s*window\.localStorage\.setItem/m.test(tour),
   rewardsNoFalseZero: /setLoadFailed\(true\)/.test(rewards) && /\{loaded && !loadFailed \? <>/.test(rewards) && /data-testid="rewards-load-failed"/.test(rewards),

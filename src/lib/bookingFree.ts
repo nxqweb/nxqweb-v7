@@ -40,8 +40,11 @@ export function parseFreeStarts(rows: unknown): number[] {
 
 // The call to migration 309. Used by the public gateway only when the switch in bookingConfig.ts is on. A database error is thrown; the page then hides nothing.
 export function createFreeTimesFetcher(client: Pick<SupabaseClient, "rpc">) {
-  return async function freeTimes(slug: string, serviceKey: string, dateFrom: string, dateTo: string): Promise<number[]> {
-    const result = await client.rpc("get_public_booking_slots", { p_slug: slug, p_service_key: serviceKey, p_date_from: dateFrom, p_date_to: dateTo });
+  return async function freeTimes(slug: string, serviceKey: string, dateFrom: string, dateTo: string, staffKey?: string): Promise<number[]> {
+    // A named person has their own list (draft 32); "anyone" keeps the shared list.
+    const result = staffKey
+      ? await client.rpc("get_public_booking_slots_for_person", { p_slug: slug, p_service_key: serviceKey, p_date_from: dateFrom, p_date_to: dateTo, p_staff_key: staffKey })
+      : await client.rpc("get_public_booking_slots", { p_slug: slug, p_service_key: serviceKey, p_date_from: dateFrom, p_date_to: dateTo });
     if (result.error) throw new Error(result.error.message);
     return parseFreeStarts(result.data);
   };

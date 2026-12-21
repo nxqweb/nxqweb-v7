@@ -51,6 +51,17 @@ check("a draft NEVER stores the signature or the agreement", !("typedSignature" 
 check("a draft caps long text and normalizes a bad colour mode", parsed.services.length === 5000 && parsed.colourMode === "recommend");
 check("broken or hostile storage gives an empty draft, not a crash", ["{", "null", "[]", "5", "", undefined].every((raw) => Object.keys(parseDraft(raw)).length === 0));
 check("serialize then parse is stable", JSON.stringify(parseDraft(serializeDraft({ industry: "A", seo: true }))) === JSON.stringify({ industry: "A", seo: true }));
+check("the customer reviews and links boxes are kept in the draft too (audit P0: a refresh used to wipe them)", (() => { const d = parseDraft(serializeDraft({ reviewsText: "Great - Sam", creatorLinksText: "Shop - https://x.example" })); return d.reviewsText === "Great - Sam" && d.creatorLinksText === "Shop - https://x.example"; })());
+{
+  const portal = fs.readFileSync("src/pages/ClientPortal.tsx", "utf8");
+  check("the setup form saves and restores the reviews and links boxes", /reviewsText, creatorLinksText, colourMode, seo: seoPreference/.test(portal) && /setReviewsText\(text\("reviewsText"\)\)/.test(portal) && /setCreatorLinksText\(text\("creatorLinksText"\)\)/.test(portal));
+}
+{
+  const portal = fs.readFileSync("src/pages/ClientPortal.tsx", "utf8");
+  check("the setup form has no plan picker (audit P0: it used to change the client's plan and price on submit)", !/onClick=\{\(\) => setSelectedPackage/.test(portal) && !/className=\{isActive \? "package-card active"/.test(portal) && (portal.match(/setSelectedPackage\(/g) || []).length === 1);
+  check("the plan sent with the setup is always the client's real plan, never one read back from an old report", /setSelectedPackage\(matchingPackage as PackageTier\)/.test(portal) && !/getSetupReportValue\(setupFields, "Selected package"\)/.test(portal));
+  check("the setup form shows the current plan read-only and says it never changes the plan", /data-testid="setup-current-plan"/.test(portal) && /It never changes your plan or price/.test(portal));
+}
 check("drafts are kept per client", draftStorageKey("c1") !== draftStorageKey("c2") && draftStorageKey("c1").includes("c1"));
 
 const store = new Map();

@@ -193,6 +193,11 @@ body[data-nxq-theme="light"] .plan-resolution-card {
 /* Booking: the request page and the manager page. */
 .booking-shell { max-width: 720px; }
 .booking-form .auth-input { margin-bottom: 0.5rem; }
+.booking-summary { display: grid; gap: 0.5rem; margin: 1rem 0; }
+.booking-summary > div { display: grid; grid-template-columns: minmax(8rem, 11rem) 1fr; gap: 0.75rem; align-items: baseline; }
+.booking-summary dt { font-weight: 600; opacity: 0.8; }
+.booking-summary dd { margin: 0; overflow-wrap: anywhere; }
+@media (max-width: 520px) { .booking-summary > div { grid-template-columns: 1fr; gap: 0.15rem; } }
 .booking-times { border: 0; margin: 0.5rem 0; padding: 0; }
 .booking-times legend { font-weight: 600; margin-bottom: 0.4rem; }
 .booking-slots { display: flex; flex-wrap: wrap; gap: 0.5rem; }

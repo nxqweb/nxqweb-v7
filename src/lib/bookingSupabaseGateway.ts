@@ -5,6 +5,9 @@ import { pageFromRow, requestRowsFromRows, setupFromRow, type OwnerBookingGatewa
 import { createFreeTimesFetcher } from "./bookingFree";
 import { createAppointmentsApi } from "./bookingAppointments";
 import { createParallelSlotsApi } from "./bookingParallel";
+import { createStaffApi } from "./bookingStaff";
+import { createManageApi } from "./bookingManage";
+import { createPeopleReader } from "./bookingPeople";
 
 function check<T>(result: { data: T; error: { message: string } | null }): T {
   if (result.error) throw new Error(result.error.message);
@@ -13,14 +16,19 @@ function check<T>(result: { data: T; error: { message: string } | null }): T {
 
 export function createPublicBookingGateway(client: SupabaseClient, options: { freeTimes?: boolean } = {}): PublicBookingGateway {
   return {
+    people: createPeopleReader(client),
     ...(options.freeTimes ? { freeTimes: createFreeTimesFetcher(client) } : {}),
+    manage: createManageApi(client),
     async loadPage(slug) { return pageFromRow(check(await client.rpc("get_public_booking_page", { slug_value: slug }))); },
     async submit(input) {
-      const data = check(await client.rpc("submit_public_booking_request", {
+      const fields = {
         slug_value: input.slug, service_key_value: input.serviceKey, requested_start_value: input.startIso, contact_name_value: input.name,
         contact_email_value: input.email || null, contact_phone_value: input.phone || null, notes_value: input.notes || null,
         idempotency_key_value: input.idempotencyKey, website_value: input.website || null,
-      })) as { request_code?: string; status?: string } | null;
+      };
+      const data = check(input.staffKey
+        ? await client.rpc("submit_public_booking_request_for_person", { ...fields, staff_key_value: input.staffKey })
+        : await client.rpc("submit_public_booking_request", fields)) as { request_code?: string; status?: string } | null;
       return { requestCode: String(data?.request_code ?? ""), status: String(data?.status ?? "requested") };
     },
   };
@@ -30,6 +38,7 @@ export function createOwnerBookingGateway(client: SupabaseClient, options: { app
   return {
     ...(options.appointments ? { appointments: createAppointmentsApi(client) } : {}),
     parallel: createParallelSlotsApi(client),
+    staff: createStaffApi(client),
     async load() { return setupFromRow(check(await client.rpc("get_my_booking_setup"))); },
     async ensure(timezone) { return setupFromRow(check(await client.rpc("ensure_my_booking_workspace", { timezone_value: timezone }))); },
     async saveSettings(input) {

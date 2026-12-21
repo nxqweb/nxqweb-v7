@@ -1,15 +1,20 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CalendarCheck } from "lucide-react";
+import { BookingManage } from "../components/BookingManage";
 import { checkBookingRequest, friendlyBookingError, newIdempotencyKey, type BookingFieldErrors } from "../lib/bookingForm";
 import { generateSlots } from "../lib/bookingTime";
 import type { BookingPage, PublicBookingGateway } from "../lib/bookingGateway";
 import { freeTimeWindows, keepFreeSlots } from "../lib/bookingFree";
+import { chosenPersonKey, type PersonChoice } from "../lib/bookingPeopleRules";
+import { bookingConfirmation, type BookingConfirmation } from "../lib/bookingConfirmation";
 
 // The public "request an appointment" page (/book/<slug>). It sends a REQUEST: nothing is confirmed, paid or emailed by NXQX-Web. The business replies itself.
 export function PublicBooking({ slug, gateway }: { slug: string; gateway: PublicBookingGateway | null }) {
   const [page, setPage] = useState<BookingPage | null>(null);
   const [state, setState] = useState<"loading" | "ready" | "closed">("loading");
   const [serviceKey, setServiceKey] = useState("");
+  const [people, setPeople] = useState<PersonChoice[]>([]);
+  const [picked, setPicked] = useState(""); // "" = anyone
   const [dayKey, setDayKey] = useState("");
   const [startIso, setStartIso] = useState("");
   const [freeSet, setFreeSet] = useState<ReadonlySet<number> | null>(null); // null = no server list (not switched on, or it could not be loaded): nothing is hidden
@@ -17,7 +22,9 @@ export function PublicBooking({ slug, gateway }: { slug: string; gateway: Public
   const [errors, setErrors] = useState<BookingFieldErrors>({});
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState<{ requestCode: string } | null>(null);
+  const [done, setDone] = useState<{ requestCode: string; confirmation: BookingConfirmation } | null>(null);
+  const [checkNow, setCheckNow] = useState<{ code: string; email: string; nonce: number } | null>(null);
+  const [copied, setCopied] = useState(false);
   const keyRef = useRef(newIdempotencyKey());
   const [nowMs, setNowMs] = useState(() => Date.now());
   const doneRef = useRef<HTMLHeadingElement>(null);
@@ -26,19 +33,23 @@ export function PublicBooking({ slug, gateway }: { slug: string; gateway: Public
 
   useEffect(() => {
     let alive = true;
-    setState("loading"); setPage(null); setDone(null); setServiceKey(""); setDayKey(""); setStartIso(""); setError(""); setErrors({}); setNowMs(Date.now());
+    setState("loading"); setPage(null); setPeople([]); setPicked(""); setDone(null); setServiceKey(""); setDayKey(""); setStartIso(""); setError(""); setErrors({}); setNowMs(Date.now());
     (async () => {
       if (!gateway) { setState("closed"); return; }
       try {
         const loaded = await gateway.loadPage(slug);
         if (!alive) return;
         if (!loaded || loaded.services.length === 0) { setState("closed"); return; }
-        setPage(loaded); setServiceKey(loaded.services.length === 1 ? loaded.services[0].serviceKey : ""); setState("ready");
+        setPage(loaded);
+        // the people list is optional: if it cannot be read the page works exactly as before ("anyone")
+        void gateway.people?.(slug).then((list) => { if (alive) setPeople(list); }, () => undefined);
+        setServiceKey(loaded.services.length === 1 ? loaded.services[0].serviceKey : ""); setState("ready");
       } catch { if (alive) setState("closed"); }
     })();
     return () => { alive = false; };
   }, [gateway, slug]);
 
+  const staffKey = chosenPersonKey(picked, people);
   const service = page?.services.find((s) => s.serviceKey === serviceKey) ?? null;
   const allDays = useMemo(() => (page && service ? generateSlots({ hours: page.hours, durationMinutes: service.durationMinutes, timeZone: page.timezone, nowMs, minimumLeadMinutes: page.minimumLeadMinutes, maximumAdvanceDays: page.maximumAdvanceDays, maxDays: 56 }) : []), [page, service, nowMs]);
   const days = useMemo(() => (freeSet ? keepFreeSlots(allDays, freeSet) : allDays), [allDays, freeSet]);
@@ -55,12 +66,13 @@ export function PublicBooking({ slug, gateway }: { slug: string; gateway: Public
     const windows = freeTimeWindows(daySignature.split(","));
     if (windows.length === 0) return;
     let alive = true;
-    void Promise.all(windows.map((w) => free(slug, serviceKey, w.from, w.to))).then((lists) => { if (alive) setFreeSet(new Set(lists.flat())); }).catch(() => { if (alive) setFreeSet(null); });
+    void Promise.all(windows.map((w) => free(slug, serviceKey, w.from, w.to, staffKey || undefined))).then((lists) => { if (alive) setFreeSet(new Set(lists.flat())); }).catch(() => { if (alive) setFreeSet(null); });
     return () => { alive = false; };
-  }, [gateway, slug, serviceKey, daySignature, freeTick]);
+  }, [gateway, slug, serviceKey, staffKey, daySignature, freeTick]);
 
   const touch = () => { keyRef.current = newIdempotencyKey(); };
   function pickService(key: string) { touch(); setNowMs(Date.now()); setServiceKey(key); setDayKey(""); setStartIso(""); setErrors((e) => ({ ...e, service: undefined, time: undefined })); }
+  function pickPerson(key: string) { touch(); setNowMs(Date.now()); setPicked(key); setDayKey(""); setStartIso(""); setErrors((e) => ({ ...e, time: undefined })); }
   function pickDay(key: string) { touch(); setNowMs(Date.now()); setDayKey(key); setStartIso(""); setErrors((e) => ({ ...e, time: undefined })); }
   const setField = (key: keyof typeof form, value: string) => { if (key !== "website") touch(); setForm((c) => ({ ...c, [key]: value })); if (key !== "website") setErrors((e) => ({ ...e, [key]: undefined, contact: key === "email" || key === "phone" ? undefined : e.contact })); };
 
@@ -79,8 +91,10 @@ export function PublicBooking({ slug, gateway }: { slug: string; gateway: Public
     }
     setBusy(true);
     try {
-      const result = await gateway.submit({ slug, serviceKey, startIso, name: form.name.trim(), email: form.email.trim(), phone: form.phone.trim(), notes: form.notes.trim(), idempotencyKey: keyRef.current, website: form.website });
-      setDone({ requestCode: result.requestCode });
+      const result = await gateway.submit({ slug, serviceKey, startIso, name: form.name.trim(), email: form.email.trim(), phone: form.phone.trim(), notes: form.notes.trim(), idempotencyKey: keyRef.current, website: form.website, ...(staffKey ? { staffKey } : {}) });
+      const personName = staffKey ? people.find((p) => p.staffKey === staffKey)?.displayName : undefined;
+      setDone({ requestCode: result.requestCode, confirmation: bookingConfirmation({ businessName: page.displayName, serviceName: service?.name ?? "", startIso, timeZone: page.timezone, personName, email: form.email.trim(), canCheckOnline: Boolean(gateway.manage) }) });
+      setCopied(false);
     } catch (failure) {
       const message = failure instanceof Error ? failure.message : "";
       setError(friendlyBookingError(message));
@@ -89,7 +103,10 @@ export function PublicBooking({ slug, gateway }: { slug: string; gateway: Public
     }
     setBusy(false);
   }
-  function another() { keyRef.current = newIdempotencyKey(); setNowMs(Date.now()); setDone(null); setStartIso(""); setDayKey(""); setForm({ name: "", email: "", phone: "", notes: "", website: "" }); setErrors({}); setError(""); }
+  async function copyCode(code: string) {
+    try { await navigator.clipboard.writeText(code); setCopied(true); } catch { setCopied(false); }
+  }
+  function another() { keyRef.current = newIdempotencyKey(); setNowMs(Date.now()); setDone(null); setCheckNow(null); setCopied(false); setStartIso(""); setDayKey(""); setForm({ name: "", email: "", phone: "", notes: "", website: "" }); setErrors({}); setError(""); }
 
   if (state === "loading") return <main className="nxq-page store-theme"><section className="portal-shell"><h1>Appointment requests</h1><div className="empty-state" role="status">Loading...</div></section></main>;
   if (state === "closed" || !page) return <main className="nxq-page store-theme"><section className="portal-shell"><h1>Appointment requests</h1><div className="empty-state" role="status" data-testid="booking-closed">This booking page is not open right now. If someone sent you this link, please contact them another way.</div></section></main>;
@@ -102,9 +119,18 @@ export function PublicBooking({ slug, gateway }: { slug: string; gateway: Public
       {done ? (
         <section className="panel panel-wide" data-testid="booking-done" role="status">
           <h2 ref={doneRef} tabIndex={-1}>Request sent</h2>
-          <p>Thank you! <strong>{page.displayName}</strong> will get back to you using the details you gave.</p>
-          <p className="subtle">This is a <strong>request</strong>, not a confirmed appointment. Your request code is <strong data-testid="booking-code">{done.requestCode}</strong>. Keep it in case you need to ask about it.</p>
-          <button className="icon-btn" type="button" onClick={another}>Send another request</button>
+          <p>Thank you! <strong>{page.displayName}</strong> has your request.</p>
+          <dl className="booking-summary" data-testid="booking-summary">
+            {done.confirmation.summary.map((row) => <div key={row.label}><dt>{row.label}</dt><dd>{row.value}</dd></div>)}
+            <div><dt>Request code</dt><dd><strong data-testid="booking-code">{done.requestCode}</strong> <button className="icon-btn" type="button" onClick={() => void copyCode(done.requestCode)}>{copied ? "Copied" : "Copy code"}</button></dd></div>
+          </dl>
+          <h3>What happens next</h3>
+          <ol data-testid="booking-next-steps">{done.confirmation.nextSteps.map((step) => <li key={step}>{step}</li>)}</ol>
+          <p className="subtle">This is a <strong>request</strong>, not a confirmed appointment. {done.confirmation.noEmailNote}</p>
+          <div className="client-control-row">
+            {done.confirmation.checkEmail ? <button className="wide-btn" type="button" onClick={() => setCheckNow({ code: done.requestCode, email: done.confirmation.checkEmail ?? "", nonce: Date.now() })}>Check my status</button> : null}
+            <button className="icon-btn" type="button" onClick={another}>Send another request</button>
+          </div>
         </section>
       ) : (
         <form className="panel panel-wide booking-form" onSubmit={(event) => void submit(event)} noValidate data-testid="booking-form">
@@ -117,6 +143,14 @@ export function PublicBooking({ slug, gateway }: { slug: string; gateway: Public
             {page.services.map((s) => <option key={s.serviceKey} value={s.serviceKey}>{s.name} ({s.durationMinutes} min)</option>)}
           </select>
           {errors.service ? <p className="field-error" id="err-service" role="alert">{errors.service}</p> : null}
+
+          {people.length > 0 ? <>
+            <label className="auth-label" htmlFor="book-person"><span>Who would you like to see?</span></label>
+            <select id="book-person" className="auth-input" value={staffKey} onChange={(e) => pickPerson(e.target.value)}>
+              <option value="">Anyone</option>
+              {people.map((p) => <option key={p.staffKey} value={p.staffKey}>{p.displayName}</option>)}
+            </select>
+          </> : null}
 
           {service ? <>
             <label className="auth-label" htmlFor="book-day"><span>Day</span></label>
@@ -163,6 +197,8 @@ export function PublicBooking({ slug, gateway }: { slug: string; gateway: Public
           <button className="wide-btn" type="submit" disabled={busy}>{busy ? "Sending..." : "Send request"}</button>
         </form>
       )}
+
+      {gateway?.manage ? <BookingManage api={gateway.manage} slug={slug} prefill={checkNow} /> : null}
     </section></main>
   );
 }

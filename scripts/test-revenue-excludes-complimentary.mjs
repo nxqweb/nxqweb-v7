@@ -19,7 +19,8 @@ const sig = (text) => norm(text.slice(text.indexOf("returns table"), text.indexO
 check("the new summary keeps the same columns, owner-only check, security and grants as migration 217", sig(summary) === sig(oldSummary) && summary.includes("Owner access required.") && summary.includes("revoke all on function public.owner_portal_summary() from public, anon;") && summary.includes("grant execute on function public.owner_portal_summary() to authenticated, service_role;"));
 check("exactly the two money sums skip complimentary clients; the two counts do not", (summary.match(/coalesce\(c\.billing_provider, ''\) <> 'complimentary'/g) || []).length === 2 && /select count\(\*\) from public\.clients\)::bigint/.test(summary) && /billing_status::text = 'active'\)::bigint/.test(summary));
 check("the draft stays small: no new table or column, nothing about intakes or onboarding (the style backfill is a separate owner decision)", !/create table|add column|alter table/i.test(mig) && !/client_intakes|client_onboarding_state|desired_style/.test(mig.replace(/^--.*$/gm, "")));
-check("the owner's free-activation button writes provider complimentary, and only that button does", /changeBillingState\(client, "active", "complimentary"\)/.test(page) && /next_billing_provider: provider \|\| client\.billing_provider \|\| "manual"/.test(page));
+// The owner's free-activation button that wrote provider complimentary was removed 2026-12-21 (audit P0); scripts/test-temp-owner-activation.mjs guards that it stays gone.
+check("no button on the billing page writes provider complimentary any more (the temporary free-activation helper is gone)", !/"complimentary"/.test(page) && /next_billing_provider: client\.billing_provider \|\| "manual"/.test(page));
 
 if (failures) { console.log(`\n${failures} check(s) FAILED`); process.exit(1); }
 console.log("\nAll checks passed.");

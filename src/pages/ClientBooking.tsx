@@ -5,6 +5,7 @@ import { serviceKeyFromName, timeZoneChoices, weekdayDisplayOrder, weekdayNames 
 import { defaultDay, draftToHours, hoursProblem, hoursToDraft, type DayDraft } from "../lib/bookingHours";
 import { formatSlot, isValidTimeZone, type HoursPeriod } from "../lib/bookingTime";
 import { BookingParallelSlots } from "../components/BookingParallelSlots";
+import { BookingStaffList } from "../components/BookingStaffList";
 import { appointmentForRequest, friendlyAppointmentError, groupAppointmentsByDay, type AppointmentRow } from "../lib/bookingAppointments";
 import { bookingStatusLabel, emptyBookingSetup, friendlyOwnerBookingError, type BookingRequestRow, type BookingRequestStatus, type BookingSetup, type OwnerBookingGateway } from "../lib/bookingGateway";
 
@@ -185,6 +186,8 @@ export function ClientBooking({ gateway }: { gateway: OwnerBookingGateway | null
         </section>
 
         {gateway.parallel ? <BookingParallelSlots api={gateway.parallel} /> : null}
+
+        {gateway.staff ? <BookingStaffList api={gateway.staff} /> : null}
 
         {appointmentsApi ? (
           <section className="panel panel-wide" data-testid="booking-appointments" aria-labelledby="appt-title">

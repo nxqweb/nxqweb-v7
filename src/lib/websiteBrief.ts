@@ -191,7 +191,7 @@ export function paymentConfirmed(billingStatus: unknown) {
 export const DRAFT_TEXT_KEYS = [
   "companyScale", "locationType", "locations", "businessPhone", "businessEmail", "businessAddress", "businessHours", "emergencyAvailability",
   "industry", "services", "pagesNeeded", "styleDirection", "brandNotes", "competitors", "preferredContactMethod", "urgentLeadRules",
-  "rejectedJobs", "areasNotServed", "aiCanAnswer", "aiNeverPromise", "escalationRules",
+  "rejectedJobs", "areasNotServed", "aiCanAnswer", "aiNeverPromise", "escalationRules", "reviewsText", "creatorLinksText",
 ] as const;
 export type DraftTextKey = (typeof DRAFT_TEXT_KEYS)[number];
 export type BriefDraft = Partial<Record<DraftTextKey, string>> & { colourMode?: ColourMode; seo?: boolean; smoothScroll?: boolean; colourTheme?: ColourTheme; background?: BackgroundStyle; colourNotes?: string; logoSpot?: LogoSpot; siteStyle?: SiteStyle; scrollEffects?: ScrollEffects };

@@ -450,19 +450,13 @@ export function ClientPortal() {
         Object.entries(packageOptions).find(([, option]) => option.price === Number(loadedClient.monthly_price))?.[0] ||
         "starter";
       setStandardPackage(Object.values(packageOptions).some((option) => option.price === Number(loadedClient.monthly_price)));
-      if (!options.keepForms) setSelectedPackage(matchingPackage as PackageTier);
+      setSelectedPackage(matchingPackage as PackageTier); // always the real plan: it is not a form choice any more, so it never waits for keepForms
 
       const setupFields = parseClientSetupReport(loadedClient.notes);
       if (setupFields.size > 0 && options.keepForms) {
         // leave every form exactly as the client has it
       } else if (setupFields.size > 0) {
-        const savedPackage = getSetupReportValue(setupFields, "Selected package");
-        const savedPackageTier = Object.entries(packageOptions).find(([, option]) =>
-          savedPackage.toLowerCase().includes(option.label.toLowerCase())
-        )?.[0];
-
-        if (savedPackageTier) setSelectedPackage(savedPackageTier as PackageTier);
-
+        // The plan is NOT read back from the saved report: it always follows the client's real plan (set above from monthly_price), so a resubmission can never switch it.
         setCompanyScale(getSetupReportValue(setupFields, "Company scale") || "Local business");
         setLocationType(getSetupReportValue(setupFields, "Location setup") || "Single location");
         setLocations(getSetupReportValue(setupFields, "Locations"));
@@ -534,6 +528,8 @@ export function ClientPortal() {
         if (text("aiCanAnswer")) setAiCanAnswer(text("aiCanAnswer"));
         if (text("aiNeverPromise")) setAiNeverPromise(text("aiNeverPromise"));
         if (text("escalationRules")) setEscalationRules(text("escalationRules"));
+        if (text("reviewsText")) setReviewsText(text("reviewsText"));
+        if (text("creatorLinksText")) setCreatorLinksText(text("creatorLinksText"));
         if (draft.colourMode) setColourMode(draft.colourMode);
         if (typeof draft.seo === "boolean") setSeoPreference(draft.seo);
         if (typeof draft.smoothScroll === "boolean") setSmoothScroll(draft.smoothScroll);
@@ -650,13 +646,13 @@ export function ClientPortal() {
       saveDraft(client.id, {
         companyScale, locationType, locations, businessPhone, businessEmail, businessAddress, businessHours, emergencyAvailability, industry, services,
         pagesNeeded, styleDirection, brandNotes, competitors, preferredContactMethod, urgentLeadRules, rejectedJobs, areasNotServed, aiCanAnswer,
-        aiNeverPromise, escalationRules, colourMode, seo: seoPreference, smoothScroll, colourTheme, background, logoSpot, siteStyle, scrollEffects, colourNotes,
+        aiNeverPromise, escalationRules, reviewsText, creatorLinksText, colourMode, seo: seoPreference, smoothScroll, colourTheme, background, logoSpot, siteStyle, scrollEffects, colourNotes,
       });
     }, 500);
     return () => window.clearTimeout(timer);
   }, [client, setupComplete, companyScale, locationType, locations, businessPhone, businessEmail, businessAddress, businessHours, emergencyAvailability, industry, services,
     pagesNeeded, styleDirection, brandNotes, competitors, preferredContactMethod, urgentLeadRules, rejectedJobs, areasNotServed, aiCanAnswer, aiNeverPromise,
-    escalationRules, colourMode, seoPreference, smoothScroll, colourTheme, background, logoSpot, siteStyle, scrollEffects, colourNotes]);
+    escalationRules, reviewsText, creatorLinksText, colourMode, seoPreference, smoothScroll, colourTheme, background, logoSpot, siteStyle, scrollEffects, colourNotes]);
 
   const leadAndAssistantHaveContent = [preferredContactMethod, urgentLeadRules, rejectedJobs, areasNotServed, aiCanAnswer, aiNeverPromise, escalationRules].some((value) => value.trim());
 
@@ -1312,13 +1308,14 @@ export function ClientPortal() {
                 </details>
               ) : null}
 
-              <div className="package-grid">
-                {(Object.keys(packageOptions) as PackageTier[]).map((tier) => {
-                  const option = packageOptions[tier];
-                  const isActive = selectedPackage === tier;
-                  return <button className={isActive ? "package-card active" : "package-card"} key={tier} onClick={() => setSelectedPackage(tier)} type="button"><strong>{option.label}</strong><span>${option.price}/mo</span><small>{option.description}</small></button>;
-                })}
-              </div>
+              {/* Audit P0 (2026-12-21): the setup form no longer offers a plan picker. Tapping a plan card here used to change the client's plan and monthly price
+                  on submit, outside the reviewed plan-change flow. The form now shows the client's current plan, read-only, and points to Settings to change it. */}
+              {standardPackage ? (
+                <div className="notice-card" data-testid="setup-current-plan">
+                  <strong>Your plan: {packageOptions[selectedPackage].label} (${packageOptions[selectedPackage].price}/mo)</strong>
+                  <p className="subtle">This form only collects details for your website. It never changes your plan or price. Want a different plan? Ask for it in <a href="/client/settings">Settings</a> and the team will review it.</p>
+                </div>
+              ) : null}
 
               <div className="setup-form-grid">
                 <label><span>Company size</span><select className="auth-input" onChange={(event) => setCompanyScale(event.target.value)} value={companyScale}><option>Local business</option><option>Regional company</option><option>National company</option><option>Enterprise / large organization</option></select></label>

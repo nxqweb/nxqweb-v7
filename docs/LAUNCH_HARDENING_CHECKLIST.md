@@ -46,7 +46,9 @@ This checklist is evidence-based. A missing external provider, credential, brows
 
 ## Temporary test helpers (must be removed before launch)
 
-- [ ] **Remove the owner "Activate billing (no charge)" test button** on `/owner/billing`: delete everything between the `TEMPORARY-TEST-ACTIVATION` markers in
+- [x] **Remove the owner "Activate billing (no charge)" test button** on `/owner/billing`: delete everything between the `TEMPORARY-TEST-ACTIVATION` markers in
   `src/pages/OwnerBillingLifecycle.tsx`, the `testActivationClients` memo, the `status, qa_only` additions to its client query if no longer needed, and
   `scripts/test-temp-owner-activation.mjs` (plus its `test:temp-owner-activation` npm script). Added 2026-10-05 at the owner's request so existing test clients can be
   activated without hand-run SQL; it uses the guarded `owner_set_client_billing_state` function, refuses QA-only clients, and never charges money.
+  **Done 2026-12-21 (audit P0, owner chose Option A):** the section, the memo and the complimentary provider argument were removed from the source; `scripts/test-temp-owner-activation.mjs`
+  now guards that it stays gone. NOT live until the next owner-approved site deploy. Until Stripe checkout exists, a new client's billing has no in-app activation path.

@@ -14,11 +14,9 @@ const srcFiles = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((
 
 // patch file -> the draft it waits for, and the word in a real migration's file name that means the draft was promoted.
 // orderingOnly: the patch calls only functions a real migration already defines; it waits for the draft because the draft's backfill must exist first.
-const parked = [
-  { patch: "30_booking_staff_card.patch", draft: "30_booking_staff_list.sql", promotedName: /booking_staff_list/ },
-  { patch: "31_booking_manage_card.patch", draft: "31_manage_my_booking.sql", promotedName: /manage_my_booking/ },
-  { patch: "32_booking_pick_a_person.patch", draft: "32_booking_pick_a_person.sql", promotedName: /booking_pick_a_person/ },
-];
+// Patches 30, 31 and 32 were applied to src/ on 2026-12-21 (migrations 317 to 319 are live on staging); their files moved to
+// docs/drafts/patches/applied/ (kept, not deleted) and the checks below still read them as the reference for what the screens may do.
+const parked = [];
 
 // Parked patches are applied one after another in number order (they touch the same files), so each one is checked on top of the ones before it, in a scratch copy of only the files they touch.
 const orderedResults = new Map();
@@ -80,7 +78,7 @@ for (const { patch, draft, promotedName, orderingOnly } of parked) {
 
 // Patch 30 (owner card "Your people", booking staff list): what the parked screen may and may not do.
 {
-  const patchFile = "docs/drafts/patches/30_booking_staff_card.patch";
+  const patchFile = "docs/drafts/patches/applied/30_booking_staff_card.patch";
   const added = read(patchFile).split("\n").filter((l) => l.startsWith("+") && !l.startsWith("+++")).join("\n");
   const rpcs = [...new Set([...added.matchAll(/\.rpc\("(\w+)"/g)].map((m) => m[1]))].sort();
   check("patch 30: the screen talks only to the four owner staff functions", JSON.stringify(rpcs) === JSON.stringify(["add_my_booking_staff", "get_my_booking_staff", "rename_my_booking_staff", "set_my_booking_staff_status"]), rpcs.join(","));
@@ -88,14 +86,14 @@ for (const { patch, draft, promotedName, orderingOnly } of parked) {
   check("patch 30: names are cleaned to 2 to 60 characters before saving", /cleanStaffName\(name\)/.test(added) && /cleanStaffName\(editing\.value\)/.test(added));
   check("patch 30: buttons are off while loading or saving", /disabled=\{people === null \|\| busy\}/.test(added));
   check("patch 30: the card shows only when the gateway offers it", /staff\?: StaffApi;/.test(added) && /\{gateway\.staff \? <BookingStaffList api=\{gateway\.staff\} \/> : null\}/.test(added));
-  check("patch 30: it says visitors cannot pick a person yet (no false promise)", /Visitors cannot pick a person yet/.test(added));
+  check("patch 30 (live, with 32): the card now says visitors can pick a person, since patch 32 shipped the picker", /Visitors can pick one of the active people/.test(read("src/components/BookingStaffList.tsx")) && !/Visitors cannot pick a person yet/.test(read("src/components/BookingStaffList.tsx")));
   const draft30 = read("supabase/migrations/317_booking_staff_list.sql");
   check("patch 30: the four functions it calls exist in migration 317", ["get_my_booking_staff", "add_my_booking_staff", "rename_my_booking_staff", "set_my_booking_staff_status"].every((f) => new RegExp(`function public\\.${f}\\(`).test(draft30)));
 }
 
 // Patch 31 (visitor "Check or cancel your request" on the public booking page): what the parked screen may and may not do.
 {
-  const patchFile = "docs/drafts/patches/31_booking_manage_card.patch";
+  const patchFile = "docs/drafts/patches/applied/31_booking_manage_card.patch";
   const added = read(patchFile).split("\n").filter((l) => l.startsWith("+") && !l.startsWith("+++")).join("\n");
   const rpcs = [...new Set([...added.matchAll(/\.rpc\("(\w+)"/g)].map((m) => m[1]))].sort();
   check("patch 31: the screen talks only to the two public manage functions", JSON.stringify(rpcs) === JSON.stringify(["cancel_my_public_booking", "lookup_my_public_booking"]), rpcs.join(","));
@@ -112,7 +110,7 @@ for (const { patch, draft, promotedName, orderingOnly } of parked) {
 
 // Patch 32 (visitor picks a person on the public booking page): what the parked screen may and may not do.
 {
-  const added = read("docs/drafts/patches/32_booking_pick_a_person.patch").split("\n").filter((l) => l.startsWith("+") && !l.startsWith("+++")).join("\n");
+  const added = read("docs/drafts/patches/applied/32_booking_pick_a_person.patch").split("\n").filter((l) => l.startsWith("+") && !l.startsWith("+++")).join("\n");
   const rpcs = [...new Set([...added.matchAll(/\.rpc\("(\w+)"/g)].map((m) => m[1]))].sort();
   check("patch 32: it calls only the two existing public functions plus the person list, the person submit and the public people list", JSON.stringify(rpcs) === JSON.stringify(["get_public_booking_slots", "get_public_booking_slots_for_person", "get_public_booking_staff", "submit_public_booking_request", "submit_public_booking_request_for_person"]), rpcs.join(","));
   check("patch 32: no direct table access, no raw HTML, no secret or provider call", !/\.from\(/.test(added) && !/dangerouslySetInnerHTML|innerHTML/.test(added) && !/fetch\(|functions\.invoke|Deno\.env/.test(added));
@@ -126,6 +124,11 @@ for (const { patch, draft, promotedName, orderingOnly } of parked) {
   const argNames = (name) => [...(sql.match(new RegExp(`function public\\.${name}\\(([^)]*)\\)`))?.[1] ?? "").matchAll(/\b(p_\w+|\w+_value)\b/g)].map((m) => m[1]);
   check("patch 32: the argument names it sends are the ones the SQL defines", ["p_slug", "p_service_key", "p_date_from", "p_date_to", "p_staff_key"].every((a) => argNames("get_public_booking_slots_for_person").includes(a) && added.includes(a)) && ["slug_value", "service_key_value", "requested_start_value", "staff_key_value", "contact_name_value", "idempotency_key_value", "website_value"].every((a) => argNames("submit_public_booking_request_for_person").includes(a)) && argNames("get_public_booking_staff").includes("p_slug"));
 }
+
+// Patches 30 to 32 are LIVE source now: the screens are wired into the pages.
+check("patches 30-32 (live): the owner page shows the people card", /\{gateway\.staff \? <BookingStaffList api=\{gateway\.staff\} \/> : null\}/.test(read("src/pages/ClientBooking.tsx")));
+check("patches 30-32 (live): the public page shows the check-or-cancel card", /<BookingManage api=\{gateway\.manage\} slug=\{slug\}( prefill=\{checkNow\})? \/>/.test(read("src/pages/PublicBooking.tsx")));
+check("patches 30-32 (live): the public page offers the person picker", /<option value="">Anyone<\/option>/.test(read("src/pages/PublicBooking.tsx")));
 
 // Patch 16 (owner card for blocked redesign requests, finding F13) is now LIVE source (migration 303 and the card were adopted 2026-12-04): what the card may and may not do.
 const cardPath = "src/components/OwnerRedesignRequests.tsx";

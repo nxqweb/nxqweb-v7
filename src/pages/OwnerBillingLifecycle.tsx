@@ -154,23 +154,16 @@ export function OwnerBillingLifecycle() {
     [clients]
   );
 
-  // TEMPORARY-TEST-ACTIVATION: clients that could be switched to Active by hand for testing. Remove with the section below.
-  const testActivationClients = useMemo(
-    () => clients.filter((client) => ["not_configured", "activation_pending"].includes(client.billing_status)),
-    [clients]
-  );
-
   const clientNameById = useMemo(() => {
     const map = new Map<string, string>();
     for (const client of clients) map.set(client.id, client.business_name);
     return map;
   }, [clients]);
 
-  // `provider` is only passed by the TEMPORARY test helper ("complimentary": a free test client that must not count as revenue); every other action keeps the client's own provider.
+  // Every action keeps the client's own billing provider. (The temporary free test-activation helper was removed 2026-12-21, audit P0.)
   async function changeBillingState(
     client: ClientRow,
-    nextStatus: "past_due" | "freeze_review" | "frozen" | "active",
-    provider?: "complimentary"
+    nextStatus: "past_due" | "freeze_review" | "frozen" | "active"
   ) {
     if (!supabase) return;
 
@@ -183,7 +176,6 @@ export function OwnerBillingLifecycle() {
         `Next: ${formatStatus(nextStatus)}`,
         "",
         "This changes billing only. It does not charge money and does not change the project stage.",
-        ...(provider === "complimentary" ? ["", "It is labeled complimentary: a free test client, not a paying customer."] : []),
       ].join("\n")
     );
 
@@ -206,7 +198,7 @@ export function OwnerBillingLifecycle() {
     const result = await supabase.rpc("owner_set_client_billing_state", {
       target_client_id: client.id,
       next_billing_status: nextStatus,
-      next_billing_provider: provider || client.billing_provider || "manual",
+      next_billing_provider: client.billing_provider || "manual",
       billing_note: note.trim() || null,
     });
 
@@ -302,47 +294,6 @@ export function OwnerBillingLifecycle() {
           <section className="panel"><CheckCircle2 size={20} /><h2>{clients.filter((client) => client.billing_status === "active").length}</h2><p className="subtle">Active accounts</p></section>
         </div>
 
-        {/* TEMPORARY-TEST-ACTIVATION (start): owner-requested test helper. REMOVE this whole section, testActivationClients above, and
-            scripts/test-temp-owner-activation.mjs when testing is finished. See docs/LAUNCH_HARDENING_CHECKLIST.md. */}
-        {!loading && testActivationClients.length > 0 ? (
-          <section className="panel panel-wide" aria-label="Temporary test activation">
-            <div className="panel-title">
-              <CheckCircle2 size={20} />
-              <div>
-                <h2>Temporary: activate a test client (no charge)</h2>
-                <p className="subtle">
-                  For testing only. This switches billing to Active without charging anything, so a test client can upload files and use paid features.
-                  It does not approve the client, and it never works on QA-only clients. Remove this section when testing is finished.
-                </p>
-              </div>
-            </div>
-            <div className="owner-message-list">
-              {testActivationClients.map((client) => {
-                const approved = ["approved", "active", "overdue"].includes(client.status);
-                return (
-                  <article className="owner-message-card" key={client.id}>
-                    <div className="owner-message-top">
-                      <strong>{client.business_name}</strong>
-                      <span>Billing: {formatStatus(client.billing_status)}</span>
-                    </div>
-                    <p className="subtle">Client status: {formatStatus(client.status)}</p>
-                    {client.qa_only ? (
-                      <p className="subtle">QA-only client: permanently non-billable, so it cannot be activated and cannot upload files. Use a normal test client.</p>
-                    ) : (
-                      <>
-                        {!approved ? <p className="subtle">Uploads also need this client to be approved first (approve it in the owner portal). Activating billing alone is not enough.</p> : null}
-                        <button className="wide-btn" disabled={workingClientId === client.id} onClick={() => void changeBillingState(client, "active", "complimentary")} type="button">
-                          {workingClientId === client.id ? "Updating…" : "Activate billing (no charge)"}
-                        </button>
-                      </>
-                    )}
-                  </article>
-                );
-              })}
-            </div>
-          </section>
-        ) : null}
-        {/* TEMPORARY-TEST-ACTIVATION (end) */}
 
         {!loading ? <OwnerStripeCustomerLinks clients={clients} /> : null}
 
