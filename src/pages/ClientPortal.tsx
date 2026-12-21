@@ -687,9 +687,16 @@ export function ClientPortal() {
 
   const leadAndAssistantHaveContent = [preferredContactMethod, urgentLeadRules, rejectedJobs, areasNotServed, aiCanAnswer, aiNeverPromise, escalationRules].some((value) => value.trim());
 
+  // Audit P0: a refused setup used to show its error about 4,000 px above the button, so it looked like nothing happened. The same message now
+  // also appears right above the button and is scrolled into view.
+  const [setupTried, setSetupTried] = useState(false);
+  const setupErrorRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (setupTried && errorMessage) setupErrorRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }); }, [setupTried, errorMessage]);
+
   async function submitWebsiteSetup() {
     setNotice("");
     setErrorMessage("");
+    setSetupTried(true);
 
     if (!supabase) {
       setErrorMessage("Website setup is temporarily unavailable. Please try again later.");
@@ -1438,6 +1445,7 @@ export function ClientPortal() {
 
               {!planActive ? <p className="subtle" data-testid="submit-locked-note">Sending unlocks once your plan is active. Your answers are saved to your account in the meantime, so you can finish on any device.</p> : null}
               <p className="subtle" data-testid="setup-save-status" role="status">{serverSave.state === "saved" && serverSave.at ? `Saved to your account at ${new Date(serverSave.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}. Open the portal on any device to keep going.` : serverSave.state === "failed" ? "Saved on this device only for now (your account could not be reached). We will try again as you type." : "Your answers are saved as you type."}</p>
+              {setupTried && errorMessage ? <div className="notice-card error" role="alert" ref={setupErrorRef} data-testid="setup-submit-error">{errorMessage}</div> : null}
               <button className="wide-btn" disabled={isSubmittingSetup || !client || !planActive} onClick={() => void submitWebsiteSetup()} type="button">{isSubmittingSetup ? "Submitting setup..." : planActive ? "Request my website" : "Request my website (unlocks when your plan is active)"}</button>
             </section>
           ) : (
