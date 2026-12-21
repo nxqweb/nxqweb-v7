@@ -12,6 +12,7 @@
 // Visitors only ever get text the business wrote. Questions nobody could answer are kept (counts only, never personal details: see site_assistant_record_unanswered).
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { ASSISTANT_LIMITS, matchQuestion } from "../_shared/assistant-match.mjs";
+import { visitorFingerprintSource } from "../_shared/visitor-address.mjs";
 
 type Payload = { form_key?: string; action?: string; question?: string; company_website?: string };
 type FormRow = { id: string; client_id: string; status: string; allowed_origins: string[] | null };
@@ -107,9 +108,8 @@ Deno.serve(async (req) => {
     // One answer for every kind of "no": no such form, paused, wrong origin. Origin is client-supplied, so this is a courtesy to well-behaved sites, not a security boundary.
     if (formResult.error || !form || form.status !== "active" || !(form.allowed_origins || []).includes(origin)) return respond(UNAVAILABLE, 404, origin);
 
-    const forwarded = (req.headers.get("x-forwarded-for") || "").split(",")[0].trim();
-    const agent = req.headers.get("user-agent") || "unknown";
-    const fingerprint = await sha256(`${secret("NXQ_LEAD_FINGERPRINT_SALT")}|${forwarded}|${agent}`);
+    // The real connecting address when Cloudflare reports it (callers cannot type it); otherwise the old fingerprint. See _shared/visitor-address.mjs.
+    const fingerprint = await sha256(visitorFingerprintSource(secret("NXQ_LEAD_FINGERPRINT_SALT"), req.headers));
     const scope = `assistant:${form.id}`;
     const reserve = (operation: string, identity: string, limit: number) => admin.rpc("nxq_reserve_ingress_capacity", {
       target_scope_key: scope, target_operation_key: operation, target_identity_hash: identity, target_units: 1, target_limit_units: limit, target_window_seconds: 3600,
