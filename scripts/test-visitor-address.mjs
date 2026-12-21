@@ -28,8 +28,8 @@ ok("both public functions use the shared helper instead of reading x-forwarded-f
   for (const src of [lead, qa]) { assert.match(src, /visitorFingerprintSource\(secret\("NXQ_LEAD_FINGERPRINT_SALT"\), ?req\.headers\)/); assert.doesNotMatch(src, /headers\.get\("x-forwarded-for"\)/); }
   assert.match(lead, /const forwarded=visitorAddress\(req\.headers\);/);
 });
-ok("draft 36 trusts only the Cloudflare address in the database too", () => {
-  const sql = fs.readFileSync("docs/drafts/migrations/36_public_form_visitor_limits.sql", "utf8").replace(/^--.*$/gm, "");
+ok("migration 323 trusts only the Cloudflare address in the database too", () => {
+  const sql = fs.readFileSync("supabase/migrations/323_public_form_visitor_limits.sql", "utf8").replace(/^--.*$/gm, "");
   assert.match(sql, /nxq_request_header\('cf-connecting-ip'\)/); assert.doesNotMatch(sql, /x-forwarded-for/);
 });
 ok("the contact form counts the visitor before the form's total, and refuses a missing bot check before it reserves any allowance", () => {

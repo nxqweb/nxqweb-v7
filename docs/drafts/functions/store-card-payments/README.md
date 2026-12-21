@@ -35,4 +35,4 @@ Finished, tested source that is NOT deployed and NOT in `supabase/functions`. Sh
 - New Stripe accounts are made for the United States only.
 - Cards, Apple Pay and Google Pay only. No tax line: a store's prices are what the shopper pays, plus shipping.
 - One order holds its items for up to 1 hour 45 minutes while the shopper pays (45 minutes for the page, 60 to spare).
-- The page asks `check-public-form` before a card order too, and this function has its own limit per visitor. When `require_form_pass` is turned on later (draft 36), the pass must also be checked inside `store-card-checkout`, because orders made by a server function skip the database's own pass check.
+- The page asks `check-public-form` before a card order too, and this function has its own limit per visitor. When `require_form_pass` is turned on later (migration 323), the pass must also be checked inside `store-card-checkout`, because orders made by a server function skip the database's own pass check.

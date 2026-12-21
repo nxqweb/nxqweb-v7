@@ -12,6 +12,6 @@ export function readGuardAnswer(data: unknown): GuardAnswer {
   return { allowed: true, pass: typeof answer.pass === "string" && /^[0-9a-f]{64}$/.test(answer.pass) ? answer.pass : null };
 }
 
-// The database's own refusals (draft 36), in the same words, for the checkout and booking message filters.
+// The database's own refusals (migration 323), in the same words, for the checkout and booking message filters.
 export const connectionLimitPattern = /from your connection (in the last hour|today)/i;
 export const notConfirmedPattern = /could not confirm this was sent by a person/i;

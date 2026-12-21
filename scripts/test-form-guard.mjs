@@ -48,12 +48,12 @@ check("page: no answer, a broken answer or an unknown reason lets the form throu
 check("page: only a well-formed pass is sent along", readGuardAnswer({ allowed: true, pass }).pass === pass && [`${pass}\r\nx: y`, pass.toUpperCase(), "", 7].every((bad) => readGuardAnswer({ allowed: true, pass: bad }).pass === null));
 
 // ---- the database's own refusals reach the visitor in the same words
-const draft = read("docs/drafts/migrations/36_public_form_visitor_limits.sql");
+const draft = read("supabase/migrations/323_public_form_visitor_limits.sql");
 const refusals = [...draft.matchAll(/raise exception '([^']+(?:''[^']*)*)'/g)].map((m) => m[1].replaceAll("''", "'"));
 const limitRefusals = refusals.filter((text) => /from your connection/.test(text));
-check("draft 36: every limit message is recognised by the page", limitRefusals.length === 2 && limitRefusals.every((text) => connectionLimitPattern.test(text) && friendlyBookingError(text) === tooManyMessage), JSON.stringify(refusals));
-check("draft 36: the no-pass message is recognised by the page", refusals.some((text) => notConfirmedPattern.test(text) && friendlyBookingError(text) === notConfirmedMessage));
-check("draft 36: passes are not required until the owner turns that on", /require_form_pass boolean not null default false/.test(draft));
+check("migration 323: every limit message is recognised by the page", limitRefusals.length === 2 && limitRefusals.every((text) => connectionLimitPattern.test(text) && friendlyBookingError(text) === tooManyMessage), JSON.stringify(refusals));
+check("migration 323: the no-pass message is recognised by the page", refusals.some((text) => notConfirmedPattern.test(text) && friendlyBookingError(text) === notConfirmedMessage));
+check("migration 323: passes are not required until the owner turns that on", /require_form_pass boolean not null default false/.test(draft));
 
 // ---- wiring
 const guard = read("src/lib/formGuard.ts");

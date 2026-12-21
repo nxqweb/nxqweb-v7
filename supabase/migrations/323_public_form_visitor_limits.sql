@@ -1,4 +1,4 @@
--- DRAFT 36 (NOT a real migration; promote only with the owner's explicit yes, one migration at a time).
+-- 323 (public form visitor limits): promoted from draft 36 on 2026-12-21 (owner chose Option A on the decision card). NOT applied until the guarded staging run.
 -- Bot protection for the public forms that write straight from the browser: booking requests, store orders and store requests.
 -- (First cut 2026-12-21: the per-visitor limit. Same day, finished: the "what was stopped" record for the Shield tab and the form pass.)
 --

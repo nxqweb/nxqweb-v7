@@ -1,9 +1,9 @@
--- DRAFT 40 (NOT a real migration; promote only with the owner's explicit yes, one migration at a time; needs draft 36 first).
+-- DRAFT 40 (NOT a real migration; promote only with the owner's explicit yes, one migration at a time; needs migration 323 first).
 -- The read behind the client portal's Shield tab: what was stopped on this client's forms and what the website checks found, last 30 days.
 --
 -- One function, own client only, read only. It returns counts, times and plain status words: no visitor hash, no address, no message text, no
 -- internal error text. Sources, all already kept for other reasons:
---   * business_lead_intake_attempts (the contact form on the website) and nxq_shield_activity (booking, orders, store requests; draft 36);
+--   * business_lead_intake_attempts (the contact form on the website) and nxq_shield_activity (booking, orders, store requests; migration 323);
 --   * website_maintenance_tasks (hourly uptime, daily lock, security and backup checks), project_restore_points, client_domains, alerts.
 -- Honesty rules: a check that never ran is null, never "fine". A check that failed and then passed on its automatic retry counts as passed and is
 -- also counted in `recovered`, so a hiccup is not hidden.
