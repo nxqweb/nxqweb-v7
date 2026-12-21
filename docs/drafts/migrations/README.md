@@ -126,4 +126,4 @@ Draft 35 (setup sheet saved on the server + plan lock on the setup submit) was p
 
 Draft 36 (bot protection for the public forms) was promoted on 2026-12-21 (owner chose Option A on the decision card) to real migration `323_public_form_visitor_limits` and APPLIED to staging the same day (run #348); its test now lives in `scripts/sql/local-full-schema/regression/`.
 
-Draft 41 (store categories on the public store page) was promoted on 2026-12-21 (owner chose Option A on the decision card) to real migration `324_store_categories_on_storefront`; its test now lives in `scripts/sql/local-full-schema/regression/`. NOT applied until the guarded run.
+Draft 41 (store categories on the public store page) was promoted on 2026-12-21 (owner chose Option A on the decision card) to real migration `324_store_categories_on_storefront` and APPLIED to staging the same day (run #350); its test now lives in `scripts/sql/local-full-schema/regression/`.
