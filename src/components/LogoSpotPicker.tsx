@@ -19,7 +19,7 @@ function Example({ spot }: { spot: LogoSpot }) {
 export function LogoSpotPicker({ value, onChange, disabled }: { value: LogoSpot; onChange: (next: LogoSpot) => void; disabled?: boolean }) {
   return (
     <div className="website-look-modes logo-spot-picker" role="radiogroup" aria-label="Where your logo goes" data-testid="logo-spot">
-      <p className="subtle">Where should your logo go? Upload the logo itself in the logo and background box below. If you do not upload one, this choice does nothing.</p>
+      <p className="subtle">Where should your logo go? Upload the logo itself in the logo and background box in step 4. If you do not upload one, this choice does nothing.</p>
       {logoSpotOptions.map((option) => (
         <label className={value === option.value ? "look-mode active" : "look-mode"} key={option.value}>
           <input checked={value === option.value} disabled={disabled} name="website-logo-spot" onChange={() => onChange(option.value)} type="radio" value={option.value} />

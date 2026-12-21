@@ -45,7 +45,27 @@ export function languagesFromReportText(text) {
   return normalizeLanguageList(codes);
 }
 
-export const DEFAULT_SITE_OPTIONS = Object.freeze({ color_mode: "recommend", seo: true, smooth_scroll: true, logo_spot: "header_panel", site_style: "modern", scroll_effects: "off", site_languages: Object.freeze(["en"]) });
+// The color theme the client tapped (labels match src/lib/websiteBrief.ts colourThemeOptions), as the CLOSEST ready-made look the templates have. "" means no choice, or no close match
+// ("Bold black and red"): then the plan's own look is used and the team reads the client's choice in the report. The portal's live preview uses this same table, so it shows what gets built.
+export const SITE_THEME_KEYS = ["midnight_blue", "charcoal_gold", "forest_emerald", "royal_violet"];
+const LABEL_TO_THEME_KEY = new Map([
+  ["classic navy and gold", "midnight_blue"],
+  ["warm earth", "charcoal_gold"],
+  ["fresh green", "forest_emerald"],
+  ["soft pastel", "royal_violet"],
+  ["ocean blue", "midnight_blue"],
+]);
+export function themeKeyFromLabel(label) {
+  return LABEL_TO_THEME_KEY.get(String(label ?? "").trim().toLowerCase()) ?? "";
+}
+
+// A client who leaves the light/dark choice to us but taps a white or cream background is asking for a light site. An explicit light, dark or both choice always wins.
+const LIGHT_BACKGROUNDS = new Set(["clean white", "soft cream"]);
+export function colourModeForBackground(mode, backgroundLabel) {
+  return mode === "recommend" && LIGHT_BACKGROUNDS.has(String(backgroundLabel ?? "").trim().toLowerCase()) ? "light" : mode;
+}
+
+export const DEFAULT_SITE_OPTIONS = Object.freeze({ color_mode: "recommend", theme_key: "", seo: true, smooth_scroll: true, logo_spot: "header_panel", site_style: "modern", scroll_effects: "off", site_languages: Object.freeze(["en"]) });
 
 function yesNo(value, fallback) {
   const text = typeof value === "string" ? value.trim().toLowerCase() : "";
@@ -57,7 +77,8 @@ function yesNo(value, fallback) {
 export function siteOptionsFromReport(read) {
   const modeText = String(read("Website colour mode") ?? "").trim().toLowerCase();
   return {
-    color_mode: LABEL_TO_MODE.get(modeText) ?? DEFAULT_SITE_OPTIONS.color_mode,
+    color_mode: colourModeForBackground(LABEL_TO_MODE.get(modeText) ?? DEFAULT_SITE_OPTIONS.color_mode, read("Website background")),
+    theme_key: themeKeyFromLabel(read("Website colour theme")),
     seo: yesNo(read("Search-engine setup (SEO)"), DEFAULT_SITE_OPTIONS.seo),
     smooth_scroll: yesNo(read("Smooth scrolling"), DEFAULT_SITE_OPTIONS.smooth_scroll),
     logo_spot: LABEL_TO_LOGO_SPOT.get(String(read("Logo spot") ?? "").trim().toLowerCase()) ?? DEFAULT_SITE_OPTIONS.logo_spot,
@@ -72,6 +93,7 @@ export function normalizeSiteOptions(value) {
   const source = value && typeof value === "object" && !Array.isArray(value) ? value : {};
   return {
     color_mode: COLOUR_MODES.includes(source.color_mode) ? source.color_mode : DEFAULT_SITE_OPTIONS.color_mode,
+    theme_key: SITE_THEME_KEYS.includes(source.theme_key) ? source.theme_key : DEFAULT_SITE_OPTIONS.theme_key,
     seo: typeof source.seo === "boolean" ? source.seo : DEFAULT_SITE_OPTIONS.seo,
     smooth_scroll: typeof source.smooth_scroll === "boolean" ? source.smooth_scroll : DEFAULT_SITE_OPTIONS.smooth_scroll,
     logo_spot: LOGO_SPOTS.includes(source.logo_spot) ? source.logo_spot : DEFAULT_SITE_OPTIONS.logo_spot,

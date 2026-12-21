@@ -1,0 +1,57 @@
+/* The setup wizard (client portal): step bar, one-tap answers, and the live preview beside the form. */
+.setup-wizard-top { margin: 16px 0; }
+.setup-wizard-steps { list-style: none; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin: 0 0 24px; padding: 0; }
+.setup-wizard-step { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 48px; padding: 4px 8px 8px 0; border: 0; border-top: 3px solid var(--nxq-glass-border, rgba(226, 232, 240, .2)); background: none; color: var(--nxq-muted, #a9acb7); font: inherit; font-size: .9rem; font-weight: 600; text-align: left; cursor: pointer; }
+.setup-wizard-step b { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border: 1px solid currentColor; border-radius: 50%; font-size: .8rem; }
+.setup-wizard-step.current { border-top-color: var(--nxq-gold, #f7c948); color: var(--nxq-text); }
+.setup-wizard-step.done { border-top-color: #72e1b4; color: var(--nxq-text); }
+.setup-wizard-step.open { border-top-color: var(--nxq-gold, #f7c948); border-top-style: dashed; }
+.setup-wizard-step:focus-visible, .answer-chip:focus-visible { outline: 3px solid currentColor; outline-offset: 2px; }
+.setup-wizard-heading { margin: 0 0 4px; font-size: 1.5rem; scroll-margin-top: 96px; }
+.setup-wizard-heading:focus { outline: none; }
+
+.setup-wizard-form { min-width: 0; }
+.setup-wizard-panel[hidden] { display: none; }
+.setup-wizard-nav { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 24px; }
+.setup-wizard-nav .wide-btn { width: auto; min-width: 200px; margin: 0; }
+.setup-wizard-nav .icon-btn { min-height: 48px; }
+.setup-missing-list { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; padding: 0; }
+
+.answer-chips, .site-preview-switch { display: flex; flex-wrap: wrap; gap: 8px; }
+.answer-chips { margin: 8px 0 12px; }
+.answer-chip { min-height: 44px; padding: 0 16px; border: 1px solid var(--nxq-glass-border, rgba(226, 232, 240, .25)); border-radius: 999px; background: transparent; color: var(--nxq-text); font: inherit; font-size: .9rem; cursor: pointer; transition: border-color .18s ease, background .18s ease; }
+.answer-chip.active { border-color: var(--nxq-gold, #f7c948); background: rgba(247, 201, 72, .14); font-weight: 700; }
+
+.site-preview { display: grid; gap: 12px; min-width: 0; }
+.site-preview-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.site-preview-stage { position: relative; overflow: hidden; border: 1px solid var(--nxq-glass-border, rgba(226, 232, 240, .25)); border-radius: 16px; background: #0b0f16; }
+.site-preview-stage iframe { position: absolute; top: 0; left: 50%; border: 0; transform-origin: top center; }
+.panel p.site-preview-note { margin: 0; font-size: .85rem; line-height: 1.5; }
+
+.setup-wizard-preview { min-width: 0; }
+@media (min-width: 1000px) {
+  .setup-wizard-body.has-preview { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 32px; align-items: start; }
+  .setup-wizard-preview { position: sticky; top: 24px; }
+  .setup-wizard-preview-toggle { display: none; }
+}
+@media (max-width: 999px) {
+  /* On a phone the preview opens on top of the form, right under the step bar, when the client asks for it. */
+  .setup-wizard-body.has-preview { display: flex; flex-direction: column-reverse; gap: 16px; }
+  .setup-wizard-preview-toggle.wide-btn { margin: 0 0 12px; }
+  .setup-wizard-preview:not(.is-open) .setup-wizard-preview-body { display: none; }
+}
+@media (max-width: 720px) {
+  .setup-wizard-step { justify-content: center; padding-right: 0; }
+  .setup-wizard-step span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .setup-wizard-nav .wide-btn { flex: 1 1 auto; min-width: 0; }
+}
+/* The portal centres the text of its first wide card (nxq.css, ".client-grid > .panel-wide:first-child p"); inside a form it starts where the fields start. */
+.portal-shell .client-grid .setup-wizard p { max-width: 68ch; margin-left: 0; margin-right: 0; text-align: left; }
+.setup-wizard .agreement-box + .subtle, .setup-wizard-nav + .subtle { margin-top: 16px; }
+.setup-wizard .client-control-row .icon-btn { justify-content: center; }
+/* The public pages give every section wide phone padding; the preview is a section too. */
+.setup-wizard .site-preview { padding: 0; }
+/* A question above a set of choices takes its own row instead of the first choice's place. */
+.setup-wizard .website-look-modes > .subtle { grid-column: 1 / -1; margin: 8px 0 0; }
+/* The pale gold "(required)" cannot be read on the light portal. */
+body[data-nxq-theme="light"] .setup-wizard .required-mark { color: #7a5200; opacity: 1; }

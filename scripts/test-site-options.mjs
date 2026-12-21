@@ -1,8 +1,8 @@
 // Website options end to end, offline: brief (src/lib/websiteBrief.ts) -> report text -> Edge helper (supabase/functions/_shared/site-options.mjs) -> worker and builder
 // wiring -> the client-site template (templates/business-v1). Drift between the front end and the Edge helper fails here. Planted-bug controls included.
 import fs from "node:fs";
-import { colourModeOptions, briefOptionLines } from "../src/lib/websiteBrief.ts";
-import { siteOptionsFromReport, normalizeSiteOptions, resolveColourMode, COLOUR_MODES, DEFAULT_SITE_OPTIONS, applyStaticOptions, applyStaticOptionsToBase64 } from "../supabase/functions/_shared/site-options.mjs";
+import { backgroundOptions, colourModeOptions, colourThemeOptions, briefOptionLines } from "../src/lib/websiteBrief.ts";
+import { siteOptionsFromReport, normalizeSiteOptions, resolveColourMode, COLOUR_MODES, DEFAULT_SITE_OPTIONS, SITE_THEME_KEYS, themeKeyFromLabel, colourModeForBackground, applyStaticOptions, applyStaticOptionsToBase64 } from "../supabase/functions/_shared/site-options.mjs";
 
 let failures = 0;
 function check(name, ok, detail = "") {
@@ -24,9 +24,19 @@ check("unknown colour words fall back to recommend; SEO and smooth scrolling onl
   const o = siteOptionsFromReport((l) => ({ "Website colour mode": "hot pink", "Search-engine setup (SEO)": "maybe", "Smooth scrolling": "NO" }[l] ?? ""));
   return o.color_mode === "recommend" && o.seo === true && o.smooth_scroll === false;
 })());
-check("normalize accepts good plan data and defaults everything else", JSON.stringify(normalizeSiteOptions({ color_mode: "both", seo: false, smooth_scroll: false })) === JSON.stringify({ color_mode: "both", seo: false, smooth_scroll: false, logo_spot: "header_panel", site_style: "modern", scroll_effects: "off", site_languages: ["en"] })
+check("normalize accepts good plan data and defaults everything else", JSON.stringify(normalizeSiteOptions({ color_mode: "both", seo: false, smooth_scroll: false })) === JSON.stringify({ color_mode: "both", theme_key: "", seo: false, smooth_scroll: false, logo_spot: "header_panel", site_style: "modern", scroll_effects: "off", site_languages: ["en"] })
   && [null, "x", 5, [], { color_mode: "evil", seo: "no", smooth_scroll: 0 }].every((v) => JSON.stringify(normalizeSiteOptions(v)) === JSON.stringify(DEFAULT_SITE_OPTIONS)));
 check("recommend builds dark today; light and both pass through; junk becomes dark", resolveColourMode("recommend") === "dark" && resolveColourMode("light") === "light" && resolveColourMode("both") === "both" && resolveColourMode("x") === "dark" && resolveColourMode(undefined) === "dark");
+
+// ---- the color theme and background the client tapped (2026-12-21: before this they only reached the owner's report, so the automatic build ignored them)
+const themeOf = (value) => siteOptionsFromReport(readerFor(briefOptionLines({ colourMode: "recommend", seo: true, smoothScroll: true, colourTheme: value }))).theme_key;
+check("every theme the form offers reaches the builder as its closest ready-made look; no choice and bold red stay empty (the plan's look is used, the team reads the note)",
+  JSON.stringify(Object.fromEntries(colourThemeOptions.map((o) => [o.value, themeOf(o.value)]))) === JSON.stringify({ recommend: "", classic_navy: "midnight_blue", warm_earth: "charcoal_gold", fresh_green: "forest_emerald", bold_red: "", soft_pastel: "royal_violet", ocean_blue: "midnight_blue" }),
+  JSON.stringify(Object.fromEntries(colourThemeOptions.map((o) => [o.value, themeOf(o.value)]))));
+check("a theme is only ever one of the templates' own looks: unknown words and junk plan values are dropped", themeKeyFromLabel("hot pink") === "" && themeKeyFromLabel(undefined) === "" && SITE_THEME_KEYS.every((k) => normalizeSiteOptions({ theme_key: k }).theme_key === k) && ["sunset_orange", 5, null, {}, "Midnight_Blue\"><script>"].every((v) => normalizeSiteOptions({ theme_key: v }).theme_key === ""));
+const modeOf = (colourMode, background) => siteOptionsFromReport(readerFor(briefOptionLines({ colourMode, seo: true, smoothScroll: true, background }))).color_mode;
+check("a white or cream background makes an undecided site light; every other background leaves it alone", backgroundOptions.every((o) => modeOf("recommend", o.value) === (["clean_white", "soft_cream"].includes(o.value) ? "light" : "recommend")), backgroundOptions.map((o) => `${o.value}:${modeOf("recommend", o.value)}`).join());
+check("an explicit dark, light or both choice always wins over the background", ["dark", "light", "both"].every((m) => backgroundOptions.every((o) => modeOf(m, o.value) === m)) && colourModeForBackground("recommend", undefined) === "recommend");
 
 // ---- options written into the page itself (no scripts needed)
 const templateHtml = fs.readFileSync("templates/business-v1/index.html", "utf8");
@@ -57,6 +67,7 @@ const lead = fs.readFileSync("templates/business-v1/lead-form.js", "utf8");
 const wiring = {
   "the plan worker carries the options on every plan (reused or new), before the plan is saved": (w) => w.indexOf("buildPlan = { ...buildPlan, site_options: siteOptionsFromReport(") > 0 && w.indexOf("buildPlan = { ...buildPlan, site_options: siteOptionsFromReport(") < w.indexOf('admin.from("projects").update({') && w.includes("setupField(setupFields, label)"),
   "the options do not change the AI fingerprint (changing them never needs a new AI answer)": (w) => !/fingerprintInput = \{[^}]*site_options/.test(w),
+  "the client's own theme wins over the plan's suggestion, which stays the fallback": (_w, b) => b.includes('const themeKey = siteOptions.theme_key || (supportedThemeKeys.has(requestedThemeKey) ? requestedThemeKey : "midnight_blue");'),
   "the builder normalizes the plan's options before use": (_w, b) => b.includes("normalizeSiteOptions(buildPlan.site_options)"),
   "the builder writes the static options into index.html while syncing the template": (_w, b) => (b.includes('const content = file === "index.html" ? applyStaticOptionsToBase64(fetched, pageOptions) : fetched;') || b.includes('applyStaticSeoToBase64(applyStaticOptionsToBase64(fetched, pageOptions), staticFacts)')) && b.includes("normalizeSiteOptions((projectRes.data.build_plan as JsonRecord).site_options)"),
   "the builder writes colour mode, smooth scrolling and SEO into the site config": (_w, b) => b.includes("colorMode: resolveColourMode(siteOptions.color_mode)") && b.includes("smoothScroll: siteOptions.smooth_scroll") && b.includes("enabled: siteOptions.seo"),
@@ -68,6 +79,7 @@ plantW("saving the plan before the options are added is noticed", "buildPlan = {
 plantB("using raw plan data in the builder is noticed", "normalizeSiteOptions(buildPlan.site_options)", "buildPlan.site_options", "the builder normalizes the plan's options before use");
 // The builder's loop is either the original one-line form or (after the static-SEO patch, audit F3) a block that calls the options step first and the real-text step second; break whichever is there.
 plantB("not applying the static options to index.html is noticed", builder.includes('file === "index.html" ? applyStaticOptionsToBase64(fetched, pageOptions) : fetched') ? 'file === "index.html" ? applyStaticOptionsToBase64(fetched, pageOptions) : fetched' : 'applyStaticOptionsToBase64(fetched, pageOptions)', "fetched", "the builder writes the static options into index.html while syncing the template");
+plantB("ignoring the client's own theme pick is noticed", "siteOptions.theme_key || (supported", "(supported", "the client's own theme wins over the plan's suggestion, which stays the fallback");
 plantB("dropping the SEO switch from the config is noticed", "enabled: siteOptions.seo", "enabled: true", "the builder writes colour mode, smooth scrolling and SEO into the site config");
 
 // ---- template safety and coverage

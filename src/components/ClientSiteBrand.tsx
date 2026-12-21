@@ -4,11 +4,12 @@ import {
   type BackgroundMode, type BrandKind, type BrandPicture, type Picked, type SiteBrand, type SiteBrandGateway,
 } from "../lib/siteBrand";
 import type { PhotoUploader } from "../lib/sitePhotos";
+import type { PreviewBrand } from "../lib/sitePreview";
 
 // The client's own LOGO and BACKGROUND for their website (plan: docs/BUSINESS_SITE_BRAND_PLAN.md). Pick a picture, see plain advice, tick the rights box, save. Nothing goes on the
 // website until the safety check has finished AND the site is next updated; the card says so. The background can also be one of three looks we make for the client.
 type PickedFile = { file: File; info: Picked; previewUrl: string };
-type Props = { gateway: SiteBrandGateway; upload: PhotoUploader; previewUrl: (storagePath: string) => Promise<string | null> };
+type Props = { gateway: SiteBrandGateway; upload: PhotoUploader; previewUrl: (storagePath: string) => Promise<string | null>; onLook?: (look: PreviewBrand) => void };
 const empty: Record<BrandKind, PickedFile | null> = { logo: null, background: null };
 const noTicks = { logo: { rights: false, small: false }, background: { rights: false, small: false } };
 const titles: Record<BrandKind, string> = { logo: "Your logo", background: "Your own background picture" };
@@ -64,7 +65,34 @@ const swatch: Record<BackgroundMode, string> = {
   image: "repeating-linear-gradient(45deg, #1b2332 0 6px, #232d40 6px 12px)",
 };
 
-export function ClientSiteBrand({ gateway, upload, previewUrl }: Props) {
+// Whether a logo needs a light or a dark backing to stay readable: the same rule as the website template's script (chooseTone in templates/business-v2/app.js). "" when it cannot be read.
+async function logoTone(url: string): Promise<PreviewBrand["logoTone"]> {
+  try {
+    const image = new Image();
+    image.crossOrigin = "anonymous";
+    image.src = url;
+    await image.decode();
+    const size = 24;
+    const canvas = document.createElement("canvas");
+    canvas.width = size;
+    canvas.height = size;
+    const context = canvas.getContext("2d", { willReadFrequently: true });
+    if (!context) return "";
+    context.drawImage(image, 0, 0, size, size);
+    const { data } = context.getImageData(0, 0, size, size);
+    let solid = 0;
+    let light = 0;
+    for (let index = 0; index < data.length; index += 4) {
+      if (data[index + 3] < 128) continue;
+      solid += 1;
+      light += 0.2126 * data[index] + 0.7152 * data[index + 1] + 0.0722 * data[index + 2];
+    }
+    if (solid === 0) return "";
+    return solid / (size * size) > 0.95 || light / solid / 255 < 0.5 ? "light" : "dark";
+  } catch { return ""; }
+}
+
+export function ClientSiteBrand({ gateway, upload, previewUrl, onLook }: Props) {
   const [brand, setBrand] = useState<SiteBrand | null>(null);
   const [loadError, setLoadError] = useState("");
   const [picked, setPicked] = useState(empty);
@@ -90,6 +118,21 @@ export function ClientSiteBrand({ gateway, upload, previewUrl }: Props) {
 
   useEffect(() => { void refresh(); }, [refresh]);
   useEffect(() => () => { blobUrls.current.forEach((url) => URL.revokeObjectURL(url)); }, []);
+
+  // The setup wizard's live preview: a logo shows there as soon as it is picked, before it is saved. A picture the team has hidden stays out of it, like on the real site.
+  const logoUrl = picked.logo?.previewUrl || (brand?.logo && !brand.logo.ownerHidden ? previews.logo : "");
+  const backgroundUrl = brand?.background && !brand.background.ownerHidden ? previews.background : "";
+  const logoShowName = brand?.logoShowName ?? true;
+  const backgroundMode = brand?.backgroundMode ?? "none";
+  useEffect(() => {
+    if (!onLook) return;
+    let live = true;
+    void (async () => {
+      const tone = logoUrl ? await logoTone(logoUrl) : "";
+      if (live) onLook({ logoUrl, logoTone: tone, logoShowName, background: backgroundMode, backgroundUrl });
+    })();
+    return () => { live = false; };
+  }, [onLook, logoUrl, backgroundUrl, logoShowName, backgroundMode]);
 
   async function choose(kind: BrandKind, file: File | undefined) {
     setError(""); setMessage("");

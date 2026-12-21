@@ -46,7 +46,7 @@ export const backgroundOptions: { value: BackgroundStyle; label: string; hint: s
   { value: "soft_cream", label: "Soft cream", hint: "Warm and gentle." },
   { value: "dark", label: "Dark", hint: "Rich and bold." },
   { value: "gradient", label: "Soft gradient", hint: "A smooth blend of your colors." },
-  { value: "photo", label: "A photo background", hint: "Add the photo in the logo and background box below." },
+  { value: "photo", label: "A photo background", hint: "Add the photo in the logo and background box in step 4." },
 ];
 // Where the client's logo goes on the website. "header_panel" is the look every site had before this choice existed, so it stays the default and the report line is only written for the others.
 export type LogoSpot = "header_panel" | "header" | "behind" | "centered";
@@ -194,7 +194,7 @@ export const DRAFT_TEXT_KEYS = [
   "rejectedJobs", "areasNotServed", "aiCanAnswer", "aiNeverPromise", "escalationRules", "reviewsText", "creatorLinksText",
 ] as const;
 export type DraftTextKey = (typeof DRAFT_TEXT_KEYS)[number];
-export type BriefDraft = Partial<Record<DraftTextKey, string>> & { colourMode?: ColourMode; seo?: boolean; smoothScroll?: boolean; colourTheme?: ColourTheme; background?: BackgroundStyle; colourNotes?: string; logoSpot?: LogoSpot; siteStyle?: SiteStyle; scrollEffects?: ScrollEffects };
+export type BriefDraft = Partial<Record<DraftTextKey, string>> & { colourMode?: ColourMode; seo?: boolean; smoothScroll?: boolean; colourTheme?: ColourTheme; background?: BackgroundStyle; colourNotes?: string; logoSpot?: LogoSpot; siteStyle?: SiteStyle; scrollEffects?: ScrollEffects; step?: number };
 
 const DRAFT_TEXT_MAX = 5000;
 
@@ -226,6 +226,7 @@ export function parseDraft(raw: unknown): BriefDraft {
   if (typeof source.colourNotes === "string" && source.colourNotes) draft.colourNotes = cleanColourNotes(source.colourNotes);
   if (typeof source.seo === "boolean") draft.seo = source.seo;
   if (typeof source.smoothScroll === "boolean") draft.smoothScroll = source.smoothScroll;
+  if (typeof source.step === "number" && Number.isInteger(source.step) && source.step >= 1 && source.step <= 5) draft.step = source.step; // where the client was in the setup wizard
   return draft;
 }
 

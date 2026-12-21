@@ -2,11 +2,13 @@
 // signup answers reused -> steps card -> brief prefilled -> plan-not-active lock + saved draft -> unlock -> send (report lines) -> redesign request.
 // SHOT=dir saves screenshots. Needs the dev server (see scripts/manual/README.md).
 import { createRequire } from "node:module";
-const require = createRequire(process.env.PW_FROM || "/node-tools/node_modules/");
+const require = createRequire(process.env.PW_FROM || import.meta.url);
 const { chromium } = require("playwright");
 const base = process.env.BASE_URL || "http://127.0.0.1:5199";
 let failures = 0;
 const ok = (name, cond, extra = "") => { if (cond) console.log(`PASS  ${name}`); else { failures += 1; console.log(`FAIL  ${name} ${extra}`); } };
+// The brief is a five-step wizard since 2026-12-21: a field can only be filled in on its own step.
+const step = (n) => page.getByTestId(`setup-step-${n}`).click();
 const user = {
   id: "00000000-0000-0000-0000-000000000001", aud: "authenticated", role: "authenticated", email: "client@example.com", app_metadata: {},
   user_metadata: {
@@ -64,16 +66,20 @@ const summary = (await page.getByTestId("signup-answers-summary").textContent())
 ok("what they told us at signup is shown back, not asked again", /Homeowners/.test(summary) && /Request an estimate/.test(summary) && /Before and after job photos/.test(summary) && /More estimate requests/.test(summary));
 ok("the look options exist with sensible defaults (NXQX recommends, SEO on, smooth scrolling on)", (await page.locator('input[name="website-colour-mode"]:checked').getAttribute("value")) === "recommend" && (await page.getByLabel(/Let search engines list my website/).isChecked()) && (await page.getByLabel(/Smooth scrolling/).isChecked()));
 ok("it is clear the look is about the website, and Both explains the visitor switch", /about your website, not this portal/.test((await page.getByTestId("website-look").textContent()) || "") && /Visitors get a button to switch/.test((await page.getByTestId("website-look").textContent()) || ""));
+await step(5);
 ok("an unpaid client sees the plan notice and a locked send button", (await page.getByTestId("plan-not-active-notice").count()) === 1 && (await page.getByTestId("submit-locked-note").count()) === 1 && await page.getByRole("button", { name: /Request my website/ }).isDisabled());
+await step(3);
 await page.fill("#style-direction", "Clean, strong, dark with green");
+await step(5);
 await page.fill("#typed-signature", "Oak Owner");
 await page.waitForTimeout(900);
 if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/request-brief.png`, fullPage: true });
 await page.reload({ waitUntil: "networkidle" });
-await page.waitForSelector("#industry", { timeout: 15000 });
+await page.waitForSelector("#industry", { state: "attached", timeout: 15000 });
 ok("a reload keeps the draft: the brief reopens with what they typed", (await page.inputValue("#style-direction")) === "Clean, strong, dark with green");
 ok("the signature is never kept in the draft", (await page.inputValue("#typed-signature")) === "");
 ok("the draft is stored per client on this device only", await page.evaluate(() => Object.keys(localStorage).some((k) => k.startsWith("nxq-brief-draft-v1:c-oak"))));
+ok("the wizard reopens on the step they were on", await page.locator("#typed-signature").isVisible());
 await ctx.close();
 
 // plan confirmed -> unlocked, full send
@@ -84,17 +90,23 @@ await page.waitForSelector("[data-testid=request-website-card]", { timeout: 1500
 ok("with an active plan the plan step shows Active", /Active\./.test((await page.getByTestId("request-website-card").textContent()) || ""));
 await page.getByTestId("request-website-button").click();
 await page.waitForSelector("#industry");
+await step(5);
 ok("no plan notice and the send button is unlocked", (await page.getByTestId("plan-not-active-notice").count()) === 0 && await page.getByRole("button", { name: "Request my website" }).isEnabled());
 await page.getByRole("button", { name: "Request my website" }).click();
 ok("sending with required answers missing is refused in plain words and sends nothing", /pages or sections/i.test((await page.locator(".notice-card.error").first().textContent()) || "") && setupCalls.length === 0);
+await step(4);
 await page.fill("#pages-needed", "Home, Services, My work, Contact");
+await step(3);
 await page.fill("#style-direction", "Clean, strong, dark with green");
+await step(1);
 await page.fill("#brand-notes", "Family run, local crews, honest quotes");
+await step(3);
 await page.getByLabel(/Both \(visitors can switch\)/).check();
 await page.getByLabel("Warm earth").check();
 await page.getByLabel("Soft cream").check();
 await page.fill("#own-colours", "navy and rose pink, like my logo");
 await page.getByLabel(/Let search engines list my website/).uncheck();
+await step(5);
 await page.locator(".agreement-box input[type=checkbox]").check();
 await page.fill("#typed-signature", "Oak Owner");
 await page.getByRole("button", { name: "Request my website" }).click();
@@ -142,9 +154,13 @@ await page.goto(`${base}/client`, { waitUntil: "networkidle" });
 await page.waitForSelector("[data-testid=request-website-card]", { timeout: 15000 });
 await page.getByTestId("request-website-button").click();
 await page.waitForSelector("#industry");
+await step(4);
 await page.fill("#pages-needed", "Home, Services, Contact");
+await step(3);
 await page.fill("#style-direction", "Clean, strong, dark with green");
+await step(1);
 await page.fill("#brand-notes", "Family run, local crews");
+await step(5);
 await page.locator(".agreement-box input[type=checkbox]").check();
 await page.fill("#typed-signature", "Oak Owner");
 await page.getByRole("button", { name: "Request my website" }).click();
@@ -161,6 +177,7 @@ for (const width of [390, 360]) {
   await page.waitForSelector("[data-testid=request-website-card]", { timeout: 15000 });
   ok(`no sideways scroll on the request card at ${width}px`, (await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)) <= 0);
   await page.getByTestId("request-website-button").click();
+  await step(3);
   await page.waitForSelector("[data-testid=website-look]");
   ok(`no sideways scroll on the open brief at ${width}px`, (await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)) <= 0);
   if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/request-brief-${width}.png`, fullPage: true });
