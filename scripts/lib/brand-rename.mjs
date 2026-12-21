@@ -45,7 +45,7 @@ export function validateNames({ company, product, familyPrefix }) {
   for (const [label, value] of Object.entries({ company, product, familyPrefix })) {
     if (typeof value !== "string" || !value.trim()) problems.push(`${label} is empty`);
     else if (value !== value.trim()) problems.push(`${label} has spaces at the start or end`);
-    else if (/[<>"'`\\{}$]/.test(value)) problems.push(`${label} has a character that breaks code or HTML (< > " ' \` \\ { } $)`);
+    else if (/[<>"'`\\{}$%]/.test(value)) problems.push(`${label} has a character that breaks code, HTML or SQL messages (< > " ' \` \\ { } $ %)`);
     else if (value.length > 40) problems.push(`${label} is longer than 40 characters`);
   }
   return problems;
@@ -90,4 +90,21 @@ export function findFollowUps(input, from, { customerFacing = true } = {}) {
   if (customerFacing) for (const m of text.matchAll(/(?<![A-Za-z0-9_-])NXQ(?![A-Za-z0-9_-])/g)) add("the older word NXQ in customer-facing text", m[0]);
   if (from.company) for (const m of text.matchAll(new RegExp(`(?<![A-Za-z0-9_-])${escapeRegExp(from.company)}(?![A-Za-z0-9_-])`, "g"))) add(`the company word ${from.company}`, m[0]);
   return found;
+}
+
+// Rename day in the DATABASE (after draft 38 / its real migration is applied): customer-facing database messages read the name from
+// public.brand_company_name() and public.brand_product_name(), so the rename is these two tiny functions plus the stored display names.
+// Returns the SQL for ONE new migration. Names are already checked by validateNames (no quotes, no %), so they are safe inside '...'.
+export function renameDaySql(from, to) {
+  const q = (s) => `'${String(s).replace(/'/g, "''")}'`;
+  const oldPrefix = `${from.familyPrefix}-`;
+  return [
+    `-- Company rename in the database: "${from.company}" -> "${to.company}" (printed by scripts/rename-brand.mjs).`,
+    `-- Needs draft 38 (company name in one place) applied first. Messages already stored in rows stay as written (history).`,
+    `create or replace function public.brand_company_name() returns text language sql stable set search_path = '' as $brand$ select ${q(to.company)}::text $brand$;`,
+    `create or replace function public.brand_product_name() returns text language sql stable set search_path = '' as $brand$ select ${q(to.product)}::text $brand$;`,
+    `update public.product_families set name = ${q(`${to.familyPrefix}-`)} || substr(name, ${oldPrefix.length + 1}) where left(name, ${oldPrefix.length}) = ${q(oldPrefix)};`,
+    `update public.nxq_products set product_name = case when product_name = ${q(from.product)} then ${q(to.product)} else ${q(`${to.familyPrefix}-`)} || substr(product_name, ${oldPrefix.length + 1}) end where product_name = ${q(from.product)} or left(product_name, ${oldPrefix.length}) = ${q(oldPrefix)};`,
+    `update public.nxq_sales_outreach_settings set sender_display_name = replace(sender_display_name, ${q(from.product)}, ${q(to.product)}), sender_business_name = replace(sender_business_name, ${q(from.product)}, ${q(to.product)}), updated_at = now() where singleton = true;`,
+  ].join("\n");
 }

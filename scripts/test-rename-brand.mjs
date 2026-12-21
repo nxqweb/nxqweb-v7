@@ -1,7 +1,7 @@
 // Tests for the one-command brand rename (scripts/lib/brand-rename.mjs, scripts/rename-brand.mjs). Offline, read-only.
 // The full proof is the rehearsal (node scripts/rehearse-rename-brand.mjs): it renames a throwaway copy and runs every CI check there.
 import fs from "node:fs";
-import { renameBrandText, findFollowUps, validateNames, PROTECTED_LITERALS, SKIP_PREFIXES, RENAME_ROOTS, GENERATED_DOCS } from "./lib/brand-rename.mjs";
+import { renameBrandText, findFollowUps, validateNames, renameDaySql, PROTECTED_LITERALS, SKIP_PREFIXES, RENAME_ROOTS, GENERATED_DOCS } from "./lib/brand-rename.mjs";
 
 let failed = 0;
 const check = (name, ok) => { console.log(`${ok ? "PASS" : "FAIL"}  ${name}`); if (!ok) failed += 1; };
@@ -34,6 +34,13 @@ check("the command is a dry run unless --apply is given", cli.includes('const ap
 check("the command records each rename in brand.json history", cli.includes("history.push({ from, to"));
 check("the rehearsal runs every CI check on a throwaway copy", fs.readFileSync("scripts/rehearse-rename-brand.mjs", "utf8").includes('"scripts/run-ci-parity.mjs"') && fs.readFileSync("scripts/rehearse-rename-brand.mjs", "utf8").includes("worktree"));
 check("the runbook exists", fs.existsSync("docs/BRAND_RENAME_RUNBOOK.md"));
+check("a name with % is refused (database messages use % placeholders)", validateNames({ company: "100% Web", product: "x", familyPrefix: "y" }).length > 0);
+const daySql = renameDaySql(from, to);
+check("the database rename redefines both brand helpers with the new names", daySql.includes("create or replace function public.brand_company_name()") && daySql.includes("select 'Lumen'::text") && daySql.includes("select 'Lumen Studio'::text"));
+check("the database rename swaps the stored display names by prefix only", daySql.includes(`left(name, ${from.familyPrefix.length + 1}) = '${from.familyPrefix}-'`) && daySql.includes("'Lumen-' || substr(name,") && daySql.includes(`when product_name = '${from.product}' then 'Lumen Studio'`));
+check("the command prints the database rename every time", cli.includes("renameDaySql(from, to)"));
+const draft38 = "docs/drafts/migrations/38_brand_name_in_one_place.sql";
+check("draft 38 defines both brand helpers that the database rename redefines (draft .sql files are not renamed by the code rename; the printed database rename runs after draft 38)", !fs.existsSync(draft38) || (fs.readFileSync(draft38, "utf8").includes("create or replace function public.brand_company_name()") && fs.readFileSync(draft38, "utf8").includes("create or replace function public.brand_product_name()")));
 
 console.log(failed ? `\n${failed} brand rename check(s) failed.` : "\nAll brand rename checks passed.");
 process.exit(failed ? 1 : 0);

@@ -11,8 +11,9 @@ begin
   if def is null then raise exception 'function definition missing'; end if;
   if def ~* 'websitedesignercontact' then raise exception 'the lost support address must be gone from the function'; end if;
   if def not like '%mailto:NXQweb@protonmail.com%' then raise exception 'the support link must point at NXQweb@protonmail.com'; end if;
-  if def !~ 'NXQX needs a little more information' then raise exception 'new wording missing: NXQX needs a little more information'; end if;
-  if def !~ 'Contact NXQX-Web with questions' then raise exception 'new wording missing: Contact NXQX-Web with questions'; end if;
+  -- Either the literal wording (migration 282) or the same wording built from the brand helpers (draft 38, company name in one place).
+  if def !~ 'NXQX needs a little more information' and def !~ 'brand_company_name\(\)\|\|'' needs a little more information' then raise exception 'new wording missing: NXQX needs a little more information'; end if;
+  if def !~ 'Contact NXQX-Web with questions' and def !~ '''Contact ''\|\|public\.brand_product_name\(\)\|\|'' with questions' then raise exception 'new wording missing: Contact NXQX-Web with questions'; end if;
   if def ~ '''NXQ needs' or def ~ '''NXQ review' or def ~ 'Contact NXQ Web' then raise exception 'old NXQ wording is still in the function'; end if;
   if def not like '%NXQ WEB WEBSITE SETUP REPORT%' then raise exception 'the legacy setup-report marker must be kept (existing records depend on it)'; end if;
 

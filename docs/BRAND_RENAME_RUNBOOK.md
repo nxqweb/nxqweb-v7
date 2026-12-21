@@ -31,7 +31,7 @@ Proven on 2026-12-15: a rehearsal rename to "Bright Wave" / "Bright Wave Studio"
 | SQL tests (`scripts/sql/`) | They read the database text the migrations wrote |
 
 ## Steps outside the code (the command prints this list every time)
-- **Database:** one new migration that renames the stored display names (product families, products, outreach settings, client journey wording). Claude drafts it from migration 258 and the dry run's list of migrations; applying it is a gated step (dry run, owner phrase, Approve).
+- **Database:** one new migration, printed by the dry run under "Database rename": it redefines the two brand helpers from draft 38 and renames the stored display names (product families, products, outreach sender). Draft 38 must be applied first. Applying is a gated step (dry run, owner phrase, Approve).
 - **Netlify:** if `VITE_COMPANY_NAME`, `VITE_PRODUCT_NAME`, `VITE_APP_NAME` or `VITE_SUPPORT_EMAIL` are set in the site's environment, change them there (they override the code). Then one site deploy (gated, about 15 credits).
 - **Edge functions:** one `deploy_functions` run (gated) so e-mails, build commit messages and outreach use the new name.
 - **Client sites:** the template change reaches each client site on its next build; existing sites keep the old footer until rebuilt.
@@ -42,5 +42,5 @@ Proven on 2026-12-15: a rehearsal rename to "Bright Wave" / "Bright Wave Studio"
 ## Known limits
 - The header on the public pages shows the company word with a small "Web" under it; that "Web" is separate text. If the new product name is not "<company> Web", Claude adjusts that one spot by hand.
 - A product name containing a space ends up inside a few outbound User-Agent strings (for example `New Name Web-Provider-Health`). Harmless, but a name without spaces reads cleaner there.
-- **Database messages (checked read-only on staging 2026-12-21):** about 43 database functions still build customer-facing messages with the OLDER word "NXQ" (portal notices, notification e-mail subjects, approval messages), and 2 use "NXQX". The rename command does not reach them (applied migrations are history). They need a new migration: either one that rewrites their text on rename day, or one that makes them read the name from a single stored setting so later renames are a one-row change. Both are gated and need the owner's yes.
+- **Database messages (checked read-only on staging 2026-12-21):** about 43 database functions built customer-facing messages with the OLDER word "NXQ" and 2 with "NXQX". Draft 38 (`docs/drafts/migrations/38_brand_name_in_one_place.sql`, owner chose Option A, NOT applied) moves the 31 customer-facing ones onto two helpers, `public.brand_company_name()` and `public.brand_product_name()`. Once it is applied, the database side of a rename is the short migration that `rename-brand.mjs` prints (two helpers plus the stored display names). The code rename does not edit `.sql` drafts, so the printed database rename must run AFTER draft 38 is applied (it overrides the names the draft sets).
 - Re-proven 2026-12-21: rehearsal to "Bright Wave" made 933 replacements in 256 files and all 74 CI checks passed in the copy.
