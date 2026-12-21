@@ -1,4 +1,4 @@
-// Offline test: card payments into the store's OWN Stripe account (drafts: migration 41 and docs/drafts/functions/store-card-payments; screens in src/).
+// Offline test: card payments into the store's OWN Stripe account (drafts: migration 42 and docs/drafts/functions/store-card-payments; screens in src/).
 // Everything runs against a PRETEND database and a PRETEND Stripe: no network, no real keys, no real money. This is not proof against the real Stripe.
 import fs from "node:fs";
 import crypto from "node:crypto";

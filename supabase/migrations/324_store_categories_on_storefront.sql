@@ -1,4 +1,4 @@
--- DRAFT 41 (NOT a real migration, NOT applied): the public store page learns each product's category and the day it was added.
+-- Migration 324 (promoted from draft 41 on 2026-12-21, owner chose Option A on the decision card): the public store page learns each product's category and the day it was added.
 --
 -- Why: clients already sort their products into categories (migration 044), but the public store never sees them. With these two extra facts the store page
 -- shows category buttons and a "Newest" sort. The screen code is already in src/ and simply shows no category buttons until this is applied.

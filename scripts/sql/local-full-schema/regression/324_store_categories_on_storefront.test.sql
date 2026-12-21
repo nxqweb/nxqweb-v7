@@ -1,4 +1,4 @@
--- Sidecar test for draft 41 (categories on the public store page). Rolled-back transaction. Must end by selecting DRAFT_TEST_OK.
+-- Regression test for migration 324 (promoted from draft 41; categories on the public store page). Rolled-back transaction. Must end by selecting DRAFT_TEST_OK.
 begin;
 select set_config('request.jwt.claim.role', 'service_role', true);
 
