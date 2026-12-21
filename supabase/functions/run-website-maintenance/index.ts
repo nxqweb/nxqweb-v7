@@ -1,4 +1,6 @@
 import { buildPerformanceSummary, buildRecommendations, reportWindow } from "../_shared/report-insights.mjs";
+import { readReportValue, savedCallTaps } from "../_shared/report-value.ts";
+import type { ReportValue, ValueDb } from "../_shared/report-value.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { SignJWT, importPKCS8 } from "npm:jose@6";
 import type { DynamicDatabase } from "../_shared/dynamic-database.ts";
@@ -331,11 +333,35 @@ async function monthlyReport(admin: ReturnType<typeof createClient<DynamicDataba
       prevLeads: { total: leadsPrev.count ?? 0 },
     })
     : null;
-  const recommendations = buildRecommendations(performanceSummary, healthSummary);
+  // Calls, bookings, sales and won customers. Read on its own: if this part fails, visits and inquiries still go out, an earlier good copy for the same month
+  // is kept, and with no earlier copy the report says these numbers could not be read (value: null), never zero.
+  let value: ReportValue | null = null;
+  if (performanceSummary) {
+    const saved = await admin.from("website_monthly_reports").select("report_month,performance_summary")
+      .eq("project_id", task.project_id).in("report_month", [reportMonth, window.prevStartDay]);
+    const savedSummary = (month: string) => (saved.data || []).find((row) => String(row.report_month).slice(0, 10) === month)?.performance_summary;
+    try {
+      if (saved.error) throw new Error(saved.error.message);
+      value = await readReportValue(admin as unknown as ValueDb, {
+        clientId: task.client_id,
+        projectId: task.project_id,
+        window,
+        tracking: performanceSummary.tracking,
+        prevCallTaps: savedCallTaps(savedSummary(window.prevStartDay)),
+      });
+      // Running the same month again later can only see fewer taps (old events are deleted), so the higher count is the true one.
+      const earlierTaps = savedCallTaps(savedSummary(reportMonth));
+      if (value.call_taps && earlierTaps !== null) value.call_taps.count = Math.max(value.call_taps.count, earlierTaps);
+    } catch (error) {
+      console.error("Monthly report value section skipped:", error instanceof Error ? error.message : "unknown error");
+      value = ((savedSummary(reportMonth) as JsonRecord | undefined)?.value as ReportValue | undefined) ?? null;
+    }
+  }
+  const recommendations = buildRecommendations(performanceSummary, healthSummary, value);
   const save = await admin.from("website_monthly_reports").update({
     status: "ready",
     health_summary: healthSummary,
-    ...(performanceSummary ? { performance_summary: performanceSummary } : {}),
+    ...(performanceSummary ? { performance_summary: { ...performanceSummary, value } } : {}),
     recommendations,
     generated_at: new Date().toISOString(),
     updated_at: new Date().toISOString(),

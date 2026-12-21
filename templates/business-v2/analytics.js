@@ -109,7 +109,8 @@ function startAnalytics() {
       enqueue("click", {
         metadata: {
           element: target.tagName.toLowerCase(),
-          destination_kind: target.tagName === "A" ? "link" : "action",
+          // "call" = a tap on a phone link. Only the kind is sent, never the number.
+          destination_kind: target.tagName !== "A" ? "action" : target.protocol === "tel:" ? "call" : "link",
         },
       });
     }, { passive: true });

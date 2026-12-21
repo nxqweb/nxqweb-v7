@@ -1,0 +1,79 @@
+/* "What your website brought in" (client Reports page). Numbers wear text tokens; the only accent is the headline's edge. */
+.panel p.nxq-value-headline {
+  margin: 4px 0 16px;
+  padding-left: 16px;
+  border-left: 3px solid var(--nxq-gold, #f7c948);
+  color: var(--nxq-text);
+  font-size: 1.5rem;
+  line-height: 1.3;
+}
+
+.nxq-value-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: 12px;
+  margin: 0 0 16px;
+}
+
+.nxq-value-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--nxq-glass-border, rgba(226, 232, 240, 0.2));
+  border-radius: 16px;
+}
+
+.nxq-value-tile dt {
+  color: var(--nxq-muted);
+  font-size: 0.9rem;
+}
+
+.nxq-value-tile dd {
+  margin: 0;
+}
+
+.nxq-value-number {
+  color: var(--nxq-text);
+  font-size: 1.75rem;
+  font-weight: 600;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.nxq-value-change {
+  color: var(--nxq-text);
+  font-size: 0.9rem;
+}
+
+.nxq-value-hint {
+  color: var(--nxq-muted);
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+
+.nxq-value-months button {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+body[data-nxq-theme="light"] .panel p.nxq-value-headline {
+  color: var(--nxq-text);
+  border-left-color: #8a5a00;
+}
+
+@media (max-width: 480px) {
+  .nxq-value-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .nxq-value-tile {
+    padding: 12px;
+  }
+
+  .nxq-value-number {
+    font-size: 1.4rem;
+  }
+}
