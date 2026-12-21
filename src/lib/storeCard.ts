@@ -1,4 +1,4 @@
-// Paying by card on the store page (draft 42 and the store-card-* functions). Pure rules: which answers to trust, what to remember in this browser, and the words.
+// Paying by card on the store page (migration 325 and the store-card-* functions). Pure rules: which answers to trust, what to remember in this browser, and the words.
 // The button only appears when the store itself says card checkout is on, so nothing here shows on an older database.
 import { friendlyCheckoutError } from "./storeCatalog.ts";
 

@@ -1,4 +1,4 @@
-// Offline test: card payments into the store's OWN Stripe account (drafts: migration 42 and docs/drafts/functions/store-card-payments; screens in src/).
+// Offline test: card payments into the store's OWN Stripe account (migration 325 and the draft functions in docs/drafts/functions/store-card-payments; screens in src/).
 // Everything runs against a PRETEND database and a PRETEND Stripe: no network, no real keys, no real money. This is not proof against the real Stripe.
 import fs from "node:fs";
 import crypto from "node:crypto";
@@ -63,7 +63,7 @@ function pretendStripe(opts = {}) {
   return { send, log, sessions, payNow, setAccount: (value) => { account = value; } };
 }
 
-// ---- a pretend database with the same rules as draft 42 (the real SQL is tested in its own sidecar test)
+// ---- a pretend database with the same rules as migration 325 (the real SQL is tested in its own regression test)
 function pretendDb(opts = {}) {
   const row = { payment_id: PAY, order_id: ORDER, order_number: "CS-1", account_id: ACCOUNT, livemode: false, status: "none", session_id: null, amount_minor: 4498, currency: "USD", expires_at: NOW + 2700, email: "sam@synthetic.invalid",
     store_slug: "card-shop", replay: false, shipping_minor: 500, lines: [{ name: "Candle (Large)", unit_minor: 1999, quantity: 2 }], total: 44.98, ...opts.order };
@@ -254,10 +254,9 @@ const names = ["store-card-checkout", "store-card-account", "store-card-webhook"
 check("the three functions are drafts: not in supabase/functions, the manifest or the settings", names.every((name) => fs.existsSync(`${dir}/${name}/index.ts`) && !fs.existsSync(`supabase/functions/${name}`) && !manifest.includes(name) && !settings.includes(name)));
 check("each function answers 503 until its switch is on, before it reads a key or the database", names.every((name) => { const text = read(`${dir}/${name}/index.ts`); const serve = text.slice(text.indexOf("Deno.serve")); return serve.indexOf("!switchedOn()") > 0 && serve.indexOf("!switchedOn()") < serve.indexOf("adminClient()"); }));
 check("the client is taken from the sign-in, the public function limits each visitor, and no function logs", /eq\("auth_user_id", user\.id\)/.test(read(`${dir}/store-card-account/index.ts`)) && !/body\??\.client/.test(read(`${dir}/store-card-account/index.ts`)) && /nxq_reserve_ingress_capacity/.test(read(`${dir}/store-card-checkout/index.ts`)) && ["core.ts", "stripe.ts", "runtime.ts", ...names.map((n) => `${n}/index.ts`)].every((f) => !/console\./.test(read(`${dir}/${f}`))));
-const sql = read("docs/drafts/migrations/42_store_card_payments.sql");
+const sql = read("supabase/migrations/325_store_card_payments.sql");
 const used = [...read(`${dir}/runtime.ts`).matchAll(/(?:call|rpc)\("(store_card_[a-z_]+)", \{([^}]*)\}/g)].map((m) => [m[1], [...m[2].matchAll(/([a-z_]+):/g)].map((a) => a[1])]);
-check("every database call matches a function and its argument names in draft 42", used.length === 12 && used.every(([name, args]) => { const found = new RegExp(`function public\\.${name}\\(([^)]*)\\)`).exec(sql); return found && args.length === found[1].split(",").length && args.every((a) => new RegExp(`\\b${a} `).test(found[1])); }), JSON.stringify(used.map((u) => u[0])));
-check("draft 42 is not a real migration yet", !fs.readdirSync("supabase/migrations").some((f) => /store_card_payments/.test(f)));
+check("every database call matches a function and its argument names in migration 325", used.length === 12 && used.every(([name, args]) => { const found = new RegExp(`function public\\.${name}\\(([^)]*)\\)`).exec(sql); return found && args.length === found[1].split(",").length && args.every((a) => new RegExp(`\\b${a} `).test(found[1])); }), JSON.stringify(used.map((u) => u[0])));
 
 console.log(failures ? `\n${failures} check(s) failed.` : "\nAll store card payment checks passed (offline, pretend Stripe).");
 process.exit(failures ? 1 : 0);

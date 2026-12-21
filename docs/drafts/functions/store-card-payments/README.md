@@ -8,11 +8,11 @@ Finished, tested source that is NOT deployed and NOT in `supabase/functions`. Sh
 | `store-card-account` | the signed-in client | connects their Stripe account, checks it, switches cards on or off, refunds an order (all or part) |
 | `store-card-webhook` | Stripe, signed messages only | paid, page ran out, refunded, disputed, refund failed, account disconnected |
 
-`core.ts` holds the rules, `stripe.ts` builds and reads the Stripe calls, `runtime.ts` is the real outside world (settings, database, network). The database rules are in draft migration 42.
+`core.ts` holds the rules, `stripe.ts` builds and reads the Stripe calls, `runtime.ts` is the real outside world (settings, database, network). The database rules are in migration 325 (was draft 42).
 
 **What protects the money:** the price comes from the database, never from the page. An order becomes paid only when Stripe's own answer matches the store's account, the exact amount and the currency. The same payment reported twice counts once. A refund retry uses the same key, so it cannot be sent twice. A test account can only make test orders.
 
-**Tests:** `scripts/test-store-card-payments.mjs` (offline, pretend Stripe), the sidecar test of draft 42, and two browser checks with a pretend backend: `scripts/manual/store-card-e2e.mjs` (shopper) and `scripts/manual/store-card-portal-e2e.mjs` (client). **It has never talked to the real Stripe.** The call shapes were read from Stripe's own documentation on 2026-12-20 and 21; step 5 below is where they are proven.
+**Tests:** `scripts/test-store-card-payments.mjs` (offline, pretend Stripe), the regression test of migration 325, and two browser checks with a pretend backend: `scripts/manual/store-card-e2e.mjs` (shopper) and `scripts/manual/store-card-portal-e2e.mjs` (client). **It has never talked to the real Stripe.** The call shapes were read from Stripe's own documentation on 2026-12-20 and 21; step 5 below is where they are proven.
 
 ## Settings (names only; the owner types the values by hand)
 | Name | Kind | Meaning |
@@ -24,7 +24,7 @@ Finished, tested source that is NOT deployed and NOT in `supabase/functions`. Sh
 | `NXQ_CHECKOUT_RETURN_BASE_URL` | setting, exists | the site address shoppers and clients come back to |
 
 ## Adopting (every step is gated)
-1. Promote and apply draft 42. Nothing changes for any store until a client connects Stripe.
+1. Apply migration 325 (promoted from draft 42). Nothing changes for any store until a client connects Stripe.
 2. Owner, in Stripe: sign up as a Connect platform and create a **sandbox** (the older test mode does not support the account type used here). If the first connect answers that Accounts v2 is not enabled, turn it on in the Connect settings.
 3. Copy `store-card-checkout`, `store-card-account` and `store-card-webhook` into `supabase/functions/`, and the three shared files into `supabase/functions/_shared/store-card/`; fix the import paths (also `visitor-address.mjs`). Add the three to `scripts/edge-function-manifest.mjs` and `supabase/config.toml`: `verify_jwt = false` for checkout and webhook, `true` for account. Flip the "still only a draft" check in `scripts/test-store-card-payments.mjs`, run CI parity, deploy the functions.
 4. Owner, in the Stripe sandbox: add a webhook endpoint for events on **connected accounts**, pointing at `store-card-webhook`, with exactly these events: `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `checkout.session.expired`, `charge.refunded`, `charge.dispute.created`, `refund.failed`, `account.application.deauthorized`. Then type the two secrets and the first switch by hand.

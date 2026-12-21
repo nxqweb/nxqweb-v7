@@ -48,7 +48,7 @@ const common = { get_my_store_order_mode: () => ({ order_mode: "online", support
 await Promise.all([
   (async () => {
     const { page } = await open("/client/commerce/live", { ...common, get_my_stripe_ready_storefront_settings: () => settings(null) }, () => ({ ok: false, reason: "off" }));
-    ok("without draft 42 the page loads and says nothing about cards", (await page.getByLabel("Store name").count()) === 1 && (await page.locator("[data-testid=store-card-payments]").count()) === 0);
+    ok("without migration 325 the page loads and says nothing about cards", (await page.getByLabel("Store name").count()) === 1 && (await page.locator("[data-testid=store-card-payments]").count()) === 0);
   })(),
   (async () => {
     const { page, seen } = await open("/client/commerce/live", { ...common, get_my_stripe_ready_storefront_settings: () => settings({ account: "none", on: false, live: false }) }, () => ({ ok: true, status: "onboarding", on: true, live: true, url: "https://accounts.stripe.com/pretend" }));
