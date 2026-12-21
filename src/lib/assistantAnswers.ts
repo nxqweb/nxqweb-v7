@@ -62,3 +62,14 @@ export const maxTeamQuestionLength = 1000;
 export function teamMessage(question: string): string {
   return `[Assistant question] ${question.replace(/\s+/g, " ").trim().slice(0, maxTeamQuestionLength)}`;
 }
+
+// "Talk to a person" (audit P0, 2026-12-21): the client can write to the team directly, without the assistant having to fail first. Same portal
+// message as the assistant's send button, clearly marked so the team sees it came straight from the client.
+export function personMessage(text: string): string {
+  return `[Message for the team] ${text.replace(/\s+/g, " ").trim().slice(0, maxTeamQuestionLength)}`;
+}
+
+// One-click "I have paid, please switch my plan on" from the plan step of the setup checklist (audit P0: the key moment had no way to reach a person).
+export function activationRequestMessage(): string {
+  return "[Activation request] I have paid for my plan. Please check the payment and switch my plan on so I can send my website setup.";
+}
