@@ -70,6 +70,10 @@ check("the customer reviews and links boxes are kept in the draft too (audit P0:
   check("an empty or undated server draft never replaces the device draft", pickNewerDraft({ local: L, localAt: 1, server: {}, serverAt: 9e12 }) === "local" && pickNewerDraft({ local: L, localAt: 1, server: S, serverAt: null }) === "local");
   check("no device draft, or an old undated one: the server draft is used", pickNewerDraft({ local: {}, localAt: null, server: S, serverAt: 5 }) === "server" && pickNewerDraft({ local: L, localAt: null, server: S, serverAt: 5 }) === "server");
 }
+{
+  const portal = fs.readFileSync("src/pages/ClientPortal.tsx", "utf8");
+  check("a refused setup shows its error right above the send button and scrolls to it (audit P0)", /\{setupTried && errorMessage \? <div className="notice-card error" role="alert" ref=\{setupErrorRef\} data-testid="setup-submit-error">/.test(portal) && /setupErrorRef\.current\?\.scrollIntoView/.test(portal) && /setErrorMessage\(""\);\n    setSetupTried\(true\);/.test(portal));
+}
 check("drafts are kept per client", draftStorageKey("c1") !== draftStorageKey("c2") && draftStorageKey("c1").includes("c1"));
 
 const store = new Map();
