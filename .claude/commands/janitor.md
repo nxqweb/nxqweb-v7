@@ -1,0 +1,1 @@
+Run one janitor pass. As the head agent: send the `janitor` helper on ONE topic: $ARGUMENTS (or, if empty, the next unchecked item in `docs/AGENT_TEAM.md` "Janitor queue"). Show the owner its delete list (if any) and wait for approval before deleting. Apply approved changes, run `npm run test:ci-parity`, commit and push to the safe branch, tick the item in the queue.
