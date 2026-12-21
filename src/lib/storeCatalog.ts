@@ -14,6 +14,8 @@ export type StoreProduct = {
   image_url?: string | null;
   image_urls?: unknown;
   requires_shipping?: boolean | null;
+  category?: { slug: string; name: string; sort_order?: number | null } | null; // sent once draft migration 40 is live; without it the store simply has no category chips
+  created_at?: string | null;
   variants: StoreVariant[];
 };
 export type CartLine = { product: StoreProduct; variant: StoreVariant; quantity: number };
@@ -74,16 +76,19 @@ export const cartTotal = (cart: CartLine[]) => cart.reduce((sum, line) => sum + 
 export const cartNeedsShipping = (cart: CartLine[]) => cart.some((line) => line.product.requires_shipping !== false);
 
 export type CartChange = { cart: CartLine[]; capped: boolean };
-export function addLine(cart: CartLine[], product: StoreProduct, variant: StoreVariant): CartChange {
+export function addLine(cart: CartLine[], product: StoreProduct, variant: StoreVariant, count = 1): CartChange {
   const stock = variantStock(variant);
   if (stock.soldOut) return { cart, capped: true };
+  const wanted = Math.max(1, Math.floor(count) || 1);
   const existing = cart.find((line) => line.variant.id === variant.id);
   if (existing) {
     if (existing.quantity >= stock.max) return { cart, capped: true };
-    return { cart: cart.map((line) => (line.variant.id === variant.id ? { ...line, quantity: line.quantity + 1 } : line)), capped: false };
+    const quantity = Math.min(existing.quantity + wanted, stock.max);
+    return { cart: cart.map((line) => (line.variant.id === variant.id ? { ...line, quantity } : line)), capped: quantity < existing.quantity + wanted };
   }
   if (cart.length >= maxCartLines) return { cart, capped: true };
-  return { cart: [...cart, { product, variant, quantity: 1 }], capped: false };
+  const quantity = Math.min(wanted, stock.max);
+  return { cart: [...cart, { product, variant, quantity }], capped: quantity < wanted };
 }
 
 export function changeLine(cart: CartLine[], variantId: string, delta: number): CartChange {

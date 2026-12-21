@@ -1,11 +1,11 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, X } from "lucide-react";
-import { formatMoney, isPurchasable, priceSummary, productImages, saleInfo, stockLabel, type StoreProduct, type StoreVariant } from "../../lib/storeCatalog";
+import { ChevronLeft, ChevronRight, Minus, Plus, X } from "lucide-react";
+import { formatMoney, isPurchasable, priceSummary, productImages, saleInfo, stockLabel, variantStock, type StoreProduct, type StoreVariant } from "../../lib/storeCatalog";
 
 // The product detail view: all photos, the full description, the options and Add to cart. A native <dialog> gives a proper focus trap,
 // the Escape key and a backdrop for free, and it works with keyboard and screen readers.
 // viewOnly is a menu: sizes and prices are listed, with no choosing, no stock notes and no Add to cart.
-export function StoreProductDialog({ product, currency, onClose, onAdd, viewOnly = false }: { product: StoreProduct; currency: string; onClose: () => void; onAdd: (product: StoreProduct, variant: StoreVariant) => void; viewOnly?: boolean }) {
+export function StoreProductDialog({ product, currency, onClose, onAdd, viewOnly = false, related = [], onOpen }: { product: StoreProduct; currency: string; onClose: () => void; onAdd: (product: StoreProduct, variant: StoreVariant, count?: number) => void; viewOnly?: boolean; related?: StoreProduct[]; onOpen?: (product: StoreProduct) => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const images = useMemo(() => productImages(product), [product]);
@@ -13,6 +13,9 @@ export function StoreProductDialog({ product, currency, onClose, onAdd, viewOnly
   const [photo, setPhoto] = useState(0);
   const [variantId, setVariantId] = useState(() => (variants.find(isPurchasable) ?? variants[0])?.id ?? "");
   const selected = variants.find((v) => v.id === variantId) ?? variants[0];
+  const most = selected ? variantStock(selected).max : 0;
+  const [wanted, setWanted] = useState(1);
+  const count = Math.min(Math.max(wanted, 1), Math.max(most, 1)); // switching to an option with less left lowers the number by itself
   const sale = saleInfo(product);
   const price = priceSummary(product);
   const showOptions = variants.length > 1 || (variants.length === 1 && variants[0].title.trim().toLowerCase() !== "default");
@@ -83,10 +86,29 @@ export function StoreProductDialog({ product, currency, onClose, onAdd, viewOnly
             </fieldset>
           ) : null}
           {viewOnly ? null : selected && !isPurchasable(selected) ? <p className="store-stock-note">{stockLabel(selected)}</p> : selected && stockLabel(selected) ? <p className="store-stock-note">{stockLabel(selected)}</p> : null}
-          {viewOnly ? <button className="wide-btn" type="button" onClick={() => ref.current?.close()}>Close</button> : <button className="wide-btn" type="button" disabled={!selected || !isPurchasable(selected)} onClick={() => { if (selected) { onAdd(product, selected); ref.current?.close(); } }}>
+          {!viewOnly && selected && isPurchasable(selected) && most > 1 ? <div className="store-qty-row store-dialog-qty" role="group" aria-label="Quantity">
+            <button className="icon-btn" type="button" aria-label="Fewer" disabled={count <= 1} onClick={() => setWanted(count - 1)}><Minus size={15} /></button>
+            <span className="store-qty" aria-live="polite"><span className="sr-only">Quantity </span>{count}</span>
+            <button className="icon-btn" type="button" aria-label="More" disabled={count >= most} onClick={() => setWanted(count + 1)}><Plus size={15} /></button>
+          </div> : null}
+          {viewOnly ? <button className="wide-btn" type="button" onClick={() => ref.current?.close()}>Close</button> : <button className="wide-btn" type="button" disabled={!selected || !isPurchasable(selected)} onClick={() => { if (selected) { onAdd(product, selected, count); ref.current?.close(); } }}>
             {!selected || !isPurchasable(selected) ? "Sold out" : "Add to cart"}
           </button>}
         </div>
+        {related.length > 0 && onOpen ? <section className="store-related" aria-label="You may also like" data-testid="store-related">
+          <h3>You may also like</h3>
+          <div className="store-related-row">
+            {related.map((other) => {
+              const photo = productImages(other)[0];
+              const from = priceSummary(other);
+              return <button type="button" key={other.id} onClick={() => onOpen(other)}>
+                {photo ? <img src={photo} alt="" loading="lazy" /> : <span className="store-related-empty" aria-hidden="true" />}
+                <span>{other.name}</span>
+                <strong>{from.varies ? "From " : ""}{formatMoney(from.from, currency)}</strong>
+              </button>;
+            })}
+          </div>
+        </section> : null}
       </div>
     </dialog>
   );

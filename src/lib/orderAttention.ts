@@ -19,7 +19,7 @@ export function summarizeOrderAttention(data: unknown): OrderAttention {
     const payment = String(order.payment_status ?? "").toLowerCase();
     if (!openFulfillment.has(fulfillment)) continue;
     if (payment === "pending") awaitingPayment += 1;
-    else if (payment === "paid") toShip += 1;
+    else if (payment === "paid" || payment === "partially_refunded") toShip += 1;
   }
   return { awaitingPayment, toShip, total };
 }

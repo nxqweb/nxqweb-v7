@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Minus, Plus, Search, Share2, ShoppingCart, Store, Trash2, MessageSquareText } from "lucide-react";
+import { CircleCheck, CreditCard, Lock, Minus, Plus, Search, Share2, ShoppingCart, Store, Trash2, MessageSquareText } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
 import { safePaymentUrl } from "../lib/safeUrl";
 import { orderPaymentHref } from "../lib/paymentLinks";
@@ -9,7 +9,11 @@ import { buildEmailOrder, emailOrderLink, onlineMode, orderModeFromRow, type Ord
 import { StoreCredit } from "../components/StoreCredit";
 import { StoreProductCard } from "../components/store/StoreProductCard";
 import { StoreProductDialog } from "../components/store/StoreProductDialog";
+import { StoreFilterBar } from "../components/store/StoreFilterBar";
 import { StoreSkeleton } from "../components/store/StoreSkeleton";
+import { cardModeFrom } from "../lib/storeCard";
+import { useStoreCard } from "../lib/useStoreCard";
+import { filterProducts, filtersFromSearch, filtersToSearch, minProductsForFilters, noFilters, productsPerPage, relatedProducts, type StoreFilters } from "../lib/storeFilters";
 import { mailtoHref, metaDescription, profileFromRow, profileHasContent, socialHref, telHref, type StoreProfile } from "../lib/storeProfile";
 import { dedupeProfile, emptyWebsite, websiteFromRow, websiteHasInfo, websiteHasTop, type StoreWebsite } from "../lib/storeWebsiteContent";
 import { StoreAnnouncement, StoreInfo, StoreMessageAndVerse } from "../components/StoreWebsiteSections";
@@ -23,7 +27,7 @@ import { cutoutLogo } from "../lib/logoCutout";
 import { accentFromLogoUrl, autoLookVars } from "../lib/logoPalette";
 import { noShipping, shippingFor, shippingHint, shippingRuleActive, shippingRuleFromRow, type DeliveryMethod, type ShippingRule } from "../lib/storeShipping";
 
-type StoreData = { store: { name: string; slug: string; currency: string; stripe_payment_link?: string | null; paypal_url?: string | null; venmo_url?: string | null; payment_note?: string | null }; products: StoreProduct[] };
+type StoreData = { store: { name: string; slug: string; currency: string; stripe_payment_link?: string | null; paypal_url?: string | null; venmo_url?: string | null; payment_note?: string | null; card_checkout?: unknown }; products: StoreProduct[] };
 type OrderResult = { order_number: string; total: number; currency: string; subtotal?: number; shipping_total?: number; delivery_method?: string; stripe_payment_link?: string | null; paypal_url?: string | null; venmo_url?: string | null; payment_note?: string | null };
 
 export function PublicCommerceStorefront() {
@@ -44,6 +48,10 @@ export function PublicCommerceStorefront() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  // Card checkout: the store says whether it is on; the shopper pays on Stripe's page and comes back here.
+  const card = useStoreCard(slug, () => setBusy(false));
+  const { paid: cardPaid, reset: resetCard } = card;
+  useEffect(() => { if (cardPaid && cartReady) { setCart([]); window.scrollTo?.({ top: 0 }); } }, [cardPaid, cartReady]);
   const errorRef = useRef<HTMLDivElement>(null);
   // The order button sits far below the top banner on a phone: bring a failure into view so a shopper who tapped it can see why nothing happened.
   useEffect(() => { if (error) errorRef.current?.scrollIntoView?.({ block: "center", behavior: "smooth" }); }, [error]);
@@ -64,7 +72,14 @@ export function PublicCommerceStorefront() {
   }, [branding?.logo, ownerColors]);
   const autoVars = branding && !ownerColors && autoLook && autoLook.source === branding.logo ? autoLook.vars : null;
   const [searchOpen, setSearchOpen] = useState(false); // showcase stores: the search icon in the header
-  const [query, setQuery] = useState("");
+  const [filters, setFilters] = useState<StoreFilters>(() => filtersFromSearch(window.location.search));
+  const [pages, setPages] = useState(1); // big catalogs show 24 products at a time
+  // The filters are kept in the address bar, so a filtered view survives a reload and can be shared.
+  function changeFilters(next: StoreFilters) {
+    setFilters(next);
+    setPages(1);
+    window.history.replaceState(null, "", `${window.location.pathname}${filtersToSearch(next, window.location.search)}${window.location.hash}`);
+  }
   useEffect(() => {
     const source = branding?.logo;
     if (!source) { setLogoCut(null); return; }
@@ -108,6 +123,11 @@ export function PublicCommerceStorefront() {
   const shippingFee = shippingOn ? shippingFor(shippingRule, total, needsShipping, delivery) : 0;
   const addressNeeded = needsShipping && delivery !== "pickup";
   const openProduct = useMemo(() => (openSlug && data ? data.products.find((p) => p.slug === openSlug) ?? null : null), [openSlug, data]);
+
+  const cardMode = orderMode.mode === "online" ? cardModeFrom(data?.store.card_checkout) : "off";
+  const otherWays = Boolean(data && (safePaymentUrl("stripe", data.store.stripe_payment_link) || safePaymentUrl("paypal", data.store.paypal_url) || safePaymentUrl("venmo", data.store.venmo_url)));
+  // A changed cart, address or delivery choice is a new checkout, so an earlier card page can never be reused for it.
+  useEffect(() => { resetCard(); }, [resetCard, cart, form, note, delivery]);
 
   function showToast(message: string) {
     setToast(message);
@@ -306,8 +326,8 @@ export function PublicCommerceStorefront() {
     setOpenSlug("");
   }
 
-  function add(product: StoreProduct, variant: StoreVariant) {
-    const result = addLine(cart, product, variant);
+  function add(product: StoreProduct, variant: StoreVariant, count = 1) {
+    const result = addLine(cart, product, variant, count);
     setCart(result.cart);
     showToast(result.capped ? "That is all we have in stock right now." : `Added ${product.name} to your cart.`);
   }
@@ -327,7 +347,25 @@ export function PublicCommerceStorefront() {
     } catch { /* the visitor closed the share sheet */ }
   }
 
-  async function placeOrder() {
+  // Stock changed while the customer was shopping: get fresh numbers and fit the cart to them, so the next try can work.
+  async function refitToStock(): Promise<boolean> {
+    const fresh = supabase ? await supabase.rpc("get_public_stripe_ready_commerce_storefront", { store_slug_value: slug }) : null;
+    if (!fresh || fresh.error || !fresh.data) return false;
+    const freshData = fresh.data as StoreData;
+    const refit = refitCart(cart, freshData.products);
+    setData(freshData);
+    setCart(refit.cart);
+    return refit.changed;
+  }
+
+  async function saveDetailsToAccount() {
+    if (!signedIn || !saveToAccount) return;
+    const saved = normalizeProfileInput({ fullName: form.name, phone: form.phone, address: form.address });
+    if (saved.ok) await saveShopperProfile(slug, saved.payload);
+  }
+
+  // Pays by card when the store takes cards; byLink is the "pay another way" button (the store's own PayPal, Venmo or Stripe link).
+  async function placeOrder(byLink = false) {
     if (!supabase || cart.length === 0) return;
     const problems = validateCheckout(form, addressNeeded);
     setFieldErrors(problems);
@@ -339,33 +377,32 @@ export function PublicCommerceStorefront() {
       return;
     }
     setBusy(true); setError("");
+    const items = cart.map((item) => ({ variant_id: item.variant.id, quantity: item.quantity }));
+    const customer = {
+      name: form.name,
+      email: form.email,
+      phone: form.phone,
+      note,
+      shipping_address: { address: form.address },
+      ...(shippingOn ? { delivery_method: delivery } : {}),
+    };
+    if (cardMode !== "off" && !byLink) {
+      try { await saveDetailsToAccount(); } catch { /* never in the way of paying */ }
+      const problem = await card.pay({ items, customer });
+      if (!problem) return; // the browser is on its way to Stripe's page
+      setError(problem.stock && await refitToStock() ? `${problem.message} Your cart was updated to what is available now.` : problem.message);
+      setBusy(false);
+      return;
+    }
     if (!checkoutKeyRef.current) checkoutKeyRef.current = newCheckoutKey();
     const result = await supabase.rpc(shippingOn ? "create_public_store_order_with_shipping" : "create_public_stripe_ready_direct_payment_order", {
       store_slug_value: slug,
-      items_payload: cart.map((item) => ({ variant_id: item.variant.id, quantity: item.quantity })),
-      customer_payload: {
-        name: form.name,
-        email: form.email,
-        phone: form.phone,
-        note,
-        shipping_address: { address: form.address },
-        idempotency_key: checkoutKeyRef.current,
-        ...(shippingOn ? { delivery_method: delivery } : {}),
-      },
+      items_payload: items,
+      customer_payload: { ...customer, idempotency_key: checkoutKeyRef.current },
     });
     if (result.error) {
       let message = friendlyCheckoutError(result.error.message);
-      // Stock changed while the customer was shopping: get fresh numbers and fit the cart to them, so the next try can work.
-      if (isStockRefusal(result.error.message)) {
-        const fresh = await supabase.rpc("get_public_stripe_ready_commerce_storefront", { store_slug_value: slug });
-        if (!fresh.error && fresh.data) {
-          const freshData = fresh.data as StoreData;
-          const refit = refitCart(cart, freshData.products);
-          setData(freshData);
-          setCart(refit.cart);
-          if (refit.changed) message = `${message} Your cart was updated to what is available now.`;
-        }
-      }
+      if (isStockRefusal(result.error.message) && await refitToStock()) message = `${message} Your cart was updated to what is available now.`;
       setError(message);
     } else {
       setOrder(result.data as OrderResult);
@@ -373,10 +410,7 @@ export function PublicCommerceStorefront() {
       setRecentOrder(null);
       setCart([]);
       setToast("");
-      if (signedIn && saveToAccount) {
-        const saved = normalizeProfileInput({ fullName: form.name, phone: form.phone, address: form.address });
-        if (saved.ok) await saveShopperProfile(slug, saved.payload);
-      }
+      await saveDetailsToAccount();
     }
     setBusy(false);
   }
@@ -390,9 +424,10 @@ export function PublicCommerceStorefront() {
   if (!data) return <main className="nxq-page store-theme"><section className="portal-shell"><h1>Store unavailable</h1><div className="auth-error" role="alert">{error || "Store unavailable."}</div><p className="subtle">If a shop gave you this link, please check back soon.</p></section></main>;
 
   const currency = data.store.currency;
-  // Showcase stores: the header search filters the products by name or description (no server call, nothing is stored).
-  const needle = branding?.logo ? query.trim().toLowerCase() : "";
-  const visibleProducts = needle ? data.products.filter((product) => `${product.name} ${product.short_description || ""} ${product.description || ""}`.toLowerCase().includes(needle)) : data.products;
+  // Search, categories, filters and sorting work on the products already on the page (no server call, nothing is stored).
+  const filterBar = data.products.length >= minProductsForFilters;
+  const visibleProducts = filterProducts(data.products, filterBar || branding?.logo ? filters : noFilters);
+  const pageProducts = visibleProducts.slice(0, pages * productsPerPage);
   const tagline = profile?.about ? firstSentence(profile.about) : orderMode.mode === "menu" ? "Take a look at our menu." : "Order directly from the shop.";
 
   return (
@@ -402,9 +437,18 @@ export function PublicCommerceStorefront() {
       <section className="portal-shell">
       <StoreAnnouncement website={website} />
       <div className="panel-title panel-title-row store-header"><div className="panel-title">{branding?.logo ? <img className="store-logo" src={logoCut && logoCut.source === branding.logo && logoCut.mark ? logoCut.mark : branding.logo} data-mark={logoCut && logoCut.source === branding.logo && logoCut.mark ? "true" : undefined} alt="" width={64} height={64} /> : <Store size={24} />}<div><h1>{data.store.name}</h1><p className="subtle">{orderMode.mode === "menu" ? "Menu · call or email to order" : orderMode.mode === "email" ? "Order by email · the shop replies with how to pay" : "Secure order request · payment goes directly to this business"}</p></div></div>{branding?.logo ? <nav className="store-nav" aria-label="Store sections"><a href="#top">Home</a><a href="#products">Shop</a><a href="#store-about">About</a><a href="#store-about">Contact</a></nav> : null}<div>{branding?.logo ? <button className="icon-btn store-search-btn" type="button" aria-label="Search products" aria-expanded={searchOpen} onClick={() => setSearchOpen((open) => !open)}><Search size={18} /></button> : null}{accountsEnabled ? <a className="icon-btn" href={shopperAccountPath(slug)}>{signedIn ? "My account" : "Sign in"}</a> : null} <button className="icon-btn" type="button" onClick={() => void shareStore()} aria-label="Share this store"><Share2 size={16} /> Share</button> {!order && orderMode.mode !== "menu" && !paused ? <a className="store-cart-link" href="#store-cart" aria-label={`Cart, ${itemCount} ${itemCount === 1 ? "item" : "items"}`}><ShoppingCart size={20} /> {itemCount}</a> : null}</div></div>
-      {branding?.logo && searchOpen ? <div className="store-search" role="search"><label className="store-search-label" htmlFor="store-search-input">Search products</label><input id="store-search-input" type="search" autoFocus autoComplete="off" maxLength={80} placeholder="Search products" value={query} onChange={(event) => setQuery(event.target.value)} /></div> : null}
+      {branding?.logo && searchOpen ? <div className="store-search" role="search"><label className="store-search-label" htmlFor="store-search-input">Search products</label><input id="store-search-input" type="search" autoFocus autoComplete="off" maxLength={80} placeholder="Search products" value={filters.query} onChange={(event) => changeFilters({ ...filters, query: event.target.value })} /></div> : null}
       {error ? <div className="auth-error" role="alert" ref={errorRef}>{error}</div> : null}
       {customRequestsOpen && !order && !paused ? <section className="notice-card" data-testid="custom-request-card" aria-label="Custom orders"><strong>Want something made just for you?</strong><p>Tell the shop what you have in mind. You can add a photo or a link, and the shop replies to say if it can make it.</p><a className="icon-btn" href={`/store/request?store=${encodeURIComponent(slug)}`}><MessageSquareText size={16} /> Request a custom order</a></section> : null}
+      {card.checking ? <section className="notice-card" role="status" data-testid="card-checking"><strong>Checking your payment...</strong><p>This takes a few seconds. Please keep this page open.</p></section> : null}
+      {card.left ? <section className="notice-card" role="status" data-testid="card-left"><p>{card.left}</p><a className="icon-btn" href="#store-cart">Back to my cart</a></section> : null}
+      {card.waiting ? <section className="notice-card" role="status" data-testid="card-waiting"><strong>Your payment is still being confirmed.</strong><p>Please do not pay again. If it went through, Stripe emails you a receipt.</p><button className="icon-btn" type="button" onClick={() => void card.checkAgain()}>Check again</button></section> : null}
+      {cardPaid ? <section className="panel panel-wide store-paid" role="status" data-testid="card-paid">
+        <h2><CircleCheck size={24} aria-hidden="true" /> Thank you! Your order is paid.</h2>
+        <p>Order <strong>{cardPaid.orderNumber}</strong> for <strong>{formatMoney(cardPaid.total, cardPaid.currency)}</strong>. {data.store.name} has your order and will get it ready.</p>
+        <p className="subtle">{cardPaid.test ? "This was a test. No real money moved." : "Your card receipt is on its way to your email. Keep your order number in case you contact the shop."}</p>
+        <a className="icon-btn" href="#products">Keep shopping</a>
+      </section> : null}
       {!order && recentOrder ? <section className="notice-card" data-testid="recent-order-card" aria-label="Your recent order">
         <strong>You placed order {recentOrder.order.order_number} for {formatMoney(recentOrder.order.total, recentOrder.order.currency)}.</strong>
         <p>Not paid yet? The shop is holding your items{recentOrder.minutesLeft > 0 ? ` for about ${recentOrder.minutesLeft} more ${recentOrder.minutesLeft === 1 ? "minute" : "minutes"}` : ""}. You do not need to order again.</p>
@@ -477,11 +521,13 @@ export function PublicCommerceStorefront() {
 
         {branding?.logo && data.products.length > 0 ? <h2 className="store-section-title" data-testid="store-section-title">{orderMode.mode === "menu" ? "Our menu" : "Our products"}</h2> : null}
         {branding?.logo && data.products.length === 0 ? <img className="store-opening-logo" src={logoCut && logoCut.source === branding.logo ? logoCut.url : branding.logo} data-cutout={logoCut && logoCut.source === branding.logo ? "true" : undefined} alt="" /> : null}
+        {filterBar ? <StoreFilterBar products={data.products} filters={filters} shown={visibleProducts.length} currency={currency} viewOnly={orderMode.mode === "menu" || paused} showSearch={!branding?.logo} onChange={changeFilters} /> : null}
         <section className="settings-grid store-product-grid" id="products" aria-label="Products">
           {data.products.length === 0 ? <div className="empty-state store-empty"><strong>Our shop is opening soon.</strong><p>New products are on the way. Please check back soon.</p></div>
-            : visibleProducts.length === 0 ? <div className="empty-state store-empty" data-testid="store-search-empty"><strong>Nothing matches that search.</strong><p>Try a different word, or clear the search.</p></div>
-            : visibleProducts.map((product) => <StoreProductCard key={product.id} product={product} currency={currency} onOpen={openProductView} onAdd={add} viewOnly={orderMode.mode === "menu" || paused} />)}
+            : visibleProducts.length === 0 ? <div className="empty-state store-empty" data-testid="store-search-empty"><strong>Nothing matches that search.</strong><p>Try a different word, or clear the search.</p><button className="icon-btn" type="button" onClick={() => changeFilters({ ...noFilters, sort: filters.sort })}>Show all products</button></div>
+            : pageProducts.map((product) => <StoreProductCard key={product.id} product={product} currency={currency} onOpen={openProductView} onAdd={add} viewOnly={orderMode.mode === "menu" || paused} />)}
         </section>
+        {pageProducts.length < visibleProducts.length ? <div className="store-more"><p className="subtle">Showing {pageProducts.length} of {visibleProducts.length}</p><button className="icon-btn" type="button" onClick={() => setPages((now) => now + 1)}>Show more products</button></div> : null}
 
         {orderMode.mode === "menu" || paused ? null : <>
         <section className="panel panel-wide" id="store-cart" style={{ marginTop: "1rem" }}>
@@ -522,7 +568,12 @@ export function PublicCommerceStorefront() {
           </div>
           <label><span>Order note <em className="optional-tag">(optional)</em></span><textarea className="auth-input" rows={3} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} /></label>
           {signedIn ? <label style={{ display: "flex", gap: ".6rem", alignItems: "center" }}><input type="checkbox" checked={saveToAccount} onChange={(e) => setSaveToAccount(e.target.checked)} /><span>Save these details to my account for next time</span></label> : null}
-          <button className="wide-btn" disabled={busy} type="submit">{orderMode.mode === "email" ? "Email my order" : busy ? "Creating order..." : "Place order and continue to payment"}</button>
+          <button className="wide-btn" disabled={busy || card.checking} type="submit">{orderMode.mode === "email" ? "Email my order" : cardMode !== "off" ? <><CreditCard size={18} aria-hidden="true" /> {busy ? "Opening the card page..." : `Pay ${formatMoney(total + shippingFee, currency)} by card`}</> : busy ? "Creating order..." : "Place order and continue to payment"}</button>
+          {cardMode !== "off" ? <div className="store-card-note" data-testid="store-card-note">
+            {cardMode === "test" ? <p className="notice-card"><strong>Test mode.</strong> No real money moves and real cards are refused.</p> : null}
+            <p className="subtle"><Lock size={14} aria-hidden="true" /> You pay on Stripe's secure page with a card, Apple Pay or Google Pay. The money goes straight to {data.store.name}. This page never sees your card.</p>
+            {otherWays ? <button className="icon-btn" type="button" disabled={busy} onClick={() => void placeOrder(true)}>Pay another way</button> : null}
+          </div> : null}
         </form> : null}
         </>}
       </>}
@@ -536,7 +587,7 @@ export function PublicCommerceStorefront() {
           {socialHref(shownProfile.socialUrl) ? <li><a href={socialHref(shownProfile.socialUrl)} target="_blank" rel="noopener noreferrer">Find us online</a></li> : null}
         </ul> : null}
       </section> : null; })()}
-      {openProduct && !order ? <StoreProductDialog key={openProduct.id} product={openProduct} currency={currency} onClose={closeProductView} onAdd={add} viewOnly={orderMode.mode === "menu" || paused} /> : null}
+      {openProduct && !order ? <StoreProductDialog key={openProduct.id} product={openProduct} currency={currency} onClose={closeProductView} onAdd={add} viewOnly={orderMode.mode === "menu" || paused} related={relatedProducts(openProduct, data.products)} onOpen={openProductView} /> : null}
       <div className="store-toast" role="status" aria-live="polite" data-testid="store-toast">{toast}</div>
       <StoreCredit />
     </section></main>

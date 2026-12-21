@@ -1,0 +1,139 @@
+// Finding things in a store: search, categories, price ranges, "in stock", "on sale" and sorting. Pure logic, no network and no browser calls, so every
+// rule is easy to test. It works on the products the store page already has; the server is not asked again when a shopper changes a filter.
+import { priceSummary, productInStock, saleInfo, type StoreProduct } from "./storeCatalog.ts";
+
+export type StoreSort = "featured" | "price-low" | "price-high" | "savings" | "name" | "newest";
+export type StoreFilters = { query: string; category: string; price: string; inStock: boolean; onSale: boolean; sort: StoreSort };
+export type StoreCategory = { slug: string; name: string; count: number };
+export type PriceRange = { key: string; min: number; max: number | null };
+
+export const noFilters: StoreFilters = { query: "", category: "", price: "", inStock: false, onSale: false, sort: "featured" };
+export const minProductsForFilters = 5; // a handful of products is easier to scan than to filter
+export const productsPerPage = 24;
+const maxQuery = 80;
+
+export const sortLabels: Record<StoreSort, string> = {
+  featured: "Featured", "price-low": "Price: low to high", "price-high": "Price: high to low", savings: "Biggest savings", name: "Name: A to Z", newest: "Newest",
+};
+
+// Lower case, accents removed, so "creme" finds "Crème".
+const fold = (value: string): string => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+// ---------- categories: only what the products themselves carry (the owner's visible categories), in the owner's order
+export function storeCategories(products: StoreProduct[]): StoreCategory[] {
+  const found = new Map<string, StoreCategory & { order: number }>();
+  for (const product of products) {
+    const category = product.category;
+    if (!category?.slug || !category.name) continue;
+    const known = found.get(category.slug);
+    if (known) known.count += 1;
+    else found.set(category.slug, { slug: category.slug, name: category.name, count: 1, order: Number(category.sort_order) || 0 });
+  }
+  return [...found.values()].sort((a, b) => a.order - b.order || a.name.localeCompare(b.name)).map(({ slug, name, count }) => ({ slug, name, count }));
+}
+
+// ---------- price ranges that fit this store: up to four round-number steps, each holding at least one product
+const niceStep = (value: number): number => {
+  if (value <= 0) return 1;
+  const power = 10 ** Math.floor(Math.log10(value));
+  const lead = value / power;
+  return (lead < 1.5 ? 1 : lead < 3.5 ? (power < 10 ? 2 : 2.5) : lead < 7.5 ? 5 : 10) * power;
+};
+const roundEdge = (value: number): number => { const step = Math.max(1, Math.round(niceStep(value / 4))); return Math.max(step, Math.round(value / step) * step); };
+export const rangeKey = (min: number, max: number | null): string => `${min}-${max ?? ""}`;
+export function priceRanges(products: StoreProduct[]): PriceRange[] {
+  const prices = products.map((product) => priceSummary(product).from).filter((price) => price > 0).sort((a, b) => a - b);
+  if (prices.length < minProductsForFilters || prices[0] === prices[prices.length - 1]) return [];
+  const at = (share: number) => prices[Math.min(prices.length - 1, Math.floor(prices.length * share))];
+  const edges = [...new Set([0.25, 0.5, 0.75].map((share) => roundEdge(at(share))))].sort((a, b) => a - b);
+  const bounds: PriceRange[] = [0, ...edges].map((min, index, all) => { const max = index < all.length - 1 ? all[index + 1] : null; return { key: rangeKey(min, max), min, max }; });
+  const filled = bounds.filter((range) => prices.some((price) => inRange(price, range)));
+  return filled.length > 1 ? filled : [];
+}
+const inRange = (price: number, range: { min: number; max: number | null }) => price >= range.min && (range.max === null || price < range.max);
+export function parseRange(key: string): PriceRange | null {
+  const match = /^(\d{1,7})-(\d{1,7})?$/.exec(key);
+  if (!match) return null;
+  const min = Number(match[1]);
+  const max = match[2] === undefined ? null : Number(match[2]);
+  return max !== null && max <= min ? null : { key: rangeKey(min, max), min, max };
+}
+export function rangeLabel(range: PriceRange, money: (value: number) => string): string {
+  if (range.max === null) return `${money(range.min)} and up`;
+  return range.min === 0 ? `Under ${money(range.max)}` : `${money(range.min)} to ${money(range.max)}`;
+}
+
+// ---------- applying the filters
+function matchesQuery(product: StoreProduct, words: string[]): boolean {
+  if (words.length === 0) return true;
+  const text = fold([product.name, product.category?.name, product.short_description, product.description, ...(product.variants || []).map((variant) => variant.title)].filter(Boolean).join(" "));
+  return words.every((word) => text.includes(word));
+}
+const savings = (product: StoreProduct): number => (saleInfo(product).onSale ? Number(product.compare_at_price) - priceSummary(product).from : 0);
+const added = (product: StoreProduct): number => { const at = Date.parse(product.created_at || ""); return Number.isFinite(at) ? at : 0; };
+
+export function filterProducts(products: StoreProduct[], filters: StoreFilters): StoreProduct[] {
+  const words = fold(filters.query.slice(0, maxQuery)).split(/\s+/).filter(Boolean);
+  const range = parseRange(filters.price);
+  const kept = products.filter((product) => matchesQuery(product, words)
+    && (!filters.category || product.category?.slug === filters.category)
+    && (!range || inRange(priceSummary(product).from, range))
+    && (!filters.inStock || productInStock(product))
+    && (!filters.onSale || saleInfo(product).onSale));
+  const price = (product: StoreProduct) => priceSummary(product).from;
+  // Array.sort keeps the store's own order for ties, so equal prices stay in "featured" order.
+  if (filters.sort === "price-low") return kept.sort((a, b) => price(a) - price(b));
+  if (filters.sort === "price-high") return kept.sort((a, b) => price(b) - price(a));
+  if (filters.sort === "savings") return kept.sort((a, b) => savings(b) - savings(a));
+  if (filters.sort === "name") return kept.sort((a, b) => a.name.localeCompare(b.name));
+  if (filters.sort === "newest") return kept.sort((a, b) => added(b) - added(a));
+  return kept;
+}
+
+// Only choices that would do something are offered: no "On sale" in a store with no sale, no "In stock only" when nothing is sold out.
+export function filterChoices(products: StoreProduct[]) {
+  const onSale = products.some((product) => saleInfo(product).onSale);
+  const dated = products.some((product) => added(product) > 0);
+  const sorts = (Object.keys(sortLabels) as StoreSort[]).filter((sort) => (sort !== "savings" || onSale) && (sort !== "newest" || dated));
+  return { categories: storeCategories(products), ranges: priceRanges(products), onSale, inStock: products.some((product) => !productInStock(product)), sorts };
+}
+export const activeFilterCount = (filters: StoreFilters): number =>
+  Number(Boolean(filters.query.trim())) + Number(Boolean(filters.category)) + Number(Boolean(filters.price)) + Number(filters.inStock) + Number(filters.onSale);
+
+// ---------- the address bar: a filtered view can be shared or reloaded. Anything unknown is ignored.
+export function filtersFromSearch(search: string): StoreFilters {
+  const params = new URLSearchParams(search);
+  const category = params.get("category") || "";
+  const sort = params.get("sort") || "";
+  return {
+    query: (params.get("q") || "").slice(0, maxQuery),
+    category: /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(category) ? category : "",
+    price: parseRange(params.get("price") || "")?.key ?? "",
+    inStock: params.get("stock") === "1",
+    onSale: params.get("sale") === "1",
+    sort: Object.hasOwn(sortLabels, sort) ? sort as StoreSort : "featured",
+  };
+}
+// Keeps every other part of the address (for example ?checkout=...) as it is.
+export function filtersToSearch(filters: StoreFilters, current: string): string {
+  const params = new URLSearchParams(current);
+  const put = (key: string, value: string) => { if (value) params.set(key, value); else params.delete(key); };
+  put("q", filters.query.trim().slice(0, maxQuery));
+  put("category", filters.category);
+  put("price", filters.price);
+  put("stock", filters.inStock ? "1" : "");
+  put("sale", filters.onSale ? "1" : "");
+  put("sort", filters.sort === "featured" ? "" : filters.sort);
+  const text = params.toString();
+  return text ? `?${text}` : "";
+}
+
+// ---------- "You may also like": same category first, then the closest price. Sold-out products are never suggested.
+export function relatedProducts(product: StoreProduct, products: StoreProduct[], limit = 3): StoreProduct[] {
+  const price = priceSummary(product).from;
+  const distance = (other: StoreProduct) => Math.abs(priceSummary(other).from - price);
+  const sameCategory = (other: StoreProduct) => Boolean(product.category?.slug && other.category?.slug === product.category.slug);
+  return products.filter((other) => other.id !== product.id && productInStock(other))
+    .sort((a, b) => Number(sameCategory(b)) - Number(sameCategory(a)) || distance(a) - distance(b))
+    .slice(0, limit);
+}

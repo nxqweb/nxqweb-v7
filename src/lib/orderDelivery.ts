@@ -2,6 +2,8 @@
 // These are read from the owner's own order rows (row-level security limits them to this client). Everything here is text a shopper
 // typed, so it is only ever shown as plain text, trimmed and length-capped, and never turned into a link.
 
+import { cardOrderInfo, type CardOrderInfo } from "./storeCard.ts";
+
 export type OrderDelivery = {
   address: string;
   phone: string;
@@ -10,9 +12,10 @@ export type OrderDelivery = {
   shippingTotal: number;
   heldUntil: number | null; // when the shop stops holding the items for an unpaid order (milliseconds), or null
   released: boolean; // the hold already ended: the order was cancelled and the items went back on sale
+  card: CardOrderInfo | null; // paid (or being paid) by card on the store, so nobody confirms it by hand
 };
 
-export const deliveryColumns = "id, customer_phone, customer_note, shipping_address, shipping_total, metadata, reservation_expires_at, reservation_released_at";
+export const deliveryColumns = "id, customer_phone, customer_note, shipping_address, shipping_total, metadata, payment_provider, reservation_expires_at, reservation_released_at";
 
 // Control characters (other than tab, new line and carriage return) are dropped by character code.
 const printable = (value: string): string => Array.from(value).filter((ch) => { const code = ch.charCodeAt(0); return code === 9 || code === 10 || code === 13 || (code >= 32 && code !== 127); }).join("");
@@ -40,6 +43,7 @@ export function deliveryFromRow(row: unknown): OrderDelivery {
     shippingTotal: Number.isFinite(amount) && amount > 0 ? Math.round(amount * 100) / 100 : 0,
     heldUntil: time(raw.reservation_expires_at),
     released: time(raw.reservation_released_at) !== null,
+    card: cardOrderInfo(raw),
   };
 }
 
@@ -75,7 +79,7 @@ export function wasAutoCancelled(events: unknown): boolean {
 
 // What an unpaid order's hold means for the owner, in plain words. "" when there is nothing to say (paid, test, or no hold recorded).
 export function holdMessage(delivery: OrderDelivery | undefined, paid: boolean, now: number, formatTime: (at: number) => string, autoCancelled: boolean): string {
-  if (!delivery || paid) return "";
+  if (!delivery || paid || delivery.card) return "";
   // "released" is also set when the owner cancels an order by hand; only the system's own cancel gets this explanation.
   if (delivery.released) return autoCancelled ? "This order was cancelled automatically because the payment was not confirmed in time. The items went back on sale." : "";
   if (delivery.heldUntil === null) return "";
@@ -84,9 +88,13 @@ export function holdMessage(delivery: OrderDelivery | undefined, paid: boolean, 
 }
 
 // "The money arrived late" (draft migration 09): offered only on a real, unpaid order whose hold ran out.
-export const canConfirmLate = (delivery: OrderDelivery | undefined, paid: boolean, isTest: boolean, autoCancelled: boolean): boolean => Boolean(delivery && delivery.released && autoCancelled && !paid && !isTest);
+export const canConfirmLate = (delivery: OrderDelivery | undefined, paid: boolean, isTest: boolean, autoCancelled: boolean): boolean => Boolean(delivery && !delivery.card && delivery.released && autoCancelled && !paid && !isTest);
 
 // The server's refusals that are clear and safe to show the owner are kept word for word; anything else becomes one calm sentence.
+// "Confirm payment received" is only for an order somebody pays outside the store: not a card order, not a test, and not one that is already over.
+export const canConfirmByHand = (order: { payment_status: string; fulfillment_status: string; is_test: boolean }, delivery: OrderDelivery | undefined): boolean =>
+  !order.is_test && !delivery?.card && !["paid", "unpaid", "partially_refunded", "refunded"].includes(order.payment_status) && !["cancelled", "refunded"].includes(order.fulfillment_status);
+
 const lateSafe = [/has sold out since this order was cancelled/i, /is no longer in your store/i, /too old to confirm late/i, /cancelled automatically for running out of time/i, /still being held/i];
 export function lateConfirmError(message: unknown): string {
   const text = typeof message === "string" ? message.trim().slice(0, 300) : "";

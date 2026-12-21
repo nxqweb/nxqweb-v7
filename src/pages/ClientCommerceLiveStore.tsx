@@ -6,6 +6,8 @@ import { safePaymentUrl } from "../lib/safeUrl";
 import { GetPaidHelper } from "../components/GetPaidHelper";
 import { StoreQrCard } from "../components/StoreQrCard";
 import { StoreShippingCard } from "../components/StoreShippingCard";
+import { StoreCardPaymentsCard } from "../components/StoreCardPaymentsCard";
+import { cardAccountFromSettings } from "../lib/storeCardAccount";
 import { withCommerceReason } from "../lib/commerceRpcReason";
 import { emptyStoreProfile, normalizeStoreProfile, profileFromRow, storeProfileLimits, type StoreProfile } from "../lib/storeProfile";
 
@@ -26,10 +28,15 @@ type LiveSettings = {
   venmo_url?: string | null;
   payment_note?: string | null;
   public_url: string;
+  card_checkout?: unknown;
   products: LiveProduct[];
 };
 
 import { StoreMediaCard } from "../components/StoreMediaCard";
+
+// A store that takes cards needs no payment link.
+function takesCards(data: LiveSettings | null): boolean { const account = cardAccountFromSettings(data?.card_checkout); return account?.status === "ready" && account.on; }
+const hasLink = (data: LiveSettings) => Boolean(data.stripe_payment_link || data.paypal_url || data.venmo_url);
 
 export function ClientCommerceLiveStore() {
   const [data, setData] = useState<LiveSettings | null>(null);
@@ -142,7 +149,7 @@ export function ClientCommerceLiveStore() {
       return;
     }
     // An open store set to online ordering with no SAVED payment link would let shoppers fill a cart and then fail at checkout, so it is stopped here (typed but unsaved text does not count).
-    if (orderChoice === "online" && (makeLive || data?.status === "active") && !data?.stripe_payment_link?.trim() && !data?.paypal_url?.trim() && !data?.venmo_url?.trim()) {
+    if (orderChoice === "online" && (makeLive || data?.status === "active") && !data?.stripe_payment_link?.trim() && !data?.paypal_url?.trim() && !data?.venmo_url?.trim() && !takesCards(data)) {
       setMessage("");
       setError("Online ordering needs a payment link first. Add your Stripe Payment Link (or PayPal or Venmo link) in the payment settings below and press Save private draft, then switch to online ordering.");
       return;
@@ -276,6 +283,7 @@ export function ClientCommerceLiveStore() {
     setBusy("");
   }
 
+  const cardAccount = data ? cardAccountFromSettings(data.card_checkout) : null; // null: this database has no card payments yet
   const liveUrl = data ? `${window.location.origin}${data.public_url}` : "";
 
   async function copyStoreLink() {
@@ -316,10 +324,12 @@ export function ClientCommerceLiveStore() {
           </div>
         </section> : null}
 
+        {cardAccount && orderMode !== "email" && orderMode !== "menu" ? <StoreCardPaymentsCard account={cardAccount} cardOnly={!hasLink(data)} onChanged={() => load({ initial: false, resetFields: false })} /> : null}
+
         <section className="panel panel-wide" data-tour="live-payment">
           <div className="panel-title"><Save size={20} /><div><h2>Store and payment handoff</h2><p className="subtle">A public payment link can be recorded here later, but this page does not create a payment account, store secrets, charge customers, or connect payouts.</p></div></div>
           {orderMode === "email" || orderMode === "menu" ? <p className="subtle">{orderMode === "menu" ? "Your menu does not take payments online, so no payment link is needed." : "Your store takes orders by email, so no payment link is needed."} Just set the store name.</p> : null}
-          {orderMode === "email" || orderMode === "menu" ? null : <p className="subtle" data-testid="payment-link-hint">You only need one payment link: Stripe, PayPal or Venmo. Fill in just the one you use and leave the others empty. PayPal and Venmo links carry the exact order total.</p>}
+          {orderMode === "email" || orderMode === "menu" ? null : <p className="subtle" data-testid="payment-link-hint">{takesCards(data) ? "You take cards, so a payment link is optional. " : ""}You only need one payment link: Stripe, PayPal or Venmo. Fill in just the one you use and leave the others empty. PayPal and Venmo links carry the exact order total.</p>}
           <div className="setup-form-grid">
             <label><span>Store name</span><input className="auth-input" value={storeName} onChange={(e) => setStoreName(e.target.value)} /></label>
             {orderMode === "email" || orderMode === "menu" ? null : <>

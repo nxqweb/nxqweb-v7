@@ -4,7 +4,9 @@ import { CommerceNav } from "../components/CommerceNav";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
 import { formatMoneyIn as formatMoney } from "../lib/format";
 import { deliveryBadge, deliveryById, deliveryColumns, hasDeliveryDetails, holdMessage, wasAutoCancelled, type OrderDelivery } from "../lib/orderDelivery";
-import { canConfirmLate, lateConfirmError } from "../lib/orderDelivery"; // the late-payment button (draft migration 09)
+import { canConfirmByHand, canConfirmLate, lateConfirmError } from "../lib/orderDelivery"; // the late-payment button (draft migration 09)
+import { OrderRefund } from "../components/OrderRefund";
+import { cardOrderNote } from "../lib/storeCard";
 import { customerEmail } from "../lib/orderCustomerEmail";
 import { PackingSlip } from "../components/PackingSlip";
 import { packingSlip, type PackingSlipData } from "../lib/packingSlip";
@@ -65,6 +67,10 @@ const statusOptions = [
 function humanize(value: string) {
   return value.replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
+
+// The server's card-order rules are written for people, so they are shown as they are. Anything else stays one calm sentence.
+const cardRules = [/^Use the Refund button/, /^This order is paid\. Refund it/, /^The customer is on the card page/, /^This order is not paid yet/];
+const orderUpdateError = (message: string) => cardRules.some((rule) => rule.test(message)) ? message : "Order could not be updated. The previous fulfillment state was left unchanged.";
 
 function summaryValue(value: number | undefined, verified: boolean) {
   return verified && typeof value === "number" ? String(value) : "—";
@@ -208,7 +214,7 @@ export function ClientCommerceOrders() {
       tracking_value: draft.tracking.trim() || null,
       fulfillment_note_value: draft.note.trim() || null,
     });
-    if (result.error) setError("Order could not be updated. The previous fulfillment state was left unchanged.");
+    if (result.error) setError(orderUpdateError(result.error.message));
     else {
       setMessage(`${order.order_number} updated and recorded in order history.`);
       await loadOrders();
@@ -255,8 +261,9 @@ export function ClientCommerceOrders() {
               <div><h2>{order.order_number} {order.is_test ? <span className="subtle">· Test</span> : null}</h2><p>{order.customer_name}{order.customer_email ? ` · ${order.customer_email}` : ""}</p></div>
               <div style={{ textAlign: "right" }}><strong>{formatMoney(order.total, order.currency)}</strong><p>{humanize(order.fulfillment_status)} · {humanize(order.payment_status)}{badge ? ` · ${badge}` : ""}</p></div>
             </div>
+            {going?.card ? <p className="subtle" data-testid="order-card-note" style={{ marginBottom: ".75rem" }}>{cardOrderNote(going.card, formatMoney(going.card.refunded, order.currency))}</p> : null}
             {hold ? <p className="subtle" data-testid="order-hold" style={{ marginBottom: ".75rem" }}>{hold}</p> : null}
-            {order.payment_status !== "paid" && !order.is_test && order.fulfillment_status !== "cancelled" ? <button className="wide-btn" disabled={Boolean(busy)} onClick={() => void confirmPayment(order)} type="button"><BadgeCheck size={16} /> {busy === `pay-${order.id}` ? "Confirming..." : "Confirm payment received"}</button> : null}
+            {canConfirmByHand(order, going) ? <button className="wide-btn" disabled={Boolean(busy)} onClick={() => void confirmPayment(order)} type="button"><BadgeCheck size={16} /> {busy === `pay-${order.id}` ? "Confirming..." : "Confirm payment received"}</button> : null}
             {canConfirmLate(going, order.payment_status === "paid", order.is_test, wasAutoCancelled(order.events)) ? <button className="wide-btn" data-testid="confirm-late" disabled={Boolean(busy)} onClick={() => void confirmLatePayment(order)} type="button"><BadgeCheck size={16} /> {busy === `late-${order.id}` ? "Reopening..." : "The money arrived: reopen and mark paid"}</button> : null}
             <button className="wide-btn" disabled={Boolean(busy)} onClick={() => setExpanded((current) => ({ ...current, [order.id]: !isOpen }))} type="button"><ChevronDown size={16} /> {isOpen ? "Hide order details" : "Open order details"}</button>
             {isOpen ? <div style={{ marginTop: "1rem" }}>
@@ -273,6 +280,7 @@ export function ClientCommerceOrders() {
                 {going.shippingTotal > 0 ? <p>Shipping charged: {formatMoney(going.shippingTotal, order.currency)} (already in the total)</p> : null}
                 {going.note ? <p style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>Customer's note: {going.note}</p> : null}
               </article> : null}
+              {going?.card?.state === "paid" ? <OrderRefund orderId={order.id} orderNumber={order.order_number} currency={order.currency} total={Number(order.total)} refunded={going.card.refunded} sent={["shipped", "delivered"].includes(order.fulfillment_status)} onDone={async (words) => { await loadOrders(); setMessage(words); }} /> : null}
               {order.is_test ? null : <button className="icon-btn" data-testid="print-slip" type="button" style={{ marginTop: "1rem" }} onClick={() => setPrinting(packingSlip(order, going, (iso) => new Date(iso).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" })))}><Printer size={16} /> Print packing slip</button>}
               {mail ? <div data-testid="order-customer-email" style={{ marginTop: "1rem" }}>
                 <a className="icon-btn" href={mail.href}><Mail size={16} /> {mail.label}</a>

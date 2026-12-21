@@ -381,7 +381,7 @@ html:has(.store-theme) { scroll-behavior: smooth; }
 .store-theme[data-showcase] .store-product-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); width: 100%; }
 @media (max-width: 1000px) { .store-theme[data-showcase] .store-product-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 560px) { .store-theme[data-showcase] .store-product-grid { grid-template-columns: 1fr; } }
-.store-theme[data-showcase] .portal-shell::before { display: none; } /* a decorative glow that sticks out 24px per side made a nearly full-width page scroll sideways */
+.store-theme .portal-shell::before { display: none; } /* a decorative glow that sticks out 24px per side made a nearly full-width page scroll sideways */
 
 /* Showcase: the store's logo is a FIXED background behind the whole page (like the NXQX home page). The page scrolls over it; the glass cards float on top. */
 .store-theme .store-bg-logo { display: none; }
@@ -432,3 +432,51 @@ main.store-theme[data-showcase]:has(.store-opening-logo) .store-bg-logo { displa
 .store-theme .store-delivery-choice legend { font-weight: 600; padding: 0 .35rem; }
 .store-theme .store-delivery-choice label { display: flex; gap: .6rem; align-items: center; min-height: 44px; cursor: pointer; }
 .store-theme .store-delivery-choice input { width: 20px; height: 20px; }
+
+/* Finding products: search, category chips, filters, sorting, and "You may also like" (src/components/store/StoreFilterBar.tsx). */
+.store-theme .store-filters { margin: 0 0 18px; display: grid; gap: 12px; }
+.store-theme .store-filters-top { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.store-theme .store-filter-search { position: relative; flex: 1 1 260px; }
+.store-theme .store-filter-search svg { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); pointer-events: none; }
+.store-theme .store-filter-search input { width: 100%; min-height: 46px; padding: 0 16px 0 42px !important; border-radius: 999px !important; font-size: 1rem; }
+.store-theme .portal-shell .store-sort { display: inline-flex !important; align-items: center; gap: 8px; margin: 0 0 0 auto !important; }
+.store-theme .portal-shell .store-sort span { margin: 0 !important; white-space: nowrap; font-weight: 500; color: var(--store-muted) !important; }
+.store-theme .store-sort select { min-height: 44px; padding: 0 34px 0 14px; font-weight: 600; font-size: .95rem; border-radius: 999px !important; }
+.store-theme .store-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.store-theme .store-chip { min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--store-line); background: var(--store-surface); color: var(--store-ink) !important; font: inherit; font-size: .92rem; font-weight: 600; cursor: pointer; transition: background .15s ease, border-color .15s ease; }
+.store-theme .store-chip small { margin-left: 4px; font-weight: 500; }
+.store-theme .store-chip:hover { border-color: var(--store-accent); }
+.store-theme .store-chip[aria-pressed="true"] { background: var(--store-accent-dark); border-color: var(--store-accent-dark); color: #fff !important; }
+.store-theme .store-chip[aria-pressed="true"] small { color: #fff !important; }
+.store-theme .store-filter-toggle { display: none !important; }
+.store-theme .store-result-row { display: flex; align-items: center; gap: 14px; min-height: 32px; }
+.store-theme .store-result-row p { margin: 0; font-size: .92rem; color: var(--store-muted) !important; }
+.store-theme .store-clear { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 0 4px; border: 0; background: none; font: inherit; font-size: .92rem; font-weight: 600; text-decoration: underline; color: var(--store-accent-dark) !important; cursor: pointer; }
+.store-theme .store-more { display: grid; justify-items: center; gap: 8px; margin: 18px 0; }
+.store-theme .store-more p { margin: 0; }
+.store-theme .store-related { grid-column: 1 / -1; padding: 18px 24px 24px; border-top: 1px solid var(--store-line); }
+.store-theme .store-related h3 { margin: 0 0 12px; font-size: 1.05rem; }
+.store-theme .store-related-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.store-theme .store-related-row button { display: grid; gap: 4px; align-content: start; padding: 0; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; }
+.store-theme .store-related-row img, .store-theme .store-related-empty { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 12px; background: var(--store-tint); }
+.store-theme .store-related-row span { font-size: .9rem; line-height: 1.3; }
+.store-theme .store-related-row button:hover span { text-decoration: underline; }
+@media (max-width: 640px) {
+  .store-theme .store-filter-toggle { display: inline-flex !important; min-height: 44px; }
+  .store-theme .store-filter-panel:not([data-open]) { display: none; }
+  .store-theme .store-category-chips { flex-wrap: nowrap; overflow-x: auto; padding: 2px 0; scrollbar-width: none; }
+  .store-theme .store-filters { padding: 24px 0 0; }
+  .store-theme .store-filters + .store-product-grid { padding-top: 0; }
+  .store-theme .store-category-chips .store-chip { flex: 0 0 auto; }
+}
+@media (prefers-reduced-motion: reduce) { .store-theme .store-chip { transition: none; } }
+
+/* ---------- paying by card ---------- */
+.store-theme .store-card-note { display: grid; justify-items: center; gap: 8px; margin-top: 10px; text-align: center; }
+.store-theme .store-card-note p { margin: 0; max-width: 56ch; }
+.store-theme .store-card-note svg { vertical-align: -2px; }
+.store-theme .required-mark { color: var(--store-muted); opacity: 1; }
+.store-theme .store-paid { display: grid; gap: 12px; justify-items: start; margin-bottom: 20px; }
+.store-theme .store-paid p { margin: 0; }
+.store-theme .store-paid h2 { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 1.5rem; }
+.store-theme .store-paid h2 svg { flex: 0 0 auto; color: #1f7a4d !important; }

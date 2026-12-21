@@ -16,7 +16,7 @@ check("email mode never carries the phone, and unknown modes are online", orderM
 const pub = read("src/pages/PublicCommerceStorefront.tsx");
 const card = read("src/components/store/StoreProductCard.tsx");
 const dialog = read("src/components/store/StoreProductDialog.tsx");
-check("in a menu the grid and the detail view are view-only", /viewOnly=\{orderMode\.mode === "menu" \|\| paused\} \/>/.test(pub) && (pub.match(/viewOnly=\{orderMode\.mode === "menu" \|\| paused\}/g) || []).length === 2);
+check("in a menu the grid, the filter bar and the detail view are view-only", /<StoreProductDialog [^>]*viewOnly=\{orderMode\.mode === "menu" \|\| paused\}/.test(pub) && (pub.match(/viewOnly=\{orderMode\.mode === "menu" \|\| paused\}/g) || []).length === 3);
 check("a menu has no cart, no checkout form, no cart bar and no cart link", /\{orderMode\.mode === "menu" \|\| paused \? null : <>\s*<section className="panel panel-wide" id="store-cart"/.test(pub) && /!order && orderMode\.mode !== "menu" && !paused && itemCount > 0/.test(pub) && /!order && orderMode\.mode !== "menu" && !paused \? <a className="store-cart-link"/.test(pub));
 check("a menu tells the customer how to order with call and email links built from the safe helpers", /data-testid="menu-how-to-order"/.test(pub) && /telHref\(orderMode\.phone\)/.test(pub) && /mailtoHref\(orderMode\.email\)/.test(pub) && />\{orderMode\.mode === "menu" \? "See the menu" : paused \? "Look around" : "Shop now"\}</.test(pub));
 check("menu cards show no stock labels, sold-out badge or button", /!viewOnly && !inStock \? <span className="store-badge store-badge-soldout"/.test(card) && /!viewOnly && inStock && lowest/.test(card) && /\{viewOnly \? null : !inStock \?/.test(card));
