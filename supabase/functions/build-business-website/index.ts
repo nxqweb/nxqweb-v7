@@ -326,7 +326,8 @@ function buildSiteConfig(buildPlan: JsonRecord, runtime: JsonRecord = {}, extras
   const tierKey = clean(buildPlan.product_tier_key).toLowerCase() || "starter";
   const siteOptions = normalizeSiteOptions(buildPlan.site_options);
   const requestedThemeKey = clean(designStrategy.theme_key).toLowerCase();
-  const themeKey = supportedThemeKeys.has(requestedThemeKey) ? requestedThemeKey : "midnight_blue";
+  // The color theme the client tapped themselves (as the closest ready-made look) wins over the plan's suggestion.
+  const themeKey = siteOptions.theme_key || (supportedThemeKeys.has(requestedThemeKey) ? requestedThemeKey : "midnight_blue");
   const analyticsEndpoint = clean(runtime.analytics_endpoint);
   const analyticsIngestKey = clean(runtime.analytics_ingest_key);
   const analyticsProfileEnabled = runtime.analytics_profile_enabled === true;

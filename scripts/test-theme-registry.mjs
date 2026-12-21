@@ -22,6 +22,7 @@ const sources = () => ({
   "plan schema (generate-business-build-plan)": listAfter(read("supabase/functions/generate-business-build-plan/index.ts"), "const allowedThemeKeys"),
   "planner (prepare-build-plan)": listAfter(read("supabase/functions/prepare-build-plan/index.ts"), "const supportedThemes"),
   "builder (build-business-website)": listAfter(read("supabase/functions/build-business-website/index.ts"), "const supportedThemeKeys"),
+  "client's own theme pick (site-options.mjs)": listAfter(read("supabase/functions/_shared/site-options.mjs"), "export const SITE_THEME_KEYS"),
   "AI desk (aiDesk.ts)": listAfter(read("src/lib/aiDesk.ts"), "export const DESK_THEMES"),
   "AI desk check (aiDeskCheck.ts)": listAfter(read("src/lib/aiDeskCheck.ts"), "export const DESK_THEMES"),
   "example sites type (exampleSites.ts)": unionAfter(read("src/lib/exampleSites.ts"), "export type ExampleTheme"),

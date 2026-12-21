@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { familySlugFromMetadata, productFlowFor } from "../lib/productFlow";
 import {
   Bell,
@@ -20,6 +20,10 @@ import {
 } from "../lib/websiteBrief";
 import { loadServerDraft, saveServerDraft } from "../lib/setupDraftServer";
 import { OptionalSection } from "../components/OptionalSection";
+import { AnswerChips } from "../components/AnswerChips";
+import { SetupMissingList, SetupWizardNav, SetupWizardProgress } from "../components/SetupWizardSteps";
+import { FIRST_STEP, missingAnswers, normalizeStep, PAGE_WORDS, planPagesSentence, STYLE_WORDS, type SetupStep } from "../lib/setupWizard";
+import { NO_PREVIEW_BRAND, PREVIEW_PAGE_LABELS, previewPages, type PreviewBrand } from "../lib/sitePreview";
 import { ClientSitePhotos } from "../components/ClientSitePhotos";
 import { ClientSiteBrand } from "../components/ClientSiteBrand";
 import { brandPreviewUrl, siteBrandGateway } from "../lib/siteBrandConfig";
@@ -41,6 +45,10 @@ import { LogoSpotPicker } from "../components/LogoSpotPicker";
 import { SiteStylePicker } from "../components/SiteStylePicker";
 import { ScrollEffectsPicker } from "../components/ScrollEffectsPicker";
 import { appConfig } from "../lib/appConfig";
+import "../styles/setup-wizard.css";
+
+// Loaded only when a client opens the setup wizard: it carries the website template's text.
+const SitePreview = lazy(() => import("../components/SitePreview"));
 
 type ClientRow = {
   id: string;
@@ -348,6 +356,10 @@ export function ClientPortal() {
   const [colourNotes, setColourNotes] = useState(defaultBriefOptions.colourNotes);
   const [signupAnswers, setSignupAnswers] = useState<SignupAnswers>({ bestCustomers: "", mainAction: "", proof: "", goal: "", firstPriority: "" });
   const [requestOpen, setRequestOpen] = useState(false);
+  const [setupStep, setSetupStep] = useState<SetupStep>(FIRST_STEP);
+  const [furthestStep, setFurthestStep] = useState<SetupStep>(FIRST_STEP); // steps before this one show a check mark, or a gap when an answer is missing
+  const [previewBrand, setPreviewBrand] = useState<PreviewBrand>(NO_PREVIEW_BRAND);
+  const [previewOpen, setPreviewOpen] = useState(false); // phones only: wide screens always show the preview beside the form
   const [flowFamily, setFlowFamily] = useState("");
   const draftReadyFor = useRef("");
   // A draft is written only after the client typed or chose something (otherwise the signup prefill itself would become a "draft" and the Request card would never show again).
@@ -657,6 +669,27 @@ export function ClientPortal() {
     if (draft.siteStyle) setSiteStyle(draft.siteStyle);
     if (draft.scrollEffects) setScrollEffects(draft.scrollEffects);
     if (draft.colourNotes) setColourNotes(draft.colourNotes);
+    if (draft.step) goToStep(normalizeStep(draft.step));
+  }
+
+  function goToStep(next: SetupStep) {
+    setSetupStep(next);
+    setFurthestStep((current) => (next > current ? next : current));
+  }
+
+  // Opens the step that holds an answer and puts the cursor in it (the step has to be on screen before it can take focus).
+  function openAnswer(answer: { step: SetupStep; fieldId: string }) {
+    goToStep(answer.step);
+    window.setTimeout(() => {
+      const field = document.getElementById(answer.fieldId);
+      field?.focus({ preventScroll: true });
+      field?.scrollIntoView({ block: "center" });
+    }, 60);
+  }
+
+  // One-tap answers do not count as typing for the browser, so the draft is told by hand.
+  function tapAnswer(set: (next: string) => void) {
+    return (next: string) => { draftDirty.current = true; typedSinceLoad.current = true; set(next); };
   }
 
   const planActive = paymentConfirmed(client?.billing_status);
@@ -667,7 +700,7 @@ export function ClientPortal() {
     const timer = window.setTimeout(() => {
       const draft = {
         companyScale, locationType, locations, businessPhone, businessEmail, businessAddress, businessHours, emergencyAvailability, industry, services,
-        pagesNeeded, styleDirection, brandNotes, competitors, preferredContactMethod, urgentLeadRules, rejectedJobs, areasNotServed, aiCanAnswer,
+        step: setupStep, pagesNeeded, styleDirection, brandNotes, competitors, preferredContactMethod, urgentLeadRules, rejectedJobs, areasNotServed, aiCanAnswer,
         aiNeverPromise, escalationRules, reviewsText, creatorLinksText, colourMode, seo: seoPreference, smoothScroll, colourTheme, background, logoSpot, siteStyle, scrollEffects, colourNotes,
       };
       saveDraft(client.id, draft);
@@ -683,7 +716,13 @@ export function ClientPortal() {
     return () => window.clearTimeout(timer);
   }, [client, setupComplete, companyScale, locationType, locations, businessPhone, businessEmail, businessAddress, businessHours, emergencyAvailability, industry, services,
     pagesNeeded, styleDirection, brandNotes, competitors, preferredContactMethod, urgentLeadRules, rejectedJobs, areasNotServed, aiCanAnswer, aiNeverPromise,
-    escalationRules, reviewsText, creatorLinksText, colourMode, seoPreference, smoothScroll, colourTheme, background, logoSpot, siteStyle, scrollEffects, colourNotes]);
+    escalationRules, reviewsText, creatorLinksText, colourMode, seoPreference, smoothScroll, colourTheme, background, logoSpot, siteStyle, scrollEffects, colourNotes, setupStep]);
+
+  const missingSetupAnswers = missingAnswers({ industry, services, brandNotes, styleDirection, pagesNeeded });
+  // The preview draws the business website template, so it is only shown to clients whose site is built from it. Plans arranged by hand get every page the template has.
+  const showSitePreview = flow.family === "business";
+  const previewTier = standardPackage ? selectedPackage : "enterprise";
+  const planPageLabels = previewPages({ services, industry, tierKey: previewTier }).map((page) => PREVIEW_PAGE_LABELS[page]);
 
   const leadAndAssistantHaveContent = [preferredContactMethod, urgentLeadRules, rejectedJobs, areasNotServed, aiCanAnswer, aiNeverPromise, escalationRules].some((value) => value.trim());
 
@@ -1054,6 +1093,11 @@ export function ClientPortal() {
     setActivationAsk((await sendToTeam(activationRequestMessage())) ? "sent" : "failed");
   }
 
+  // The same button on the first card and on the wizard's last step.
+  const activationButton = (
+    <span className="client-control-row" data-testid="activation-request"><button className="icon-btn" type="button" disabled={!client || activationAsk === "sending" || activationAsk === "sent"} onClick={() => void askForActivation()}>{activationAsk === "sent" ? "Sent to the team" : activationAsk === "sending" ? "Sending..." : "I have paid: switch my plan on"}</button>{activationAsk === "sent" ? <small role="status">A person will check your payment and reply in your message history below.</small> : activationAsk === "failed" ? <small role="alert">That did not send. Nothing was sent. Please try again.</small> : null}</span>
+  );
+
   // Used by the assistant chat: only runs when the client presses "Send this to the NXQX team". Returns whether the message was sent.
   async function sendToTeam(text: string): Promise<boolean> {
     if (!supabase || !client) return false;
@@ -1331,7 +1375,7 @@ export function ClientPortal() {
               <div className="panel-title"><Send size={20} /><h2>{flow.title}</h2></div>
               <ol className="request-steps">
                 <li className="done"><strong>1. Account</strong><span>Done. We kept everything you told us at signup.</span></li>
-                <li className={planActive ? "done" : ""}><strong>2. Plan</strong><span>{planActive ? "Active." : "Not active yet. NXQX confirms payment by hand for now. Paid already? Press the button and a person will switch it on."}</span>{!planActive ? <span className="client-control-row" data-testid="activation-request"><button className="icon-btn" type="button" disabled={!client || activationAsk === "sending" || activationAsk === "sent"} onClick={() => void askForActivation()}>{activationAsk === "sent" ? "Sent to the team" : activationAsk === "sending" ? "Sending..." : "I have paid: switch my plan on"}</button>{activationAsk === "sent" ? <small role="status">A person will check your payment and reply in your message history below.</small> : activationAsk === "failed" ? <small role="alert">That did not send. Nothing was sent. Please try again.</small> : null}</span> : null}</li>
+                <li className={planActive ? "done" : ""}><strong>2. Plan</strong><span>{planActive ? "Active." : "Not active yet. NXQX confirms payment by hand for now. Paid already? Press the button and a person will switch it on."}</span>{!planActive ? activationButton : null}</li>
                 <li><strong>3. {flow.title}</strong><span>{flow.requestStep}</span></li>
               </ol>
               {flow.setupHref
@@ -1339,114 +1383,145 @@ export function ClientPortal() {
                 : <button className="wide-btn" data-testid="request-website-button" onClick={() => setRequestOpen(true)} type="button">{flow.buttonLabel}</button>}
             </section>
           ) : !setupComplete ? (
-            <section className="panel panel-wide" id="website-setup-sheet" onPointerDown={() => { draftDirty.current = true; }} onKeyDown={() => { draftDirty.current = true; }} onInput={() => { draftDirty.current = true; typedSinceLoad.current = true; }}>
-              <div className="panel-title"><Send size={20} /><h2>Request your website</h2></div>
-              <p className="subtle">Your website team will use these details to prepare a brand-new upgraded website based on your business details, locations, services, style direction, and project goals.</p>
-              <div className="notice-card success" data-testid="setup-sheet-quickstart">
-                <strong>Only the fields marked (required) are needed.</strong>
-                <p>Everything else is optional. Skip what you do not know and add it later. We filled in what you told us at signup, and you can change it. What you type is kept on this device until you send it.</p>
+            <section className="panel panel-wide setup-wizard" id="website-setup-sheet" data-testid="setup-wizard" onPointerDown={() => { draftDirty.current = true; }} onKeyDown={() => { draftDirty.current = true; }} onInput={() => { draftDirty.current = true; typedSinceLoad.current = true; }}>
+              <div className="panel-title"><Send size={20} /><h2>{flow.title}</h2></div>
+              <p className="subtle">Five short steps, about 10 minutes. {showSitePreview ? "Watch your website take shape as you answer, before you pay anything." : "Your team builds from these answers."}</p>
+              <SetupWizardProgress missing={missingSetupAnswers} onStep={goToStep} step={setupStep} visited={furthestStep} />
+              <div className={showSitePreview ? "setup-wizard-body has-preview" : "setup-wizard-body"}>
+                <div className="setup-wizard-form">
+                  <div className="setup-wizard-panel" data-testid="setup-panel-1" hidden={setupStep !== 1}>
+                    <div className="notice-card success" data-testid="setup-sheet-quickstart">
+                      <strong>Only the fields marked (required) are needed.</strong>
+                      <p>Everything else is optional. Skip what you do not know and add it later. We filled in what you told us at signup, and you can change it. What you type is saved as you go.</p>
+                    </div>
+                    {hasSignupAnswers(signupAnswers) ? (
+                      <details className="signup-answers-summary" data-testid="signup-answers-summary">
+                        <summary>What you told us at signup (we use this, you do not need to type it again)</summary>
+                        <ul>
+                          {signupAnswerLines(signupAnswers).map((line) => <li key={line}>{line}</li>)}
+                        </ul>
+                      </details>
+                    ) : null}
+                    <label className="auth-label" htmlFor="industry">Industry <em className="required-mark">(required)</em></label><input className="auth-input" id="industry" maxLength={120} onChange={(event) => setIndustry(event.target.value)} placeholder="Example: Plumbing, dental office, restaurant group, retail, security company" value={industry} />
+                    <label className="auth-label" htmlFor="services">Services/products the website needs to explain <em className="required-mark">(required)</em></label><textarea id="services" maxLength={2000} onChange={(event) => setServices(event.target.value)} placeholder="List services, products, departments, offers, or categories that need to appear on the website." value={services} />
+                    <label className="auth-label" htmlFor="brand-notes">What makes this business different? <em className="required-mark">(required)</em></label><textarea id="brand-notes" maxLength={2000} onChange={(event) => setBrandNotes(event.target.value)} placeholder="Tell us what makes the company better, more trusted, faster, safer, more premium, or different from competitors." value={brandNotes} />
+                    <label className="auth-label" htmlFor="locations">Locations or service areas</label><textarea id="locations" maxLength={2000} onChange={(event) => setLocations(event.target.value)} placeholder="Example: Sacramento CA, Roseville CA, Folsom CA, Elk Grove CA. For multi-location brands, list every location you want represented." value={locations} />
+                    <div className="setup-form-grid">
+                      <label><span>Company size</span><select className="auth-input" onChange={(event) => setCompanyScale(event.target.value)} value={companyScale}><option>Local business</option><option>Regional company</option><option>National company</option><option>Enterprise / large organization</option></select></label>
+                      <label><span>Location setup</span><select className="auth-input" onChange={(event) => setLocationType(event.target.value)} value={locationType}><option>Single location</option><option>Multiple locations</option><option>Service areas / no storefront</option><option>National / online</option></select></label>
+                    </div>
+                  </div>
+                  <div className="setup-wizard-panel" data-testid="setup-panel-2" hidden={setupStep !== 2}>
+                    <label className="auth-label" htmlFor="business-phone">Business phone</label><input className="auth-input" id="business-phone" maxLength={40} onChange={(event) => setBusinessPhone(event.target.value)} placeholder="Example: (555) 123-4567" value={businessPhone} />
+                    <label className="auth-label" htmlFor="business-email">Business email</label><input className="auth-input" id="business-email" maxLength={200} onChange={(event) => setBusinessEmail(event.target.value)} placeholder="Example: contact@business.com" value={businessEmail} />
+                    <label className="auth-label" htmlFor="business-address">Business address</label><input className="auth-input" id="business-address" maxLength={300} onChange={(event) => setBusinessAddress(event.target.value)} placeholder="Example: 123 Main St, Sacramento CA" value={businessAddress} />
+                    <label className="auth-label" htmlFor="business-hours">Business hours</label><textarea id="business-hours" maxLength={2000} onChange={(event) => setBusinessHours(event.target.value)} placeholder="Example: Mon-Fri 8am-5pm, Saturday by appointment, Sunday closed." value={businessHours} />
+                    <label className="auth-label" htmlFor="emergency-availability">Emergency / after-hours availability</label><textarea id="emergency-availability" maxLength={2000} onChange={(event) => setEmergencyAvailability(event.target.value)} placeholder="Example: 24/7 emergency jobs, after-hours calls only, no emergency service, weekend availability, etc." value={emergencyAvailability} />
+                  </div>
+                  <div className="setup-wizard-panel" data-testid="setup-panel-3" hidden={setupStep !== 3}>
+                    <label className="auth-label" htmlFor="style-direction">Website style direction <em className="required-mark">(required)</em></label><AnswerChips label="Style words" onChange={tapAnswer(setStyleDirection)} value={styleDirection} words={STYLE_WORDS} /><textarea id="style-direction" maxLength={2000} onChange={(event) => setStyleDirection(event.target.value)} placeholder="Example: premium, modern, dark, luxury, clean, bold, trustworthy, local, corporate, high-end." value={styleDirection} />
+                    <fieldset className="website-look" data-testid="website-look">
+                      <legend>Your website's look</legend>
+                      <p className="subtle">This is about your website, not this portal.</p>
+                      <div className="website-look-modes" role="radiogroup" aria-label="Website colour mode">
+                        {colourModeOptions.map((option) => (
+                          <label className={colourMode === option.value ? "look-mode active" : "look-mode"} key={option.value}>
+                            <input checked={colourMode === option.value} name="website-colour-mode" onChange={() => setColourMode(option.value)} type="radio" value={option.value} />
+                            <span><strong>{option.label}</strong><small>{option.hint}</small></span>
+                          </label>
+                        ))}
+                      </div>
+                      <div className="website-look-modes" role="radiogroup" aria-label="Website colour theme" data-testid="colour-theme">
+                        <p className="subtle">Pick a color theme, or let us choose. You can describe your own colors below.</p>
+                        {colourThemeOptions.map((option) => (
+                          <label className={colourTheme === option.value ? "look-mode active" : "look-mode"} key={option.value}>
+                            <input checked={colourTheme === option.value} name="website-colour-theme" onChange={() => setColourTheme(option.value)} type="radio" value={option.value} />
+                            <span><strong>{option.label}</strong><small>{option.swatches.length ? <span aria-hidden="true">{option.swatches.map((hex) => <i key={hex} style={{ display: "inline-block", width: 18, height: 18, borderRadius: 4, marginRight: 4, background: hex, border: "1px solid rgba(128,128,128,.5)", verticalAlign: "middle" }} />)}</span> : "We choose what suits your business."}</small></span>
+                          </label>
+                        ))}
+                      </div>
+                      <label className="auth-label" htmlFor="own-colours">Your own colors (optional)</label><input className="auth-input" id="own-colours" maxLength={COLOUR_NOTES_MAX} onChange={(event) => setColourNotes(event.target.value)} placeholder="Example: navy and rose pink, like my logo" value={colourNotes} />
+                      <div className="website-look-modes" role="radiogroup" aria-label="Website background" data-testid="background-style">
+                        <p className="subtle">What should the website background feel like?</p>
+                        {backgroundOptions.map((option) => (
+                          <label className={background === option.value ? "look-mode active" : "look-mode"} key={option.value}>
+                            <input checked={background === option.value} name="website-background" onChange={() => setBackground(option.value)} type="radio" value={option.value} />
+                            <span><strong>{option.label}</strong><small>{option.hint}</small></span>
+                          </label>
+                        ))}
+                      </div>
+                      <LogoSpotPicker onChange={setLogoSpot} value={logoSpot} />
+                      <SiteStylePicker onChange={setSiteStyle} value={siteStyle} />
+                      <ScrollEffectsPicker onChange={setScrollEffects} value={scrollEffects} />
+                      <p className="site-options-note" id="site-options-note">The style and scroll choices apply to sites built on our newer multi-page template. A site built before that template may not show them yet.</p>
+                      <label className="look-check"><input checked={seoPreference} onChange={(event) => setSeoPreference(event.target.checked)} type="checkbox" /><span><strong>Let search engines list my website (SEO)</strong><small>Recommended. Adds page titles, descriptions and the details Google looks for. Turn it off only if you do not want your website to appear in search results.</small></span></label>
+                      <label className="look-check"><input checked={smoothScroll} onChange={(event) => setSmoothScroll(event.target.checked)} type="checkbox" /><span><strong>Smooth scrolling</strong><small>Pages glide instead of jumping when someone taps a menu link.</small></span></label>
+                    </fieldset>
+                  </div>
+                  <div className="setup-wizard-panel" data-testid="setup-panel-4" hidden={setupStep !== 4}>
+                    <label className="auth-label" htmlFor="pages-needed">Pages or sections needed <em className="required-mark">(required)</em></label>{standardPackage && showSitePreview ? <p className="subtle" data-testid="plan-pages">{planPagesSentence(packageOptions[selectedPackage].label, planPageLabels)}</p> : null}<AnswerChips label="Pages" onChange={tapAnswer(setPagesNeeded)} value={pagesNeeded} words={PAGE_WORDS} /><textarea id="pages-needed" maxLength={2000} onChange={(event) => setPagesNeeded(event.target.value)} placeholder="Example: Home, About, Services, Locations, Gallery, Reviews, Contact, Quote Request, Careers, FAQ." value={pagesNeeded} />
+                    {siteBrandGateway && supabase && client ? <ClientSiteBrand gateway={siteBrandGateway} onLook={setPreviewBrand} previewUrl={brandPreviewUrl} upload={createPhotoUploader(supabase, client.id)} /> : null}
+                    {sitePhotosGateway && supabase && client ? <ClientSitePhotos gateway={sitePhotosGateway} upload={createPhotoUploader(supabase, client.id)} /> : null}
+                    <label className="auth-label" htmlFor="customer-reviews">Customer reviews you would like on the site (optional)</label><textarea id="customer-reviews" maxLength={2400} onChange={(event) => setReviewsText(event.target.value)} placeholder={"One review per line, then a dash and who said it. Example:\nFast, tidy and fair price - Sam, Dallas\nOnly real reviews from your own customers, please."} value={reviewsText} />
+                    <label className="auth-label" htmlFor="creator-links">Links you would like on the site: videos, shop, booking, social (optional)</label><textarea id="creator-links" maxLength={2000} onChange={(event) => setCreatorLinksText(event.target.value)} placeholder={"One link per line: a name, a dash, then the address. Example:\nMy YouTube channel - https://youtube.com/@me\nBook a call - https://calendly.com/me\nMerch store - https://me.myshopify.com"} value={creatorLinksText} />
+                    <label className="auth-label" htmlFor="competitors">Competitors, examples, or websites you like</label><textarea id="competitors" maxLength={2000} onChange={(event) => setCompetitors(event.target.value)} placeholder="Optional: list competitor websites, inspiration sites, or styles you like." value={competitors} />
+                    <OptionalSection defaultOpen={leadAndAssistantHaveContent} title="Lead handling and website assistant rules" hint="How to treat urgent leads and what the website assistant may say. You can add these later.">
+                    <div className="setup-section-divider"><span>Lead handling rules</span><p>Tell us how your website should handle real customers, quote requests, and urgent leads.</p></div>
+                    <label className="auth-label" htmlFor="preferred-contact-method">Preferred contact method</label><textarea id="preferred-contact-method" maxLength={2000} onChange={(event) => setPreferredContactMethod(event.target.value)} placeholder="Example: Call first, text for quick questions, email for estimates, send all quote requests through the website form." value={preferredContactMethod} />
+                    <label className="auth-label" htmlFor="urgent-lead-rules">What counts as urgent?</label><textarea id="urgent-lead-rules" maxLength={2000} onChange={(event) => setUrgentLeadRules(event.target.value)} placeholder="Example: Emergencies, same-day bookings, large commercial jobs, safety issues, high-budget requests." value={urgentLeadRules} />
+                    <label className="auth-label" htmlFor="rejected-jobs">Jobs or customers to reject</label><textarea id="rejected-jobs" maxLength={2000} onChange={(event) => setRejectedJobs(event.target.value)} placeholder="Example: We do not take tiny jobs under $300, no out-of-state work, no unsafe requests, no free estimates outside service area." value={rejectedJobs} />
+                    <label className="auth-label" htmlFor="areas-not-served">Areas not served</label><textarea id="areas-not-served" maxLength={2000} onChange={(event) => setAreasNotServed(event.target.value)} placeholder="Example: We do not serve out-of-state jobs or locations more than 50 miles away." value={areasNotServed} />
+
+                    <div className="setup-section-divider"><span>Website assistant rules</span><p>These rules help your website team prepare the future website assistant so it knows what it can say safely.</p></div>
+                    <label className="auth-label" htmlFor="ai-can-answer">What can the website assistant answer?</label><textarea id="ai-can-answer" maxLength={2000} onChange={(event) => setAiCanAnswer(event.target.value)} placeholder="Example: Services, hours, service areas, booking steps, basic pricing ranges, warranty info, financing steps, common FAQs." value={aiCanAnswer} />
+                    <label className="auth-label" htmlFor="ai-never-promise">What should it never promise?</label><textarea id="ai-never-promise" maxLength={2000} onChange={(event) => setAiNeverPromise(event.target.value)} placeholder="Example: Never promise exact prices, same-day availability, legal/medical/financial advice, guaranteed approval, or final quotes without owner review." value={aiNeverPromise} />
+                    <label className="auth-label" htmlFor="escalation-rules">When should it escalate to support or the owner?</label><textarea id="escalation-rules" maxLength={2000} onChange={(event) => setEscalationRules(event.target.value)} placeholder="Example: Escalate angry customers, refund questions, large contracts, urgent safety issues, custom quotes, unclear requests, or anything outside normal services." value={escalationRules} />
+
+                    </OptionalSection>
+                  </div>
+                  <div className="setup-wizard-panel" data-testid="setup-panel-5" hidden={setupStep !== 5}>
+                    <SetupMissingList missing={missingSetupAnswers} onOpen={openAnswer} />
+                    {/* Audit P0 (2026-12-21): the setup form no longer offers a plan picker. Tapping a plan card here used to change the client's plan and monthly price
+                        on submit, outside the reviewed plan-change flow. The form now shows the client's current plan, read-only, and points to Settings to change it. */}
+                    {standardPackage ? (
+                      <div className="notice-card" data-testid="setup-current-plan">
+                        <strong>Your plan: {packageOptions[selectedPackage].label} (${packageOptions[selectedPackage].price}/mo)</strong>
+                        <p className="subtle">This form only collects details for your website. It never changes your plan or price. Want a different plan? Ask for it in <a href="/client/settings">Settings</a> and the team will review it.</p>
+                      </div>
+                    ) : null}
+                    {!planActive ? (
+                      <div className="notice-card warning" data-testid="plan-not-active-notice">
+                        <strong>Like what you see? Your plan switches the build on.</strong>
+                        <p>Your answers and your preview are saved, so there is no rush. {appConfig.companyName} confirms payment by hand for now, and the send button unlocks once your plan is active. Already paid? Press the button and a person will switch it on.</p>
+                        {activationButton}
+                      </div>
+                    ) : null}
+                    <div className="agreement-box">
+                      <label><input checked={agreementAccepted} onChange={(event) => setAgreementAccepted(event.target.checked)} type="checkbox" /><span><em className="required-mark">(required)</em> I acknowledge and agree that my website team will use the information I submit to prepare a brand-new website project. I understand that agreement acceptance and billing activation are required before final website access/live service.</span></label>
+                      <label className="auth-label" htmlFor="typed-signature">Typed signature <em className="required-mark">(required)</em></label><input className="auth-input" id="typed-signature" maxLength={120} onChange={(event) => setTypedSignature(event.target.value)} placeholder="Type your full name" value={typedSignature} />
+                    </div>
+                    {!planActive ? <p className="subtle" data-testid="submit-locked-note">Sending unlocks once your plan is active. Your answers are saved to your account in the meantime, so you can finish on any device.</p> : null}
+                    {setupTried && errorMessage ? <div className="notice-card error" role="alert" ref={setupErrorRef} data-testid="setup-submit-error">{errorMessage}</div> : null}
+                    <button className="wide-btn" disabled={isSubmittingSetup || !client || !planActive} onClick={() => void submitWebsiteSetup()} type="button">{isSubmittingSetup ? "Submitting setup..." : planActive ? "Request my website" : "Request my website (unlocks when your plan is active)"}</button>
+                  </div>
+                  <SetupWizardNav onStep={goToStep} step={setupStep} />
+                  <p className="subtle" data-testid="setup-save-status" role="status">{serverSave.state === "saved" && serverSave.at ? `Saved to your account at ${new Date(serverSave.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}. Open the portal on any device to keep going.` : serverSave.state === "failed" ? "Saved on this device only for now (your account could not be reached). We will try again as you type." : "Your answers are saved as you type."}</p>
+                </div>
+                {showSitePreview ? (
+                  <aside className={previewOpen ? "setup-wizard-preview is-open" : "setup-wizard-preview"}>
+                    <button aria-expanded={previewOpen} className="wide-btn setup-wizard-preview-toggle" data-testid="preview-toggle" onClick={() => setPreviewOpen((open) => !open)} type="button">{previewOpen ? "Hide my preview" : "See my website so far"}</button>
+                    <div className="setup-wizard-preview-body">
+                      <Suspense fallback={<p className="subtle" role="status">Getting your preview ready...</p>}>
+                        <SitePreview
+                          answers={{ businessName: client?.business_name ?? "", tierKey: previewTier, industry, services, locations, phone: businessPhone, email: businessEmail, brandNotes, styleDirection, reviewsText, creatorLinksText, colourMode, colourTheme, background, logoSpot, siteStyle }}
+                          brand={previewBrand}
+                          colourNotes={colourNotes}
+                        />
+                      </Suspense>
+                    </div>
+                  </aside>
+                ) : null}
               </div>
-              {!planActive ? <div className="notice-card warning" data-testid="plan-not-active-notice"><strong>Your plan is not active yet.</strong><p>You can fill this in now. The send button unlocks once NXQX confirms your payment (we do that by hand for now). Paid already? Use "I have paid: switch my plan on" in the checklist above.</p></div> : null}
-              {hasSignupAnswers(signupAnswers) ? (
-                <details className="signup-answers-summary" data-testid="signup-answers-summary">
-                  <summary>What you told us at signup (we use this, you do not need to type it again)</summary>
-                  <ul>
-                    {signupAnswerLines(signupAnswers).map((line) => <li key={line}>{line}</li>)}
-                  </ul>
-                </details>
-              ) : null}
-
-              {/* Audit P0 (2026-12-21): the setup form no longer offers a plan picker. Tapping a plan card here used to change the client's plan and monthly price
-                  on submit, outside the reviewed plan-change flow. The form now shows the client's current plan, read-only, and points to Settings to change it. */}
-              {standardPackage ? (
-                <div className="notice-card" data-testid="setup-current-plan">
-                  <strong>Your plan: {packageOptions[selectedPackage].label} (${packageOptions[selectedPackage].price}/mo)</strong>
-                  <p className="subtle">This form only collects details for your website. It never changes your plan or price. Want a different plan? Ask for it in <a href="/client/settings">Settings</a> and the team will review it.</p>
-                </div>
-              ) : null}
-
-              <div className="setup-form-grid">
-                <label><span>Company size</span><select className="auth-input" onChange={(event) => setCompanyScale(event.target.value)} value={companyScale}><option>Local business</option><option>Regional company</option><option>National company</option><option>Enterprise / large organization</option></select></label>
-                <label><span>Location setup</span><select className="auth-input" onChange={(event) => setLocationType(event.target.value)} value={locationType}><option>Single location</option><option>Multiple locations</option><option>Service areas / no storefront</option><option>National / online</option></select></label>
-              </div>
-
-              <label className="auth-label" htmlFor="locations">Locations or service areas</label><textarea id="locations" maxLength={2000} onChange={(event) => setLocations(event.target.value)} placeholder="Example: Sacramento CA, Roseville CA, Folsom CA, Elk Grove CA. For multi-location brands, list every location you want represented." value={locations} />
-              <label className="auth-label" htmlFor="business-phone">Business phone</label><input className="auth-input" id="business-phone" maxLength={40} onChange={(event) => setBusinessPhone(event.target.value)} placeholder="Example: (555) 123-4567" value={businessPhone} />
-              <label className="auth-label" htmlFor="business-email">Business email</label><input className="auth-input" id="business-email" maxLength={200} onChange={(event) => setBusinessEmail(event.target.value)} placeholder="Example: contact@business.com" value={businessEmail} />
-              <label className="auth-label" htmlFor="business-address">Business address</label><input className="auth-input" id="business-address" maxLength={300} onChange={(event) => setBusinessAddress(event.target.value)} placeholder="Example: 123 Main St, Sacramento CA" value={businessAddress} />
-              <label className="auth-label" htmlFor="business-hours">Business hours</label><textarea id="business-hours" maxLength={2000} onChange={(event) => setBusinessHours(event.target.value)} placeholder="Example: Mon-Fri 8am-5pm, Saturday by appointment, Sunday closed." value={businessHours} />
-              <label className="auth-label" htmlFor="emergency-availability">Emergency / after-hours availability</label><textarea id="emergency-availability" maxLength={2000} onChange={(event) => setEmergencyAvailability(event.target.value)} placeholder="Example: 24/7 emergency jobs, after-hours calls only, no emergency service, weekend availability, etc." value={emergencyAvailability} />
-              <label className="auth-label" htmlFor="industry">Industry <em className="required-mark">(required)</em></label><input className="auth-input" id="industry" maxLength={120} onChange={(event) => setIndustry(event.target.value)} placeholder="Example: Plumbing, dental office, restaurant group, retail, security company" value={industry} />
-              <label className="auth-label" htmlFor="services">Services/products the website needs to explain <em className="required-mark">(required)</em></label><textarea id="services" maxLength={2000} onChange={(event) => setServices(event.target.value)} placeholder="List services, products, departments, offers, or categories that need to appear on the website." value={services} />
-              <label className="auth-label" htmlFor="pages-needed">Pages or sections needed <em className="required-mark">(required)</em></label><textarea id="pages-needed" maxLength={2000} onChange={(event) => setPagesNeeded(event.target.value)} placeholder="Example: Home, About, Services, Locations, Gallery, Reviews, Contact, Quote Request, Careers, FAQ." value={pagesNeeded} />
-              <label className="auth-label" htmlFor="style-direction">Website style direction <em className="required-mark">(required)</em></label><textarea id="style-direction" maxLength={2000} onChange={(event) => setStyleDirection(event.target.value)} placeholder="Example: premium, modern, dark, luxury, clean, bold, trustworthy, local, corporate, high-end." value={styleDirection} />
-              <fieldset className="website-look" data-testid="website-look">
-                <legend>Your website's look</legend>
-                <p className="subtle">This is about your website, not this portal.</p>
-                <div className="website-look-modes" role="radiogroup" aria-label="Website colour mode">
-                  {colourModeOptions.map((option) => (
-                    <label className={colourMode === option.value ? "look-mode active" : "look-mode"} key={option.value}>
-                      <input checked={colourMode === option.value} name="website-colour-mode" onChange={() => setColourMode(option.value)} type="radio" value={option.value} />
-                      <span><strong>{option.label}</strong><small>{option.hint}</small></span>
-                    </label>
-                  ))}
-                </div>
-                <div className="website-look-modes" role="radiogroup" aria-label="Website colour theme" data-testid="colour-theme">
-                  <p className="subtle">Pick a color theme, or let us choose. You can describe your own colors below.</p>
-                  {colourThemeOptions.map((option) => (
-                    <label className={colourTheme === option.value ? "look-mode active" : "look-mode"} key={option.value}>
-                      <input checked={colourTheme === option.value} name="website-colour-theme" onChange={() => setColourTheme(option.value)} type="radio" value={option.value} />
-                      <span><strong>{option.label}</strong><small>{option.swatches.length ? <span aria-hidden="true">{option.swatches.map((hex) => <i key={hex} style={{ display: "inline-block", width: 18, height: 18, borderRadius: 4, marginRight: 4, background: hex, border: "1px solid rgba(128,128,128,.5)", verticalAlign: "middle" }} />)}</span> : "We choose what suits your business."}</small></span>
-                    </label>
-                  ))}
-                </div>
-                <label className="auth-label" htmlFor="own-colours">Your own colors (optional)</label><input className="auth-input" id="own-colours" maxLength={COLOUR_NOTES_MAX} onChange={(event) => setColourNotes(event.target.value)} placeholder="Example: navy and rose pink, like my logo" value={colourNotes} />
-                <div className="website-look-modes" role="radiogroup" aria-label="Website background" data-testid="background-style">
-                  <p className="subtle">What should the website background feel like?</p>
-                  {backgroundOptions.map((option) => (
-                    <label className={background === option.value ? "look-mode active" : "look-mode"} key={option.value}>
-                      <input checked={background === option.value} name="website-background" onChange={() => setBackground(option.value)} type="radio" value={option.value} />
-                      <span><strong>{option.label}</strong><small>{option.hint}</small></span>
-                    </label>
-                  ))}
-                </div>
-                <LogoSpotPicker onChange={setLogoSpot} value={logoSpot} />
-                <SiteStylePicker onChange={setSiteStyle} value={siteStyle} />
-                <ScrollEffectsPicker onChange={setScrollEffects} value={scrollEffects} />
-                <p className="site-options-note" id="site-options-note">The style and scroll choices apply to sites built on our newer multi-page template. A site built before that template may not show them yet.</p>
-                <label className="look-check"><input checked={seoPreference} onChange={(event) => setSeoPreference(event.target.checked)} type="checkbox" /><span><strong>Let search engines list my website (SEO)</strong><small>Recommended. Adds page titles, descriptions and the details Google looks for. Turn it off only if you do not want your website to appear in search results.</small></span></label>
-                <label className="look-check"><input checked={smoothScroll} onChange={(event) => setSmoothScroll(event.target.checked)} type="checkbox" /><span><strong>Smooth scrolling</strong><small>Pages glide instead of jumping when someone taps a menu link.</small></span></label>
-              </fieldset>
-              <label className="auth-label" htmlFor="brand-notes">What makes this business different? <em className="required-mark">(required)</em></label><textarea id="brand-notes" maxLength={2000} onChange={(event) => setBrandNotes(event.target.value)} placeholder="Tell us what makes the company better, more trusted, faster, safer, more premium, or different from competitors." value={brandNotes} />
-              <label className="auth-label" htmlFor="competitors">Competitors, examples, or websites you like</label><textarea id="competitors" maxLength={2000} onChange={(event) => setCompetitors(event.target.value)} placeholder="Optional: list competitor websites, inspiration sites, or styles you like." value={competitors} />
-              <label className="auth-label" htmlFor="customer-reviews">Customer reviews you would like on the site (optional)</label><textarea id="customer-reviews" maxLength={2400} onChange={(event) => setReviewsText(event.target.value)} placeholder={"One review per line, then a dash and who said it. Example:\nFast, tidy and fair price - Sam, Dallas\nOnly real reviews from your own customers, please."} value={reviewsText} />
-              <label className="auth-label" htmlFor="creator-links">Links you would like on the site: videos, shop, booking, social (optional)</label><textarea id="creator-links" maxLength={2000} onChange={(event) => setCreatorLinksText(event.target.value)} placeholder={"One link per line: a name, a dash, then the address. Example:\nMy YouTube channel - https://youtube.com/@me\nBook a call - https://calendly.com/me\nMerch store - https://me.myshopify.com"} value={creatorLinksText} />
-              {siteBrandGateway && supabase && client ? <ClientSiteBrand gateway={siteBrandGateway} previewUrl={brandPreviewUrl} upload={createPhotoUploader(supabase, client.id)} /> : null}
-              {sitePhotosGateway && supabase && client ? <ClientSitePhotos gateway={sitePhotosGateway} upload={createPhotoUploader(supabase, client.id)} /> : null}
-
-              <OptionalSection defaultOpen={leadAndAssistantHaveContent} title="Lead handling and website assistant rules" hint="How to treat urgent leads and what the website assistant may say. You can add these later.">
-              <div className="setup-section-divider"><span>Lead handling rules</span><p>Tell us how your website should handle real customers, quote requests, and urgent leads.</p></div>
-              <label className="auth-label" htmlFor="preferred-contact-method">Preferred contact method</label><textarea id="preferred-contact-method" maxLength={2000} onChange={(event) => setPreferredContactMethod(event.target.value)} placeholder="Example: Call first, text for quick questions, email for estimates, send all quote requests through the website form." value={preferredContactMethod} />
-              <label className="auth-label" htmlFor="urgent-lead-rules">What counts as urgent?</label><textarea id="urgent-lead-rules" maxLength={2000} onChange={(event) => setUrgentLeadRules(event.target.value)} placeholder="Example: Emergencies, same-day bookings, large commercial jobs, safety issues, high-budget requests." value={urgentLeadRules} />
-              <label className="auth-label" htmlFor="rejected-jobs">Jobs or customers to reject</label><textarea id="rejected-jobs" maxLength={2000} onChange={(event) => setRejectedJobs(event.target.value)} placeholder="Example: We do not take tiny jobs under $300, no out-of-state work, no unsafe requests, no free estimates outside service area." value={rejectedJobs} />
-              <label className="auth-label" htmlFor="areas-not-served">Areas not served</label><textarea id="areas-not-served" maxLength={2000} onChange={(event) => setAreasNotServed(event.target.value)} placeholder="Example: We do not serve out-of-state jobs or locations more than 50 miles away." value={areasNotServed} />
-
-              <div className="setup-section-divider"><span>Website assistant rules</span><p>These rules help your website team prepare the future website assistant so it knows what it can say safely.</p></div>
-              <label className="auth-label" htmlFor="ai-can-answer">What can the website assistant answer?</label><textarea id="ai-can-answer" maxLength={2000} onChange={(event) => setAiCanAnswer(event.target.value)} placeholder="Example: Services, hours, service areas, booking steps, basic pricing ranges, warranty info, financing steps, common FAQs." value={aiCanAnswer} />
-              <label className="auth-label" htmlFor="ai-never-promise">What should it never promise?</label><textarea id="ai-never-promise" maxLength={2000} onChange={(event) => setAiNeverPromise(event.target.value)} placeholder="Example: Never promise exact prices, same-day availability, legal/medical/financial advice, guaranteed approval, or final quotes without owner review." value={aiNeverPromise} />
-              <label className="auth-label" htmlFor="escalation-rules">When should it escalate to support or the owner?</label><textarea id="escalation-rules" maxLength={2000} onChange={(event) => setEscalationRules(event.target.value)} placeholder="Example: Escalate angry customers, refund questions, large contracts, urgent safety issues, custom quotes, unclear requests, or anything outside normal services." value={escalationRules} />
-
-              </OptionalSection>
-
-              <div className="agreement-box">
-                <label><input checked={agreementAccepted} onChange={(event) => setAgreementAccepted(event.target.checked)} type="checkbox" /><span><em className="required-mark">(required)</em> I acknowledge and agree that my website team will use the information I submit to prepare a brand-new website project. I understand that agreement acceptance and billing activation are required before final website access/live service.</span></label>
-                <label className="auth-label" htmlFor="typed-signature">Typed signature <em className="required-mark">(required)</em></label><input className="auth-input" id="typed-signature" maxLength={120} onChange={(event) => setTypedSignature(event.target.value)} placeholder="Type your full name" value={typedSignature} />
-              </div>
-
-              {!planActive ? <p className="subtle" data-testid="submit-locked-note">Sending unlocks once your plan is active. Your answers are saved to your account in the meantime, so you can finish on any device.</p> : null}
-              <p className="subtle" data-testid="setup-save-status" role="status">{serverSave.state === "saved" && serverSave.at ? `Saved to your account at ${new Date(serverSave.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}. Open the portal on any device to keep going.` : serverSave.state === "failed" ? "Saved on this device only for now (your account could not be reached). We will try again as you type." : "Your answers are saved as you type."}</p>
-              {setupTried && errorMessage ? <div className="notice-card error" role="alert" ref={setupErrorRef} data-testid="setup-submit-error">{errorMessage}</div> : null}
-              <button className="wide-btn" disabled={isSubmittingSetup || !client || !planActive} onClick={() => void submitWebsiteSetup()} type="button">{isSubmittingSetup ? "Submitting setup..." : planActive ? "Request my website" : "Request my website (unlocks when your plan is active)"}</button>
             </section>
           ) : (
             <section className="panel panel-wide setup-complete-card"><div className="panel-title"><CheckCircle2 size={20} /><h2>Website setup submitted</h2></div><p className="subtle">Your website setup sheet has been submitted for review. The setup form is now out of the way, and this portal will focus on project messages, files, approvals, and progress updates.</p>{["approved", "active", "overdue"].includes(clientDecisionStatus) ? <p><a className="icon-btn" data-testid="redesign-link" href="/client/business/changes?mode=redesign">Redesign my website</a></p> : null}</section>

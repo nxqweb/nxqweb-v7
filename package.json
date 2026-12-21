@@ -80,6 +80,7 @@
     "test:theme-registry": "node scripts/test-theme-registry.mjs",
     "test:signature-style": "node scripts/test-signature-style.mjs",
     "test:logo-spot-control": "node scripts/control-logo-spot.mjs",
+    "test:setup-wizard": "node scripts/test-setup-wizard.mjs",
     "test:site-style": "node scripts/test-site-style.mjs",
     "test:site-style-control": "node scripts/control-site-style.mjs",
     "test:scroll-effects": "node scripts/test-scroll-effects.mjs",
