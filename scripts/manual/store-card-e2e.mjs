@@ -76,7 +76,7 @@ await Promise.all([
     await page.getByRole("button", { name: "Clear all" }).click();
     await page.getByLabel("Sort by").selectOption("price-low");
     ok("sorting puts the cheapest first", (await page.locator("[data-testid=store-product-card]").first().innerText()).includes("$7"));
-    await page.getByLabel("Search products").fill("bath");
+    await page.getByLabel("Search products").fill("clay");
     ok("search narrows the list", (await cards(page)) === 1);
     await page.getByLabel("Search products").fill("");
     await page.getByRole("button", { name: "Clay mug", exact: true }).click();

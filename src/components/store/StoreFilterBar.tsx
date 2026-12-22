@@ -1,12 +1,13 @@
 import { useState } from "react";
-import { Search, SlidersHorizontal, X } from "lucide-react";
+import { SlidersHorizontal, X } from "lucide-react";
 import { formatMoney, type StoreProduct } from "../../lib/storeCatalog";
-import { activeFilterCount, filterChoices, noFilters, rangeLabel, sortLabels, type StoreFilters, type StoreSort } from "../../lib/storeFilters";
+import { StoreSearchBox } from "./StoreSearchBox";
+import { activeFilterCount, filterChoices, noFilters, rangeLabel, requestLabel, sortLabels, type StoreFilters, type StoreResults, type StoreSort } from "../../lib/storeFilters";
 
 // Search, category chips, filters and sorting above the product grid. Everything is a normal button, box or menu, so it works by keyboard and screen reader.
 // On a phone the filters fold behind one "Filters" button. A choice that would change nothing in this store is not shown.
-export function StoreFilterBar({ products, filters, shown, currency, viewOnly, showSearch, onChange }: {
-  products: StoreProduct[]; filters: StoreFilters; shown: number; currency: string; viewOnly: boolean; showSearch: boolean; onChange: (next: StoreFilters) => void;
+export function StoreFilterBar({ products, filters, results, currency, viewOnly, onChange }: {
+  products: StoreProduct[]; filters: StoreFilters; results: StoreResults; currency: string; viewOnly: boolean; onChange: (next: StoreFilters) => void;
 }) {
   const [open, setOpen] = useState(false);
   const choices = filterChoices(products);
@@ -15,19 +16,18 @@ export function StoreFilterBar({ products, filters, shown, currency, viewOnly, s
   const active = activeFilterCount(filters);
   const inStockChoice = choices.inStock && !viewOnly; // a menu has no stock
   const hasFilters = choices.ranges.length > 0 || choices.onSale || inStockChoice;
+  const asked = filters.query.trim();
+  const understood = requestLabel(results.request, wholeMoney); // "up to $30", said inside the search
   const folded = Number(Boolean(filters.price)) + Number(filters.inStock) + Number(filters.onSale);
 
   return (
     <section className="store-filters" aria-label="Find products" data-testid="store-filters">
       <div className="store-filters-top">
-        {showSearch ? <div className="store-filter-search" role="search">
-          <Search size={18} aria-hidden="true" />
-          <input type="search" aria-label="Search products" autoComplete="off" maxLength={80} placeholder="Search products" value={filters.query} onChange={(event) => set({ query: event.target.value })} />
-        </div> : null}
+        <StoreSearchBox id="store-find" query={filters.query} onQuery={(query) => set({ query })} />
         {hasFilters ? <button type="button" className="icon-btn store-filter-toggle" aria-expanded={open} aria-controls="store-filter-panel" onClick={() => setOpen((now) => !now)}><SlidersHorizontal size={16} /> Filters{folded ? ` (${folded})` : ""}</button> : null}
         <label className="store-sort"><span>Sort by</span>
           <select value={filters.sort} onChange={(event) => set({ sort: event.target.value as StoreSort })}>
-            {choices.sorts.map((sort) => <option key={sort} value={sort}>{sortLabels[sort]}</option>)}
+            {choices.sorts.map((sort) => <option key={sort} value={sort}>{sort === "featured" && asked ? "Best match" : sortLabels[sort]}</option>)}
           </select>
         </label>
       </div>
@@ -44,7 +44,7 @@ export function StoreFilterBar({ products, filters, shown, currency, viewOnly, s
       </div> : null}
 
       <div className="store-result-row">
-        <p role="status">{active ? `${shown} of ${products.length} products` : `${products.length} products`}</p>
+        <p role="status">{!active ? `${products.length} products` : results.exact.length === 0 && results.close.length > 0 ? `${results.close.length} close ${results.close.length === 1 ? "match" : "matches"}` : `${results.exact.length} of ${products.length} products`}{active && understood && !results.relaxed ? ` (${understood})` : ""}</p>
         {active ? <button type="button" className="store-clear" onClick={() => onChange({ ...noFilters, sort: filters.sort })}><X size={14} /> Clear all</button> : null}
       </div>
     </section>

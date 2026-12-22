@@ -142,6 +142,7 @@
     "test:store-catalog": "node scripts/test-store-catalog.mjs",
     "test:store-card-payments": "node scripts/test-store-card-payments.mjs",
     "test:store-filters": "node scripts/test-store-filters.mjs",
+    "test:store-search": "node scripts/test-store-search.mjs",
     "test:store-experience": "node scripts/test-store-experience.mjs",
     "test:store": "node scripts/run-store-tests.mjs",
     "test:store-white-label": "node scripts/test-store-white-label.mjs",
