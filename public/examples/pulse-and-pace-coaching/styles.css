@@ -113,6 +113,14 @@ nav a:hover { color: var(--text); }
 .about-number { font-size: clamp(5rem, 12vw, 10rem); font-weight: 900; letter-spacing: -.08em; color: var(--ghost); line-height: .8; }
 .contact-section { margin-bottom: 80px; padding: 56px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 36px; border: 1px solid var(--line); border-radius: 28px; background: var(--tint); }
 .contact-section > div:first-child { max-width: 720px; }
+.visit-section { margin-bottom: 80px; display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 24px; }
+.visit-section[hidden] { display: none; }
+.visit-block { padding: 32px; border: 1px solid var(--line); border-radius: 28px; background: var(--tint); }
+.visit-block h2 { margin: 0 0 18px; font-size: 1.4rem; line-height: 1.2; }
+.visit-hours { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 10px 24px; line-height: 1.5; }
+.visit-hours dt { font-weight: 700; }
+.visit-hours dd { margin: 0; color: var(--muted); }
+.visit-block address { font-style: normal; line-height: 1.7; color: var(--muted); }
 .contact-actions { min-width: 220px; display: grid; gap: 10px; }
 footer { width: min(1180px, calc(100% - 32px)); margin: 0 auto; min-height: 110px; display: flex; align-items: center; justify-content: space-between; gap: 18px; border-top: 1px solid var(--line); color: var(--foot); }
 footer strong { color: var(--text); }

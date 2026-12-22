@@ -7,7 +7,7 @@ import { spawnSync } from "node:child_process";
 const helper = "supabase/functions/_shared/multi-page.mjs";
 const patch = "docs/drafts/function-patches/prepare-build-plan.multi-page.patch";
 const planner = "supabase/functions/prepare-build-plan/index.ts";
-const copyFiles = ["scripts/test-multi-page-planner.mjs", helper, "supabase/functions/_shared/page-plan.mjs", "supabase/functions/_shared/static-seo.mjs", patch, planner];
+const copyFiles = ["scripts/test-multi-page-planner.mjs", helper, "supabase/functions/_shared/page-plan.mjs", "supabase/functions/_shared/static-seo.mjs", "supabase/functions/_shared/local-seo.mjs", patch, planner];
 const mutants = [
   ["Starter's cap grows to 4", helper, "starter: 3,", "starter: 4,"],
   ["Contact is no longer always on", helper, 'ALWAYS_ON = Object.freeze(["home", "contact"])', 'ALWAYS_ON = Object.freeze(["home"])'],

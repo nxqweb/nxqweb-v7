@@ -3,6 +3,7 @@
 // What it decides: which pages a client gets (from the planner's page names and the plan's tier), which files to copy, each page's own title and description for the saved HTML, which menu links to remove
 // from the saved HTML (a crawler does not run the template's script, which would hide them), and the sitemap. Every value is validated here; nothing from a config is ever used as a file name.
 import { applyStaticSeo } from "./static-seo.mjs";
+import { VISIT_ANCHOR, visitSectionHtml } from "./local-seo.mjs";
 
 // The file of each page is fixed here and in the template's app.js (a test keeps the two equal). Order is the menu order.
 export const PAGE_FILES = Object.freeze({ home: "index.html", services: "services.html", about: "about.html", contact: "contact.html" });
@@ -72,7 +73,8 @@ export function pageFacts(facts, id, entry = {}) {
   const own = flat(entry?.title).slice(0, 70);
   const title = own || (name ? `${PAGE_LABELS[id]} | ${name}` : PAGE_LABELS[id]);
   const description = flat(entry?.description).slice(0, 200) || f.description;
-  return { ...f, title, description };
+  // The contact page is the one that shows opening hours and the address, so it is the one that marks them up (static-seo.mjs).
+  return { ...f, title, description, ...(id === "contact" && f.local ? { showLocal: true } : {}) };
 }
 
 const HERO_ONLY = new Set(["eyebrow", "headline", "subheadline", "cardMain", "cardAlt"]);
@@ -80,7 +82,10 @@ const HERO_ONLY = new Set(["eyebrow", "headline", "subheadline", "cardMain", "ca
 export function staticSeoForPage(html, facts, id, entry = {}) {
   const result = applyStaticSeo(html, pageFacts(facts, id, entry));
   const skipped = id === "home" ? result.skipped : result.skipped.filter((item) => !HERO_ONLY.has(item.part));
-  return { html: result.html, applied: result.applied, skipped };
+  const visit = id === "contact" ? visitSectionHtml(facts?.local) : "";
+  if (!visit) return { html: result.html, applied: result.applied, skipped };
+  if (!ONCE(result.html, VISIT_ANCHOR)) return { html: result.html, applied: result.applied, skipped: [...skipped, { part: "visit", reason: "anchor not found exactly once" }] };
+  return { html: result.html.replace(VISIT_ANCHOR, () => visit), applied: [...result.applied, "visit"], skipped };
 }
 
 // The menu links and buttons that lead to a page that is switched off are removed from the saved HTML. Each one must exist exactly once, otherwise it is skipped and reported (never guessed at).

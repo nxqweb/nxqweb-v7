@@ -8,7 +8,7 @@ import { spawnSync } from "node:child_process";
 const helper = "supabase/functions/_shared/multi-page.mjs";
 const v2 = "templates/business-v2";
 const builder = "supabase/functions/build-business-website/index.ts";
-const copyFiles = ["scripts/test-multi-page-builder.mjs", helper, "supabase/functions/_shared/static-seo.mjs", builder];
+const copyFiles = ["scripts/test-multi-page-builder.mjs", helper, "supabase/functions/_shared/static-seo.mjs", "supabase/functions/_shared/local-seo.mjs", builder];
 const mutants = [
   ["Starter's page cap grows from 3 to 4", helper, "starter: 3,", "starter: 4,"],
   ["About is kept and Services dropped first (wrong drop order)", helper, 'DROP_ORDER = Object.freeze(["about", "services"])', 'DROP_ORDER = Object.freeze(["services", "about"])'],

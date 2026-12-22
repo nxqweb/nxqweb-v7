@@ -5,6 +5,8 @@
 // Safety: every value is flattened to plain text, cut to size and HTML-escaped; the structured data is JSON with "<" escaped so it can never close its own tag; and every change needs its anchor text to
 // exist EXACTLY ONCE in the template. If the template changes and an anchor is missing, that part is skipped and reported instead of guessed at, and the build never fails because of it.
 
+import { cleanHours, localBusinessData, localBusinessScript } from "./local-seo.mjs";
+
 // The placeholders in templates/business-v1/index.html (a test pins each one, so a template edit cannot silently turn this off).
 export const ANCHORS = Object.freeze({
   title: "<title>NXQX-Business Site</title>",
@@ -36,10 +38,13 @@ export function staticSeoFacts(config) {
   const business = c.business && typeof c.business === "object" ? c.business : {};
   const brand = c.brand && typeof c.brand === "object" ? c.brand : {};
   const seo = c.seo && typeof c.seo === "object" ? c.seo : {};
+  // The business's own saved facts (draft migration 44). Absent on every site built before that, and then nothing below changes.
+  const local = business.local && typeof business.local === "object" ? business.local : null;
   return {
     seoEnabled: seo.enabled !== false,
     title: seo.title, description: seo.description,
     businessName: business.name, phone: business.phone, email: business.email, serviceArea: business.serviceArea,
+    ...(local ? { local: { website: local.website, customersVisit: local.customersVisit === true, address: local.address, byAppointment: local.byAppointment === true, hours: cleanHours(local.hours) } } : {}),
     eyebrow: brand.eyebrow, headline: brand.headline, subheadline: brand.subheadline,
     services: (Array.isArray(c.services) ? c.services : []).filter((service) => service && typeof service === "object" && service.title).slice(0, 2).map((service) => ({ title: service.title, description: service.description })),
   };
@@ -75,15 +80,12 @@ export function applyStaticSeo(html, facts) {
     if (shareTitle) lines.push(`<meta property="og:title" content="${shareTitle}" />`);
     lines.push(`<meta property="og:description" content="${description}" />`);
     if (name) lines.push(`<meta property="og:site_name" content="${name}" />`);
-    const data = { "@context": "https://schema.org", "@type": "LocalBusiness" };
-    if (flat(f.businessName, 120)) data.name = flat(f.businessName, 120);
-    data.description = flat(f.description, 160);
-    if (flat(f.phone, 40)) data.telephone = flat(f.phone, 40);
-    if (flat(f.email, 120)) data.email = flat(f.email, 120);
-    if (flat(f.serviceArea, 160)) data.areaServed = flat(f.serviceArea, 160);
-    // "<" is escaped so no value can ever close the script tag; the line separators are escaped because older parsers treat them as line ends.
-    const json = JSON.stringify(data).replace(/</g, "\\u003c").replace(new RegExp("\\u2028", "g"), "\\u2028").replace(new RegExp("\\u2029", "g"), "\\u2029");
-    lines.push(`<script type="application/ld+json" id="nxq-ld">${json}</script>`);
+    // Opening hours and the address are marked up only on a page that also SHOWS them (facts.showLocal, set for the contact page), because search engines want both to match.
+    const local = f.local && typeof f.local === "object" ? f.local : {};
+    const shown = f.showLocal === true ? { address: local.address, customersVisit: local.customersVisit, hours: local.hours, byAppointment: local.byAppointment } : {};
+    const data = localBusinessData({ name: f.businessName, description: flat(f.description, 160), url: local.website, phone: f.phone, email: f.email, serviceArea: f.serviceArea, ...shown })
+      ?? { "@context": "https://schema.org", "@type": "LocalBusiness", description: flat(f.description, 160) };
+    lines.push(`<script type="application/ld+json" id="nxq-ld">${localBusinessScript(data)}</script>`);
     head = lines.join("\n    ");
   }
   swap("description", ANCHORS.description, head);

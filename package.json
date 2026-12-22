@@ -53,6 +53,7 @@
     "test:menu-mode": "node scripts/test-menu-mode.mjs",
     "test:referral-link": "node scripts/test-referral-link.mjs",
     "test:reviews": "node scripts/test-reviews.mjs",
+    "test:local-seo": "node scripts/test-local-seo.mjs",
     "test:qr-code": "node scripts/test-qr-code.mjs",
     "preflight": "node scripts/preflight-deploy-day.mjs",
     "test:booking": "node scripts/test-booking.mjs",
