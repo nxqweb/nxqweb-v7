@@ -19,6 +19,7 @@ malformed data). They need Playwright and a browser, so they are not part of `np
 
 Do not point these at a real project: they only make sense with the mocked responses built into each script.
 
+- `store-search-e2e.mjs`: "say or type what you're looking for" on a store: typos, similar words, a price in the sentence, the talk button with a pretend microphone, stores with a logo, computer and phone width (the run command is at the top of the file).
 - `store-email-e2e.mjs`: order-by-email checkout in a real browser. `MENU=1` runs the menu-mode store, `NO_MODE=1` runs a database without the feature. `SHOT=file.png` saves a screenshot.
 - `portal-help-e2e.mjs`: the portal assistant, Report a problem and the "?" help words in a real browser (needs the dev server and a mocked backend, like the other scripts here).
 - `reviews-e2e.mjs`: the "Get more reviews" page via the in-memory harness `harness/reviews.html` (no network at all). Set `ZXING_DIR=<folder where you ran pip install --target . zxing-cpp numpy pillow, with the packages under a pyqr/ subfolder>` to also DECODE the QR code drawn on screen and compare it with the link.

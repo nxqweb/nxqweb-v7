@@ -10,10 +10,11 @@ import { StoreCredit } from "../components/StoreCredit";
 import { StoreProductCard } from "../components/store/StoreProductCard";
 import { StoreProductDialog } from "../components/store/StoreProductDialog";
 import { StoreFilterBar } from "../components/store/StoreFilterBar";
+import { StoreSearchBox } from "../components/store/StoreSearchBox";
 import { StoreSkeleton } from "../components/store/StoreSkeleton";
 import { cardModeFrom } from "../lib/storeCard";
 import { useStoreCard } from "../lib/useStoreCard";
-import { filterProducts, filtersFromSearch, filtersToSearch, minProductsForFilters, noFilters, productsPerPage, relatedProducts, type StoreFilters } from "../lib/storeFilters";
+import { findProducts, filtersFromSearch, filtersToSearch, minProductsForFilters, noFilters, productsPerPage, relatedProducts, requestLabel, type StoreFilters } from "../lib/storeFilters";
 import { mailtoHref, metaDescription, profileFromRow, profileHasContent, socialHref, telHref, type StoreProfile } from "../lib/storeProfile";
 import { dedupeProfile, emptyWebsite, websiteFromRow, websiteHasInfo, websiteHasTop, type StoreWebsite } from "../lib/storeWebsiteContent";
 import { StoreAnnouncement, StoreInfo, StoreMessageAndVerse } from "../components/StoreWebsiteSections";
@@ -429,7 +430,14 @@ export function PublicCommerceStorefront() {
   const currency = data.store.currency;
   // Search, categories, filters and sorting work on the products already on the page (no server call, nothing is stored).
   const filterBar = data.products.length >= minProductsForFilters;
-  const visibleProducts = filterProducts(data.products, filterBar || branding?.logo ? filters : noFilters);
+  const results = findProducts(data.products, filterBar || branding?.logo ? filters : noFilters);
+  const visibleProducts = results.exact;
+  const closeProducts = pages * productsPerPage >= visibleProducts.length ? results.close : []; // guesses come after everything that really matches
+  const asked = filters.query.trim();
+  // A category or price button can hide what the shopper is asking for; the empty page then offers to look in the whole store.
+  const elsewhere = visibleProducts.length + closeProducts.length === 0 && asked ? findProducts(data.products, { ...noFilters, query: filters.query }) : null;
+  const elsewhereCount = elsewhere ? elsewhere.exact.length + elsewhere.close.length : 0;
+  const productCard = (product: StoreProduct) => <StoreProductCard key={product.id} product={product} currency={currency} onOpen={openProductView} onAdd={add} viewOnly={orderMode.mode === "menu" || paused} />;
   const pageProducts = visibleProducts.slice(0, pages * productsPerPage);
   const tagline = profile?.about ? firstSentence(profile.about) : orderMode.mode === "menu" ? "Take a look at our menu." : "Order directly from the shop.";
 
@@ -439,8 +447,8 @@ export function PublicCommerceStorefront() {
       {branding?.logo ? <div className="store-bg-logo" aria-hidden="true"><img src={logoCut && logoCut.source === branding.logo ? logoCut.url : branding.logo} data-cutout={logoCut && logoCut.source === branding.logo ? "true" : undefined} alt="" /></div> : null}
       <section className="portal-shell">
       <StoreAnnouncement website={website} />
-      <div className="panel-title panel-title-row store-header"><div className="panel-title">{branding?.logo ? <img className="store-logo" src={logoCut && logoCut.source === branding.logo && logoCut.mark ? logoCut.mark : branding.logo} data-mark={logoCut && logoCut.source === branding.logo && logoCut.mark ? "true" : undefined} alt="" width={64} height={64} /> : <Store size={24} />}<div><h1>{data.store.name}</h1><p className="subtle">{orderMode.mode === "menu" ? "Menu · call or email to order" : orderMode.mode === "email" ? "Order by email · the shop replies with how to pay" : "Secure order request · payment goes directly to this business"}</p></div></div>{branding?.logo ? <nav className="store-nav" aria-label="Store sections"><a href="#top">Home</a><a href="#products">Shop</a><a href="#store-about">About</a><a href="#store-about">Contact</a></nav> : null}<div>{branding?.logo ? <button className="icon-btn store-search-btn" type="button" aria-label="Search products" aria-expanded={searchOpen} onClick={() => setSearchOpen((open) => !open)}><Search size={18} /></button> : null}{accountsEnabled ? <a className="icon-btn" href={shopperAccountPath(slug)}>{signedIn ? "My account" : "Sign in"}</a> : null} <button className="icon-btn" type="button" onClick={() => void shareStore()} aria-label="Share this store"><Share2 size={16} /> Share</button> {!order && orderMode.mode !== "menu" && !paused ? <a className="store-cart-link" href="#store-cart" aria-label={`Cart, ${itemCount} ${itemCount === 1 ? "item" : "items"}`}><ShoppingCart size={20} /> {itemCount}</a> : null}</div></div>
-      {branding?.logo && searchOpen ? <div className="store-search" role="search"><label className="store-search-label" htmlFor="store-search-input">Search products</label><input id="store-search-input" type="search" autoFocus autoComplete="off" maxLength={80} placeholder="Search products" value={filters.query} onChange={(event) => changeFilters({ ...filters, query: event.target.value })} /></div> : null}
+      <div className="panel-title panel-title-row store-header"><div className="panel-title">{branding?.logo ? <img className="store-logo" src={logoCut && logoCut.source === branding.logo && logoCut.mark ? logoCut.mark : branding.logo} data-mark={logoCut && logoCut.source === branding.logo && logoCut.mark ? "true" : undefined} alt="" width={64} height={64} /> : <Store size={24} />}<div><h1>{data.store.name}</h1><p className="subtle">{orderMode.mode === "menu" ? "Menu · call or email to order" : orderMode.mode === "email" ? "Order by email · the shop replies with how to pay" : "Secure order request · payment goes directly to this business"}</p></div></div>{branding?.logo ? <nav className="store-nav" aria-label="Store sections"><a href="#top">Home</a><a href="#products">Shop</a><a href="#store-about">About</a><a href="#store-about">Contact</a></nav> : null}<div>{branding?.logo ? <button className="icon-btn store-search-btn" type="button" aria-label="Search products" aria-expanded={filterBar ? undefined : searchOpen} onClick={() => { if (filterBar) document.getElementById("store-find")?.focus(); else setSearchOpen((open) => !open); }}><Search size={18} /></button> : null}{accountsEnabled ? <a className="icon-btn" href={shopperAccountPath(slug)}>{signedIn ? "My account" : "Sign in"}</a> : null} <button className="icon-btn" type="button" onClick={() => void shareStore()} aria-label="Share this store"><Share2 size={16} /> Share</button> {!order && orderMode.mode !== "menu" && !paused ? <a className="store-cart-link" href="#store-cart" aria-label={`Cart, ${itemCount} ${itemCount === 1 ? "item" : "items"}`}><ShoppingCart size={20} /> {itemCount}</a> : null}</div></div>
+      {branding?.logo && searchOpen ? <div className="store-search" role="search"><StoreSearchBox id="store-search-input" query={filters.query} onQuery={(query) => changeFilters({ ...filters, query })} onDone={() => document.getElementById("products")?.scrollIntoView({ block: "start" })} autoFocus /></div> : null}
       {error ? <div className="auth-error" role="alert" ref={errorRef}>{error}</div> : null}
       {customRequestsOpen && !order && !paused ? <section className="notice-card" data-testid="custom-request-card" aria-label="Custom orders"><strong>Want something made just for you?</strong><p>Tell the shop what you have in mind. You can add a photo or a link, and the shop replies to say if it can make it.</p><a className="icon-btn" href={`/store/request?store=${encodeURIComponent(slug)}`}><MessageSquareText size={16} /> Request a custom order</a></section> : null}
       {card.checking ? <section className="notice-card" role="status" data-testid="card-checking"><strong>Checking your payment...</strong><p>This takes a few seconds. Please keep this page open.</p></section> : null}
@@ -524,11 +532,13 @@ export function PublicCommerceStorefront() {
 
         {branding?.logo && data.products.length > 0 ? <h2 className="store-section-title" data-testid="store-section-title">{orderMode.mode === "menu" ? "Our menu" : "Our products"}</h2> : null}
         {branding?.logo && data.products.length === 0 ? <img className="store-opening-logo" src={logoCut && logoCut.source === branding.logo ? logoCut.url : branding.logo} data-cutout={logoCut && logoCut.source === branding.logo ? "true" : undefined} alt="" /> : null}
-        {filterBar ? <StoreFilterBar products={data.products} filters={filters} shown={visibleProducts.length} currency={currency} viewOnly={orderMode.mode === "menu" || paused} showSearch={!branding?.logo} onChange={changeFilters} /> : null}
+        {filterBar ? <StoreFilterBar products={data.products} filters={filters} results={results} currency={currency} viewOnly={orderMode.mode === "menu" || paused} onChange={changeFilters} /> : null}
         <section className="settings-grid store-product-grid" id="products" aria-label="Products">
           {data.products.length === 0 ? <div className="empty-state store-empty"><strong>Our shop is opening soon.</strong><p>New products are on the way. Please check back soon.</p></div>
-            : visibleProducts.length === 0 ? <div className="empty-state store-empty" data-testid="store-search-empty"><strong>Nothing matches that search.</strong><p>Try a different word, or clear the search.</p><button className="icon-btn" type="button" onClick={() => changeFilters({ ...noFilters, sort: filters.sort })}>Show all products</button></div>
-            : pageProducts.map((product) => <StoreProductCard key={product.id} product={product} currency={currency} onOpen={openProductView} onAdd={add} viewOnly={orderMode.mode === "menu" || paused} />)}
+            : visibleProducts.length + closeProducts.length === 0 ? <div className="empty-state store-empty" data-testid="store-search-empty"><strong>Nothing matches that search.</strong><p>Try a different word, or clear the search.</p>{elsewhereCount > 0 ? <button className="wide-btn" type="button" onClick={() => changeFilters({ ...noFilters, query: filters.query, sort: filters.sort })}>Look in the whole store ({elsewhereCount})</button> : null}<button className="icon-btn" type="button" onClick={() => changeFilters({ ...noFilters, sort: filters.sort })}>Show all products</button></div>
+            : pageProducts.map(productCard)}
+          {closeProducts.length > 0 ? <h3 className="store-close-title" data-testid="store-close-title">{results.relaxed ? `Nothing ${requestLabel(results.request, (value) => formatMoney(value, currency))} right now. These come closest.` : visibleProducts.length > 0 ? "Close to what you asked for" : `Close matches for \u201c${asked}\u201d`}</h3> : null}
+          {closeProducts.map(productCard)}
         </section>
         {pageProducts.length < visibleProducts.length ? <div className="store-more"><p className="subtle">Showing {pageProducts.length} of {visibleProducts.length}</p><button className="icon-btn" type="button" onClick={() => setPages((now) => now + 1)}>Show more products</button></div> : null}
 

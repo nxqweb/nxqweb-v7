@@ -1,6 +1,7 @@
 // Finding things in a store: search, categories, price ranges, "in stock", "on sale" and sorting. Pure logic, no network and no browser calls, so every
 // rule is easy to test. It works on the products the store page already has; the server is not asked again when a shopper changes a filter.
 import { priceSummary, productInStock, saleInfo, type StoreProduct } from "./storeCatalog.ts";
+import { maxQuery, searchStore, type StoreRequest } from "./storeSearch.ts";
 
 export type StoreSort = "featured" | "price-low" | "price-high" | "savings" | "name" | "newest";
 export type StoreFilters = { query: string; category: string; price: string; inStock: boolean; onSale: boolean; sort: StoreSort };
@@ -10,14 +11,10 @@ export type PriceRange = { key: string; min: number; max: number | null };
 export const noFilters: StoreFilters = { query: "", category: "", price: "", inStock: false, onSale: false, sort: "featured" };
 export const minProductsForFilters = 5; // a handful of products is easier to scan than to filter
 export const productsPerPage = 24;
-const maxQuery = 80;
 
 export const sortLabels: Record<StoreSort, string> = {
   featured: "Featured", "price-low": "Price: low to high", "price-high": "Price: high to low", savings: "Biggest savings", name: "Name: A to Z", newest: "Newest",
 };
-
-// Lower case, accents removed, so "creme" finds "Crème".
-const fold = (value: string): string => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
 // ---------- categories: only what the products themselves carry (the owner's visible categories), in the owner's order
 export function storeCategories(products: StoreProduct[]): StoreCategory[] {
@@ -64,30 +61,37 @@ export function rangeLabel(range: PriceRange, money: (value: number) => string):
 }
 
 // ---------- applying the filters
-function matchesQuery(product: StoreProduct, words: string[]): boolean {
-  if (words.length === 0) return true;
-  const text = fold([product.name, product.category?.name, product.short_description, product.description, ...(product.variants || []).map((variant) => variant.title)].filter(Boolean).join(" "));
-  return words.every((word) => text.includes(word));
-}
 const savings = (product: StoreProduct): number => (saleInfo(product).onSale ? Number(product.compare_at_price) - priceSummary(product).from : 0);
 const added = (product: StoreProduct): number => { const at = Date.parse(product.created_at || ""); return Number.isFinite(at) ? at : 0; };
 
-export function filterProducts(products: StoreProduct[], filters: StoreFilters): StoreProduct[] {
-  const words = fold(filters.query.slice(0, maxQuery)).split(/\s+/).filter(Boolean);
+// exact: what the shopper asked for. close: good guesses from the same search (typos, similar words), always shown under their own label.
+// The buttons (category, price range, in stock, on sale) are strict for both lists.
+export type StoreResults = { exact: StoreProduct[]; close: StoreProduct[]; request: StoreRequest; relaxed: boolean };
+export function findProducts(products: StoreProduct[], filters: StoreFilters): StoreResults {
   const range = parseRange(filters.price);
-  const kept = products.filter((product) => matchesQuery(product, words)
-    && (!filters.category || product.category?.slug === filters.category)
+  const keep = (product: StoreProduct) => (!filters.category || product.category?.slug === filters.category)
     && (!range || inRange(priceSummary(product).from, range))
     && (!filters.inStock || productInStock(product))
-    && (!filters.onSale || saleInfo(product).onSale));
+    && (!filters.onSale || saleInfo(product).onSale);
+  const found = searchStore(products, filters.query, keep);
+  return { ...found, exact: sortProducts(found.exact, filters.sort), close: sortProducts(found.close, filters.sort) };
+}
+
+function sortProducts(list: StoreProduct[], sort: StoreSort): StoreProduct[] {
   const price = (product: StoreProduct) => priceSummary(product).from;
-  // Array.sort keeps the store's own order for ties, so equal prices stay in "featured" order.
-  if (filters.sort === "price-low") return kept.sort((a, b) => price(a) - price(b));
-  if (filters.sort === "price-high") return kept.sort((a, b) => price(b) - price(a));
-  if (filters.sort === "savings") return kept.sort((a, b) => savings(b) - savings(a));
-  if (filters.sort === "name") return kept.sort((a, b) => a.name.localeCompare(b.name));
-  if (filters.sort === "newest") return kept.sort((a, b) => added(b) - added(a));
-  return kept;
+  // Array.sort keeps the order it was given for ties: the store's own order, or the best match first when there is a search.
+  if (sort === "price-low") return list.sort((a, b) => price(a) - price(b));
+  if (sort === "price-high") return list.sort((a, b) => price(b) - price(a));
+  if (sort === "savings") return list.sort((a, b) => savings(b) - savings(a));
+  if (sort === "name") return list.sort((a, b) => a.name.localeCompare(b.name));
+  if (sort === "newest") return list.sort((a, b) => added(b) - added(a));
+  return list;
+}
+
+// What the search understood besides words, in plain text: "from $10 up to $30, on sale".
+export function requestLabel(request: StoreRequest, money: (value: number) => string): string {
+  const price = request.min !== null && request.max !== null ? `${money(request.min)} to ${money(request.max)}` : request.max !== null ? `up to ${money(request.max)}` : request.min !== null ? `${money(request.min)} and up` : "";
+  return [price, request.onSale ? "on sale" : "", request.inStock ? "in stock" : ""].filter(Boolean).join(", ");
 }
 
 // Only choices that would do something are offered: no "On sale" in a store with no sale, no "In stock only" when nothing is sold out.

@@ -1,7 +1,7 @@
 // Offline test: finding things in a store (search, categories, price ranges, in stock, on sale, sorting, "you may also like") and how the page uses it.
 import fs from "node:fs";
 import {
-  activeFilterCount, filterChoices, filterProducts, filtersFromSearch, filtersToSearch, noFilters, parseRange, priceRanges, rangeLabel, relatedProducts, storeCategories,
+  activeFilterCount, filterChoices, findProducts, filtersFromSearch, filtersToSearch, noFilters, parseRange, priceRanges, rangeLabel, relatedProducts, storeCategories,
 } from "../src/lib/storeFilters.ts";
 import { addLine, maxQuantityPerLine } from "../src/lib/storeCatalog.ts";
 
@@ -22,11 +22,12 @@ const shop = [
   product("mat", "Mat", 20, {}),
 ];
 const ids = (list) => list.map((item) => item.id).join(",");
+const filterProducts = (list, filters) => findProducts(list, filters).exact;
 const by = (change) => ids(filterProducts(shop, { ...noFilters, ...change }));
 
 // ---- search and filters
 check("no filters shows everything in the store's own order", by({}) === "ball,rope,bed,big-bed,bowl,mat");
-check("search finds names, descriptions and categories, ignores accents and capitals, and needs every word", by({ query: "CREME" }) === "bed" && by({ query: "soft" }) === "big-bed" && by({ query: "toys" }) === "ball,rope" && by({ query: "big bed" }) === "big-bed" && by({ query: "bed zebra" }) === "");
+check("search finds names, descriptions and categories, ignores accents and capitals, and needs every word", by({ query: "CREME" }) === "bed" && by({ query: "soft" }) === "big-bed" && by({ query: "toys" }) === "rope,ball" && by({ query: "big bed" }) === "big-bed" && by({ query: "bed zebra" }) === "");
 check("search text is plain text, never a pattern", by({ query: ".*" }) === "" && by({ query: "(" }) === "");
 check("category, in stock, on sale and price combine", by({ category: "beds" }) === "bed,big-bed" && by({ category: "toys", inStock: true }) === "ball" && by({ onSale: true }) === "bed,big-bed" && by({ price: "10-50" }) === "bowl,mat" && by({ category: "beds", price: "100-" }) === "big-bed");
 check("a price range includes its lower end and not its upper end, so no product is in two ranges", by({ price: "5-9" }) === "ball" && by({ price: "9-20" }) === "rope");
@@ -54,7 +55,7 @@ check("ranges read in plain words", rangeLabel(parseRange("0-25"), money) === "U
 const set = { query: "red ball", category: "toys", price: "0-25", inStock: true, onSale: true, sort: "price-low" };
 const address = filtersToSearch(set, "?theme=x");
 check("filters survive a trip through the address bar and other parts of the address are kept", JSON.stringify(filtersFromSearch(address)) === JSON.stringify(set) && address.includes("theme=x") && filtersToSearch(noFilters, address) === "?theme=x" && filtersToSearch(noFilters, "") === "");
-check("anything odd in the address is ignored", JSON.stringify(filtersFromSearch("?category=<b>&price=9-1&sort=constructor&stock=yes")) === JSON.stringify(noFilters) && filtersFromSearch(`?q=${"a".repeat(500)}`).query.length === 80);
+check("anything odd in the address is ignored", JSON.stringify(filtersFromSearch("?category=<b>&price=9-1&sort=constructor&stock=yes")) === JSON.stringify(noFilters) && filtersFromSearch(`?q=${"a".repeat(500)}`).query.length === 120);
 check("the number of active filters does not count sorting", activeFilterCount(set) === 5 && activeFilterCount({ ...noFilters, sort: "name" }) === 0);
 
 // ---- suggestions and quantity
@@ -68,9 +69,9 @@ const bar = read("src/components/store/StoreFilterBar.tsx");
 const dialog = read("src/components/store/StoreProductDialog.tsx");
 const css = read("src/styles/storefront-theme.css");
 check("the bar appears only when there is enough to filter, and long catalogs show a page at a time", /filterBar = data\.products\.length >= minProductsForFilters/.test(page) && /\{filterBar \? <StoreFilterBar /.test(page) && /Show more products/.test(page) && /visibleProducts\.slice\(0, pages \* productsPerPage\)/.test(page));
-check("an address with filters cannot hide products in a store that has no filter bar", /filterBar \|\| branding\?\.logo \? filters : noFilters/.test(page));
+check("an address with filters cannot hide products in a store that has no filter bar", /findProducts\(data\.products, filterBar \|\| branding\?\.logo \? filters : noFilters\)/.test(page));
 check("an empty result offers a way back", /onClick=\{\(\) => changeFilters\(\{ \.\.\.noFilters, sort: filters\.sort \}\)\}>Show all products/.test(page));
-check("chips say whether they are on, the result count is announced, and the phone button says whether it is open", (bar.match(/aria-pressed=/g) || []).length >= 5 && /<p role="status">/.test(bar) && /aria-expanded=\{open\} aria-controls="store-filter-panel"/.test(bar) && /aria-label="Search products"/.test(bar));
+check("chips say whether they are on, the result count is announced, and the phone button says whether it is open", (bar.match(/aria-pressed=/g) || []).length >= 5 && /<p role="status">/.test(bar) && /aria-expanded=\{open\} aria-controls="store-filter-panel"/.test(bar) && /<StoreSearchBox /.test(bar) && /aria-label="Search products"/.test(read("src/components/store/StoreSearchBox.tsx")));
 check("a menu is not offered an in-stock filter", /choices\.inStock && !viewOnly/.test(bar));
 check("the detail view lets a shopper pick how many, with labelled buttons, and suggests other products", /aria-label="Fewer"/.test(dialog) && /aria-label="More"/.test(dialog) && /data-testid="store-related"/.test(dialog) && /onAdd\(product, selected, count\)/.test(dialog));
 check("chips are big enough to tap", /\.store-chip \{[^}]*min-height: 4\dpx/.test(css));
