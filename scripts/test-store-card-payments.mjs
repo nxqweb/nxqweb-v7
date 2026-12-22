@@ -38,10 +38,13 @@ function pretendStripe(opts = {}) {
     const done = (value) => { if (repeat) keys.set(repeat, value); return value; };
     if (path === "/v2/core/accounts") return done(answer(200, { id: ACCOUNT, livemode: false, configuration: { merchant: { capabilities: { card_payments: { status: "pending" } } } } }));
     if (path.startsWith("/v2/core/accounts/")) return answer(200, { id: path.split("/").pop(), livemode: false, configuration: { merchant: { capabilities: { card_payments: { status: account } } } } });
+    // The real Stripe refuses settings it has removed (version 2026-09-30 and later), so the pretend one does too.
+    if (path === "/v2/core/account_links" && /"configurations"/.test(request.body)) return error(400, "unknown_field");
     if (path === "/v2/core/account_links") return answer(200, { url: opts.linkUrl ?? `https://accounts.stripe.com/r/${ACCOUNT}#alu_test_1` });
     if (request.headers["Stripe-Account"] !== ACCOUNT) return error(403, "account_invalid");
     const form = new URLSearchParams(request.body);
     if (path === "/v1/checkout/sessions") {
+      if ([...form.keys()].some((name) => name.startsWith("payment_method_types"))) return error(400, "parameter_unknown");
       let total = 0; for (let i = 0; form.has(`line_items[${i}][quantity]`); i += 1) total += Number(form.get(`line_items[${i}][quantity]`)) * Number(form.get(`line_items[${i}][price_data][unit_amount]`));
       const id = `cs_test_Pretend${sessions.size + 1}`;
       sessions.set(id, { id, object: "checkout.session", mode: "payment", livemode: false, status: "open", payment_status: "unpaid", amount_total: total + (opts.wrongTotal ? 1 : 0), currency: form.get("line_items[0][price_data][currency]"),
@@ -103,7 +106,7 @@ const basket = { slug: "card-shop", items: [], customer: {} };
   check("a shopper gets Stripe's own payment page", first.ok && first.state === "pay" && first.url === "https://checkout.stripe.com/c/pay/cs_test_Pretend1" && w.db.row.status === "open", JSON.stringify(first));
   check("the payment is made inside the STORE's own Stripe account and no platform fee is asked", request.headers["Stripe-Account"] === ACCOUNT && !/application_fee|transfer_data|on_behalf_of/.test(request.body));
   check("the page shows each item and shipping, and they add up to the database's total", form.get("line_items[0][price_data][unit_amount]") === "1999" && form.get("line_items[0][quantity]") === "2" && form.get("line_items[1][price_data][product_data][name]") === "Shipping" && form.get("line_items[1][price_data][unit_amount]") === "500" && w.fake.sessions.get("cs_test_Pretend1").amount_total === 4498);
-  check("only cards (with Apple Pay and Google Pay), exact currency, no coupon codes, a receipt by email, and an end time", form.get("payment_method_types[0]") === "card" && !form.has("payment_method_types[1]") && form.get("adaptive_pricing[enabled]") === "false" && form.get("allow_promotion_codes") === "false" && form.get("payment_intent_data[receipt_email]") === "sam@synthetic.invalid" && Number(form.get("expires_at")) === NOW + 2700);
+  check("only cards (with Apple Pay and Google Pay), exact currency, no coupon codes, a receipt by email, and an end time", form.get("allowed_payment_method_types[0]") === "card" && !form.has("allowed_payment_method_types[1]") && form.get("adaptive_pricing[enabled]") === "false" && form.get("allow_promotion_codes") === "false" && form.get("payment_intent_data[receipt_email]") === "sam@synthetic.invalid" && Number(form.get("expires_at")) === NOW + 2700);
   check("the shopper comes back only to the platform's own address", form.get("success_url") === "https://stores.example.test/store/card-shop?card=done&session={CHECKOUT_SESSION_ID}" && form.get("cancel_url") === "https://stores.example.test/store/card-shop?card=back");
   const again = await core.startCardOrder(basket, w.deps, config());
   check("pressing pay twice gives the same page, never a second payment", again.ok && again.url === first.url && w.fake.sessions.size === 1);
@@ -132,6 +135,14 @@ const basket = { slug: "card-shop", items: [], customer: {} };
   check("the store's own refusal reaches the shopper, a database fault does not", words.message === "Candle does not have enough available stock." && (await core.startCardOrder(basket, world({ fail: "createOrder" }).deps, config())).message === undefined);
 }
 check("a live key is refused until live payments are switched on, and odd keys and addresses never start", (await core.startCardOrder(basket, world().deps, config({ secretKey: LIVE }))).reason === "live_mode_not_allowed" && (await core.startCardOrder(basket, world().deps, config({ secretKey: "nope" }))).reason === "stripe_key_missing_or_malformed" && (await core.startCardOrder(basket, world().deps, config({ siteUrl: "http://x.test" }))).reason === "site_address_invalid" && (await core.startCardOrder({ ...basket, slug: "../x" }, world().deps, config())).reason === "store_invalid");
+
+// ---------------------------------------------------------------- Stripe's own changes (version 2026-09-30 and later)
+{
+  const link = JSON.parse(stripe.buildAccountLinkRequest(KEY, { accountId: ACCOUNT, returnUrl: "https://stores.example.test/a", refreshUrl: "https://stores.example.test/b" }).body);
+  check("the sign-up link request names no configurations, which Stripe now refuses", !("configurations" in link.use_case.account_onboarding) && link.use_case.account_onboarding.collection_options.fields === "eventually_due");
+  const answer = { status: 200, text: JSON.stringify({ id: ACCOUNT, livemode: false, configuration: { merchant: { capabilities: { card_payments: { status: "rejected" } } } } }) };
+  check("an account Stripe has rejected is shown as restricted, never as still signing up", stripe.readAccount(answer, "test").status === "restricted");
+}
 
 // ---------------------------------------------------------------- coming back
 const opened = async (dbOpts, stripeOpts) => { const w = world(dbOpts, stripeOpts); await core.startCardOrder(basket, w.deps, config()); return w; };

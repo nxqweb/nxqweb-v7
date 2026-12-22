@@ -59,9 +59,10 @@ export function buildAccountRequest(key: string, input: { email: string; storeNa
 export function buildAccountLinkRequest(key: string, input: { accountId: string; returnUrl: string; refreshUrl: string }): StripeRequest {
   need(accountPattern.test(input.accountId), "Account is invalid.");
   needUrl(input.returnUrl); needUrl(input.refreshUrl);
+  // Stripe works out by itself what the account still needs. Naming the configurations is refused since version 2026-09-30.
   return json(key, "account_links", {
     account: input.accountId,
-    use_case: { type: "account_onboarding", account_onboarding: { configurations: ["merchant"], collection_options: { fields: "eventually_due" }, return_url: input.returnUrl, refresh_url: input.refreshUrl } },
+    use_case: { type: "account_onboarding", account_onboarding: { collection_options: { fields: "eventually_due" }, return_url: input.returnUrl, refresh_url: input.refreshUrl } },
   }, {});
 }
 export function buildAccountReadRequest(key: string, accountId: string): StripeRequest {
@@ -86,7 +87,8 @@ export function buildSessionRequest(key: string, input: SessionInput): StripeReq
   const params = new URLSearchParams({
     mode: "payment",
     // Cards, and with them Apple Pay and Google Pay. No slow bank methods: an order is either paid or it is not.
-    "payment_method_types[0]": "card",
+    // The older name, payment_method_types, is refused since version 2026-09-30.
+    "allowed_payment_method_types[0]": "card",
     client_reference_id: input.paymentId,
     customer_email: input.email,
     success_url: input.successUrl,
@@ -153,7 +155,7 @@ export function readAccount(answer: StripeAnswer, mode: KeyMode): { ok: true; ac
   if (!body || typeof body.id !== "string" || !accountPattern.test(body.id)) return odd("account_answer_unusable");
   if (body.livemode !== (mode === "live")) return odd("account_mode_mismatch");
   const cards = deep(body, "configuration", "merchant", "capabilities", "card_payments", "status");
-  return { ok: true, accountId: body.id, status: body.closed === true ? "restricted" : cards === "active" ? "ready" : cards === "restricted" || cards === "unsupported" ? "restricted" : "onboarding" };
+  return { ok: true, accountId: body.id, status: body.closed === true ? "restricted" : cards === "active" ? "ready" : cards === "restricted" || cards === "unsupported" || cards === "rejected" ? "restricted" : "onboarding" };
 }
 export function readAccountLink(answer: StripeAnswer): { ok: true; url: string } | ReadFail {
   if (!good(answer)) return failure(answer);
