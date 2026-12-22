@@ -21,13 +21,13 @@ The source moved to `supabase/functions` on 2026-12-22 (UTC): `store-card-checko
 | `STORE_CARD_LIVE_MODE_ENABLED` | switch | anything but `true` = real-money keys are refused |
 | `STORE_CARD_STRIPE_SECRET_KEY` | secret | the platform's Stripe key for connected accounts |
 | `STORE_CARD_STRIPE_WEBHOOK_SECRET` | secret | signing secret of the **connected accounts** endpoint, not the billing one |
-| `NXQ_CHECKOUT_RETURN_BASE_URL` | setting, exists | the site address shoppers and clients come back to |
+| `NXQ_CHECKOUT_RETURN_BASE_URL` | setting, add it if missing (no deployed function used it before these) | the https site address shoppers and clients come back to |
 
 ## Adopting (every step is gated)
 1. DONE on staging 2026-12-22 (UTC): migration 325 applied (run #352). Repeat for production. Nothing changes for any store until a client connects Stripe.
 2. Owner, in Stripe: sign up as a Connect platform and create a **sandbox** (the older test mode does not support the account type used here). If the first connect answers that Accounts v2 is not enabled, turn it on in the Connect settings.
 3. DONE in the source 2026-12-22 (UTC): the functions are in `supabase/functions`, the manifest and `supabase/config.toml` (sign-in required for account only). DEPLOYED to staging switched off the same day (run #356; each one answered "off"). Repeat the deploy for production.
-4. Owner, in the Stripe sandbox: add a webhook endpoint for events on **connected accounts**, pointing at `store-card-webhook`, with exactly these events: `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `checkout.session.expired`, `charge.refunded`, `charge.dispute.created`, `refund.failed`, `account.application.deauthorized`. Then type the two secrets and the first switch by hand.
+4. Owner, in the Stripe sandbox: add a webhook endpoint for events from **Connected accounts** (not "Your account"), payload **Snapshot** (not Thin: the function reads the full event), pointing at `store-card-webhook`, with exactly these events: `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `checkout.session.expired`, `charge.refunded`, `charge.dispute.created`, `refund.failed`, `account.application.deauthorized`. Then type the two secrets and the return address by hand, and the first switch last.
 5. Prove it in the sandbox with a QA client: connect, pay, decline, walk away from the payment page, let the page run out, part refund, full refund, disconnect. Read the orders each time.
 6. Only then: real keys, a second webhook endpoint for real money, and `STORE_CARD_LIVE_MODE_ENABLED`. A client who connected in the sandbox connects again with their real account.
 
