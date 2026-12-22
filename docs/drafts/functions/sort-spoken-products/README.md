@@ -19,7 +19,7 @@ Off by default: without `PRODUCT_SORTER_ENABLED=true` every request is answered 
 Set a monthly spending limit at the AI provider too. The platform's own cost limit and emergency stop (`nxq_platform_cost_settings`) also apply; they count whole cents, so each use is written down as 1 cent although it costs less.
 
 ## Adopting (every step is gated)
-1. Apply migration 327, the monthly cap (was draft 47).
+1. DONE 2026-12-22 (UTC): migration 327, the monthly cap, is applied to staging (run #359).
 2. Copy this folder to `supabase/functions/sort-spoken-products/`, add `entry("sort-spoken-products", false, ...)` to `scripts/edge-function-manifest.mjs` and `[functions.sort-spoken-products]` with `verify_jwt = false` to `supabase/config.toml` (it checks the sign-in itself, like `store-card-account`), flip the "still only a draft" check in its test, run CI parity, deploy the functions.
 3. Set the settings, then try about ten real talks, also messy ones, and read the drafts next to the words.
 4. Set `smartSortOn` (and `talkToAddOn`, if it is still off) to true in `src/lib/talkToAdd.ts`, then a site deploy.
