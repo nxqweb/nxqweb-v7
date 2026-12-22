@@ -46,6 +46,9 @@ export const edgeFunctionManifest = Object.freeze([
   entry("scan-client-file", false, "worker-token"),
   entry("secure-client-file-access", true, "client-jwt"),
   entry("secure-owner-file-access", true, "owner-jwt"),
+  entry("store-card-account", true, "client-jwt"),
+  entry("store-card-checkout", false, "public-visitor-limit"),
+  entry("store-card-webhook", false, "stripe-signature"),
   entry("upload-commerce-request-reference", false, "request-upload-ticket-or-worker-token"),
   entry("verify-deployment-connection", true, "owner-jwt"),
 ]);

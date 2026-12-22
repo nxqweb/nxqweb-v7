@@ -20,7 +20,7 @@ const mutants = [
   ["the plan no longer says Claude never clicks Approve", plan, "never clicks Approve", "may click Approve"],
   ["the plan stops saying 'never main'", plan, "(never `main`) |\n| Choose validation or explicit runtime mutation | step A: `validate_foundation`; step B: `apply_migrations`; step C: `validate_foundation` again |\n| Confirmation | step A and C: blank; step B: `APPLY-NXQ-SUPABASE-STAGING` typed by hand, no trailing space", "(any branch) |\n| Choose validation or explicit runtime mutation | step A: `validate_foundation`; step B: `apply_migrations`; step C: `validate_foundation` again |\n| Confirmation | step A and C: blank; step B: `APPLY-NXQ-SUPABASE-STAGING` typed by hand, no trailing space"],
   ["the plan's staging number is out of date", plan, "staging is through migration 300", "staging is through migration 299"],
-  ["the plan's function count is wrong", plan, "**This ships ALL 45 functions**", "**This ships ALL 44 functions**"],
+  ["the plan's function count is wrong", plan, "**This ships ALL 48 functions**", "**This ships ALL 47 functions**"],
   ["the plan promises the public wording before the proof passes", plan, "**Only after step 4 passes** does Claude add", "Claude adds"],
   ["the template-source finding loses its advice to pin the setting", plan, "pin that setting to a reviewed tag", "leave that setting alone"],
   ["the preflight module reports an unresolvable commit as 'nothing changed' (the original bug)", moduleFile, `return { state: "unknown", commits: [], reason: \`the last functions deploy commit`, `return { state: "none", commits: [], reason: \`the last functions deploy commit`],

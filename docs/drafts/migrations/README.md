@@ -126,6 +126,6 @@ Draft 36 (bot protection for the public forms) was promoted on 2026-12-21 (owner
 
 Draft 41 (store categories on the public store page) was promoted on 2026-12-21 (owner chose Option A on the decision card) to real migration `324_store_categories_on_storefront` and APPLIED to staging the same day (run #350); its test now lives in `scripts/sql/local-full-schema/regression/`.
 
-Draft 42 (card payments into each client's own Stripe) was promoted on 2026-12-21 (owner chose Option A on the decision card) to real migration `325_store_card_payments` and APPLIED to staging 2026-12-22 (UTC) (run #352); its test now lives in `scripts/sql/local-full-schema/regression/`. Its functions stay drafts in `docs/drafts/functions/store-card-payments/`.
+Draft 42 (card payments into each client's own Stripe) was promoted on 2026-12-21 (owner chose Option A on the decision card) to real migration `325_store_card_payments` and APPLIED to staging 2026-12-22 (UTC) (run #352); its test now lives in `scripts/sql/local-full-schema/regression/`. Its functions are in `supabase/functions/store-card-*` since 2026-12-22 (UTC), switched off; setup guide: `docs/drafts/functions/store-card-payments/README.md`.
 
 Draft 40 (the Shield tab's numbers) was promoted on 2026-12-22 (owner chose Option A on the decision card) to real migration `326_shield_overview`; its test now lives in `scripts/sql/local-full-schema/regression/`. NOT applied until the guarded run.

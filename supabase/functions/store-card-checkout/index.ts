@@ -1,8 +1,8 @@
 // store-card-checkout: a SHOPPER pays by card. No sign-in. Three actions: start (make the order and Stripe's payment page), check (did it work?), leave (came back
-// without paying). Switched OFF by default (503). Draft, NOT in supabase/functions yet: see ../README.md.
-import { checkCardOrder, leaveCardOrder, startCardOrder } from "../core.ts";
-import { adminClient, config, cors, readBody, realDeps, reply, secret, switchedOn } from "../runtime.ts";
-import { visitorFingerprintSource } from "../../../../../supabase/functions/_shared/visitor-address.mjs"; // becomes "../_shared/visitor-address.mjs" when adopted
+// without paying). Switched OFF by default (503). Setup steps: docs/drafts/functions/store-card-payments/README.md.
+import { checkCardOrder, leaveCardOrder, startCardOrder } from "../_shared/store-card/core.ts";
+import { adminClient, config, cors, readBody, realDeps, reply, secret, switchedOn } from "../_shared/store-card/runtime.ts";
+import { visitorFingerprintSource } from "../_shared/visitor-address.mjs";
 
 const LIMITS = { start: 12, check: 120, leave: 40 }; // per visitor and store, in an hour
 async function fingerprint(req: Request) {
