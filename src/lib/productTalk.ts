@@ -61,6 +61,28 @@ export function readNumber(raw: string, money = false): number | null {
   return null;
 }
 
+// Every number the words can be heard as, for checking somebody else's reading (src/lib/talkSorter.ts): "two twenty dollars" gives 2, 20 and 2.20.
+export function saidNumbers(raw: string): Set<number> {
+  const text = raw.toLowerCase().replace(/[’‘]/g, "'");
+  const said = new Set<number>();
+  const add = (value: number | null) => { if (value !== null) said.add(Math.round(value * 100) / 100); };
+  for (const m of text.matchAll(new RegExp(digits, "g"))) { const value = readNumber(m[0]); add(value); if (value !== null && value < 100) add(value / 100); }
+  for (const m of text.matchAll(new RegExp(`(${digits})\\s*(?:dollars?|bucks?)?\\s*(?:and\\s+)?(\\d{1,2})\\s*cents?`, "g"))) add((readNumber(m[1]) ?? 0) + Number(m[2]) / 100);
+  for (const m of text.matchAll(new RegExp(`${words}(?:\\s+(?:dollars?|bucks?)\\s+(?:and\\s+)?${words})?`, "g"))) {
+    const parts = m[0].split(/[\s-]+/).filter((part) => part !== "and" && !/^(?:dollars?|bucks?)$/.test(part)).slice(0, 40);
+    for (let from = 0; from < parts.length; from += 1) for (let to = from + 1; to <= Math.min(parts.length, from + 7); to += 1) {
+      const piece = parts.slice(from, to).join(" ");
+      const value = readNumber(piece);
+      add(value); add(readNumber(piece, true));
+      if (value !== null && value < 100) add(value / 100);
+    }
+  }
+  if (/\bcouple\b|\bpair\b/.test(text)) said.add(2);
+  if (/\bhalf (?:a )?dozen\b/.test(text)) said.add(6);
+  if (/\b(?:sold out|out of stock|none left|no stock)\b/.test(text)) said.add(0);
+  return said;
+}
+
 // ---------------------------------------------------------------- small helpers
 type Span = { start: number; end: number };
 const all = (source: string, text: string) => [...text.matchAll(new RegExp(source, "gi"))];

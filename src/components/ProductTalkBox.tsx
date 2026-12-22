@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Camera, Check, Merge, Mic, Plus, Save, Sparkles, Square, Trash2 } from "lucide-react";
 import { addSpoken, dictationSupport, startDictation, type Dictation, type DictationProblem } from "../lib/dictation";
 import { countIsMissing, emptyTalkedProduct, joinProducts, maxTalkLength, maxTalkProducts, missingFrom, productsFromTalk, type TalkedProduct } from "../lib/productTalk";
+import type { SmartSorter } from "../lib/talkSorter";
 import { sameName, saveTalkedProduct, type TalkCategory, type TalkGateway } from "../lib/talkToAdd";
 import "../styles/product-talk.css";
 
@@ -9,7 +10,7 @@ import "../styles/product-talk.css";
 // Nothing reaches the shop from here: every product is saved as a new private draft.
 
 type Card = { key: number; product: TalkedProduct; savedId: string; note: string; error: string };
-type Props = { gateway: TalkGateway; existingNames: string[]; renderPhotos: (productId: string) => ReactNode; onSaved?: () => void };
+type Props = { gateway: TalkGateway; existingNames: string[]; renderPhotos: (productId: string) => ReactNode; onSaved?: () => void; smartSorter?: SmartSorter | null };
 
 const keptWords = "nxq-talk-products";
 const readKept = () => { try { return sessionStorage.getItem(keptWords) ?? ""; } catch { return ""; } };
@@ -26,7 +27,7 @@ const problemWords: Record<DictationProblem, string> = {
 const amount = (value: string): number | null => { if (!value.trim()) return null; const number = Number(value); return Number.isFinite(number) && number >= 0 ? number : null; };
 const count = (value: string): number | null => { const number = amount(value); return number === null ? null : Math.floor(number); };
 
-export function ProductTalkBox({ gateway, existingNames, renderPhotos, onSaved }: Props) {
+export function ProductTalkBox({ gateway, existingNames, renderPhotos, onSaved, smartSorter = null }: Props) {
   const [text, setText] = useState(readKept);
   const [hearing, setHearing] = useState("");
   const [listening, setListening] = useState(false);
@@ -36,6 +37,8 @@ export function ProductTalkBox({ gateway, existingNames, renderPhotos, onSaved }
   const [tooMany, setTooMany] = useState(false);
   const [categories, setCategories] = useState<TalkCategory[]>([]);
   const [saving, setSaving] = useState(false);
+  const [sorting, setSorting] = useState(false);
+  const [sortNote, setSortNote] = useState("");
   const [photosFor, setPhotosFor] = useState("");
   const dictation = useRef<Dictation | null>(null);
   const nextKey = useRef(1);
@@ -62,10 +65,19 @@ export function ProductTalkBox({ gateway, existingNames, renderPhotos, onSaved }
     }, { lang: navigator.language, android: /android/i.test(navigator.userAgent) });
   }
 
-  function makeDrafts() {
-    const result = productsFromTalk(text);
+  async function makeDrafts() {
+    if (sorting) return;
+    let result = productsFromTalk(text);
     if (!result.products.length) { setProblem("Say or type something about your product first."); return; }
     setProblem("");
+    setSortNote("");
+    if (smartSorter) {
+      setSorting(true);
+      const smart = await smartSorter(text).catch(() => ({ result: null, note: "" }));
+      setSorting(false);
+      if (smart.result) result = smart.result;
+      setSortNote(smart.note);
+    }
     setLeftover(result.leftover);
     setTooMany(result.tooMany);
     setCards((current) => [...current.filter((card) => card.savedId), ...result.products.map((product) => ({ key: nextKey.current++, product, savedId: "", note: "", error: "" }))]);
@@ -113,27 +125,30 @@ export function ProductTalkBox({ gateway, existingNames, renderPhotos, onSaved }
       </div>
 
       <label className="auth-label" htmlFor="product-talk-words"><span>Everything you want to say</span></label>
-      <textarea id="product-talk-words" className="auth-input product-talk-words" rows={8} maxLength={maxTalkLength} value={text} disabled={saving} onChange={(event) => setText(event.target.value)}
+      <textarea id="product-talk-words" className="auth-input product-talk-words" rows={8} maxLength={maxTalkLength} value={text} disabled={saving || sorting} onChange={(event) => setText(event.target.value)}
         placeholder={"Product one is a vanilla candle. It's 20 dollars and I have 15 of them. It burns for about 40 hours.\n\nProduct two is a lavender soap bar, 6 dollars, 30 in stock."} />
       <p className="product-talk-hearing" aria-live="polite">{listening ? hearing || "Listening..." : ""}</p>
 
       <div className="product-talk-actions">
         {support.state === "ready" ? (
-          <button className={`icon-btn product-talk-mic${listening ? " is-on" : ""}`} type="button" aria-pressed={listening} disabled={saving} onClick={talk}>
+          <button className={`icon-btn product-talk-mic${listening ? " is-on" : ""}`} type="button" aria-pressed={listening} disabled={saving || sorting} onClick={talk}>
             {listening ? <><Square size={18} /> Stop talking</> : <><Mic size={18} /> Start talking</>}
           </button>
         ) : null}
-        <button className="wide-btn" type="button" disabled={saving || listening || !text.trim()} onClick={makeDrafts}><Sparkles size={16} /> Make my drafts</button>
+        <button className="wide-btn" type="button" disabled={saving || sorting || listening || !text.trim()} onClick={() => void makeDrafts()}><Sparkles size={16} /> {sorting ? "Sorting your words..." : "Make my drafts"}</button>
       </div>
       {problem ? <div className="auth-error" role="alert">{problem}</div> : null}
       {support.state === "ready"
         ? <p className="subtle product-talk-hint">Say "product one", "product two" and so on. We never receive or keep the sound, only the words. Your browser may send the sound to its maker, such as Google or Apple, to write it down.</p>
         : <p className="subtle product-talk-hint">Want to talk instead of type? Tap in the box, then press the microphone key on your phone's keyboard. On a Windows computer press the Windows key and H. Say "product one", "product two" and so on.</p>}
 
+      {smartSorter ? <p className="subtle product-talk-hint">An AI service sorts your words into products. It gets the words only, so leave out anything private.</p> : null}
+
       {cards.length > 0 ? (
         <div className="product-talk-review">
           <h3 ref={reviewTitle} tabIndex={-1}>{open.length ? `Check ${open.length === 1 ? "this draft" : `these ${open.length} drafts`}` : "All saved"}</h3>
           {open.length ? <p className="subtle">We only filled in what you said. Empty boxes are things we did not hear.</p> : null}
+          {sortNote ? <p className="product-talk-ask" role="status">{sortNote}</p> : null}
           {tooMany ? <div className="notice-card">That was more than {maxTalkProducts} products. Here are the first {maxTalkProducts}, the rest is written below.</div> : null}
           {leftover ? <div className="notice-card" data-testid="talk-leftover"><strong>We did not use this part:</strong> {leftover}</div> : null}
 

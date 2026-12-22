@@ -4,9 +4,11 @@ import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
 import { OptionalSection } from "../components/OptionalSection";
 import { ProductImageManager } from "../components/ProductImageManager";
 import { ProductTalkBox } from "../components/ProductTalkBox";
-import { createTalkGateway, talkToAddOn } from "../lib/talkToAdd";
+import { createSmartSorter } from "../lib/talkSorter";
+import { createTalkGateway, smartSortOn, talkToAddOn } from "../lib/talkToAdd";
 
 const talkGateway = talkToAddOn && supabase ? createTalkGateway(supabase) : null;
+const smartSorter = talkToAddOn && smartSortOn && supabase ? createSmartSorter(supabase.functions) : null;
 
 type ProductAttribute = {
   key?: string;
@@ -289,7 +291,7 @@ export function ClientCommerceProducts() {
         {error ? <div className="auth-error" role="alert">{error}</div> : null}
         {message ? <div className="auth-success">{message}</div> : null}
 
-        {talkGateway ? <ProductTalkBox gateway={talkGateway} existingNames={products.map((product) => product.name)} renderPhotos={(productId) => <ProductImageManager productId={productId} />} onSaved={() => void loadProducts()} /> : null}
+        {talkGateway ? <ProductTalkBox gateway={talkGateway} smartSorter={smartSorter} existingNames={products.map((product) => product.name)} renderPhotos={(productId) => <ProductImageManager productId={productId} />} onSaved={() => void loadProducts()} /> : null}
 
         {loading ? <div className="empty-state">Loading product drafts...</div> : null}
         {!loading && verified ? <>

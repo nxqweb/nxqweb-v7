@@ -57,6 +57,16 @@ ok("a wrong split can be put back together", (await page.getByTestId("talk-draft
 await page.getByRole("button", { name: "Make my drafts" }).click(); await page.getByRole("button", { name: "Save all 2 drafts" }).click(); await page.getByText("allows 1 new products a month").waitFor();
 ok("at the plan's limit the rest stays on the screen", (await page.getByTestId("talk-draft").count()) === 1 && (await page.getByLabel("Everything you want to say").inputValue()) !== "");
 
+const messy = "ok so the vanilla one is twenty bucks got fifteen, burns forty hours, and then there's a lavender soap";
+page = await open("?smart=1", 360); await page.getByLabel("Everything you want to say").fill(messy); await page.getByRole("button", { name: "Make my drafts" }).click();
+ok("smart sorter: the button says it is working and cannot be pressed twice", await page.getByRole("button", { name: "Sorting your words..." }).isDisabled());
+await page.getByTestId("talk-draft").nth(1).waitFor(); await page.getByText("More details").first().click();
+ok("smart sorter: messy talk becomes two drafts, made-up promises and prices are gone", (await page.getByTestId("talk-draft").count()) === 2 && (await page.getByTestId("talk-draft").nth(0).getByLabel("Price in dollars").inputValue()) === "20" && (await page.getByTestId("talk-draft").nth(1).getByLabel("Price in dollars").inputValue()) === "" && !(await page.locator("input, textarea").evaluateAll((list) => list.map((el) => el.value).join(" "))).includes("Organic"));
+ok("smart sorter: says what is left, and that an AI service gets the words", /You have 3 smart sorts left this month/.test(await page.getByTestId("product-talk").textContent()) && /An AI service sorts your words/.test(await page.getByTestId("product-talk").textContent()));
+ok("smart sorter: fits a phone", (await wide(page)) <= 0); await shot(page, "5-smart-phone");
+page = await open("?smart=cap"); await page.getByLabel("Everything you want to say").fill(spoken.join(" ")); await page.getByRole("button", { name: "Make my drafts" }).click(); await page.getByTestId("talk-draft").nth(2).waitFor();
+ok("month used up: the simple sorter still makes the three drafts and it says why", /used all your smart sorts for this month/.test(await page.getByTestId("product-talk").textContent())); await shot(page, "6-cap");
+
 page = await open("?mic=1", 360); await page.getByLabel("Everything you want to say").fill(spoken.join(" ")); await page.getByRole("button", { name: "Make my drafts" }).click(); await page.getByText("More details").first().click();
 ok("fits a phone", (await wide(page)) <= 0, String(await wide(page))); await shot(page, "4-phone");
 const tiny = await page.locator(".product-talk button:visible, .product-talk input:visible, .product-talk summary:visible").evaluateAll((list) => list.filter((el) => el.getBoundingClientRect().height < 43.5 || el.getBoundingClientRect().width < 43.5).map((el) => `${el.tagName} ${el.textContent || el.getAttribute("aria-label")} ${Math.round(el.getBoundingClientRect().width)}x${Math.round(el.getBoundingClientRect().height)}`));
