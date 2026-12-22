@@ -134,4 +134,4 @@ Draft 42 (card payments into each client's own Stripe) was promoted on 2026-12-2
 
 Draft 40 (the Shield tab's numbers) was promoted on 2026-12-22 (owner chose Option A on the decision card) to real migration `326_shield_overview` and APPLIED to staging the same day (run #355); its test now lives in `scripts/sql/local-full-schema/regression/`.
 
-Draft 47 (`47_talk_sort_monthly_cap.sql`, 2026-12-22, NOT promoted, NOT applied): the monthly cap for the smart sorter of "talk to add products" (owner chose Option A on the decision card). One small counting table (client, month, uses; no words stored) and two server-only functions, take one use and give it back. No existing table or function changes. Local harness 112/112. Used by `docs/drafts/functions/sort-spoken-products/`.
+Draft 47 (the monthly cap for the smart sorter of "talk to add products") was promoted on 2026-12-22 (owner chose Option A on the decision card) to real migration `327_talk_sort_monthly_cap`; its test now lives in `scripts/sql/local-full-schema/regression/`. NOT applied until the guarded run. Used by `docs/drafts/functions/sort-spoken-products/`.

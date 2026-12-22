@@ -1,4 +1,4 @@
-// Offline test: the smart sorter of "talk to add products" (draft function docs/drafts/functions/sort-spoken-products, draft migration 47, src/lib/talkSorter.ts). Pretend AI, no network, no key.
+// Offline test: the smart sorter of "talk to add products" (draft function docs/drafts/functions/sort-spoken-products, migration 327, src/lib/talkSorter.ts). Pretend AI, no network, no key.
 import fs from "node:fs";
 import { DEFAULT_MODEL, MAX_ANSWER_TOKENS, MAX_PRODUCTS, MAX_WORDS_LENGTH, MONTHLY_CAP, SCHEMA, SYSTEM, sortWords } from "../docs/drafts/functions/sort-spoken-products/core.ts";
 import { anthropicPayload } from "../supabase/functions/_shared/anthropic-messages.ts";
@@ -34,7 +34,7 @@ const instructions = Math.ceil((SYSTEM.length + JSON.stringify(SCHEMA).length) /
 const cents = ((MAX_WORDS_LENGTH / 2.5 + instructions) * 0.10 + MAX_ANSWER_TOKENS * 0.50) / 1e6 * 100;
 check("one client can never cost more than about 20 cents a month", DEFAULT_MODEL === "claude-haiku-5-5" && cents * MONTHLY_CAP <= 20, `${(cents * MONTHLY_CAP).toFixed(1)} cents`);
 console.log(`      dearest use ${cents.toFixed(2)} cents, dearest month ${(cents * MONTHLY_CAP).toFixed(1)} cents`);
-const sql = read("docs/drafts/migrations/47_talk_sort_monthly_cap.sql");
+const sql = read("supabase/migrations/327_talk_sort_monthly_cap.sql");
 check("the cap, the lengths and the counts are the same everywhere", sql.includes(`cap constant integer := ${MONTHLY_CAP};`) && sql.includes(`between 0 and ${MONTHLY_CAP}`) && smartSortMaxLength === MAX_WORDS_LENGTH && maxTalkProducts === MAX_PRODUCTS);
 const payload = anthropicPayload({ model: DEFAULT_MODEL, system: SYSTEM, user: "x", schema: SCHEMA, maxTokens: MAX_ANSWER_TOKENS });
 const strict = (node) => !node || typeof node !== "object" || ((node.type !== "object" || (node.additionalProperties === false && node.required.join() === Object.keys(node.properties).join())) && Object.values(node).every(strict));
@@ -68,7 +68,7 @@ const index = read("docs/drafts/functions/sort-spoken-products/index.ts"); const
 check("off unless its switch is on, checked before anything else is read", index.indexOf("if (!switchedOn())") > 0 && index.indexOf("if (!switchedOn())") < index.indexOf("adminClient();\n    const token"));
 check("the client comes from the sign-in, the words are never logged", /eq\("auth_user_id", user\.id\)/.test(index) && !/body\.client/.test(index) && (index.match(/console\./g) || []).length === 1 && !/console\.\w+\([^"]/.test(index));
 check("the platform's own money limit is asked first and always settled", index.indexOf("nxq_reserve_platform_usage") < index.indexOf("await fetch(") && /finally \{[\s\S]*await settle\(refused\)/.test(index));
-check("both database functions exist in draft 47 and only the server may call them", ["nxq_talk_sort_take", "nxq_talk_sort_give_back"].every((f) => index.includes(`"${f}", { client_uuid: clientId }`) && sql.includes(`revoke all on function public.${f}(uuid) from public, anon, authenticated;`)));
+check("both database functions exist in migration 327 and only the server may call them", ["nxq_talk_sort_take", "nxq_talk_sort_give_back"].every((f) => index.includes(`"${f}", { client_uuid: clientId }`) && sql.includes(`revoke all on function public.${f}(uuid) from public, anon, authenticated;`)));
 check("the screen is switched off and says that an AI service gets the words", smartSortOn === false && /talkToAddOn && smartSortOn && supabase/.test(page) && /An AI service sorts your words/.test(box));
 check("it is still only a draft (not in the functions folder, not in the manifest)", !fs.existsSync("supabase/functions/sort-spoken-products") && !read("scripts/edge-function-manifest.mjs").includes("sort-spoken-products") && !read("supabase/config.toml").includes("sort-spoken-products"));
 

@@ -1,4 +1,5 @@
--- DRAFT 47 (NOT a real migration, NOT applied): the monthly cap for the smart sorter of "talk to add products".
+-- 327 (talk to add products, monthly cap): promoted from draft 47 on 2026-12-22 (owner chose Option A on the decision card). NOT applied until the guarded staging run.
+-- The monthly cap for the smart sorter of "talk to add products".
 --
 -- Why: clients may use the AI sorter for free, 60 times a calendar month each (owner decision 2026-12-22). When the 60 are used up the page goes on with its simple sorter, so
 -- nobody is ever stopped from adding products.
