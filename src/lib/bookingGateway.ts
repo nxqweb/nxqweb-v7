@@ -5,6 +5,7 @@ import type { AppointmentsApi } from "./bookingAppointments";
 import type { ParallelSlotsApi } from "./bookingParallel";
 import type { StaffApi } from "./bookingStaff";
 import type { ManageApi } from "./bookingManage";
+import type { BookingLookApi, BookingLookReader } from "./bookingLook";
 import type { PersonChoice } from "./bookingPeopleRules";
 
 export type BookingService = { serviceKey: string; name: string; durationMinutes: number; active: boolean };
@@ -26,6 +27,8 @@ export type PublicBookingGateway = {
   freeTimes?: (slug: string, serviceKey: string, dateFrom: string, dateTo: string, staffKey?: string) => Promise<number[]>;
   // Optional: the people a visitor may pick (drafts 30 and 32). Absent until both are applied.
   people?: (slug: string) => Promise<PersonChoice[]>;
+  // Optional: the client's own look (draft 46). Absent until the migration is applied: the page keeps its standard look.
+  look?: BookingLookReader;
   // Optional: visitors look up and cancel their own request (draft 31). Absent until the migration is applied.
   manage?: ManageApi;
   submit: (input: { slug: string; serviceKey: string; startIso: string; name: string; email: string; phone: string; notes: string; idempotencyKey: string; website: string; staffKey?: string }) => Promise<{ requestCode: string; status: string }>;
@@ -46,6 +49,8 @@ export type OwnerBookingGateway = {
   parallel?: ParallelSlotsApi;
   // Optional: the staff list (draft 30). Absent until the migration is applied.
   staff?: StaffApi;
+  // Optional: the look of the page (draft 46). Absent until the migration is applied.
+  look?: BookingLookApi;
 };
 
 const text = (value: unknown) => (typeof value === "string" ? value : "");

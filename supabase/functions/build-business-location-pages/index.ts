@@ -2,6 +2,8 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { SignJWT, importPKCS8 } from "npm:jose@6";
 import type { DynamicDatabase } from "../_shared/dynamic-database.ts";
 import { constantTimeEqual } from "../_shared/constant-time-equal.ts";
+import { locationPage } from "../_shared/location-page.mjs";
+import { lookFromPlan } from "../_shared/plain-pages.mjs";
 
 type Job = { id:string; client_id:string; project_id:string; job_type:string; payload?:Record<string,unknown>|null };
 type JsonRecord = Record<string, unknown>;
@@ -40,24 +42,14 @@ async function putFile(owner:string,repo:string,branch:string,path:string,conten
   const res=await timedFetch(`https://api.github.com/repos/${owner}/${repo}/contents/${path}`,{method:"PUT",headers:ghHeaders(token),body:JSON.stringify({message,content:encoded,branch,...(sha?{sha}:{})})});
   const body=await json(res); if(!res.ok)throw new Error(`GitHub write failed for ${path} (${res.status}): ${String(body?.message||"Unknown error")}`); return body;
 }
-function esc(value:unknown){ return String(value??"").replace(/[&<>"']/g,(c)=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[c]||c)); }
-function locationHtml(businessName:string,location:JsonRecord,services:JsonRecord[]){
-  const city=String(location.city||""); const region=String(location.state_region||""); const place=[city,region].filter(Boolean).join(", ");
-  const title=String(location.seo_title||`${businessName} in ${place||String(location.display_name||"your area")}`);
-  const description=String(location.seo_description||`${businessName} provides professional services in ${place||String(location.service_area||"this service area")}.` ).slice(0,160);
-  const serviceCards=services.map((s)=>`<article class="service"><h2>${esc(s.service_name)}</h2><p>${esc(s.summary||`Professional ${String(s.service_name||"service")} from ${businessName}.`)}</p></article>`).join("\n");
-  const structured={"@context":"https://schema.org","@type":"LocalBusiness",name:businessName,address:{"@type":"PostalAddress",streetAddress:[location.address_line1,location.address_line2].filter(Boolean).join(" "),addressLocality:city,addressRegion:region,postalCode:location.postal_code,addressCountry:location.country_code||"US"},telephone:location.phone||undefined,email:location.email||undefined,areaServed:location.service_area||place||undefined};
-  return `<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><meta name="description" content="${esc(description)}"><link rel="canonical" href="/${esc(String(location.seo_slug))}/"><script type="application/ld+json">${JSON.stringify(structured).replace(/</g,"\\u003c")}</script><style>body{margin:0;background:#070b12;color:#f6f8fb;font-family:Inter,system-ui,sans-serif}.shell{max-width:1080px;margin:auto;padding:72px 22px}.eyebrow{opacity:.7;text-transform:uppercase;letter-spacing:.15em}.hero{padding:80px 0;border-bottom:1px solid #ffffff18}.hero h1{font-size:clamp(2.4rem,7vw,5.5rem);max-width:900px;margin:.25em 0}.meta{opacity:.72}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:18px;padding:45px 0}.service{background:#ffffff08;border:1px solid #ffffff12;border-radius:22px;padding:25px}a{color:#fff}.cta{display:inline-block;margin-top:20px;padding:14px 20px;border-radius:999px;background:#fff;color:#08101b;text-decoration:none;font-weight:800}</style></head><body><main class="shell"><section class="hero"><p class="eyebrow">${esc(location.display_name||place||"Local service")}</p><h1>${esc(title)}</h1><p class="meta">${esc(description)}</p>${location.phone?`<a class="cta" href="tel:${esc(location.phone)}">Call ${esc(location.phone)}</a>`:""}</section><section class="grid">${serviceCards||`<article class="service"><h2>Professional service</h2><p>Contact ${esc(businessName)} to learn what is available in this location.</p></article>`}</section></main></body></html>`;
-}
-
 async function processJob(admin:Admin,job:Job){
   if(job.job_type!=="website_location_seo_refresh")throw new Error("Unsupported location worker job type.");
   const locationId=String(job.payload?.location_id||""); if(!locationId)throw new Error("Location job missing location_id.");
   const [clientRes,projectRes,locationRes,deployRes,approvalRes]=await Promise.all([
     admin.from("clients").select("id,status,business_name").eq("id",job.client_id).single(),
-    admin.from("projects").select("id").eq("id",job.project_id).eq("client_id",job.client_id).single(),
+    admin.from("projects").select("id,build_plan").eq("id",job.project_id).eq("client_id",job.client_id).single(),
     admin.from("client_locations").select("*").eq("id",locationId).eq("client_id",job.client_id).single(),
-    admin.from("project_deployment_configs").select("github_owner,github_repo").eq("project_id",job.project_id).single(),
+    admin.from("project_deployment_configs").select("github_owner,github_repo,production_url").eq("project_id",job.project_id).single(),
     admin.from("owner_approval_requests").select("id").eq("client_id",job.client_id).eq("request_type","website_setup_review").eq("status","accepted").limit(1).maybeSingle(),
   ]);
   if(!clientRes.data||!["approved","active"].includes(String(clientRes.data.status)))throw new Error("Client is not eligible for location generation.");
@@ -70,7 +62,9 @@ async function processJob(admin:Admin,job:Job){
   const branch=String(run.data?.source_branch||`safe/location-${String(locationRes.data.seo_slug)}`);
   const token=await githubToken();
   const path=`locations/${String(locationRes.data.seo_slug)}/index.html`;
-  const html=locationHtml(String(clientRes.data.business_name||"Business"),locationRes.data as JsonRecord,(servicesRes.data||[]) as JsonRecord[]);
+  // The client's own look needs the shared page styles on this branch. A site that has not been rebuilt since they exist keeps the plain page.
+  const styled=Boolean(await getFile(String(deployRes.data.github_owner),String(deployRes.data.github_repo),branch,"pages.css",token));
+  const html=locationPage({businessName:String(clientRes.data.business_name||"Business"),location:locationRes.data as JsonRecord,services:(servicesRes.data||[]) as JsonRecord[],look:lookFromPlan(projectRes.data.build_plan),styled,siteUrl:deployRes.data.production_url});
   const write=await putFile(String(deployRes.data.github_owner),String(deployRes.data.github_repo),branch,path,html,token,`NXQX: refresh location page ${String(locationRes.data.display_name)}`);
   const commitSha=String(write?.commit?.sha||"");
   const pageTitle=String(locationRes.data.seo_title||`${clientRes.data.business_name} in ${[locationRes.data.city,locationRes.data.state_region].filter(Boolean).join(", ")}`);

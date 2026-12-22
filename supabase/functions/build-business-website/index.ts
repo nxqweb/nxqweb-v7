@@ -8,6 +8,7 @@ import * as defaultCopy from "../_shared/business-default-copy.ts";
 import { constantTimeEqual } from "../_shared/constant-time-equal.ts";
 import { applyStaticOptionsToBase64, normalizeSiteOptions, resolveColourMode } from "../_shared/site-options.mjs";
 import { applyDesignToBase64, designConfig, fontFilesFor } from "../_shared/design-mixer.mjs";
+import { PLAIN_PAGES, PLAIN_SHARED, plainPageBase64 } from "../_shared/plain-pages.mjs";
 import { reviewsConfigExtra } from "../_shared/reviews.mjs";
 import { creatorLinksConfigExtra } from "../_shared/creator-links.mjs";
 import { applyPageCopyToBase64, pageCopyConfigExtra } from "../_shared/page-copy.mjs";
@@ -222,6 +223,15 @@ async function fetchBlueprintFile(path: string, token: string, template: string 
   const body = await readJson(res);
   if (!res.ok || typeof body?.content !== "string") throw new Error(`Business blueprint ${path} could not be loaded.`);
   return body.content.replace(/\n/g, "");
+}
+
+// The file as the client's site has it today, or null when it is not there yet.
+async function readRepoFile(owner: string, repo: string, branch: string, path: string, token: string): Promise<string | null> {
+  const res = await timedFetch(`https://api.github.com/repos/${owner}/${repo}/contents/${path}?ref=${encodeURIComponent(branch)}`, { headers: githubHeaders(token) });
+  if (res.status === 404) return null;
+  const body = await readJson(res);
+  if (!res.ok || typeof body?.content !== "string") throw new Error(`GitHub file lookup failed for ${path} (${res.status}).`);
+  return body.content;
 }
 
 async function upsertRepoFile(owner: string, repo: string, branch: string, path: string, base64Content: string, token: string, message: string) {
@@ -739,6 +749,20 @@ async function processBuild(admin: AdminClient, job: AutomationJob) {
     await assertProviderMutationAllowed(admin, job);
     await upsertRepoFile(configRes.data.github_owner, configRes.data.github_repo, sourceBranch, file, content, token, `NXQX Business ${multiPage ? "v2" : "v1"}: sync ${file}`);
   }
+  // Privacy, terms, accessibility and "page not found" in the client's own look. Wording the client changed is kept, and a page we cannot read safely is left exactly as it is.
+  const legalPages: Record<string, string> = {};
+  for (const file of [...PLAIN_SHARED, ...PLAIN_PAGES]) {
+    let content: string = await fetchBlueprintFile(file, token, template);
+    if (PLAIN_PAGES.includes(file)) {
+      const existing = await readRepoFile(configRes.data.github_owner, configRes.data.github_repo, sourceBranch, file, token);
+      const page = plainPageBase64(content, existing, { businessName: siteConfig.business.name, options: pageOptions, multiPage });
+      legalPages[file] = !page ? "left_alone" : page.kept ? "own_words_kept" : "standard_words";
+      if (!page) continue;
+      content = page.base64;
+    }
+    await assertProviderMutationAllowed(admin, job);
+    await upsertRepoFile(configRes.data.github_owner, configRes.data.github_repo, sourceBranch, file, content, token, `NXQX Business ${multiPage ? "v2" : "v1"}: sync ${file}`);
+  }
   const gallery = await publishGalleryPhotos(admin, job, configRes.data.github_owner, configRes.data.github_repo, sourceBranch, token);
   const brand = await publishBrandPictures(admin, job, configRes.data.github_owner, configRes.data.github_repo, sourceBranch, token);
   const withPages = <T extends JsonRecord>(config: T): T => (multiPage ? { ...config, schemaVersion: "nxq-business-v2", pages: pagesConfig(pageIds) } as T : config);
@@ -747,7 +771,7 @@ async function processBuild(admin: AdminClient, job: AutomationJob) {
   await upsertRepoFile(configRes.data.github_owner, configRes.data.github_repo, sourceBranch, "site.config.js", encodeBase64(generatedConfig), token, "NXQX: generate client website config");
   const expectedPreviewCommitSha = await getBranchSha(configRes.data.github_owner, configRes.data.github_repo, sourceBranch, token);
   if (!expectedPreviewCommitSha) throw new Error("Generated preview branch commit could not be resolved.");
-  await updateStep(admin, runId, "generate_website_draft", "completed", { blueprint: template, ...(multiPage ? { pages: pageIds, page_reports: pageReports } : {}), expected_preview_commit_sha: expectedPreviewCommitSha, gallery_photos: gallery.published, gallery_skipped: gallery.skipped, brand_pictures: brand.published, brand_skipped: brand.skipped });
+  await updateStep(admin, runId, "generate_website_draft", "completed", { blueprint: template, legal_pages: legalPages, ...(multiPage ? { pages: pageIds, page_reports: pageReports } : {}), expected_preview_commit_sha: expectedPreviewCommitSha, gallery_photos: gallery.published, gallery_skipped: gallery.skipped, brand_pictures: brand.published, brand_skipped: brand.skipped });
 
   await updateStep(admin, runId, "run_quality_checks", "running");
   const generated = withPages(applyBrandConfig(buildSiteConfig(projectRes.data.build_plan as JsonRecord, runtimeConfig, { gallery: gallery.config }), brand.config));

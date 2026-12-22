@@ -46,8 +46,9 @@ check("a gradient or an internal link inside the file (#id) is allowed", svgProb
 check("a picture is stored at most 2400 px on its longest side, never enlarged, shape kept", JSON.stringify(logoStoredSize(4800, 2400)) === JSON.stringify({ width: 2400, height: 1200, resized: true }) && JSON.stringify(logoStoredSize(2000, 1000)) === JSON.stringify({ width: 2000, height: 1000, resized: false }) && logoStoredSize(240, 240).resized === false);
 check("odd sizes give nothing", [[0, 10], [10, 0], [NaN, 4], [-1, 4]].every(([w, h]) => logoStoredSize(w, h) === null));
 const logoRuleUsers = fs.readdirSync("src", { recursive: true }).filter((f) => /\.tsx?$/.test(f) && !/logoRules/.test(f)).filter((f) => fs.readFileSync(`src/${f}`, "utf8").includes("logoRules"));
-// The store card, and (since 2026-12-02) lib/siteBrand.ts, the pure rules of the Business website logo and background card, which reuses them.
-check("the rules are used only by the client upload cards (the store card and the Business site card rules)", logoRuleUsers.length >= 1 && logoRuleUsers.every((f) => /(StoreMediaCard\.tsx|lib[\\/]siteBrand\.ts)$/.test(f)), logoRuleUsers.join(","));
+// The store card, and (since 2026-12-02) lib/siteBrand.ts, the pure rules of the Business website logo and background card, which reuses them,
+// and (since 2026-12-22) lib/bookingLogo.ts, the upload step of the booking page look card.
+check("the rules are used only by the client upload cards (the store card, the Business site card rules and the booking look card)", logoRuleUsers.length >= 1 && logoRuleUsers.every((f) => /(StoreMediaCard\.tsx|lib[\\/](siteBrand|bookingLogo)\.ts)$/.test(f)), logoRuleUsers.join(","));
 
 console.log(failures ? `\n${failures} check(s) failed.` : "\nAll logo rules checks passed (offline).");
 process.exit(failures ? 1 : 0);

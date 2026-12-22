@@ -15,6 +15,9 @@ declare module "*/design-mixer.mjs" {
   export type DesignField = "logo_size" | "opening" | "services" | "fonts" | "corners";
   export type SiteDesign = Record<DesignField, string> & { sections: string[]; brand_color: string };
   type Choice = { value: string; label: string; hint: string };
+  export const EMPTY_DESIGN: SiteDesign;
+  export const LOGO_SPOTS: readonly string[];
+  export function brandPalette(value: unknown): { dark: Record<string, string>; light: Record<string, string> } | null;
   export const LOGO_SPOT_CHOICES: readonly Choice[];
   export const DESIGN_FIELDS: Record<DesignField, { report: string; title: string; options: Choice[] }>;
   export const SECTION_CHOICES: readonly { value: string; label: string }[];
@@ -29,6 +32,10 @@ declare module "*/design-mixer.mjs" {
   export function applyDesign(html: string, options: { logo_spot: string; design: SiteDesign }, pageId: string): string;
 }
 declare module "*/site-options.mjs" {
+  type SiteOptions = { color_mode: string; theme_key: string; seo: boolean; smooth_scroll: boolean; logo_spot: string; site_style: string; scroll_effects: string; site_languages: readonly string[]; design: import("*/design-mixer.mjs").SiteDesign };
+  export const SITE_THEME_KEYS: readonly string[];
+  export const DEFAULT_SITE_OPTIONS: SiteOptions;
+  export function normalizeSiteOptions(value: unknown): SiteOptions;
   export function themeKeyFromLabel(label: unknown): string;
   export function colourModeForBackground(mode: string, backgroundLabel: unknown): string;
   export function themeKeyFromStyle(styleDirection: unknown): string;

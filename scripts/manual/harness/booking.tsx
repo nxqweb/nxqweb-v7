@@ -13,11 +13,12 @@ import "../../../src/styles/premium-v2.css";
 import "../../../src/styles/storefront-theme.css";
 import { ClientBooking } from "../../../src/pages/ClientBooking";
 import { PublicBooking } from "../../../src/pages/PublicBooking";
+import { finishLook, newDraft, normalizeBookingLook, type BookingLook } from "../../../src/lib/bookingLook";
 import { emptyBookingSetup, type BookingPage, type BookingRequestRow, type BookingSetup, type OwnerBookingGateway, type PublicBookingGateway } from "../../../src/lib/bookingGateway";
 
 const params = new URLSearchParams(window.location.search);
 const KEY = "booking-harness-v1";
-type Db = { setup: BookingSetup; requests: BookingRequestRow[]; keys: Record<string, string>; counter: number };
+type Db = { look?: BookingLook | null; setup: BookingSetup; requests: BookingRequestRow[]; keys: Record<string, string>; counter: number };
 const seeded = (): Db => ({
   setup: { ...emptyBookingSetup, hasWorkspace: true, status: "ready", publicEnabled: true, publicSlug: "salon-one", displayName: "Book Salon One", intro: "Hair and nails, by request.", timezone: "America/Los_Angeles", cancellationPolicy: "Please tell us 24 hours ahead.",
     services: [{ serviceKey: "cut", name: "Haircut", durationMinutes: 60, active: true }, { serviceKey: "color", name: "Hair color", durationMinutes: 120, active: true }],
@@ -36,8 +37,16 @@ const log = (name: string, payload: unknown) => { const w = window as unknown as
 const failing = () => { if (params.get("gw") === "fail") throw new Error('duplicate key value violates unique constraint "booking_workspaces_pkey"'); };
 const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v));
 
+// ?look=off = the look switch is off (draft 46 not applied). ?setlook=<json> starts with that look saved.
+const lookOn = params.get("look") !== "off";
+if (params.get("setlook")) { db.look = normalizeBookingLook(JSON.parse(params.get("setlook") || "null")); save(); }
+
 const owner: OwnerBookingGateway | null = params.get("gw") === "none" ? null : {
   load: async () => clone(db.setup),
+  ...(lookOn ? { look: {
+    load: async () => { if (params.get("lookload") === "fail") throw new Error("no such function"); return { look: normalizeBookingLook(db.look ?? null), website: finishLook({ ...newDraft(), theme_key: "ocean_blue", color_mode: "dark" }, "Book Salon One") }; },
+    save: async (look: BookingLook | null) => { failing(); db.look = clone(look); save(); log("__owner", { look }); return clone(look); },
+  } } : {}),
   ensure: async (timezone) => { failing(); if (!db.setup.hasWorkspace) db.setup = { ...emptyBookingSetup, hasWorkspace: true, status: "setup", timezone }; save(); log("__owner", { ensure: timezone }); return clone(db.setup); },
   saveSettings: async (input) => { failing(); db.setup = { ...db.setup, displayName: input.displayName, intro: input.intro, timezone: input.timezone, minimumLeadMinutes: input.minimumLeadMinutes, maximumAdvanceDays: input.maximumAdvanceDays, cancellationPolicy: input.cancellationPolicy, publicSlug: input.publicSlug }; save(); log("__owner", { settings: input }); return clone(db.setup); },
   saveService: async (input) => { failing(); const rest = db.setup.services.filter((s) => s.serviceKey !== input.serviceKey); const at = db.setup.services.findIndex((s) => s.serviceKey === input.serviceKey); const next = { ...input }; db.setup.services = at >= 0 ? db.setup.services.map((s) => (s.serviceKey === input.serviceKey ? next : s)) : [...rest, next]; save(); log("__owner", { service: input }); return clone(db.setup); },
@@ -59,6 +68,7 @@ const publicGateway: PublicBookingGateway | null = params.get("gw") === "none" ?
     const page: BookingPage = { displayName: s.displayName, intro: s.intro, timezone: s.timezone, minimumLeadMinutes: s.minimumLeadMinutes, maximumAdvanceDays: s.maximumAdvanceDays, cancellationPolicy: s.cancellationPolicy, services: s.services.filter((x) => x.active), hours: s.hours };
     return clone(page);
   },
+  ...(lookOn ? { look: async () => { if (params.get("lookload") === "fail") throw new Error("no such function"); return normalizeBookingLook(db.look ?? null); } } : {}),
   submit: async (input) => {
     failing(); log("__submits", input);
     if (input.website) return { requestCode: "BOOK-RECEIVED", status: "requested" };

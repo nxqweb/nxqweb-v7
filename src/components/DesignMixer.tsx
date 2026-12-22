@@ -18,14 +18,15 @@ function Drawing({ field, choice }: { field: DesignField; choice: string }) {
   );
 }
 
-function Picker({ field, value, onChange, disabled }: { field: DesignField; value: string; onChange: (next: string) => void; disabled?: boolean }) {
-  const { title, options } = DESIGN_FIELDS[field];
+export function Picker({ field, value, onChange, disabled, group = "website", title: ownTitle, words = {} }: { field: DesignField; value: string; onChange: (next: string) => void; disabled?: boolean; group?: string; title?: string; words?: Record<string, { label: string; hint: string }> }) {
+  const { title: mixerTitle, options } = DESIGN_FIELDS[field];
+  const title = ownTitle ?? mixerTitle;
   return (
     <div aria-label={title} className="website-look-modes design-mixer-field" data-testid={`design-${field}`} role="radiogroup">
       <p className="subtle">{title}</p>
-      {[{ value: "", label: "Mix it for me", hint: "" }, ...options].map((option) => (
+      {[{ value: "", label: "Mix it for me", hint: "" }, ...options.map((option) => ({ ...option, ...words[option.value] }))].map((option) => (
         <label className={value === option.value ? "look-mode active" : "look-mode"} key={option.value}>
-          <input checked={value === option.value} disabled={disabled} name={`website-design-${field}`} onChange={() => onChange(option.value)} type="radio" value={option.value} />
+          <input checked={value === option.value} disabled={disabled} name={`${group}-design-${field}`} onChange={() => onChange(option.value)} type="radio" value={option.value} />
           <span>{option.value ? <Drawing choice={option.value} field={field} /> : null}<strong>{option.label}</strong>{option.hint ? <small>{option.hint}</small> : null}</span>
         </label>
       ))}
@@ -61,14 +62,14 @@ function SectionOrder({ value, onChange, disabled }: MixerProps) {
   );
 }
 
-function BrandColor({ value, onChange, disabled }: MixerProps) {
+export function BrandColor({ value, onChange, disabled, subject = "site" }: MixerProps & { subject?: string }) {
   const [typed, setTyped] = useState(value.brand_color);
   const [last, setLast] = useState(value.brand_color);
   if (last !== value.brand_color) { setLast(value.brand_color); if (normalizeBrandColor(typed) !== value.brand_color) setTyped(value.brand_color); }
   const pick = (next: string) => { setTyped(next); onChange({ ...value, brand_color: normalizeBrandColor(next) }); };
   return (
     <div className="design-mixer-color" data-testid="design-brand-color">
-      <p className="subtle" id="brand-color-help">My own brand color (optional). Pick your main color and we build the whole site around it, with text that stays easy to read. It replaces the color theme.</p>
+      <p className="subtle" id="brand-color-help">My own brand color (optional). Pick your main color and we build the whole {subject} around it, with text that stays easy to read. It replaces the color theme.</p>
       <div>
         <input aria-label="Pick your brand color" disabled={disabled} onChange={(event) => pick(event.target.value)} type="color" value={value.brand_color || "#4d8bf5"} />
         <label>Color code<input aria-describedby="brand-color-help" autoComplete="off" disabled={disabled} maxLength={7} onChange={(event) => pick(event.target.value)} placeholder="#1f7a4d" spellCheck={false} type="text" value={typed} /></label>

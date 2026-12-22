@@ -4,6 +4,7 @@ import { appConfig } from "../lib/appConfig";
 import { serviceKeyFromName, timeZoneChoices, weekdayDisplayOrder, weekdayNames } from "../lib/bookingForm";
 import { defaultDay, draftToHours, hoursProblem, hoursToDraft, type DayDraft } from "../lib/bookingHours";
 import { formatSlot, isValidTimeZone, type HoursPeriod } from "../lib/bookingTime";
+import { BookingLookCard } from "../components/BookingLookCard";
 import { BookingParallelSlots } from "../components/BookingParallelSlots";
 import { BookingStaffList } from "../components/BookingStaffList";
 import { appointmentForRequest, friendlyAppointmentError, groupAppointmentsByDay, type AppointmentRow } from "../lib/bookingAppointments";
@@ -263,6 +264,8 @@ export function ClientBooking({ gateway }: { gateway: OwnerBookingGateway | null
           <textarea id="bk-policy" className="auth-input" rows={2} maxLength={600} value={page.policy} onChange={(e) => setPage((c) => ({ ...c, policy: e.target.value }))} />
           <button className="wide-btn" type="button" disabled={Boolean(busy)} onClick={saveSettings}>{busy === "settings" ? "Saving..." : "Save page settings"}</button>
         </section>
+
+        {gateway.look ? <BookingLookCard api={gateway.look} intro={setup.intro} name={setup.displayName} services={setup.services} /> : null}
 
         <section className="panel panel-wide" data-testid="booking-services">
           <h2>Services</h2>

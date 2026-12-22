@@ -1,0 +1,50 @@
+/* The pages next to the main site: privacy, terms, accessibility, "page not found" and one page per location. Same header, colors, lettering and corners as the rest of the client's site
+   (styles.css, and design.css on the multi-page template); this file only lays them out. No fixed colors here. The builder writes the look on <html>: supabase/functions/_shared/plain-pages.mjs. */
+.plain-page { min-height: 100vh; display: flex; flex-direction: column; }
+.plain-page a:focus-visible { outline: 3px solid currentColor; outline-offset: 4px; }
+.plain-page .brand { min-width: 0; }
+.plain-page .brand > span:last-child { overflow-wrap: anywhere; }
+.plain-page .site-header { position: relative; top: 0; }
+.plain-home { flex: none; min-height: 44px; display: inline-flex; align-items: center; padding: 0 8px; color: var(--nav); font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
+.plain-page footer { margin-top: auto; }
+.plain-page footer nav { display: flex; flex-wrap: wrap; gap: 4px 18px; }
+.plain-page footer nav a { min-height: 44px; display: inline-flex; align-items: center; }
+.plain-page footer a[aria-current="page"] { text-decoration: underline; }
+
+.plain-text { width: min(820px, calc(100% - 44px)); margin: 0 auto; padding: 64px 0 88px; line-height: 1.7; color: var(--text-soft); }
+.plain-text h1 { margin: 0 0 28px; color: var(--text); font-size: clamp(2.2rem, 6vw, 3.6rem); line-height: 1.06; letter-spacing: -.03em; }
+.plain-text h2 { margin: 38px 0 8px; color: var(--text); font-size: 1.3rem; line-height: 1.3; }
+.plain-text p { margin: 0 0 16px; }
+.plain-note { padding: 18px 20px; border: 1px solid var(--line); border-radius: var(--r-card, 16px); background: var(--tint); }
+
+.plain-card { width: min(680px, calc(100% - 44px)); margin: auto; padding: 72px 0; }
+.plain-card h1 { margin: 0 0 18px; color: var(--text); font-size: clamp(2.6rem, 8vw, 4.8rem); line-height: 1.02; letter-spacing: -.04em; }
+.plain-card p:not(.eyebrow) { margin: 0 0 28px; color: var(--text-soft); font-size: 1.1rem; line-height: 1.65; }
+
+.place { width: min(1180px, calc(100% - 32px)); margin: 0 auto; }
+.place-top { padding: 84px 0 64px; }
+.place-top h1 { max-width: 960px; margin: 0 0 20px; color: var(--text); font-size: clamp(2.5rem, 6.4vw, 5rem); line-height: 1.03; letter-spacing: -.045em; overflow-wrap: break-word; }
+.place-lead { max-width: 680px; margin: 0 0 28px; color: var(--muted); font-size: 1.12rem; line-height: 1.7; }
+.place-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+.place-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 18px 32px; margin: 0 0 64px; padding: 26px 0; border-block: 1px solid var(--line); }
+.place-facts dt { color: var(--accent); font-size: .78rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+.place-facts dd { margin: 8px 0 0; color: var(--text); line-height: 1.55; overflow-wrap: anywhere; }
+.place-services { padding: 0 0 96px; }
+.place-services > h2 { margin: 0 0 26px; color: var(--text); font-size: clamp(1.8rem, 4vw, 3rem); line-height: 1.08; letter-spacing: -.035em; }
+.place-services .service-card { min-height: 0; }
+
+/* The opening the client picked, in its short form for these pages. */
+:root[data-opening="centered"] .place-top, :root[data-opening="centered"] .plain-card, :root[data-style="signature"]:not([data-opening]) .place-top { text-align: center; }
+:root[data-opening="centered"] .place-top :is(h1, .place-lead), :root[data-style="signature"]:not([data-opening]) .place-top :is(h1, .place-lead) { margin-inline: auto; }
+:root[data-opening="centered"] .place-actions, :root[data-style="signature"]:not([data-opening]) .place-actions { justify-content: center; }
+:root[data-opening="type"] .place-top h1 { max-width: none; font-size: clamp(3rem, 9vw, 7.6rem); }
+:root[data-opening="block"] .place-top { margin: 28px 0 56px; padding: clamp(30px, 6vw, 76px); border-radius: var(--r-card, 28px); color: var(--on-button); background: linear-gradient(135deg, var(--button-start), var(--button-end)); }
+:root[data-opening="block"] .place-top :is(h1, .eyebrow, .place-lead) { color: var(--on-button); }
+:root[data-opening="block"] .place-top .primary-button { color: var(--button-start); background: var(--on-button); box-shadow: none; }
+:root[data-opening="block"] .place-top .secondary-button { color: var(--on-button); border-color: currentColor; background: none; }
+
+@media (max-width: 620px) {
+  .plain-text { padding-top: 44px; }
+  .place-top { padding: 52px 0 44px; }
+  .plain-page footer { flex-wrap: wrap; padding: 22px 0; }
+}

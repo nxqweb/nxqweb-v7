@@ -1,7 +1,7 @@
 /* Public store pages (/store/<slug> and /store/<slug>/account) get a light, warm, natural look so a client's shop does not look
    like the dark NXQX product. Everything is scoped to .store-theme, so no other page changes. */
-body:has(.store-theme),
-html.px-has-bg body:has(.store-theme) {
+body:has(.store-theme:not([data-preview])),
+html.px-has-bg body:has(.store-theme:not([data-preview])) {
   background: #faf6ef !important;
 }
 

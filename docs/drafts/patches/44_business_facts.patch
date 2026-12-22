@@ -62,18 +62,18 @@ index 0ae7bb6..40b6a4e 100644
    { href: "/client/rewards", label: "Rewards", hint: "Refer a business and earn", icon: "rewards" },
    { href: "/client/notifications", label: "Notifications", hint: "Choose what you hear about", icon: "notifications" },
 diff --git a/supabase/functions/build-business-website/index.ts b/supabase/functions/build-business-website/index.ts
-index f4c0f59..b4f8485 100644
+index ce76c8a..cd77bd2 100644
 --- a/supabase/functions/build-business-website/index.ts
 +++ b/supabase/functions/build-business-website/index.ts
-@@ -8,6 +8,7 @@ import * as defaultCopy from "../_shared/business-default-copy.ts";
- import { constantTimeEqual } from "../_shared/constant-time-equal.ts";
+@@ -9,6 +9,7 @@ import { constantTimeEqual } from "../_shared/constant-time-equal.ts";
  import { applyStaticOptionsToBase64, normalizeSiteOptions, resolveColourMode } from "../_shared/site-options.mjs";
  import { applyDesignToBase64, designConfig, fontFilesFor } from "../_shared/design-mixer.mjs";
+ import { PLAIN_PAGES, PLAIN_SHARED, plainPageBase64 } from "../_shared/plain-pages.mjs";
 +import { businessFactsForSite } from "../_shared/business-facts.mjs";
  import { reviewsConfigExtra } from "../_shared/reviews.mjs";
  import { creatorLinksConfigExtra } from "../_shared/creator-links.mjs";
  import { applyPageCopyToBase64, pageCopyConfigExtra } from "../_shared/page-copy.mjs";
-@@ -302,6 +303,8 @@ function serviceDescription(service: string, businessType: string) {
+@@ -312,6 +313,8 @@ function serviceDescription(service: string, businessType: string) {
  
  function buildSiteConfig(buildPlan: JsonRecord, runtime: JsonRecord = {}, extras: { gallery?: JsonRecord | null } = {}) {
    const business = record(buildPlan.business);
@@ -82,7 +82,7 @@ index f4c0f59..b4f8485 100644
    const architecture = record(buildPlan.information_architecture);
    const enrichment = record(buildPlan.ai_enrichment);
    const enrichmentValidated = enrichment.status === "validated"
-@@ -318,7 +321,7 @@ function buildSiteConfig(buildPlan: JsonRecord, runtime: JsonRecord = {}, extras
+@@ -328,7 +331,7 @@ function buildSiteConfig(buildPlan: JsonRecord, runtime: JsonRecord = {}, extras
    const serviceCopyLookup = new Map(serviceCopy.map((item) => [clean(item.service).toLowerCase(), clean(item.description)]));
    const businessName = clean(business.name) || "Local Business";
    const businessType = clean(business.type) || "local service business";
@@ -91,7 +91,7 @@ index f4c0f59..b4f8485 100644
    const industryPreset = getBusinessIndustryPreset(businessType);
    const goals = clean(buildPlan.goals);
    const desiredStyle = clean(buildPlan.desired_style);
-@@ -346,9 +349,10 @@ function buildSiteConfig(buildPlan: JsonRecord, runtime: JsonRecord = {}, extras
+@@ -356,9 +359,10 @@ function buildSiteConfig(buildPlan: JsonRecord, runtime: JsonRecord = {}, extras
      business: {
        name: businessName,
        type: businessType,
@@ -103,7 +103,7 @@ index f4c0f59..b4f8485 100644
      },
      brand: {
        eyebrow: clean(hero.eyebrow) || industryPreset?.heroEyebrow(serviceArea) || defaultCopy.defaultEyebrow(serviceArea),
-@@ -687,7 +691,9 @@ async function processBuild(admin: AdminClient, job: AutomationJob) {
+@@ -697,7 +701,9 @@ async function processBuild(admin: AdminClient, job: AutomationJob) {
    // Not applied yet or unreadable means "off": a build never fails because of the assistant. The answer function sits beside the lead function, so its address is derived from it.
    const assistantSettings = await admin.from("client_assistant_settings").select("enabled").eq("client_id", job.client_id).maybeSingle();
    const assistantEndpoint = leadEndpoint.replace(/\/ingest-business-lead\/?$/, "/answer-site-question");

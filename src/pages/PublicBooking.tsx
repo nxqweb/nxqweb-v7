@@ -1,16 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CalendarCheck } from "lucide-react";
+import { BookingFrame, BookingServiceChoices } from "../components/BookingFrame";
 import { BookingManage } from "../components/BookingManage";
 import { checkBookingRequest, friendlyBookingError, newIdempotencyKey, type BookingFieldErrors } from "../lib/bookingForm";
 import { generateSlots } from "../lib/bookingTime";
 import type { BookingPage, PublicBookingGateway } from "../lib/bookingGateway";
 import { freeTimeWindows, keepFreeSlots } from "../lib/bookingFree";
 import { chosenPersonKey, type PersonChoice } from "../lib/bookingPeopleRules";
+import type { BookingLook } from "../lib/bookingLook";
 import { bookingConfirmation, type BookingConfirmation } from "../lib/bookingConfirmation";
 
 // The public "request an appointment" page (/book/<slug>). It sends a REQUEST: nothing is confirmed, paid or emailed by NXQX-Web. The business replies itself.
 export function PublicBooking({ slug, gateway }: { slug: string; gateway: PublicBookingGateway | null }) {
   const [page, setPage] = useState<BookingPage | null>(null);
+  const [look, setLook] = useState<BookingLook | null>(null); // the client's own colors and layout; null = the standard page
   const [state, setState] = useState<"loading" | "ready" | "closed">("loading");
   const [serviceKey, setServiceKey] = useState("");
   const [people, setPeople] = useState<PersonChoice[]>([]);
@@ -33,14 +35,15 @@ export function PublicBooking({ slug, gateway }: { slug: string; gateway: Public
 
   useEffect(() => {
     let alive = true;
-    setState("loading"); setPage(null); setPeople([]); setPicked(""); setDone(null); setServiceKey(""); setDayKey(""); setStartIso(""); setError(""); setErrors({}); setNowMs(Date.now());
+    setState("loading"); setPage(null); setPeople([]); setPicked(""); setDone(null); setServiceKey(""); setDayKey(""); setStartIso(""); setError(""); setErrors({}); setNowMs(Date.now()); setLook(null);
     (async () => {
       if (!gateway) { setState("closed"); return; }
       try {
-        const loaded = await gateway.loadPage(slug);
+        // The look is asked for at the same time and is never allowed to stop the page: if it cannot be read, visitors get the standard look.
+        const [loaded, ownLook] = await Promise.all([gateway.loadPage(slug), gateway.look?.(slug).catch(() => null) ?? null]);
         if (!alive) return;
         if (!loaded || loaded.services.length === 0) { setState("closed"); return; }
-        setPage(loaded);
+        setPage(loaded); setLook(ownLook);
         // the people list is optional: if it cannot be read the page works exactly as before ("anyone")
         void gateway.people?.(slug).then((list) => { if (alive) setPeople(list); }, () => undefined);
         setServiceKey(loaded.services.length === 1 ? loaded.services[0].serviceKey : ""); setState("ready");
@@ -113,9 +116,7 @@ export function PublicBooking({ slug, gateway }: { slug: string; gateway: Public
 
   const zoneName = page.timezone.replace(/_/g, " ");
   return (
-    <main className="nxq-page store-theme"><section className="portal-shell booking-shell">
-      <div className="panel-title"><CalendarCheck size={24} /><div><h1>{page.displayName}</h1>{page.intro ? <p className="subtle">{page.intro}</p> : null}</div></div>
-
+    <BookingFrame intro={page.intro} look={look} name={page.displayName}>
       {done ? (
         <section className="panel panel-wide" data-testid="booking-done" role="status">
           <h2 ref={doneRef} tabIndex={-1}>Request sent</h2>
@@ -137,11 +138,13 @@ export function PublicBooking({ slug, gateway }: { slug: string; gateway: Public
           {error ? <div className="auth-error" role="alert">{error}</div> : null}
           <p className="subtle">Pick a service and a time that works for you. Times are in the business's time zone ({zoneName}). {page.displayName} will confirm with you directly.</p>
 
+          {look ? <BookingServiceChoices describedBy={errors.service ? "err-service" : undefined} invalid={Boolean(errors.service)} onPick={pickService} services={page.services} value={serviceKey} /> : <>
           <label className="auth-label" htmlFor="book-service"><span>Service</span></label>
           <select id="book-service" className="auth-input" value={serviceKey} onChange={(e) => pickService(e.target.value)} aria-invalid={Boolean(errors.service)} aria-describedby={errors.service ? "err-service" : undefined}>
             <option value="">Choose a service...</option>
             {page.services.map((s) => <option key={s.serviceKey} value={s.serviceKey}>{s.name} ({s.durationMinutes} min)</option>)}
           </select>
+          </>}
           {errors.service ? <p className="field-error" id="err-service" role="alert">{errors.service}</p> : null}
 
           {people.length > 0 ? <>
@@ -199,6 +202,6 @@ export function PublicBooking({ slug, gateway }: { slug: string; gateway: Public
       )}
 
       {gateway?.manage ? <BookingManage api={gateway.manage} slug={slug} prefill={checkNow} /> : null}
-    </section></main>
+    </BookingFrame>
   );
 }

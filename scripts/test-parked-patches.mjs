@@ -23,6 +23,7 @@ const parked = [
   { patch: "43_review_asks.patch", draft: "43_review_asks_after_bookings.sql", promotedName: /_review_asks_after_bookings\.sql$/ },
   { patch: "44_business_facts.patch", draft: "44_business_facts.sql", promotedName: /_business_facts\.sql$/ },
   { patch: "45_google_connection.patch", draft: "45_google_business_connection.sql", promotedName: /_google_business_connection\.sql$/, edgeFunction: "google-business" },
+  { patch: "46_booking_page_look.patch", draft: "46_booking_page_look.sql", promotedName: /_booking_page_look\.sql$/ },
 ];
 
 // Parked patches are applied one after another in number order (they touch the same files), so each one is checked on top of the ones before it, in a scratch copy of only the files they touch.
