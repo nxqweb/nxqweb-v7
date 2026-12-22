@@ -1,0 +1,115 @@
+diff --git a/scripts/test-quick-links.mjs b/scripts/test-quick-links.mjs
+index 40d2594..2dae2b6 100644
+--- a/scripts/test-quick-links.mjs
++++ b/scripts/test-quick-links.mjs
+@@ -13,7 +13,7 @@ const lib = read("src/lib/quickLinks.ts");
+ const css = read("src/styles/plan-forms.css");
+ 
+ const routes = [...app.matchAll(/path === "(\/client[^"]*)"/g)].map((m) => m[1]);
+-const portalRoutes = routes.filter((r) => r !== "/client" && r !== "/client/assistant" && r !== "/client/attention" && r !== "/client/booking" && r !== "/client/members" && r !== "/client/today" && r !== "/client/receptionist" && r !== "/client/google" && !r.startsWith("/client/commerce")); // /client/google is hidden (no card) until draft 44 is applied and its switch is on. /client/today is reached from the booking screen (it only exists for a client with Booking, no card of its own). /client/receptionist is hidden (no card) until migration 306 is applied and its switch is on; // /client/assistant is a conditional card, checked below
++const portalRoutes = routes.filter((r) => r !== "/client" && r !== "/client/assistant" && r !== "/client/attention" && r !== "/client/booking" && r !== "/client/members" && r !== "/client/today" && r !== "/client/receptionist" && !r.startsWith("/client/commerce")); // /client/today is reached from the booking screen (it only exists for a client with Booking, no card of its own). /client/receptionist is hidden (no card) until migration 306 is applied and its switch is on; // /client/assistant is a conditional card, checked below
+ const commerceRoutes = routes.filter((r) => r.startsWith("/client/commerce") && r !== "/client/commerce/places"); // /client/commerce/places is hidden (no card) until migration 307 is applied and its switch is on
+ const hrefs = (set) => set.map((l) => l.href);
+ 
+diff --git a/src/lib/businessFactsConfig.ts b/src/lib/businessFactsConfig.ts
+index 2f9e9e9..81a2a87 100644
+--- a/src/lib/businessFactsConfig.ts
++++ b/src/lib/businessFactsConfig.ts
+@@ -1,5 +1,6 @@
+-// The ONE switch for the business details on /client/google. It is OFF (null) because its database functions only exist in draft 44 (docs/drafts/migrations).
+-// While it is null the page says it is not open yet, nothing is read and no link to it is shown. docs/drafts/patches/44_business_facts.patch turns it on.
++// The ONE switch for the business details on /client/google. ON: its database functions are live. Set it back to null (and take the card out of quickLinks.ts) to hide the page again.
+ import type { BusinessFactsApi } from "./businessFacts";
++import { createBusinessFactsApi } from "./businessFactsGateway";
++import { isSupabaseConfigured, supabase } from "./supabaseClient";
+ 
+-export const businessFactsApi: BusinessFactsApi | null = null;
++export const businessFactsApi: BusinessFactsApi | null = isSupabaseConfigured && supabase ? createBusinessFactsApi(supabase) : null;
+diff --git a/src/lib/businessFactsGateway.ts b/src/lib/businessFactsGateway.ts
+new file mode 100644
+index 0000000..a5689ad
+--- /dev/null
++++ b/src/lib/businessFactsGateway.ts
+@@ -0,0 +1,18 @@
++// The real connection for the business details on /client/google. scripts/test-parked-patches.mjs checks these call and argument names against the SQL.
++import type { SupabaseClient } from "@supabase/supabase-js";
++import { factsStateFromRow, factsToRow, type BusinessFactsApi } from "./businessFacts";
++
++export function createBusinessFactsApi(client: SupabaseClient): BusinessFactsApi {
++  return {
++    async load() {
++      const result = await client.rpc("get_my_business_facts");
++      if (result.error) throw new Error(result.error.message);
++      return factsStateFromRow(result.data);
++    },
++    async save(facts) {
++      const result = await client.rpc("save_my_business_facts", { facts: factsToRow(facts) });
++      if (result.error) throw new Error(result.error.message);
++      return factsStateFromRow(result.data);
++    },
++  };
++}
+diff --git a/src/lib/quickLinks.ts b/src/lib/quickLinks.ts
+index 0ae7bb6..40b6a4e 100644
+--- a/src/lib/quickLinks.ts
++++ b/src/lib/quickLinks.ts
+@@ -23,6 +23,7 @@ export const portalQuickLinks: QuickLinkItem[] = [
+   { href: "/client/billing", label: "Billing", hint: "Your plan and payments", icon: "billing" },
+   { href: "/client/journey", label: "Journey", hint: "Every step from setup to launch", icon: "journey" },
+   { href: "/client/history", label: "What we did", hint: "A record of the work done for you", icon: "history" },
++  { href: "/client/google", label: "Google", hint: "Make Google show the right details", icon: "locations" },
+   { href: "/client/reviews", label: "Get reviews", hint: "A link and QR code for customer reviews", icon: "reviews" },
+   { href: "/client/rewards", label: "Rewards", hint: "Refer a business and earn", icon: "rewards" },
+   { href: "/client/notifications", label: "Notifications", hint: "Choose what you hear about", icon: "notifications" },
+diff --git a/supabase/functions/build-business-website/index.ts b/supabase/functions/build-business-website/index.ts
+index f4c0f59..b4f8485 100644
+--- a/supabase/functions/build-business-website/index.ts
++++ b/supabase/functions/build-business-website/index.ts
+@@ -8,6 +8,7 @@ import * as defaultCopy from "../_shared/business-default-copy.ts";
+ import { constantTimeEqual } from "../_shared/constant-time-equal.ts";
+ import { applyStaticOptionsToBase64, normalizeSiteOptions, resolveColourMode } from "../_shared/site-options.mjs";
+ import { applyDesignToBase64, designConfig, fontFilesFor } from "../_shared/design-mixer.mjs";
++import { businessFactsForSite } from "../_shared/business-facts.mjs";
+ import { reviewsConfigExtra } from "../_shared/reviews.mjs";
+ import { creatorLinksConfigExtra } from "../_shared/creator-links.mjs";
+ import { applyPageCopyToBase64, pageCopyConfigExtra } from "../_shared/page-copy.mjs";
+@@ -302,6 +303,8 @@ function serviceDescription(service: string, businessType: string) {
+ 
+ function buildSiteConfig(buildPlan: JsonRecord, runtime: JsonRecord = {}, extras: { gallery?: JsonRecord | null } = {}) {
+   const business = record(buildPlan.business);
++  // What the client confirmed on the Google page wins over the first setup answers. Nothing confirmed (or unreadable) leaves the site as before.
++  const confirmed: JsonRecord = businessFactsForSite(runtime.business_facts);
+   const architecture = record(buildPlan.information_architecture);
+   const enrichment = record(buildPlan.ai_enrichment);
+   const enrichmentValidated = enrichment.status === "validated"
+@@ -318,7 +321,7 @@ function buildSiteConfig(buildPlan: JsonRecord, runtime: JsonRecord = {}, extras
+   const serviceCopyLookup = new Map(serviceCopy.map((item) => [clean(item.service).toLowerCase(), clean(item.description)]));
+   const businessName = clean(business.name) || "Local Business";
+   const businessType = clean(business.type) || "local service business";
+-  const serviceArea = clean(business.service_area);
++  const serviceArea = clean(confirmed.serviceArea) || clean(business.service_area);
+   const industryPreset = getBusinessIndustryPreset(businessType);
+   const goals = clean(buildPlan.goals);
+   const desiredStyle = clean(buildPlan.desired_style);
+@@ -346,9 +349,10 @@ function buildSiteConfig(buildPlan: JsonRecord, runtime: JsonRecord = {}, extras
+     business: {
+       name: businessName,
+       type: businessType,
+-      phone: clean(business.contact_phone),
++      phone: clean(confirmed.phone) || clean(business.contact_phone),
+       email: clean(business.contact_email),
+       serviceArea,
++      ...(confirmed.local ? { local: confirmed.local } : {}),
+     },
+     brand: {
+       eyebrow: clean(hero.eyebrow) || industryPreset?.heroEyebrow(serviceArea) || defaultCopy.defaultEyebrow(serviceArea),
+@@ -687,7 +691,9 @@ async function processBuild(admin: AdminClient, job: AutomationJob) {
+   // Not applied yet or unreadable means "off": a build never fails because of the assistant. The answer function sits beside the lead function, so its address is derived from it.
+   const assistantSettings = await admin.from("client_assistant_settings").select("enabled").eq("client_id", job.client_id).maybeSingle();
+   const assistantEndpoint = leadEndpoint.replace(/\/ingest-business-lead\/?$/, "/answer-site-question");
++  const businessFacts = await admin.from("client_business_facts").select("name,phone,website,service_area,customers_visit,by_appointment,address_line,city,region,postal,country,hours").eq("client_id", job.client_id).maybeSingle();
+   const runtimeConfig: JsonRecord = {
++    business_facts: businessFacts.error ? null : businessFacts.data,
+     assistant_enabled: !assistantSettings.error && assistantSettings.data?.enabled === true,
+     assistant_endpoint: assistantEndpoint !== leadEndpoint ? assistantEndpoint : "",
+     analytics_endpoint: analyticsEndpoint,

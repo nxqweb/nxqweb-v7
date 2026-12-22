@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { ClientReviews } from "./ClientReviews";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
+import { reviewAsksApi } from "../lib/reviewAsksConfig";
 import { createReviewsGateway } from "../lib/reviewsSupabaseGateway";
 
 // Connects the Reviews page to the database for /client/reviews. A visitor who is not signed in goes to the login page, like the other client pages.
@@ -18,5 +19,5 @@ export function ClientReviewsRoute() {
     return () => { alive = false; };
   }, [gateway]);
   if (!ready) return <main className="nxq-page"><section className="portal-shell"><div className="empty-state" role="status">Loading...</div></section></main>;
-  return <ClientReviews gateway={gateway} />;
+  return <ClientReviews gateway={gateway} asks={reviewAsksApi} />;
 }

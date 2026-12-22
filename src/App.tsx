@@ -63,6 +63,7 @@ const ClientPortal = named(() => import("./pages/ClientPortal"), "ClientPortal")
 const PublicInfoPage = lazy(async () => ({ default: (await import("./pages/PublicInfoPage")).PublicInfoPage }));
 const ClientRewards = named(() => import("./pages/ClientRewards"), "ClientRewards");
 const ClientReviewsRoute = named(() => import("./pages/ClientReviewsRoute"), "ClientReviewsRoute");
+const ClientGoogleRoute = named(() => import("./pages/ClientGoogleRoute"), "ClientGoogleRoute");
 const ClientAssistantRoute = named(() => import("./pages/ClientAssistantRoute"), "ClientAssistantRoute");
 const ClientReceptionistRoute = named(() => import("./pages/ClientReceptionistRoute"), "ClientReceptionistRoute");
 const ClientAttentionRoute = named(() => import("./pages/ClientAttentionRoute"), "ClientAttentionRoute");
@@ -157,6 +158,7 @@ function AppRoutes() {
   if (path === "/client/security-privacy") return <ClientSecurityPrivacy />;
   if (path === "/client/rewards") return <ClientRewards />;
   if (path === "/client/reviews") return <ClientReviewsRoute />;
+  if (path === "/client/google") return <ClientGoogleRoute />;
   if (path === "/client/assistant") return <ClientAssistantRoute />;
   if (path === "/client/receptionist") return <ClientReceptionistRoute />;
   if (path === "/client/attention") return <ClientAttentionRoute />;

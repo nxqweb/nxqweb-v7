@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, Copy, ExternalLink, Printer, Star } from "lucide-react";
+import { ReviewAsks } from "../components/ReviewAsks";
 import { ReviewQr } from "../components/ReviewQr";
 import { checkBusinessName, checkReviewLink, linkFitsQr, reviewSiteName } from "../lib/reviewLink";
 import { buildReviewTexts, reviewFairnessNotes } from "../lib/reviewCard";
+import type { ReviewAsksApi } from "../lib/reviewAsks";
 import { emptyReviewSettings, friendlyReviewsError, type ReviewSettings, type ReviewsGateway } from "../lib/reviewsGateway";
 
 // "Get more reviews": paste your review link once, get a printable card with a QR code plus a text message and an email you can send.
@@ -10,7 +12,7 @@ import { emptyReviewSettings, friendlyReviewsError, type ReviewSettings, type Re
 // Rows that fit the text even when it wraps on a narrow phone (a fixed height used to cut off the last line).
 const fitRows = (text: string) => text.split("\n").reduce((rows, line) => rows + Math.max(1, Math.ceil(line.length / 32)), 1);
 
-export function ClientReviews({ gateway }: { gateway: ReviewsGateway | null }) {
+export function ClientReviews({ gateway, asks = null }: { gateway: ReviewsGateway | null; asks?: ReviewAsksApi | null }) {
   const [saved, setSaved] = useState<ReviewSettings>(emptyReviewSettings);
   const [link, setLink] = useState("");
   const [name, setName] = useState("");
@@ -88,6 +90,8 @@ export function ClientReviews({ gateway }: { gateway: ReviewsGateway | null }) {
             {saved.hasSettings ? <a className="icon-btn" href={saved.reviewUrl} target="_blank" rel="noopener noreferrer"><ExternalLink size={16} /> Test my link ({site})</a> : null}
           </div>
         </section>
+
+        {asks ? <ReviewAsks api={asks} linkSaved={saved.reviewUrl} /> : null}
 
         {texts ? <>
           <section className="panel panel-wide review-card-section" data-testid="review-card">

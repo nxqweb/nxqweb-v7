@@ -13,12 +13,16 @@ const read = (file) => fs.readFileSync(file, "utf8");
 const srcFiles = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? srcFiles(`${dir}/${e.name}`) : /\.tsx?$/.test(e.name) ? [`${dir}/${e.name}`] : []);
 
 // patch file -> the draft it waits for, and the word in a real migration's file name that means the draft was promoted.
+// edgeFunction: the patch calls no database function itself, only this signed-in edge function, which is still a draft too.
 // orderingOnly: the patch calls only functions a real migration already defines; it waits for the draft because the draft's backfill must exist first.
 // Patches 30, 31 and 32 were applied to src/ on 2026-12-21 (migrations 317 to 319 are live on staging); their files moved to
 // docs/drafts/patches/applied/ (kept, not deleted) and the checks below still read them as the reference for what the screens may do.
 // Patch 35 was applied on 2026-12-21 together with the promotion of draft 35 to migration 321; its file moved to docs/drafts/patches/applied/.
 const parked = [
   { patch: "39_report_customer_value.patch", draft: "39_report_customer_value.sql", promotedName: /_report_customer_value\.sql$/ },
+  { patch: "43_review_asks.patch", draft: "43_review_asks_after_bookings.sql", promotedName: /_review_asks_after_bookings\.sql$/ },
+  { patch: "44_business_facts.patch", draft: "44_business_facts.sql", promotedName: /_business_facts\.sql$/ },
+  { patch: "45_google_connection.patch", draft: "45_google_business_connection.sql", promotedName: /_google_business_connection\.sql$/, edgeFunction: "google-business" },
 ];
 
 // Parked patches are applied one after another in number order (they touch the same files), so each one is checked on top of the ones before it, in a scratch copy of only the files they touch.
@@ -42,10 +46,16 @@ const realMigrations = fs.readdirSync("supabase/migrations");
 const realSql = realMigrations.filter((f) => f.endsWith(".sql")).map((f) => read(`supabase/migrations/${f}`)).join("\n");
 const sources = srcFiles("src").map((f) => [f, read(f)]);
 
-for (const { patch, draft, promotedName, orderingOnly } of parked) {
+for (const { patch, draft, promotedName, orderingOnly, edgeFunction } of parked) {
   const promoted = realMigrations.some((f) => promotedName.test(f));
   if (promoted) { check(`${patch}: its draft is now a real migration (apply the patch, then delete it and this entry)`, true); continue; }
   const draftSql = read(`docs/drafts/migrations/${draft}`);
+  if (edgeFunction) {
+    const text = read(`docs/drafts/patches/${patch}`);
+    check(`${patch}: it calls only the ${edgeFunction} function, which is still a draft that no page calls`, text.includes(`functions.invoke("${edgeFunction}"`) && !/\.rpc\(/.test(text) && draftSql.length > 0 && !fs.existsSync(`supabase/functions/${edgeFunction}`) && !sources.some(([, source]) => source.includes(`invoke("${edgeFunction}"`)));
+    check(`${patch}: still applies cleanly to the current pages (after the patches before it)`, orderedResults.get(patch)?.ok === true, orderedResults.get(patch)?.detail);
+    continue;
+  }
   if (orderingOnly) {
     const calls = [...read(`docs/drafts/patches/${patch}`).matchAll(/^\+.*\.rpc\("(\w+)"/gm)].map((m) => m[1]);
     check(`${patch}: it calls only functions a real migration defines (it waits for the draft's backfill, not for new functions)`, calls.every((name) => new RegExp(`function\\s+public\\.${name}\\s*\\(`).test(realSql)), calls.join(","));
@@ -102,6 +112,28 @@ if (fs.existsSync("docs/drafts/patches/39_report_customer_value.patch")) {
   check("patch 39: no direct table access, no raw HTML, no secret or provider call", !/\.from\(/.test(added) && !/dangerouslySetInnerHTML|innerHTML/.test(added) && !/fetch\(|functions\.invoke|Deno\.env/.test(added));
   check("patch 39: the amount is checked before saving, and the box stays hidden when the saved number could not be read", /parseCustomerValue\(value\)/.test(added) && /if \(cents === undefined\)/.test(added) && /customerValue!==undefined\?<ReportCustomerValue/.test(added) && /v\.error\?undefined/.test(added));
   check("patch 39: the money is always labeled as an estimate", /Estimate: \{value\.estimate\.amount\}/.test(added));
+}
+
+// Patch 43 ("Who to ask" on the Reviews page): what the parked connection may and may not do.
+if (fs.existsSync("docs/drafts/patches/43_review_asks.patch")) {
+  const added = read("docs/drafts/patches/43_review_asks.patch").split("\n").filter((l) => l.startsWith("+") && !l.startsWith("+++")).join("\n");
+  const rpcs = [...new Set([...added.matchAll(/\.rpc\("(\w+)"/g)].map((m) => m[1]))].sort();
+  const sql43 = read("docs/drafts/migrations/43_review_asks_after_bookings.sql");
+  check("patch 43: it talks only to the client's own two review-ask functions, with the argument names the SQL defines", JSON.stringify(rpcs) === JSON.stringify(["list_my_review_asks", "mark_my_review_ask"]) && ["appointment_uuid", "outcome_value", "channel_value", "reason_value"].every((a) => added.includes(`${a}:`) && sql43.includes(`${a} `)), rpcs.join(","));
+  check("patch 43: no direct table access, no raw HTML, no secret or provider call", !/\.from\(/.test(added) && !/dangerouslySetInnerHTML|innerHTML/.test(added) && !/fetch\(|functions\.invoke|Deno\.env/.test(added));
+}
+
+// Patches 44 (business details) and 45 (Google connection): what the parked connections may and may not do.
+for (const [file, allowed] of [["44_business_facts.patch", ["get_my_business_facts", "save_my_business_facts"]], ["45_google_connection.patch", []]]) {
+  if (!fs.existsSync(`docs/drafts/patches/${file}`)) continue;
+  const added = read(`docs/drafts/patches/${file}`).split("\n").filter((l) => l.startsWith("+") && !l.startsWith("+++")).join("\n");
+  const rpcs = [...new Set([...added.matchAll(/\.rpc\("(\w+)"/g)].map((m) => m[1]))].sort();
+  check(`${file}: it calls only the database functions it should`, JSON.stringify(rpcs) === JSON.stringify(allowed), rpcs.join(","));
+  check(`${file}: no raw HTML, no direct provider call, no secret`, !/dangerouslySetInnerHTML|innerHTML/.test(added) && !/fetch\(|Deno\.env|googleapis/.test(added));
+}
+if (fs.existsSync("docs/drafts/patches/44_business_facts.patch")) {
+  const added = read("docs/drafts/patches/44_business_facts.patch");
+  check("patch 44: the website builder reads the details of the job's own client, and an unreadable answer leaves the site as before", /from\("client_business_facts"\)[^\n]*\.eq\("client_id", job\.client_id\)\.maybeSingle\(\)/.test(added) && /business_facts: businessFacts\.error \? null : businessFacts\.data/.test(added));
 }
 
 // Patch 40 (the real counts on the Shield tab) is LIVE source now (migration 326): what the read may and may not do.
