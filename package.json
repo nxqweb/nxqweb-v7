@@ -53,6 +53,7 @@
     "test:menu-mode": "node scripts/test-menu-mode.mjs",
     "test:referral-link": "node scripts/test-referral-link.mjs",
     "test:reviews": "node scripts/test-reviews.mjs",
+    "test:product-talk": "node scripts/test-product-talk.mjs",
     "test:review-asks": "node scripts/test-review-asks.mjs",
     "test:google-page": "node scripts/test-google-page.mjs",
     "test:google-business": "node scripts/test-google-business.mjs",

@@ -2,6 +2,11 @@ import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, Boxes, PackagePlus, Plus, Save, Trash2 } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
 import { OptionalSection } from "../components/OptionalSection";
+import { ProductImageManager } from "../components/ProductImageManager";
+import { ProductTalkBox } from "../components/ProductTalkBox";
+import { createTalkGateway, talkToAddOn } from "../lib/talkToAdd";
+
+const talkGateway = talkToAddOn && supabase ? createTalkGateway(supabase) : null;
 
 type ProductAttribute = {
   key?: string;
@@ -283,6 +288,8 @@ export function ClientCommerceProducts() {
 
         {error ? <div className="auth-error" role="alert">{error}</div> : null}
         {message ? <div className="auth-success">{message}</div> : null}
+
+        {talkGateway ? <ProductTalkBox gateway={talkGateway} existingNames={products.map((product) => product.name)} renderPhotos={(productId) => <ProductImageManager productId={productId} />} onSaved={() => void loadProducts()} /> : null}
 
         {loading ? <div className="empty-state">Loading product drafts...</div> : null}
         {!loading && verified ? <>
