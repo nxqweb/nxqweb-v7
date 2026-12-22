@@ -42,7 +42,7 @@ function readCheck(ok: unknown, at: unknown, headers: unknown): ShieldCheck | nu
   return { ok, at: time(at), ...(flags.length ? { headers: Object.fromEntries(flags) } : {}) };
 }
 
-// From get_my_shield (draft 40).
+// From get_my_shield (migration 326).
 export function shieldFromOverview(data: unknown): ShieldData | null {
   const row = record(data);
   if (!row.totals || !row.latest) return null;

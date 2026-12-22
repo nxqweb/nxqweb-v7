@@ -19,7 +19,6 @@ const srcFiles = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((
 // Patch 35 was applied on 2026-12-21 together with the promotion of draft 35 to migration 321; its file moved to docs/drafts/patches/applied/.
 const parked = [
   { patch: "39_report_customer_value.patch", draft: "39_report_customer_value.sql", promotedName: /_report_customer_value\.sql$/ },
-  { patch: "40_shield_counts.patch", draft: "40_shield_overview.sql", promotedName: /_shield_overview\.sql$/ },
 ];
 
 // Parked patches are applied one after another in number order (they touch the same files), so each one is checked on top of the ones before it, in a scratch copy of only the files they touch.
@@ -105,13 +104,15 @@ if (fs.existsSync("docs/drafts/patches/39_report_customer_value.patch")) {
   check("patch 39: the money is always labeled as an estimate", /Estimate: \{value\.estimate\.amount\}/.test(added));
 }
 
-// Patch 40 (the real counts on the Shield tab): what the parked read may and may not do.
-if (fs.existsSync("docs/drafts/patches/40_shield_counts.patch")) {
-  const added = read("docs/drafts/patches/40_shield_counts.patch").split("\n").filter((l) => l.startsWith("+") && !l.startsWith("+++")).join("\n");
+// Patch 40 (the real counts on the Shield tab) is LIVE source now (migration 326): what the read may and may not do.
+{
+  const added = read("docs/drafts/patches/applied/40_shield_counts.patch").split("\n").filter((l) => l.startsWith("+") && !l.startsWith("+++")).join("\n");
   const rpcs = [...new Set([...added.matchAll(/\.rpc\("(\w+)"/g)].map((m) => m[1]))];
+  const live = read("src/lib/shieldGateway.ts");
   check("patch 40: it adds only the client's own Shield read", JSON.stringify(rpcs) === JSON.stringify(["get_my_shield"]), rpcs.join(","));
   check("patch 40: no direct table access, no secret or provider call", !/\.from\(/.test(added) && !/fetch\(|functions\.invoke|Deno\.env/.test(added));
-  check("patch 40: a failed read falls back to what the screen already shows", /overview\.error \? null : shieldFromOverview\(overview\.data\)/.test(added) && /if \(full\) return/.test(added));
+  check("patch 40 (live): a missing or failed read falls back to what the portal could always read", /overview\.error \? null : shieldFromOverview\(overview\.data\)/.test(live) && /if \(full\) return/.test(live) && live.indexOf('"get_my_shield"') < live.indexOf('"current_client_operational_health"'));
+  check("patch 40: the function it calls exists in migration 326, for signed-in clients only", /function public\.get_my_shield\(\)/.test(read("supabase/migrations/326_shield_overview.sql")) && /revoke all on function public\.get_my_shield\(\) from public, anon;/.test(read("supabase/migrations/326_shield_overview.sql")));
 }
 
 // Patch 31 (visitor "Check or cancel your request" on the public booking page): what the parked screen may and may not do.

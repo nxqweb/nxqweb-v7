@@ -1,6 +1,6 @@
-// Reads the Shield numbers for the signed-in client. Until draft 40 is a real, applied migration this uses what the portal can already read, so the
-// "stopped" counts and the 30-day numbers are missing (the screen says so). docs/drafts/patches/40_shield_counts.patch adds the full read.
-import { shieldFromHealth, type ShieldData } from "./shieldView";
+// Reads the Shield numbers for the signed-in client. If the full read is not there yet or fails, it falls back to what the portal could always read, so the
+// "stopped" counts and the 30-day numbers are then missing (the screen says so) instead of the whole page failing.
+import { shieldFromHealth, shieldFromOverview, type ShieldData } from "./shieldView";
 import { supabase } from "./supabaseClient";
 
 export type ShieldResult = { state: "ready"; data: ShieldData } | { state: "signed_out" } | { state: "failed" };
@@ -10,6 +10,9 @@ export async function loadShield(): Promise<ShieldResult> {
   try {
     const session = await supabase.auth.getSession();
     if (!session.data.session) return { state: "signed_out" };
+    const overview = await supabase.rpc("get_my_shield");
+    const full = overview.error ? null : shieldFromOverview(overview.data);
+    if (full) return { state: "ready", data: full };
     const [health, restore, domain] = await Promise.all([
       supabase.rpc("current_client_operational_health"),
       supabase.from("project_restore_points").select("created_at", { count: "exact" }).eq("status", "verified").order("created_at", { ascending: false }).limit(1),
