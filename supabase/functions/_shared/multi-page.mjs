@@ -16,7 +16,7 @@ export const TIER_PAGE_CAPS = Object.freeze({ starter: 3, growth: 5, intelligenc
 
 export const TEMPLATES = Object.freeze({ v1: "business-v1", v2: "business-v2" });
 // "_headers" travels with the shared files so the client site always serves the template's current security headers (they allow the Cloudflare verification script the contact form needs).
-export const SHARED_FILES = Object.freeze(["_headers", "app.js", "styles.css", "lead-form.js", "analytics.js", "assistant.js"]);
+export const SHARED_FILES = Object.freeze(["_headers", "app.js", "styles.css", "design.css", "lead-form.js", "analytics.js", "assistant.js"]);
 
 const NAME_TO_ID = Object.freeze({ home: "home", services: "services", service: "services", about: "about", "about us": "about", contact: "contact", "contact us": "contact" });
 const flat = (value) => String(value ?? "").replace(/\s+/g, " ").trim();

@@ -2,6 +2,7 @@
 // wiring -> the client-site template (templates/business-v1). Drift between the front end and the Edge helper fails here. Planted-bug controls included.
 import fs from "node:fs";
 import { backgroundOptions, colourModeOptions, colourThemeOptions, briefOptionLines } from "../src/lib/websiteBrief.ts";
+import { EMPTY_DESIGN } from "../supabase/functions/_shared/design-mixer.mjs";
 import { siteOptionsFromReport, normalizeSiteOptions, resolveColourMode, COLOUR_MODES, DEFAULT_SITE_OPTIONS, SITE_THEME_KEYS, themeKeyFromLabel, colourModeForBackground, applyStaticOptions, applyStaticOptionsToBase64 } from "../supabase/functions/_shared/site-options.mjs";
 
 let failures = 0;
@@ -24,7 +25,7 @@ check("unknown colour words fall back to recommend; SEO and smooth scrolling onl
   const o = siteOptionsFromReport((l) => ({ "Website colour mode": "hot pink", "Search-engine setup (SEO)": "maybe", "Smooth scrolling": "NO" }[l] ?? ""));
   return o.color_mode === "recommend" && o.seo === true && o.smooth_scroll === false;
 })());
-check("normalize accepts good plan data and defaults everything else", JSON.stringify(normalizeSiteOptions({ color_mode: "both", seo: false, smooth_scroll: false })) === JSON.stringify({ color_mode: "both", theme_key: "", seo: false, smooth_scroll: false, logo_spot: "header_panel", site_style: "modern", scroll_effects: "off", site_languages: ["en"] })
+check("normalize accepts good plan data and defaults everything else", JSON.stringify(normalizeSiteOptions({ color_mode: "both", seo: false, smooth_scroll: false })) === JSON.stringify({ color_mode: "both", theme_key: "", seo: false, smooth_scroll: false, logo_spot: "header_panel", site_style: "modern", scroll_effects: "off", site_languages: ["en"], design: EMPTY_DESIGN })
   && [null, "x", 5, [], { color_mode: "evil", seo: "no", smooth_scroll: 0 }].every((v) => JSON.stringify(normalizeSiteOptions(v)) === JSON.stringify(DEFAULT_SITE_OPTIONS)));
 check("recommend builds dark today; light and both pass through; junk becomes dark", resolveColourMode("recommend") === "dark" && resolveColourMode("light") === "light" && resolveColourMode("both") === "both" && resolveColourMode("x") === "dark" && resolveColourMode(undefined) === "dark");
 
@@ -66,7 +67,7 @@ const html = fs.readFileSync("templates/business-v1/index.html", "utf8");
 const lead = fs.readFileSync("templates/business-v1/lead-form.js", "utf8");
 
 const wiring = {
-  "the plan worker carries the options on every plan (reused or new), before the plan is saved": (w) => w.indexOf("buildPlan = { ...buildPlan, site_options: siteOptionsFromReport(") > 0 && w.indexOf("buildPlan = { ...buildPlan, site_options: siteOptionsFromReport(") < w.indexOf('admin.from("projects").update({') && w.includes("setupField(setupFields, label)"),
+  "the plan worker carries the options on every plan (reused or new), before the plan is saved": (w) => w.indexOf("buildPlan = { ...buildPlan, site_options: finishDesign(siteOptionsFromReport(") > 0 && w.indexOf("buildPlan = { ...buildPlan, site_options: finishDesign(siteOptionsFromReport(") < w.indexOf('admin.from("projects").update({') && w.includes("setupField(setupFields, label)"),
   "the options do not change the AI fingerprint (changing them never needs a new AI answer)": (w) => !/fingerprintInput = \{[^}]*site_options/.test(w),
   "the client's own theme wins over the plan's suggestion, which stays the fallback": (_w, b) => b.includes('const themeKey = siteOptions.theme_key || (supportedThemeKeys.has(requestedThemeKey) ? requestedThemeKey : "midnight_blue");'),
   "the builder normalizes the plan's options before use": (_w, b) => b.includes("normalizeSiteOptions(buildPlan.site_options)"),
@@ -76,7 +77,7 @@ const wiring = {
 for (const [name, test] of Object.entries(wiring)) check(name, test(worker, builder));
 const plantW = (name, from, to, key) => check(`control: ${name}`, worker.includes(from) && !wiring[key](worker.split(from).join(to), builder));
 const plantB = (name, from, to, key) => check(`control: ${name}`, builder.includes(from) && !wiring[key](worker, builder.split(from).join(to)));
-plantW("saving the plan before the options are added is noticed", "buildPlan = { ...buildPlan, site_options: siteOptionsFromReport(", "buildPlan = { ...buildPlan, xsite_options: siteOptionsFromReport(", "the plan worker carries the options on every plan (reused or new), before the plan is saved");
+plantW("saving the plan before the options are added is noticed", "buildPlan = { ...buildPlan, site_options: finishDesign(siteOptionsFromReport(", "buildPlan = { ...buildPlan, xsite_options: finishDesign(siteOptionsFromReport(", "the plan worker carries the options on every plan (reused or new), before the plan is saved");
 plantB("using raw plan data in the builder is noticed", "normalizeSiteOptions(buildPlan.site_options)", "buildPlan.site_options", "the builder normalizes the plan's options before use");
 // The builder's loop is either the original one-line form or (after the static-SEO patch, audit F3) a block that calls the options step first and the real-text step second; break whichever is there.
 plantB("not applying the static options to index.html is noticed", builder.includes('file === "index.html" ? applyStaticOptionsToBase64(fetched, pageOptions) : fetched') ? 'file === "index.html" ? applyStaticOptionsToBase64(fetched, pageOptions) : fetched' : 'applyStaticOptionsToBase64(fetched, pageOptions)', "fetched", "the builder writes the static options into index.html while syncing the template");

@@ -5,6 +5,7 @@ import { pageCopyFor } from "../_shared/page-copy.mjs";
 import { assertGroundedMarketingClaims } from "../_shared/ai-grounding.mjs";
 import { markDeskPlanUsed, rejectDeskPlan, resolveDeskPlan } from "../_shared/ai-desk-plan.mjs";
 import { siteOptionsFromReport } from "../_shared/site-options.mjs";
+import { finishDesign } from "../_shared/design-mixer.mjs";
 import { limitPages, suggestedPages } from "../_shared/page-plan.mjs";
 import { PAGE_LABELS, TEMPLATES, choosePages } from "../_shared/multi-page.mjs";
 import { constantTimeEqual } from "../_shared/constant-time-equal.ts";
@@ -600,8 +601,8 @@ Deno.serve(async (request) => {
       };
     }
 
-    // The client's look options (colour mode, SEO, smooth scrolling) are carried on every plan, reused or new, so changing them never needs a new AI answer.
-    buildPlan = { ...buildPlan, site_options: siteOptionsFromReport((label: string) => setupField(setupFields, label)) };
+    // The client's look options (colour mode, SEO, smooth scrolling, the design mixer with what they skipped filled in) are carried on every plan, reused or new, so changing them never needs a new AI answer.
+    buildPlan = { ...buildPlan, site_options: finishDesign(siteOptionsFromReport((label: string) => setupField(setupFields, label)), { businessName, businessType }) };
     // Reviews the client typed into their brief (one per line, each with a name). Only these are ever shown on the site; none means no reviews section.
     buildPlan = { ...buildPlan, reviews: parseReviews(setupField(setupFields, REVIEWS_LABEL)) };
     // "Find us online" links the client typed (one per line, https only). Only these are ever shown; none means no links section.

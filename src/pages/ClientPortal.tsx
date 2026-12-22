@@ -43,6 +43,8 @@ import { siteAssistantGateway } from "../lib/siteAssistantConfig";
 import { uploadDeniedFromError } from "../lib/uploadDenied";
 import { LogoSpotPicker } from "../components/LogoSpotPicker";
 import { SiteStylePicker } from "../components/SiteStylePicker";
+import { DesignMixer } from "../components/DesignMixer";
+import { designFromReport, designReportLines, normalizeDesign, type SiteDesign } from "../../supabase/functions/_shared/design-mixer.mjs";
 import { ScrollEffectsPicker } from "../components/ScrollEffectsPicker";
 import { appConfig } from "../lib/appConfig";
 import "../styles/setup-wizard.css";
@@ -350,7 +352,8 @@ export function ClientPortal() {
   const [smoothScroll, setSmoothScroll] = useState(defaultBriefOptions.smoothScroll);
   const [colourTheme, setColourTheme] = useState<ColourTheme>(defaultBriefOptions.colourTheme);
   const [background, setBackground] = useState<BackgroundStyle>(defaultBriefOptions.background);
-  const [logoSpot, setLogoSpot] = useState<LogoSpot>("header_panel");
+  const [logoSpot, setLogoSpot] = useState<LogoSpot>("mix");
+  const [design, setDesign] = useState<SiteDesign>(() => normalizeDesign(null));
   const [siteStyle, setSiteStyle] = useState<SiteStyle>("modern");
   const [scrollEffects, setScrollEffects] = useState<ScrollEffects>("off");
   const [colourNotes, setColourNotes] = useState(defaultBriefOptions.colourNotes);
@@ -505,7 +508,8 @@ export function ClientPortal() {
         setSmoothScroll(savedOptions.smoothScroll);
         setColourTheme(savedOptions.colourTheme);
         setBackground(savedOptions.background);
-        setLogoSpot(savedOptions.logoSpot ?? "header_panel");
+        setLogoSpot(savedOptions.logoSpot ?? "mix");
+        setDesign(designFromReport((label) => getSetupReportValue(setupFields, label)));
         setSiteStyle(savedOptions.siteStyle ?? "modern");
         setScrollEffects(savedOptions.scrollEffects ?? "off");
         setColourNotes(savedOptions.colourNotes);
@@ -666,6 +670,7 @@ export function ClientPortal() {
     if (draft.colourTheme) setColourTheme(draft.colourTheme);
     if (draft.background) setBackground(draft.background);
     if (draft.logoSpot) setLogoSpot(draft.logoSpot);
+    if (draft.design) setDesign(draft.design);
     if (draft.siteStyle) setSiteStyle(draft.siteStyle);
     if (draft.scrollEffects) setScrollEffects(draft.scrollEffects);
     if (draft.colourNotes) setColourNotes(draft.colourNotes);
@@ -701,7 +706,7 @@ export function ClientPortal() {
       const draft = {
         companyScale, locationType, locations, businessPhone, businessEmail, businessAddress, businessHours, emergencyAvailability, industry, services,
         step: setupStep, pagesNeeded, styleDirection, brandNotes, competitors, preferredContactMethod, urgentLeadRules, rejectedJobs, areasNotServed, aiCanAnswer,
-        aiNeverPromise, escalationRules, reviewsText, creatorLinksText, colourMode, seo: seoPreference, smoothScroll, colourTheme, background, logoSpot, siteStyle, scrollEffects, colourNotes,
+        aiNeverPromise, escalationRules, reviewsText, creatorLinksText, design, colourMode, seo: seoPreference, smoothScroll, colourTheme, background, logoSpot, siteStyle, scrollEffects, colourNotes,
       };
       saveDraft(client.id, draft);
       // Draft 35: also save to the account (after a short pause in typing), so the sheet can be finished on any device.
@@ -716,7 +721,7 @@ export function ClientPortal() {
     return () => window.clearTimeout(timer);
   }, [client, setupComplete, companyScale, locationType, locations, businessPhone, businessEmail, businessAddress, businessHours, emergencyAvailability, industry, services,
     pagesNeeded, styleDirection, brandNotes, competitors, preferredContactMethod, urgentLeadRules, rejectedJobs, areasNotServed, aiCanAnswer, aiNeverPromise,
-    escalationRules, reviewsText, creatorLinksText, colourMode, seoPreference, smoothScroll, colourTheme, background, logoSpot, siteStyle, scrollEffects, colourNotes, setupStep]);
+    escalationRules, reviewsText, creatorLinksText, design, colourMode, seoPreference, smoothScroll, colourTheme, background, logoSpot, siteStyle, scrollEffects, colourNotes, setupStep]);
 
   const missingSetupAnswers = missingAnswers({ industry, services, brandNotes, styleDirection, pagesNeeded });
   // The preview draws the business website template, so it is only shown to clients whose site is built from it. Plans arranged by hand get every page the template has.
@@ -830,6 +835,7 @@ export function ClientPortal() {
         `${CREATOR_LINKS_LABEL}:`,
         creatorLinksReportText(creatorLinksText) || "Not provided",
         ``,
+        ...designReportLines(design),
         ...briefOptionLines({ colourMode, seo: seoPreference, smoothScroll, colourTheme, background, colourNotes, logoSpot, siteStyle, scrollEffects }),
         ...signupAnswerLines(signupAnswers),
         ``,
@@ -1005,6 +1011,7 @@ export function ClientPortal() {
         `${REVIEWS_LABEL}:`, reviewsReportText(reviewsText) || "Not provided",
         ``, `${CREATOR_LINKS_LABEL}:`, creatorLinksReportText(creatorLinksText) || "Not provided",
         ``,
+        ...designReportLines(design),
         ...briefOptionLines({ colourMode, seo: seoPreference, smoothScroll, colourTheme, background, colourNotes, logoSpot, siteStyle, scrollEffects }),
         ...signupAnswerLines(signupAnswers),
         ``,
@@ -1452,6 +1459,7 @@ export function ClientPortal() {
                       </div>
                       <LogoSpotPicker onChange={setLogoSpot} value={logoSpot} />
                       <SiteStylePicker onChange={setSiteStyle} value={siteStyle} />
+                      <DesignMixer onChange={setDesign} value={design} />
                       <ScrollEffectsPicker onChange={setScrollEffects} value={scrollEffects} />
                       <p className="site-options-note" id="site-options-note">The style and scroll choices apply to sites built on our newer multi-page template. A site built before that template may not show them yet.</p>
                       <label className="look-check"><input checked={seoPreference} onChange={(event) => setSeoPreference(event.target.checked)} type="checkbox" /><span><strong>Let search engines list my website (SEO)</strong><small>Recommended. Adds page titles, descriptions and the details Google looks for. Turn it off only if you do not want your website to appear in search results.</small></span></label>
@@ -1513,7 +1521,7 @@ export function ClientPortal() {
                     <div className="setup-wizard-preview-body">
                       <Suspense fallback={<p className="subtle" role="status">Getting your preview ready...</p>}>
                         <SitePreview
-                          answers={{ businessName: client?.business_name ?? "", tierKey: previewTier, industry, services, locations, phone: businessPhone, email: businessEmail, brandNotes, styleDirection, reviewsText, creatorLinksText, colourMode, colourTheme, background, logoSpot, siteStyle }}
+                          answers={{ businessName: client?.business_name ?? "", tierKey: previewTier, industry, services, locations, phone: businessPhone, email: businessEmail, brandNotes, styleDirection, reviewsText, creatorLinksText, colourMode, colourTheme, background, logoSpot, siteStyle, design }}
                           brand={previewBrand}
                           colourNotes={colourNotes}
                         />

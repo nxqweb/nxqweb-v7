@@ -27,7 +27,7 @@ const map = new Map(lines.map((l) => [l.slice(0, l.indexOf(":")), l.slice(l.inde
 const back = briefOptionsFromReport((label) => map.get(label) ?? "");
 check("option lines are 'Label: value' with short labels (the owner screen reads labels under 35 characters)", lines.length === 3 && lines.every((l) => l.indexOf(":") > 0 && l.indexOf(":") < 35));
 check("options survive being written to the report and read back", back.colourMode === "both" && back.seo === false && back.smoothScroll === true);
-check("an old report without the new lines reads as the defaults", JSON.stringify(briefOptionsFromReport(() => "")) === JSON.stringify(defaultBriefOptions));
+check("an old report without the new lines reads as the defaults, with the logo where it always was", JSON.stringify(briefOptionsFromReport(() => "")) === JSON.stringify({ ...defaultBriefOptions, logoSpot: "header_panel" }));
 check("option lines can never forge the signature line the server checks", !lines.join("\n").includes("Typed signature") && !lines.join("\n").includes("Agreement accepted"));
 
 // ---- signup answers
@@ -54,7 +54,7 @@ check("serialize then parse is stable", JSON.stringify(parseDraft(serializeDraft
 check("the customer reviews and links boxes are kept in the draft too (audit P0: a refresh used to wipe them)", (() => { const d = parseDraft(serializeDraft({ reviewsText: "Great - Sam", creatorLinksText: "Shop - https://x.example" })); return d.reviewsText === "Great - Sam" && d.creatorLinksText === "Shop - https://x.example"; })());
 {
   const portal = fs.readFileSync("src/pages/ClientPortal.tsx", "utf8");
-  check("the setup form saves and restores the reviews and links boxes", /reviewsText, creatorLinksText, colourMode, seo: seoPreference/.test(portal) && /setReviewsText\(text\("reviewsText"\)\)/.test(portal) && /setCreatorLinksText\(text\("creatorLinksText"\)\)/.test(portal));
+  check("the setup form saves and restores the reviews and links boxes", /reviewsText, creatorLinksText, design, colourMode, seo: seoPreference/.test(portal) && /setReviewsText\(text\("reviewsText"\)\)/.test(portal) && /setCreatorLinksText\(text\("creatorLinksText"\)\)/.test(portal));
 }
 {
   const portal = fs.readFileSync("src/pages/ClientPortal.tsx", "utf8");

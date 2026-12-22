@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 
-const files = ["src/lib/websiteBrief.ts", "supabase/functions/_shared/site-options.mjs", "supabase/functions/_shared/site-languages.mjs", "supabase/functions/build-business-website/index.ts", "src/pages/ClientPortal.tsx"];
+const files = ["supabase/functions/_shared/design-mixer.mjs", "src/lib/websiteBrief.ts", "supabase/functions/_shared/site-options.mjs", "supabase/functions/_shared/site-languages.mjs", "supabase/functions/build-business-website/index.ts", "src/pages/ClientPortal.tsx"];
 const B = "src/lib/websiteBrief.ts";
 const E = "supabase/functions/_shared/site-options.mjs";
 const mutants = [

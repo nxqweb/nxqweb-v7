@@ -24,7 +24,7 @@ export function buildExampleFiles() {
   for (const site of exampleSites) {
    const v2 = site.template === "v2";
    const tdir = v2 ? templateDirV2 : templateDir;
-   const stylesheets = { "styles.css": read(`${tdir}/styles.css`), "a11y.css": read(`${tdir}/a11y.css`), "app.js": read(`${tdir}/app.js`) };
+   const stylesheets = { "styles.css": read(`${tdir}/styles.css`), "a11y.css": read(`${tdir}/a11y.css`), "app.js": read(`${tdir}/app.js`), ...(v2 ? { "design.css": read(`${tdir}/design.css`) } : {}) };
    const dir = `${outDir}/${site.slug}`;
    for (const page of v2 ? pagesV2 : ["index.html"]) {
     let html = read(`${tdir}/${page}`);

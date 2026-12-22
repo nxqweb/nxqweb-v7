@@ -2,6 +2,8 @@
 // Fill-out-once rules: whatever the client typed at signup is reused, what they type in the brief is kept as a draft on this device
 // until it is submitted, and the website look options are written into the same signed setup report the owner already reviews.
 
+import { DESIGN_REPORT_LABELS, isMixerReport, LOGO_SPOT_CHOICES, normalizeDesign, type SiteDesign } from "../../supabase/functions/_shared/design-mixer.mjs";
+
 export type ColourMode = "recommend" | "dark" | "light" | "both";
 
 export const colourModeOptions: { value: ColourMode; label: string; hint: string }[] = [
@@ -48,18 +50,14 @@ export const backgroundOptions: { value: BackgroundStyle; label: string; hint: s
   { value: "gradient", label: "Soft gradient", hint: "A smooth blend of your colors." },
   { value: "photo", label: "A photo background", hint: "Add the photo in the logo and background box in step 4." },
 ];
-// Where the client's logo goes on the website. "header_panel" is the look every site had before this choice existed, so it stays the default and the report line is only written for the others.
-export type LogoSpot = "header_panel" | "header" | "behind" | "centered";
-export const logoSpotOptions: { value: LogoSpot; label: string; hint: string }[] = [
-  { value: "header_panel", label: "Top bar and a big logo panel", hint: "Small logo in the top bar, plus a large framed logo beside your headline." },
-  { value: "header", label: "Top bar only", hint: "A small, clean logo in the top bar and nothing else." },
-  { value: "behind", label: "Big and faded behind the headline", hint: "Your logo large and softly faded behind your main headline." },
-  { value: "centered", label: "Centered above the headline", hint: "Your logo large and centered, with the headline right under it." },
-];
+// Where the client's logo goes on the website. The list is shared with the planner and the builder (design-mixer.mjs). "mix" is the default on the setup form: we pick a spot for them.
+export type PlacedLogoSpot = "header_panel" | "header" | "behind" | "centered" | "bar_center" | "bar_right" | "opening_left" | "footer" | "badge";
+export type LogoSpot = "mix" | PlacedLogoSpot;
+export const logoSpotOptions = [{ value: "mix", label: "Mix it for me", hint: "We pick a spot that suits the rest of your design." }, ...LOGO_SPOT_CHOICES] as { value: LogoSpot; label: string; hint: string }[];
 const logoSpotValues = logoSpotOptions.map((o) => o.value as string);
-export function normalizeLogoSpot(value: unknown): LogoSpot { return typeof value === "string" && logoSpotValues.includes(value) ? (value as LogoSpot) : "header_panel"; }
+export function normalizeLogoSpot(value: unknown): LogoSpot { return typeof value === "string" && logoSpotValues.includes(value) ? (value as LogoSpot) : "mix"; }
 const logoSpotLabel = (v: unknown) => logoSpotOptions.find((o) => o.value === normalizeLogoSpot(v))?.label ?? logoSpotOptions[0].label;
-const logoSpotFromLabel = (label: unknown): LogoSpot => logoSpotOptions.find((o) => o.label.toLowerCase() === String(label ?? "").trim().toLowerCase())?.value ?? "header_panel";
+const logoSpotFromLabel = (label: unknown): LogoSpot => logoSpotOptions.find((o) => o.label.toLowerCase() === String(label ?? "").trim().toLowerCase())?.value ?? "mix";
 // The overall style of the site (layout and headline type). "modern" is the look every site had before this choice existed, so it stays the default and the report line is only written for the others.
 export type SiteStyle = "modern" | "signature";
 export const siteStyleOptions: { value: SiteStyle; label: string; hint: string }[] = [
@@ -109,7 +107,7 @@ const siteLanguagesLabel = (v: unknown) => normalizeSiteLanguages(v).map((code) 
 const siteLanguagesFromLabel = (label: unknown): string[] => normalizeSiteLanguages(String(label ?? "").slice(0, 200).split(/[,;]/).map((part) => siteLanguageOptions.find((o) => o.label.toLowerCase() === part.trim().toLowerCase())?.value ?? ""));
 export type BriefOptions = { colourMode: ColourMode; seo: boolean; smoothScroll: boolean; colourTheme: ColourTheme; background: BackgroundStyle; colourNotes: string; logoSpot?: LogoSpot; siteStyle?: SiteStyle; scrollEffects?: ScrollEffects; siteLanguages?: string[] };
 
-export const defaultBriefOptions: BriefOptions = { colourMode: "recommend", seo: true, smoothScroll: true, colourTheme: "recommend", background: "recommend", colourNotes: "", logoSpot: "header_panel", siteStyle: "modern", scrollEffects: "off", siteLanguages: ["en"] };
+export const defaultBriefOptions: BriefOptions = { colourMode: "recommend", seo: true, smoothScroll: true, colourTheme: "recommend", background: "recommend", colourNotes: "", logoSpot: "mix", siteStyle: "modern", scrollEffects: "off", siteLanguages: ["en"] };
 
 // One line each, "Label: value", so the owner screen and the build-plan worker already know how to read them.
 export function briefOptionLines(options: BriefOptions) {
@@ -119,7 +117,7 @@ export function briefOptionLines(options: BriefOptions) {
     ...(options.colourTheme && options.colourTheme !== "recommend" ? [`Website colour theme: ${themeLabel(options.colourTheme)}`] : []),
     ...(notes ? [`Own colours: ${safeReportText(notes)}`] : []),
     ...(options.background && options.background !== "recommend" ? [`Website background: ${backgroundLabel(options.background)}`] : []),
-    ...(options.logoSpot && normalizeLogoSpot(options.logoSpot) !== "header_panel" ? [`Logo spot: ${logoSpotLabel(options.logoSpot)}`] : []),
+    ...(options.logoSpot && normalizeLogoSpot(options.logoSpot) !== "mix" ? [`Logo spot: ${logoSpotLabel(options.logoSpot)}`] : []),
     ...(options.siteStyle && normalizeSiteStyle(options.siteStyle) !== "modern" ? [`Website style: ${siteStyleLabel(options.siteStyle)}`] : []),
     ...(options.scrollEffects && normalizeScrollEffects(options.scrollEffects) !== "off" ? [`Scroll effects: ${scrollEffectsLabel(options.scrollEffects)}`] : []),
     ...(options.siteLanguages && normalizeSiteLanguages(options.siteLanguages).join() !== "en" ? [`Website languages: ${siteLanguagesLabel(options.siteLanguages)}`] : []),
@@ -138,7 +136,7 @@ export function briefOptionsFromReport(read: (label: string) => string): BriefOp
     colourTheme: themeFromLabel(read("Website colour theme")),
     background: backgroundFromLabel(read("Website background")),
     colourNotes: cleanColourNotes(read("Own colours")),
-    logoSpot: logoSpotFromLabel(read("Logo spot")),
+    logoSpot: read("Logo spot").trim() || isMixerReport(read) ? logoSpotFromLabel(read("Logo spot")) : "header_panel", // a brief from before the mixer keeps the spot it had
     siteStyle: siteStyleFromLabel(read("Website style")),
     scrollEffects: scrollEffectsFromLabel(read("Scroll effects")),
     siteLanguages: siteLanguagesFromLabel(read("Website languages")),
@@ -194,7 +192,7 @@ export const DRAFT_TEXT_KEYS = [
   "rejectedJobs", "areasNotServed", "aiCanAnswer", "aiNeverPromise", "escalationRules", "reviewsText", "creatorLinksText",
 ] as const;
 export type DraftTextKey = (typeof DRAFT_TEXT_KEYS)[number];
-export type BriefDraft = Partial<Record<DraftTextKey, string>> & { colourMode?: ColourMode; seo?: boolean; smoothScroll?: boolean; colourTheme?: ColourTheme; background?: BackgroundStyle; colourNotes?: string; logoSpot?: LogoSpot; siteStyle?: SiteStyle; scrollEffects?: ScrollEffects; step?: number };
+export type BriefDraft = Partial<Record<DraftTextKey, string>> & { colourMode?: ColourMode; seo?: boolean; smoothScroll?: boolean; colourTheme?: ColourTheme; background?: BackgroundStyle; colourNotes?: string; logoSpot?: LogoSpot; siteStyle?: SiteStyle; scrollEffects?: ScrollEffects; design?: SiteDesign; step?: number };
 
 const DRAFT_TEXT_MAX = 5000;
 
@@ -223,6 +221,7 @@ export function parseDraft(raw: unknown): BriefDraft {
   if (typeof source.logoSpot === "string") draft.logoSpot = normalizeLogoSpot(source.logoSpot);
   if (typeof source.siteStyle === "string") draft.siteStyle = normalizeSiteStyle(source.siteStyle);
   if (typeof source.scrollEffects === "string") draft.scrollEffects = normalizeScrollEffects(source.scrollEffects);
+  if (source.design && typeof source.design === "object") draft.design = normalizeDesign(source.design);
   if (typeof source.colourNotes === "string" && source.colourNotes) draft.colourNotes = cleanColourNotes(source.colourNotes);
   if (typeof source.seo === "boolean") draft.seo = source.seo;
   if (typeof source.smoothScroll === "boolean") draft.smoothScroll = source.smoothScroll;
@@ -273,7 +272,7 @@ export type RedesignInput = { whatToChange: string; styleDirection: string; page
 
 export function redesignDescription(input: RedesignInput) {
   const part = (label: string, value: string, max: number) => (value.trim() ? `${label}: ${safeReportText(value.trim()).slice(0, max)}` : "");
-  const changed = input.options.colourMode !== defaultBriefOptions.colourMode || input.options.seo !== defaultBriefOptions.seo || input.options.smoothScroll !== defaultBriefOptions.smoothScroll || (input.options.colourTheme ?? "recommend") !== defaultBriefOptions.colourTheme || (input.options.background ?? "recommend") !== defaultBriefOptions.background || normalizeLogoSpot(input.options.logoSpot) !== "header_panel" || normalizeSiteStyle(input.options.siteStyle) !== "modern" || normalizeScrollEffects(input.options.scrollEffects) !== "off" || cleanColourNotes(input.options.colourNotes) !== "";
+  const changed = input.options.colourMode !== defaultBriefOptions.colourMode || input.options.seo !== defaultBriefOptions.seo || input.options.smoothScroll !== defaultBriefOptions.smoothScroll || (input.options.colourTheme ?? "recommend") !== defaultBriefOptions.colourTheme || (input.options.background ?? "recommend") !== defaultBriefOptions.background || normalizeLogoSpot(input.options.logoSpot) !== "mix" || normalizeSiteStyle(input.options.siteStyle) !== "modern" || normalizeScrollEffects(input.options.scrollEffects) !== "off" || cleanColourNotes(input.options.colourNotes) !== "";
   // Look options are only listed when the client actually changed them: "NXQX recommends / SEO yes / smooth yes" is just the default, not a request.
   return [
     part("What to change", input.whatToChange, 1500),
@@ -300,7 +299,7 @@ export const RESERVED_REPORT_LABELS = [
   "Pages / sections needed", "Style direction", "Brand difference / positioning", "Competitors / examples", "Lead handling rules", "Preferred contact method",
   "Urgent lead rules", "Jobs / customers to reject", "Areas not served", "Website assistant rules", "Assistant can answer", "Assistant should never promise",
   "Escalation rules", "Agreement accepted", "Typed signature", "Signature date", "Payment note", "Agreement evidence", "Targeted more info response", "Requested field",
-  "Requested info", "Client answer", "Response date", "Website colour mode", "Website colour theme", "Own colours", "Website background", "Logo spot", "Website style", "Website languages", "Scroll effects", "Search-engine setup (SEO)", "Smooth scrolling", "Best customers", "Main visitor action",
+  "Requested info", "Client answer", "Response date", "Website colour mode", "Website colour theme", "Own colours", "Website background", "Logo spot", ...DESIGN_REPORT_LABELS, "Website style", "Website languages", "Scroll effects", "Search-engine setup (SEO)", "Smooth scrolling", "Best customers", "Main visitor action",
   "Proof to build around", "Primary website goal", "First-version priority", "Customer reviews (optional)", "Links to show on the site (optional)",
 ];
 

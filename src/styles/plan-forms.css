@@ -368,6 +368,54 @@ body[data-nxq-theme="light"] .portal-shell textarea:not([class])::placeholder { 
 .logo-spot-behind .ls-text, .logo-spot-centered .ls-text { align-items: center; flex: 0 1 auto; width: 70%; }
 .logo-spot-centered .ls-text { margin-top: 24%; }
 .logo-spot-header .ls-hero { justify-content: flex-start; }
+.logo-spot-bar_center .ls-bar { position: relative; }
+.logo-spot-bar_center .ls-logo-small { position: absolute; left: 43%; }
+.logo-spot-bar_center .ls-bar b:first-of-type { margin-left: 0; }
+.logo-spot-bar_right .ls-logo-small { order: 2; margin-left: auto; }
+.logo-spot-bar_right .ls-bar b:first-of-type { margin-left: 0; }
+.logo-spot-footer .ls-hero { height: 61%; }
+.logo-spot-example .ls-foot { display: grid; align-items: center; height: 22%; padding: 0 6px; background: rgba(128, 128, 128, .28); }
+.logo-spot-example .ls-foot i { width: 20%; height: 62%; }
+.logo-spot-example .ls-logo-badge { position: absolute; left: 5%; bottom: 7%; width: 13%; height: 20%; border: 2px solid rgba(240, 240, 240, .8); }
+/* Design mixer (src/components/DesignMixer.tsx): the same drawn-example frame, one drawing per building block. */
+.design-mixer { display: grid; gap: 1rem; min-width: 0; }
+.design-mixer-field { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+/* "Mix it for me" is one slim row above the choices, not an empty tile between them. */
+:is(.design-mixer-field, .logo-spot-picker) .look-mode:first-of-type { grid-column: 1 / -1; }
+.mix-example .mix-panel { flex: 0 0 34%; height: 70%; border: 1px solid rgba(128, 128, 128, .55); background: rgba(128, 128, 128, .22); }
+:is(.mix-opening-centered, .mix-opening-photo) .ls-text { align-items: center; }
+.mix-opening-photo .ls-text { align-items: flex-start; margin-top: 18%; }
+.mix-opening-photo { background: linear-gradient(150deg, rgba(77, 139, 245, .75), rgba(228, 196, 118, .5)); }
+.mix-opening-block .ls-hero { gap: 0; }
+.mix-opening-block .ls-text { justify-content: center; height: 76%; padding: 0 6px; background: #3a6fd0; }
+.mix-opening-block .mix-panel { height: 76%; }
+.mix-opening-type .ls-text u { height: 15px; width: 100%; }
+.mix-opening-type .ls-text u + u { width: 74%; }
+.mix-services { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5%; height: 100%; padding: 14% 8%; }
+.mix-services i { border: 1px solid rgba(128, 128, 128, .7); background: rgba(128, 128, 128, .25); }
+.mix-services-list .mix-services { grid-template-columns: 1fr; gap: 0; }
+.mix-services-list .mix-services i { border-width: 0 0 2px; border-radius: 0; background: none; }
+.mix-services-tiles .mix-services i { background: linear-gradient(#4d8bf5 0 55%, rgba(128, 128, 128, .25) 55%); }
+.mix-letters { display: block; margin-bottom: .3rem; font-size: 2rem; line-height: 1.1; font-weight: 700; }
+.mix-letters-classic { font-family: Georgia, "Times New Roman", serif; font-weight: 500; }
+.mix-letters-friendly { font-family: "Trebuchet MS", "Comic Sans MS", sans-serif; }
+.mix-letters-strong { font-family: Impact, "Arial Narrow", sans-serif; font-weight: 400; }
+.mix-letters-crafted { font-family: Georgia, serif; font-style: italic; }
+.mix-letters-sharp { font-family: "Courier New", monospace; }
+.mix-corner { display: flex; align-items: center; gap: 8px; margin-bottom: .45rem; }
+.mix-corner i { width: 46px; height: 34px; border: 2px solid currentColor; opacity: .6; }
+.mix-corner b { width: 46px; height: 18px; background: rgba(228, 196, 118, .95); }
+.mix-corner-soft :is(i, b) { border-radius: 7px; }
+.mix-corner-round i { border-radius: 14px; }
+.mix-corner-round b { border-radius: 99px; }
+.design-mixer-sections ol { display: grid; gap: .4rem; margin: .5rem 0; padding: 0; list-style: none; max-width: 460px; }
+.design-mixer-sections li { display: flex; align-items: center; gap: .5rem; padding: .4rem .7rem; border: 1px solid var(--line, rgba(255, 255, 255, .14)); border-radius: 10px; }
+.design-mixer-sections li span { flex: 1 1 auto; min-width: 0; }
+.design-mixer-sections .icon-btn { min-width: 44px; min-height: 44px; justify-content: center; }
+.design-mixer-color > div { display: flex; flex-wrap: wrap; align-items: end; gap: .7rem; margin-top: .5rem; }
+.design-mixer-color input[type="color"] { width: 56px; height: 44px; padding: 3px; border: 1px solid var(--line, rgba(255, 255, 255, .3)); border-radius: 10px; background: none; cursor: pointer; }
+.design-mixer-color label { display: grid; gap: .25rem; }
+.design-mixer-color input[type="text"] { width: 9rem; min-height: 44px; }
 /* Website style picker: reuses the drawn-example frame of the logo picker. */
 .site-style-example .ss-mark { width: 9%; height: 55%; background: rgba(228, 196, 118, .95); }
 .site-style-example .ss-card { flex: 0 0 34%; height: 70%; border: 1px solid rgba(128, 128, 128, .55); background: rgba(128, 128, 128, .22); }

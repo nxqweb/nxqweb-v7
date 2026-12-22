@@ -8,8 +8,9 @@ import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import { createRequire } from "node:module";
-import { previewConfig, previewPages, renderPreviewPage } from "../../src/lib/sitePreview.ts";
+import { NO_PREVIEW_BRAND, previewConfig, previewPages, renderPreviewPage } from "../../src/lib/sitePreview.ts";
 import { pagesConfig } from "../../supabase/functions/_shared/multi-page.mjs";
+import { applyDesign, DESIGN_FIELDS, designConfig, EMPTY_DESIGN, LOGO_SPOTS } from "../../supabase/functions/_shared/design-mixer.mjs";
 
 const require = createRequire(process.env.PW_FROM || import.meta.url);
 const { chromium } = require("playwright");
@@ -27,7 +28,7 @@ const extra = new Map();
 const server = http.createServer((request, response) => {
   const url = decodeURIComponent(request.url.split("?")[0]);
   if (extra.has(url)) { response.writeHead(200, { "content-type": types[path.extname(url)] }); response.end(extra.get(url)); return; }
-  const real = /^\/real\/[a-z0-9-]+\/([a-z0-9._-]+)$/.exec(url);
+  const real = /^\/real\/[a-z0-9_-]+\/((?:fonts\/)?[a-z0-9._-]+)$/.exec(url);
   if (real) { const file = path.join(templateDir, real[1]); response.writeHead(fs.existsSync(file) ? 200 : 404, { "content-type": types[path.extname(file)] || "text/plain" }); response.end(fs.existsSync(file) ? fs.readFileSync(file) : ""); return; }
   let file = path.join(dist, url);
   if (!fs.existsSync(file) || fs.statSync(file).isDirectory()) file = path.join(dist, "index.html");
@@ -42,19 +43,26 @@ const browser = await chromium.launch();
 const answers = {
   businessName: "Oak & Ridge <Tree> Service", tierKey: "growth", industry: "Tree service", services: "Tree removal, Pruning, Stump grinding, Storm cleanup", locations: "Chico, California", phone: "(555) 010-2000",
   email: "client@example.com", brandNotes: "Family run, local crews & honest quotes", styleDirection: "Clean, bold", reviewsText: "Fast and tidy - Sam, Chico\nGreat crew - Lee", creatorLinksText: "Our videos - https://youtube.com/@oak",
-  colourMode: "dark", colourTheme: "recommend", background: "recommend", logoSpot: "header_panel", siteStyle: "modern",
+  colourMode: "dark", colourTheme: "recommend", background: "recommend", logoSpot: "header_panel", siteStyle: "modern", design: EMPTY_DESIGN,
 };
+const logoPng = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAEAAAAAgCAYAAACinX6EAAAAXUlEQVR4nO3QMREAIBDAsBeBCDTh3wfIyECH7L3O2uf+bHSA1gAdoDVAB2gN0AFaA3SA1gAdoDVAB2gN0AFaA3SA1gAdoDVAB2gN0AFaA3SA1gAdoDVAB2gN0AHaA712qLVTVSfhAAAAAElFTkSuQmCC", "base64");
 const cases = {
   "tree-growth": answers,
   "starter-light-elegant": { ...answers, tierKey: "starter", industry: "Dental office", services: "Cleanings", colourTheme: "fresh_green", background: "clean_white", colourMode: "recommend", siteStyle: "signature", reviewsText: "", creatorLinksText: "", phone: "", email: "" },
   "creator-gold": { ...answers, industry: "Podcast studio", services: "Weekly show\nLive events", colourTheme: "warm_earth", siteStyle: "signature", locations: "" },
   "red-default-mode": { ...answers, colourTheme: "bold_red", colourMode: "recommend" },
   "pastel-default-mode": { ...answers, colourTheme: "soft_pastel", colourMode: "recommend", siteStyle: "signature" },
+  // The design mixer: every logo spot with a real logo, every value of every building block, an own color, a moved section and what gets mixed when nothing is picked.
+  ...Object.fromEntries(LOGO_SPOTS.map((logoSpot, i) => [`logo-${logoSpot}`, { ...answers, logo: true, logoSpot, design: { ...EMPTY_DESIGN, logo_size: ["small", "medium", "large"][i % 3] } }])),
+  ...Object.fromEntries(["split", "centered", "photo", "block", "type"].map((opening, i) => [`mix-${opening}`, { ...answers, logo: i % 2 === 0, colourMode: "recommend", logoSpot: i % 2 ? "mix" : "header_panel", siteStyle: i === 3 ? "signature" : "modern", design: { ...EMPTY_DESIGN, opening, services: DESIGN_FIELDS.services.options[i % 3].value, fonts: DESIGN_FIELDS.fonts.options[i].value, corners: DESIGN_FIELDS.corners.options[i % 3].value } }])),
+  "own-color": { ...answers, logo: true, colourMode: "recommend", logoSpot: "mix", design: { ...EMPTY_DESIGN, fonts: "sharp", brand_color: "#7a1f3d", sections: ["reviews", "about", "links", "services", "trust"] } },
+  "mixed-elegant": { ...answers, businessName: "Luna Hair", industry: "Hair salon", logo: true, logoSpot: "mix", siteStyle: "signature" },
   empty: { ...answers, industry: "", services: "", locations: "", phone: "", email: "", brandNotes: "", styleDirection: "", reviewsText: "", creatorLinksText: "", tierKey: "starter" },
 };
-const template = { pages: Object.fromEntries(["home", "services", "about", "contact"].map((id) => [id, fs.readFileSync(`${templateDir}/${id === "home" ? "index" : id}.html`, "utf8")])), styles: fs.readFileSync(`${templateDir}/styles.css`, "utf8"), a11y: fs.readFileSync(`${templateDir}/a11y.css`, "utf8") };
+const template = { pages: Object.fromEntries(["home", "services", "about", "contact"].map((id) => [id, fs.readFileSync(`${templateDir}/${id === "home" ? "index" : id}.html`, "utf8")])), styles: fs.readFileSync(`${templateDir}/styles.css`, "utf8"), design: fs.readFileSync(`${templateDir}/design.css`, "utf8"), fonts: Object.fromEntries(fs.readdirSync(`${templateDir}/fonts`).map((file) => [file, `/real/fonts/fonts/${file}`])), a11y: fs.readFileSync(`${templateDir}/a11y.css`, "utf8") };
 // What a visitor can see: every visible element's own words, plus the look set on the page itself.
 const readPage = async () => {
+  await document.fonts.ready;
   // The template's accessibility styles turn every style change into a (very short) transition, and inherited values pass it on level by level: wait until nothing moves.
   for (let quiet = 0; quiet < 3;) {
     const moving = document.getAnimations();
@@ -62,11 +70,12 @@ const readPage = async () => {
     quiet = moving.length ? 0 : quiet + 1;
     await new Promise((resolve) => requestAnimationFrame(() => resolve()));
   }
-  const out = [`root ${["mode", "theme", "style", "bg"].map((key) => document.documentElement.dataset[key] ?? "-").join(" ")}`];
+  const out = [`root ${["mode", "theme", "style", "bg", "opening", "services", "fonts", "corners", "logoSize", "bar", "ownColor"].map((key) => document.documentElement.dataset[key] ?? "-").join(" ")}`];
   for (const node of document.body.querySelectorAll("*")) {
     if (node.tagName === "SCRIPT" || !node.checkVisibility()) continue;
     const words = [...node.childNodes].filter((child) => child.nodeType === 3).map((child) => child.textContent.trim()).filter(Boolean).join(" ");
     const box = node.getBoundingClientRect();
+    if (node.tagName === "IMG") out.push(`logo ${node.id} [${Math.round(box.x)},${Math.round(box.y)},${Math.round(box.width)}]`);
     if (words) out.push(`${node.tagName}.${node.className} [${Math.round(box.x)},${Math.round(box.width)}] ${words}${node.getAttribute("aria-current") ? " (current)" : ""}`);
   }
   return out;
@@ -75,13 +84,17 @@ const compare = await browser.newPage({ viewport: { width: 1280, height: 900 }, 
 for (const [name, value] of Object.entries(cases)) {
   const config = previewConfig(value);
   const pages = previewPages(value);
-  extra.set(`/real/${name}/site.config.js`, `export const siteConfig = ${JSON.stringify({ ...config, pages: pagesConfig(pages), seo: { enabled: true } })};`);
+  extra.set(`/real/${name}/site.config.js`, `export const siteConfig = ${JSON.stringify({ ...config, ...(value.logo ? { brand: { ...config.brand, logo: { src: "./brand/logo.png", showName: true } } } : {}), design: { ...config.design, ...designConfig(config.design.mix) }, pages: pagesConfig(pages), seo: { enabled: true } })};`);
+  extra.set(`/real/${name}/brand/logo.png`, logoPng);
   for (const id of pages) {
     const file = id === "home" ? "index" : id;
-    const preview = renderPreviewPage(template, config, id, pages);
+    // The real page as the builder saves it: with the mix already in it.
+    extra.set(`/real/${name}/${file}.html`, applyDesign(template.pages[id], { logo_spot: config.design.logoSpot, design: config.design.mix }, id));
+    const preview = renderPreviewPage(template, config, id, pages, value.logo ? { brand: { ...NO_PREVIEW_BRAND, logoUrl: `/real/${name}/brand/logo.png` } } : {});
     extra.set(`/preview/${name}/${file}.html`, preview.html);
     await compare.goto(`${base}/real/${name}/${file}.html`, { waitUntil: "load" });
     await compare.evaluate(() => document.querySelector("form")?.remove());
+    if (value.logo) await compare.waitForFunction(() => [...document.querySelectorAll("#brand-logo, #footer-logo")].some((node) => node.complete && node.naturalWidth && node.checkVisibility()));
     const real = await compare.evaluate(readPage);
     await compare.goto(`${base}/preview/${name}/${file}.html`, { waitUntil: "load" });
     const mine = await compare.evaluate(readPage);
@@ -163,6 +176,24 @@ await page.getByRole("radio", { name: /^Light/ }).check();
 await settle(page);
 ok("tapping a look changes the preview: colors, style and light mode", (await root("data-theme")) === "fresh_green" && (await root("data-style")) === "signature" && (await root("data-mode")) === "light");
 if (shot) await page.screenshot({ path: `${shot}/wizard-style.png` });
+// the design mixer
+await page.getByTestId("design-opening").getByRole("radio", { name: /^Color block/ }).check();
+await page.getByTestId("design-fonts").getByRole("radio", { name: /^Strong and tall/ }).check();
+await page.getByTestId("design-corners").getByRole("radio", { name: /^Round/ }).check();
+await page.getByTestId("logo-spot").getByRole("radio", { name: /^Bottom of every page/ }).check();
+await page.getByTestId("design-sections").getByRole("button", { name: "Move Reviews up" }).click();
+await page.getByTestId("design-brand-color").getByLabel("Color code").fill("#7a1f3d");
+await settle(page);
+ok("the mixer choices show in the preview right away, in the client's own color", (await root("data-opening")) === "block" && (await root("data-fonts")) === "strong" && (await root("data-corners")) === "round" && (await frame.locator(".primary-button").last().evaluate((node) => getComputedStyle(node.ownerDocument.documentElement).getPropertyValue("--button-start").trim())) === "#7a1f3d");
+await page.getByTestId("design-sections").scrollIntoViewIfNeeded();
+await page.waitForTimeout(300);
+ok("the preview stays in view while the client scrolls down to the last picker", await page.locator(".site-preview-stage").evaluate((node) => { const box = node.getBoundingClientRect(); return box.top >= 0 && box.top < 200 && box.bottom > 300; }));
+ok("the client's lettering is really loaded in the preview, from our own site", await frame.locator("html").evaluate((node) => [...node.ownerDocument.fonts].some((font) => /Site Oswald/.test(font.family) && font.status === "loaded")));
+ok("a moved section is announced and moves in the list", /Reviews is now number 4 of 5/.test(await page.getByTestId("design-sections").textContent()) && (await page.getByTestId("design-sections").locator("li").nth(3).textContent()).startsWith("Reviews"));
+await page.getByTestId("design-brand-color").getByLabel("Color code").fill("#7a");
+ok("half a color code changes nothing and says what a code looks like", /looks like #1f7a4d/.test(await page.getByTestId("design-brand-color").textContent()));
+await page.getByTestId("design-brand-color").getByLabel("Color code").fill("#7a1f3d");
+if (shot) { await settle(page); await page.getByTestId("design-mixer").screenshot({ path: `${shot}/wizard-mixer.png` }); await page.screenshot({ path: `${shot}/wizard-mixed.png` }); }
 await page.waitForTimeout(1800);
 await context.close();
 
@@ -171,6 +202,7 @@ await context.close();
 await page.locator("#style-direction").waitFor({ state: "attached" });
 await page.waitForFunction(() => document.querySelector("#style-direction")?.value === "Elegant");
 ok("on another device the wizard comes back on the same step with every answer", (await page.locator("#style-direction").isVisible()) && (await page.inputValue("#services")) === "Crane removal, Hedge care");
+ok("the mixer choices came back too", await page.getByTestId("design-opening").getByRole("radio", { name: /^Color block/ }).isChecked() && (await page.getByTestId("design-brand-color").getByLabel("Color code").inputValue()) === "#7a1f3d" && (await page.getByTestId("design-sections").locator("li").nth(3).textContent()).startsWith("Reviews"));
 ok("on a phone the preview waits behind a button", !(await page.getByTestId("site-preview").isVisible()));
 await page.getByTestId("preview-toggle").click();
 await frame.locator("#hero-headline").waitFor();
@@ -199,9 +231,9 @@ ok("nothing in the preview can be followed or run", (await frame.locator("a[href
 await page.getByTestId("preview-page-home").click();
 const picker = page.locator("#brand-file-logo");
 if (await picker.count()) {
-  await picker.setInputFiles({ name: "logo.png", mimeType: "image/png", buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAEAAAAAgCAYAAACinX6EAAAAXUlEQVR4nO3QMREAIBDAsBeBCDTh3wfIyECH7L3O2uf+bHSA1gAdoDVAB2gN0AFaA3SA1gAdoDVAB2gN0AFaA3SA1gAdoDVAB2gN0AFaA3SA1gAdoDVAB2gN0AHaA712qLVTVSfhAAAAAElFTkSuQmCC", "base64") });
+  await picker.setInputFiles({ name: "logo.png", mimeType: "image/png", buffer: logoPng });
   await settle(page);
-  ok("a logo shows in the preview as soon as it is picked, before saving", (await frame.locator("#brand-logo").evaluate((node) => node.naturalWidth)) === 64 && (await frame.locator("#hero-logo-extra").getAttribute("data-tone")) === "light");
+  ok("a logo shows in the preview as soon as it is picked, in the spot that was picked, before saving", (await frame.locator("#footer-logo").evaluate((node) => node.naturalWidth)) === 64 && (await frame.locator("#footer-logo-plate").getAttribute("data-tone")) === "light" && !(await frame.locator("#brand-logo").isVisible()));
 } else ok("the logo box is on the pages step", false);
 await page.getByTestId("setup-step-5").click();
 ok("the last step lists what is missing", (await page.getByTestId("setup-missing").textContent())?.includes("The pages you want"));
@@ -226,6 +258,7 @@ await page.getByRole("button", { name: "Request my website" }).click();
 await page.waitForTimeout(600);
 const report = sends[0]?.target_setup_report || "";
 ok("once the plan is active everything is sent in the same signed report as before", sends.length === 1 && sends[0].target_tier_key === "starter" && report.startsWith("NXQ WEB WEBSITE SETUP REPORT") && report.includes("\nWebsite colour theme: Fresh green\n") && report.includes("\nWebsite style: Elegant and centered\n") && report.includes("Pages / sections needed:\nHome, Services, Contact") && report.includes("\nStyle direction: Elegant\n"));
+ok("the report carries the mixer choices, one line each", ["Design mixer: Mix what I skipped", "Page opening: Color block", "Font style: Strong and tall", "Corner shape: Round", "Section order: Your strengths, Services, About you, Reviews, Links", "Brand colour: #7a1f3d", "Logo spot: Bottom of every page"].every((line) => report.includes(`\n${line}\n`)) && !report.includes("Service layout:"), report.slice(0, 1200));
 ok("the signature is never saved in the draft", saves.every((draft) => !("typedSignature" in draft) && !JSON.stringify(draft).includes("Oak Owner")));
 await context.close();
 client.billing_status = "not_configured";

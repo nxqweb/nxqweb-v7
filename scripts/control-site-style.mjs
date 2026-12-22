@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 
-const files = ["templates/business-v2/app.js", "supabase/functions/build-business-website/index.ts", "supabase/functions/_shared/site-options.mjs", "src/pages/ClientPortal.tsx", "src/components/SiteStylePicker.tsx", "src/lib/websiteBrief.ts"];
+const files = ["supabase/functions/_shared/site-languages.mjs", "supabase/functions/_shared/design-mixer.mjs", "templates/business-v2/app.js", "supabase/functions/build-business-website/index.ts", "supabase/functions/_shared/site-options.mjs", "src/pages/ClientPortal.tsx", "src/components/SiteStylePicker.tsx", "src/lib/websiteBrief.ts"];
 const mutants = [
   ["the portal drops the honest note about the newer template", "src/pages/ClientPortal.tsx", "newer multi-page template", "newer thing"],
   ["the builder never writes the style into the site config", "supabase/functions/build-business-website/index.ts", "styleKey: siteOptions.site_style,", ""],

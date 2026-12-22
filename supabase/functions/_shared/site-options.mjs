@@ -3,6 +3,7 @@
 // The label text must match src/lib/websiteBrief.ts (scripts/test-site-options.mjs fails if it drifts).
 
 import { LANGUAGES, normalizeLanguage, normalizeLanguageList } from "./site-languages.mjs";
+import { designFromReport, EMPTY_DESIGN, isMixerReport, LOGO_SPOTS, logoSpotFromLabel, normalizeDesign } from "./design-mixer.mjs";
 export const COLOUR_MODES = ["recommend", "dark", "light", "both"];
 
 const LABEL_TO_MODE = new Map([
@@ -14,14 +15,8 @@ const LABEL_TO_MODE = new Map([
   ["both", "both"],
 ]);
 
-// Where the client's logo goes (src/lib/websiteBrief.ts logoSpotOptions has the same labels; scripts/test-site-options.mjs fails if they drift).
-export const LOGO_SPOTS = ["header_panel", "header", "behind", "centered"];
-const LABEL_TO_LOGO_SPOT = new Map([
-  ["top bar and a big logo panel", "header_panel"],
-  ["top bar only", "header"],
-  ["big and faded behind the headline", "behind"],
-  ["centered above the headline", "centered"],
-]);
+// Where the client's logo goes and the rest of the design mixer (openings, service layouts, fonts, corners, section order, own color) live in design-mixer.mjs, shared with the setup form.
+export { LOGO_SPOTS };
 
 // The overall site style (src/lib/websiteBrief.ts siteStyleOptions has the same labels; scripts/test-site-options.mjs fails if they drift). "modern" is the look every site had before.
 export const SITE_STYLES = ["modern", "signature"];
@@ -76,7 +71,7 @@ export function colourModeForBackground(mode, backgroundLabel) {
   return mode === "recommend" ? BACKGROUND_TO_MODE.get(String(backgroundLabel ?? "").trim().toLowerCase()) ?? mode : mode;
 }
 
-export const DEFAULT_SITE_OPTIONS = Object.freeze({ color_mode: "recommend", theme_key: "", seo: true, smooth_scroll: true, logo_spot: "header_panel", site_style: "modern", scroll_effects: "off", site_languages: Object.freeze(["en"]) });
+export const DEFAULT_SITE_OPTIONS = Object.freeze({ color_mode: "recommend", theme_key: "", seo: true, smooth_scroll: true, logo_spot: "header_panel", site_style: "modern", scroll_effects: "off", site_languages: Object.freeze(["en"]), design: EMPTY_DESIGN });
 
 function yesNo(value, fallback) {
   const text = typeof value === "string" ? value.trim().toLowerCase() : "";
@@ -86,16 +81,19 @@ function yesNo(value, fallback) {
 
 // read(label) returns the saved report text for that label ("" when missing). An old report without the new lines gets the defaults.
 export function siteOptionsFromReport(read) {
+  const mixer = isMixerReport(read);
   const modeText = String(read("Website colour mode") ?? "").trim().toLowerCase();
   return {
     color_mode: colourModeForBackground(LABEL_TO_MODE.get(modeText) ?? DEFAULT_SITE_OPTIONS.color_mode, read("Website background")),
     theme_key: themeKeyFromLabel(read("Website colour theme")),
     seo: yesNo(read("Search-engine setup (SEO)"), DEFAULT_SITE_OPTIONS.seo),
     smooth_scroll: yesNo(read("Smooth scrolling"), DEFAULT_SITE_OPTIONS.smooth_scroll),
-    logo_spot: LABEL_TO_LOGO_SPOT.get(String(read("Logo spot") ?? "").trim().toLowerCase()) ?? DEFAULT_SITE_OPTIONS.logo_spot,
+    logo_spot: logoSpotFromLabel(read("Logo spot")) || (mixer ? "mix" : DEFAULT_SITE_OPTIONS.logo_spot),
     site_style: LABEL_TO_SITE_STYLE.get(String(read("Website style") ?? "").trim().toLowerCase()) ?? DEFAULT_SITE_OPTIONS.site_style,
     scroll_effects: LABEL_TO_SCROLL_EFFECTS.get(String(read("Scroll effects") ?? "").trim().toLowerCase()) ?? DEFAULT_SITE_OPTIONS.scroll_effects,
     site_languages: languagesFromReportText(read("Website languages")),
+    design: designFromReport(read),
+    ...(mixer ? { mixer } : {}), // finishDesign (design-mixer.mjs) fills in what the client skipped; without this line nothing is ever mixed
   };
 }
 
@@ -111,6 +109,7 @@ export function normalizeSiteOptions(value) {
     site_style: SITE_STYLES.includes(source.site_style) ? source.site_style : DEFAULT_SITE_OPTIONS.site_style,
     scroll_effects: SCROLL_EFFECTS.includes(source.scroll_effects) ? source.scroll_effects : DEFAULT_SITE_OPTIONS.scroll_effects,
     site_languages: normalizeLanguageList(Array.isArray(source.site_languages) ? source.site_languages : []),
+    design: normalizeDesign(source.design),
   };
 }
 

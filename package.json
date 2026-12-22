@@ -79,6 +79,7 @@
     "test:logo-spot": "node scripts/test-logo-spot.mjs",
     "test:theme-registry": "node scripts/test-theme-registry.mjs",
     "test:theme-palettes": "node scripts/test-theme-palettes.mjs",
+    "test:design-mixer": "node --experimental-strip-types scripts/test-design-mixer.mjs",
     "test:signature-style": "node scripts/test-signature-style.mjs",
     "test:logo-spot-control": "node scripts/control-logo-spot.mjs",
     "test:setup-wizard": "node scripts/test-setup-wizard.mjs",

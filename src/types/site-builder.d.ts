@@ -11,6 +11,23 @@ declare module "*/page-copy.mjs" {
   export function pageCopyConfigExtra(value: unknown): { pageCopy?: Record<string, string> };
   export function applyPageCopyToHtml(html: string, pageId: string, pageCopy: unknown): { html: string };
 }
+declare module "*/design-mixer.mjs" {
+  export type DesignField = "logo_size" | "opening" | "services" | "fonts" | "corners";
+  export type SiteDesign = Record<DesignField, string> & { sections: string[]; brand_color: string };
+  type Choice = { value: string; label: string; hint: string };
+  export const LOGO_SPOT_CHOICES: readonly Choice[];
+  export const DESIGN_FIELDS: Record<DesignField, { report: string; title: string; options: Choice[] }>;
+  export const SECTION_CHOICES: readonly { value: string; label: string }[];
+  export const DEFAULT_SECTIONS: readonly string[];
+  export const DESIGN_REPORT_LABELS: readonly string[];
+  export function normalizeDesign(value: unknown): SiteDesign;
+  export function normalizeBrandColor(value: unknown): string;
+  export function designReportLines(design: unknown): string[];
+  export function designFromReport(read: (label: string) => string): SiteDesign;
+  export function isMixerReport(read: (label: string) => string): boolean;
+  export function finishDesign<T extends { color_mode: string; logo_spot: string; site_style: string; design: SiteDesign; mixer?: boolean }>(options: T, who: { businessName?: string; businessType?: string }): Omit<T, "mixer">;
+  export function applyDesign(html: string, options: { logo_spot: string; design: SiteDesign }, pageId: string): string;
+}
 declare module "*/site-options.mjs" {
   export function themeKeyFromLabel(label: unknown): string;
   export function colourModeForBackground(mode: string, backgroundLabel: unknown): string;

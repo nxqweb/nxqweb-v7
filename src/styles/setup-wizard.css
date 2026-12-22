@@ -32,6 +32,8 @@
 @media (min-width: 1000px) {
   .setup-wizard-body.has-preview { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 32px; align-items: start; }
   .setup-wizard-preview { position: sticky; top: 24px; }
+  /* .panel hides what sticks out, which also stops anything inside from staying in view while you scroll; "clip" looks the same and lets the preview follow. */
+  .panel.setup-wizard { overflow: clip; }
   .setup-wizard-preview-toggle { display: none; }
 }
 @media (max-width: 999px) {

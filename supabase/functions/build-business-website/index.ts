@@ -7,6 +7,7 @@ import { getBusinessIndustryPreset, getPresetServiceDescription } from "../_shar
 import * as defaultCopy from "../_shared/business-default-copy.ts";
 import { constantTimeEqual } from "../_shared/constant-time-equal.ts";
 import { applyStaticOptionsToBase64, normalizeSiteOptions, resolveColourMode } from "../_shared/site-options.mjs";
+import { applyDesignToBase64, designConfig, fontFilesFor } from "../_shared/design-mixer.mjs";
 import { reviewsConfigExtra } from "../_shared/reviews.mjs";
 import { creatorLinksConfigExtra } from "../_shared/creator-links.mjs";
 import { applyPageCopyToBase64, pageCopyConfigExtra } from "../_shared/page-copy.mjs";
@@ -391,6 +392,7 @@ function buildSiteConfig(buildPlan: JsonRecord, runtime: JsonRecord = {}, extras
       logoSpot: siteOptions.logo_spot,
       styleKey: siteOptions.site_style,
       scrollEffects: siteOptions.scroll_effects,
+      ...designConfig(siteOptions.design),
       mood: clean(designStrategy.mood),
       paletteGuidance: textList(designStrategy.palette_guidance, 6),
       typographyGuidance: clean(designStrategy.typography_guidance),
@@ -715,7 +717,7 @@ async function processBuild(admin: AdminClient, job: AutomationJob) {
   const template: string = templateFor(buildPlanRecord);
   const multiPage = template === TEMPLATES.v2;
   const pageIds: string[] = multiPage ? choosePages(record(buildPlanRecord.information_architecture).pages, String(buildPlanRecord.product_tier_key ?? "")) : [];
-  const plannedFiles: string[] = multiPage ? [...filesFor(pageIds).pages, ...filesFor(pageIds).shared] : blueprintFiles;
+  const plannedFiles: string[] = multiPage ? [...filesFor(pageIds).pages, ...filesFor(pageIds).shared, ...fontFilesFor(pageOptions.design)] : blueprintFiles;
   const pageReports: JsonRecord = {};
   for (const file of plannedFiles) {
     const fetched = await fetchBlueprintFile(file, token, template);
@@ -723,7 +725,7 @@ async function processBuild(admin: AdminClient, job: AutomationJob) {
     const pageId: string | null = multiPage ? pageIdForFile(file) : null;
     if (pageId) {
       // Every page gets the static options (such as "hide from search" and light mode) and its own title, description and share tags; the home page's report keeps the shape the proof step already reads.
-      const page = applyPageToBase64(applyStaticOptionsToBase64(fetched, pageOptions), staticFacts, pageId, pageIds);
+      const page = applyPageToBase64(applyDesignToBase64(applyStaticOptionsToBase64(fetched, pageOptions), pageOptions, pageId), staticFacts, pageId, pageIds);
       // Per-site heading wording goes into the saved page too (no flash of the default words); a missing anchor is skipped and reported, never a failed build.
       const wording = applyPageCopyToBase64(page.base64, pageId, buildPlanRecord.page_copy);
       content = wording.base64;

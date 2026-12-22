@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 
-const files = ["templates/business-v2/styles.css", "templates/business-v2/app.js", "supabase/functions/build-business-website/index.ts", "supabase/functions/_shared/site-options.mjs", "src/pages/ClientPortal.tsx", "src/components/ScrollEffectsPicker.tsx", "src/lib/websiteBrief.ts"];
+const files = ["supabase/functions/_shared/site-languages.mjs", "supabase/functions/_shared/design-mixer.mjs", "templates/business-v2/styles.css", "templates/business-v2/app.js", "supabase/functions/build-business-website/index.ts", "supabase/functions/_shared/site-options.mjs", "src/pages/ClientPortal.tsx", "src/components/ScrollEffectsPicker.tsx", "src/lib/websiteBrief.ts"];
 const mutants = [
   ["the reveal rule freezes the link-card hover lift", "templates/business-v2/styles.css", ".link-card.reveal.is-visible:hover, html[data-reveal=\"on\"] .link-card.reveal.is-visible:focus-visible { transform: translateY(-2px);", ".link-card.reveal.is-visible:hover, html[data-reveal=\"on\"] .link-card.reveal.is-visible:focus-visible { transform: none;"],
   ["the builder never writes the setting into the site config", "supabase/functions/build-business-website/index.ts", "scrollEffects: siteOptions.scroll_effects,", ""],

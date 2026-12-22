@@ -287,12 +287,16 @@ function chooseTone(image, plates) {
 }
 
 // Where the client chose to have their logo (design.logoSpot). Anything unknown is the original look, so an old site config never changes.
-const LOGO_SPOTS = ['header_panel', 'header', 'behind', 'centered'];
+const LOGO_SPOTS = ['header_panel', 'header', 'behind', 'centered', 'bar_center', 'bar_right', 'opening_left', 'footer', 'badge'];
 
 function renderLogo(business, brand, spotValue) {
   let spot = LOGO_SPOTS.includes(spotValue) ? spotValue : 'header_panel';
-  // The signature style has no side panel, so the "top bar plus big panel" choice shows the big logo centred above the headline instead.
-  if (spot === 'header_panel' && document.documentElement.dataset.style === 'signature') spot = 'centered';
+  // Only a side-by-side or color-block opening has a side panel; everywhere else (the signature style too) a panel choice shows the big logo centred above the headline.
+  // A faded logo cannot sit behind a solid color block, so there it goes on the panel.
+  const { style, opening } = document.documentElement.dataset;
+  const hasPanel = opening ? opening === 'split' || opening === 'block' : style !== 'signature';
+  if ((spot === 'header_panel' || spot === 'opening_left') && !hasPanel) spot = 'centered';
+  if (spot === 'behind' && opening === 'block') spot = 'header_panel';
   const mark = firstLetter(business.name);
   text('brand-mark', mark);
   text('about-mark', mark);
@@ -308,8 +312,13 @@ function renderLogo(business, brand, spotValue) {
   // The logo is only shown once the picture has really loaded; a missing or broken file leaves the letter mark and the normal hero as they were.
   const probe = new Image();
   probe.onload = () => {
+    // "Footer" and "badge" show the logo in their own place; with "footer" the top bar keeps the name and letter mark.
+    const small = { footer: ['footer-logo-plate', 'footer-logo'], badge: ['logo-badge', 'logo-badge-img'] }[spot];
+    const smallPlate = small && $(small[0]);
+    if (smallPlate) { $(small[1]).src = logo.src; chooseTone(probe, [smallPlate]); smallPlate.hidden = false; }
+    if (spot === 'footer') return;
     headerImage.src = logo.src;
-    const bigPanel = spot === 'header_panel';
+    const bigPanel = spot === 'header_panel' || spot === 'opening_left';
     const bigExtra = (spot === 'behind' || spot === 'centered') && extraPlate && extraImage;
     if (heroImage && bigPanel) heroImage.src = logo.src;
     chooseTone(probe, [headerPlate, bigPanel ? heroPlate : null, bigExtra ? extraPlate : null]);
@@ -323,6 +332,7 @@ function renderLogo(business, brand, spotValue) {
     const mark = $('brand-mark');
     if (mark) mark.hidden = true;
     if (bigPanel) document.querySelector('.hero-visual')?.classList.add('has-logo');
+    if (spot === 'opening_left') document.querySelector('.hero')?.setAttribute('data-logo-side', 'left');
     // With showName off the name stays in the page for screen readers and search engines, but is not drawn next to a logo that already spells it.
     if (logo.showName === false) $('brand-name')?.classList.add('sr-only');
   };
@@ -349,8 +359,9 @@ function readableDim(image, asked) {
   try {
     const styles = getComputedStyle(document.documentElement);
     const page = parseHex(styles.getPropertyValue('--bg'));
-    const soft = parseHex(styles.getPropertyValue('--muted'));
-    if (!page || !soft) return asked;
+    // The two softest text colors: small gray text and the small headings in the accent color.
+    const softest = ['--muted', '--accent'].map((name) => parseHex(styles.getPropertyValue(name)));
+    if (!page || softest.includes(null)) return asked;
     const size = 24;
     const canvas = document.createElement('canvas');
     canvas.width = size;
@@ -363,14 +374,14 @@ function readableDim(image, asked) {
     grays.sort((a, b) => a - b);
     const darkPage = luminance(page) < 0.5;
     const gray = Math.round(grays[Math.min(grays.length - 1, Math.max(0, Math.floor(grays.length * (darkPage ? 0.9 : 0.1))))]);
-    for (let step = 0; step <= 40; step += 1) {
+    for (let step = 0; step <= 90; step += 1) {
       const dim = Math.round((asked + step * 0.01) * 100) / 100;
-      if (dim > 0.85) break;
+      if (dim > 0.92) break;
       const mixed = page.map((channel) => Math.round(gray * (1 - dim) + channel * dim));
       // Aim a little above the 4.5 minimum: real pictures are uneven, so a flat estimate needs some margin.
-      if (contrastRatio(mixed, soft) >= 5) return dim;
+      if (softest.every((soft) => contrastRatio(mixed, soft) >= 5)) return dim;
     }
-    return 0.85;
+    return 0.92;
   } catch { return asked; }
 }
 
@@ -530,6 +541,29 @@ function startScrollReveal() {
   document.documentElement.dataset.reveal = 'on';
 }
 
+// The design mixer: opening, service layout, lettering, corners and logo size are names on <html> that design.css draws. A name that is not on its list is ignored. The builder also writes them
+// (and the section order and an own brand color) into the saved page, so the first paint is already right; see supabase/functions/_shared/design-mixer.mjs.
+const DESIGN_NAMES = {
+  opening: ['split', 'centered', 'photo', 'block', 'type'],
+  services: ['cards', 'list', 'tiles'],
+  fonts: ['crisp', 'classic', 'friendly', 'strong', 'crafted', 'sharp'],
+  corners: ['sharp', 'soft', 'round'],
+  logoSize: ['small', 'medium', 'large'],
+};
+function applyDesignNames(design) {
+  const root = document.documentElement;
+  for (const [name, allowed] of Object.entries(DESIGN_NAMES)) if (allowed.includes(design?.[name])) root.dataset[name] = design[name];
+  const bar = { bar_center: 'center', bar_right: 'right' }[design?.logoSpot];
+  if (bar) root.dataset.bar = bar;
+}
+
+// "Photo tiles": a service gets one of the business's own photos only when that photo's caption names the service. Otherwise the tile keeps its color.
+function tilePhoto(title) {
+  const items = Array.isArray(siteConfig.gallery?.items) ? siteConfig.gallery.items : [];
+  const name = String(title || '').toLowerCase();
+  return name.length < 3 ? '' : items.find((item) => item && typeof item.src === 'string' && GALLERY_SRC.test(item.src) && `${item.caption || ''} ${item.alt || ''}`.toLowerCase().includes(name))?.src ?? '';
+}
+
 function render() {
   const { business, brand, services = [], trust, about, seo, design, site, gallery, creatorLinks, reviews } = siteConfig;
   const allowedThemes = new Set(['midnight_blue', 'charcoal_gold', 'forest_emerald', 'royal_violet', 'navy_gold', 'warm_earth', 'fresh_green', 'bold_red', 'soft_pastel', 'ocean_blue']);
@@ -544,6 +578,8 @@ function render() {
   const SCROLL_EFFECT_KEYS = ['off', 'gentle'];
   const scrollEffects = SCROLL_EFFECT_KEYS.includes(design?.scrollEffects) ? design.scrollEffects : 'off';
   document.documentElement.dataset.scroll = scrollEffects;
+
+  applyDesignNames(design);
 
   const pageId = currentPageId();
   applyPageCopy(siteConfig.pageCopy, pageId);
@@ -587,6 +623,8 @@ function render() {
       const body = document.createElement('p');
       body.textContent = service.description || '';
       article.append(number, heading, body);
+      const photo = document.documentElement.dataset.services === 'tiles' ? tilePhoto(service.title) : '';
+      if (photo) article.style.setProperty('--tile-photo', `url("${photo}")`);
       serviceGrid.append(article);
     });
   }
