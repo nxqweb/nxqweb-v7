@@ -1,6 +1,6 @@
-# Draft: store card payments (three functions, one shared core)
+# Store card payments: setup guide (three functions, one shared core)
 
-Finished, tested source that is NOT deployed and NOT in `supabase/functions`. Shoppers pay by card on a client's store and the money goes straight into **that client's own Stripe account** (owner decision D4, 2026-12-21). The platform never holds the money, never sees a card number and takes no fee from the payment.
+The source moved to `supabase/functions` on 2026-12-22 (UTC): `store-card-checkout`, `store-card-account`, `store-card-webhook`, and the shared files in `supabase/functions/_shared/store-card/`. It is switched OFF: every function answers "off" (503) until the settings below exist. Shoppers pay by card on a client's store and the money goes straight into **that client's own Stripe account** (owner decision D4, 2026-12-21). The platform never holds the money, never sees a card number and takes no fee from the payment.
 
 | Function | Who calls it | What it does |
 | --- | --- | --- |
@@ -24,9 +24,9 @@ Finished, tested source that is NOT deployed and NOT in `supabase/functions`. Sh
 | `NXQ_CHECKOUT_RETURN_BASE_URL` | setting, exists | the site address shoppers and clients come back to |
 
 ## Adopting (every step is gated)
-1. Apply migration 325 (promoted from draft 42). Nothing changes for any store until a client connects Stripe.
+1. DONE on staging 2026-12-22 (UTC): migration 325 applied (run #352). Repeat for production. Nothing changes for any store until a client connects Stripe.
 2. Owner, in Stripe: sign up as a Connect platform and create a **sandbox** (the older test mode does not support the account type used here). If the first connect answers that Accounts v2 is not enabled, turn it on in the Connect settings.
-3. Copy `store-card-checkout`, `store-card-account` and `store-card-webhook` into `supabase/functions/`, and the three shared files into `supabase/functions/_shared/store-card/`; fix the import paths (also `visitor-address.mjs`). Add the three to `scripts/edge-function-manifest.mjs` and `supabase/config.toml`: `verify_jwt = false` for checkout and webhook, `true` for account. Flip the "still only a draft" check in `scripts/test-store-card-payments.mjs`, run CI parity, deploy the functions.
+3. DONE in the source 2026-12-22 (UTC): the functions are in `supabase/functions`, the manifest and `supabase/config.toml` (sign-in required for account only). They go live, still switched off, with the next guarded functions deploy.
 4. Owner, in the Stripe sandbox: add a webhook endpoint for events on **connected accounts**, pointing at `store-card-webhook`, with exactly these events: `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `checkout.session.expired`, `charge.refunded`, `charge.dispute.created`, `refund.failed`, `account.application.deauthorized`. Then type the two secrets and the first switch by hand.
 5. Prove it in the sandbox with a QA client: connect, pay, decline, walk away from the payment page, let the page run out, part refund, full refund, disconnect. Read the orders each time.
 6. Only then: real keys, a second webhook endpoint for real money, and `STORE_CARD_LIVE_MODE_ENABLED`. A client who connected in the sandbox connects again with their real account.

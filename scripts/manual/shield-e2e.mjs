@@ -1,11 +1,11 @@
 // Scratch look at the REAL /client/shield tab (and the domain page) against a MOCKED Supabase: headline, list, checks, phone width, light theme.
 // Start the app first (VITE_SUPABASE_URL=https://mock.supabase.co VITE_SUPABASE_ANON_KEY=mock npx vite --port 5199), then: OUT=/tmp node scripts/manual/shield-e2e.mjs
-// With the parked counts patch (docs/drafts/patches/40_shield_counts.patch) applied, set COUNTS=1.
+// NO_COUNTS=1 plays a database without the full read (migration 326): the page must fall back and say the list is not switched on.
 import { createRequire } from "node:module";
 const require = createRequire(process.env.PW_FROM || "/node-tools/node_modules/");
 const { chromium } = require("playwright");
 const base = process.env.BASE_URL || "http://127.0.0.1:5199";
-const counts = Boolean(process.env.COUNTS);
+const counts = !process.env.NO_COUNTS;
 let failures = 0;
 const ok = (name, cond, detail = "") => { if (cond) console.log(`PASS  ${name}`); else { failures += 1; console.log(`FAIL  ${name} ${detail}`); } };
 const user = { id: "00000000-0000-0000-0000-000000000001", aud: "authenticated", role: "authenticated", email: "client@example.com", app_metadata: {}, user_metadata: {}, created_at: "2026-10-15T00:00:00Z" };
@@ -29,17 +29,16 @@ const json = (r, body, extra = {}, status = 200) => r.fulfill({ status, contentT
 const browser = await chromium.launch();
 for (const [name, width, theme] of [["desktop", 1200, "dark"], ["phone", 360, "dark"], ["light", 1200, "light"]]) {
   const page = await (await browser.newContext({ viewport: { width, height: 900 }, deviceScaleFactor: 2 })).newPage();
-  const errors = [], asked = [];
+  const errors = [];
   let down = false;
   page.on("pageerror", (e) => errors.push(e.message));
   await page.addInitScript((s) => localStorage.setItem("sb-mock-auth-token", JSON.stringify(s)), session);
   await page.route("**/auth/v1/**", (r) => json(r, r.request().url().includes("/user") ? user : {}));
   await page.route("**/rest/v1/**", (r) => {
     const url = r.request().url();
-    asked.push(url);
     if (r.request().method() === "OPTIONS") return json(r, {});
     if (down) return json(r, { message: "down" }, {}, 500);
-    if (url.includes("/rpc/get_my_shield")) return json(r, overview);
+    if (url.includes("/rpc/get_my_shield")) return counts ? json(r, overview) : json(r, { code: "PGRST202", message: "not found" }, {}, 404);
     if (url.includes("/rpc/current_client_operational_health")) return json(r, health);
     if (url.includes("project_restore_points")) return json(r, [{ created_at: ago(15) }], { "content-range": "0-0/6" });
     if (url.includes("/rpc/current_client_domain_page")) return json(r, [domain]);
@@ -57,7 +56,6 @@ for (const [name, width, theme] of [["desktop", 1200, "dark"], ["phone", 360, "d
     ok(`${name}: the saved copy check that never ran says so`, /Not checked yet/.test(text));
   } else {
     ok(`${name}: the counts are not live, and the page says so without a zero`, /Your website is up\./.test(text) && /not switched on/.test(text) && !/Let through/.test(text));
-    ok(`${name}: it does not call a function that is not live`, !asked.some((url) => url.includes("get_my_shield")));
   }
   ok(`${name}: the domain shows as connected`, /maplestreetbakery\.com[\s\S]*Connected/.test(text));
   const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);

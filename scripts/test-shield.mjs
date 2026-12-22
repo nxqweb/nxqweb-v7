@@ -47,7 +47,7 @@ check("no first check yet is not good", with_({ latest: {} }).tone === "waiting"
 for (const [state, ssl] of [["connected", "waiting_for_dns"], ["verifying", "active"], ["action_required", "unknown"]]) check(`domain ${state}/${ssl} is still being set up`, row(with_({ domain: { name: "a.example", automation_state: state, ssl_status: ssl } }), "domain").tone === "waiting");
 check("an answer that is not the Shield answer is not used", [null, {}, [], "x", { totals: {} }].every((bad) => shieldFromOverview(bad) === null));
 
-// ---- before draft 40 is live
+// ---- when the full read is missing or fails
 {
   const health = { production_url: "https://shop.example", maintenance_status: "active", open_alerts: 0, recent_checks: [
     { task_type: "uptime_check", status: "queued", checked_at: ago(0), result: {} },
@@ -56,11 +56,11 @@ check("an answer that is not the Shield answer is not used", [null, {}, [], "x",
     { task_type: "security_scan", status: "completed", checked_at: ago(3), result: { healthy: false } },
   ] };
   const v = view(shieldFromHealth(health, { count: 2, latestAt: ago(3) }, { domain_name: "a.example", automation_state: "connected", ssl_status: "active" }));
-  check("today's read: the stop counts are left out, never shown as zero", v.countsOn === false && !tile(v, "stopped") && !tile(v, "checked") && !tile(v, "uptime") && !/stopp/.test(v.headline));
-  check("today's read: the newest finished check wins and a waiting one is skipped", row(v, "uptime_check").tone === "good" && row(v, "uptime_check").detail.includes("[1h]"));
-  check("today's read: a check that ran and found something is a problem", row(v, "security_scan").tone === "problem" && v.tone === "problem");
-  check("today's read: a check missing from the short list is left out, not called unchecked", !row(v, "ssl_check") && !row(v, "backup_check"));
-  check("today's read: restore points that could not be read are left out", !tile(view(shieldFromHealth(health, null, null)), "restore"));
+  check("fallback read: the stop counts are left out, never shown as zero", v.countsOn === false && !tile(v, "stopped") && !tile(v, "checked") && !tile(v, "uptime") && !/stopp/.test(v.headline));
+  check("fallback read: the newest finished check wins and a waiting one is skipped", row(v, "uptime_check").tone === "good" && row(v, "uptime_check").detail.includes("[1h]"));
+  check("fallback read: a check that ran and found something is a problem", row(v, "security_scan").tone === "problem" && v.tone === "problem");
+  check("fallback read: a check missing from the short list is left out, not called unchecked", !row(v, "ssl_check") && !row(v, "backup_check"));
+  check("fallback read: restore points that could not be read are left out", !tile(view(shieldFromHealth(health, null, null)), "restore"));
 }
 
 // ---- wiring

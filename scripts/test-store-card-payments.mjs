@@ -1,9 +1,9 @@
-// Offline test: card payments into the store's OWN Stripe account (migration 325 and the draft functions in docs/drafts/functions/store-card-payments; screens in src/).
+// Offline test: card payments into the store's OWN Stripe account (migration 325 and the store-card-* functions; screens in src/).
 // Everything runs against a PRETEND database and a PRETEND Stripe: no network, no real keys, no real money. This is not proof against the real Stripe.
 import fs from "node:fs";
 import crypto from "node:crypto";
-import * as core from "../docs/drafts/functions/store-card-payments/core.ts";
-import * as stripe from "../docs/drafts/functions/store-card-payments/stripe.ts";
+import * as core from "../supabase/functions/_shared/store-card/core.ts";
+import * as stripe from "../supabase/functions/_shared/store-card/stripe.ts";
 import * as ui from "../src/lib/storeCard.ts";
 import { canConfirmByHand, canConfirmLate, deliveryFromRow, holdMessage } from "../src/lib/orderDelivery.ts";
 
@@ -247,15 +247,16 @@ const refund = read("src/components/OrderRefund.tsx"); const connect = read("src
 check("a refund always asks first and says it cannot be undone", /window\.confirm\(`Refund \$\{words\}/.test(refund) && /cannot be undone/.test(refund));
 check("the connect card is hidden on a database without card payments and never asks for a key", /cardAccount && orderMode !== "email"/.test(live) && !/<input/.test(connect) && /We never see them/.test(connect));
 
-// ---------------------------------------------------------------- still only a draft
-const dir = "docs/drafts/functions/store-card-payments";
+// ---------------------------------------------------------------- the functions as they are deployed
+const dir = "supabase/functions";
 const manifest = read("scripts/edge-function-manifest.mjs"); const settings = read("supabase/config.toml");
 const names = ["store-card-checkout", "store-card-account", "store-card-webhook"];
-check("the three functions are drafts: not in supabase/functions, the manifest or the settings", names.every((name) => fs.existsSync(`${dir}/${name}/index.ts`) && !fs.existsSync(`supabase/functions/${name}`) && !manifest.includes(name) && !settings.includes(name)));
+const gate = { "store-card-checkout": ["false", "public-visitor-limit"], "store-card-account": ["true", "client-jwt"], "store-card-webhook": ["false", "stripe-signature"] };
+check("the three functions are in the manifest and the settings with the right front door", names.every((name) => manifest.includes(`entry("${name}", ${gate[name][0]}, "${gate[name][1]}")`) && settings.includes(`[functions.${name}]\nverify_jwt = ${gate[name][0]}\n`)));
 check("each function answers 503 until its switch is on, before it reads a key or the database", names.every((name) => { const text = read(`${dir}/${name}/index.ts`); const serve = text.slice(text.indexOf("Deno.serve")); return serve.indexOf("!switchedOn()") > 0 && serve.indexOf("!switchedOn()") < serve.indexOf("adminClient()"); }));
-check("the client is taken from the sign-in, the public function limits each visitor, and no function logs", /eq\("auth_user_id", user\.id\)/.test(read(`${dir}/store-card-account/index.ts`)) && !/body\??\.client/.test(read(`${dir}/store-card-account/index.ts`)) && /nxq_reserve_ingress_capacity/.test(read(`${dir}/store-card-checkout/index.ts`)) && ["core.ts", "stripe.ts", "runtime.ts", ...names.map((n) => `${n}/index.ts`)].every((f) => !/console\./.test(read(`${dir}/${f}`))));
+check("the client is taken from the sign-in, the public function limits each visitor, and no function logs", /eq\("auth_user_id", user\.id\)/.test(read(`${dir}/store-card-account/index.ts`)) && !/body\??\.client/.test(read(`${dir}/store-card-account/index.ts`)) && /nxq_reserve_ingress_capacity/.test(read(`${dir}/store-card-checkout/index.ts`)) && ["_shared/store-card/core.ts", "_shared/store-card/stripe.ts", "_shared/store-card/runtime.ts", ...names.map((n) => `${n}/index.ts`)].every((f) => !/console\./.test(read(`${dir}/${f}`))));
 const sql = read("supabase/migrations/325_store_card_payments.sql");
-const used = [...read(`${dir}/runtime.ts`).matchAll(/(?:call|rpc)\("(store_card_[a-z_]+)", \{([^}]*)\}/g)].map((m) => [m[1], [...m[2].matchAll(/([a-z_]+):/g)].map((a) => a[1])]);
+const used = [...read(`${dir}/_shared/store-card/runtime.ts`).matchAll(/(?:call|rpc)\("(store_card_[a-z_]+)", \{([^}]*)\}/g)].map((m) => [m[1], [...m[2].matchAll(/([a-z_]+):/g)].map((a) => a[1])]);
 check("every database call matches a function and its argument names in migration 325", used.length === 12 && used.every(([name, args]) => { const found = new RegExp(`function public\\.${name}\\(([^)]*)\\)`).exec(sql); return found && args.length === found[1].split(",").length && args.every((a) => new RegExp(`\\b${a} `).test(found[1])); }), JSON.stringify(used.map((u) => u[0])));
 
 console.log(failures ? `\n${failures} check(s) failed.` : "\nAll store card payment checks passed (offline, pretend Stripe).");

@@ -1,4 +1,4 @@
--- Sidecar test for draft 40 (the read behind the Shield tab; migration 323 is applied before it). Rolled-back transaction. Must end by selecting DRAFT_TEST_OK.
+-- Regression test for migration 326 (promoted from draft 40; the read behind the Shield tab). Rolled-back transaction. Must end by selecting DRAFT_TEST_OK.
 begin;
 select set_config('request.jwt.claim.role', 'service_role', true);
 insert into auth.users(id,instance_id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data) values
@@ -15,13 +15,13 @@ begin
   select id into c2 from public.clients where auth_user_id = 'ffffffff-0000-0000-0000-0000000040a2';
   select id into p1 from public.projects where client_id = c1 and project_name = 'Shield site';
 
-  if has_function_privilege('anon', 'public.get_my_shield()', 'execute') then raise exception 'draft 40: visitors must not call it'; end if;
+  if has_function_privilege('anon', 'public.get_my_shield()', 'execute') then raise exception 'migration 326: visitors must not call it'; end if;
 
   -- nothing recorded yet: zeros for counts, null or empty for checks that never ran (never "fine")
   perform set_config('request.jwt.claim.sub', 'ffffffff-0000-0000-0000-0000000040a1', true);
   perform set_config('request.jwt.claim.role', 'authenticated', true);
   j := public.get_my_shield();
-  if (j ->> 'watching')::boolean or j ->> 'url' is not null or j -> 'latest' <> '{}' or j -> 'stopped' <> '[]' or (j #>> '{totals,passed}')::int <> 0 or (j #>> '{uptime,passed}')::int <> 0 or jsonb_typeof(j -> 'domain') <> 'null' or (j #>> '{restore_points,count}')::int <> 0 then raise exception 'draft 40: the empty answer is wrong: %', j; end if;
+  if (j ->> 'watching')::boolean or j ->> 'url' is not null or j -> 'latest' <> '{}' or j -> 'stopped' <> '[]' or (j #>> '{totals,passed}')::int <> 0 or (j #>> '{uptime,passed}')::int <> 0 or jsonb_typeof(j -> 'domain') <> 'null' or (j #>> '{restore_points,count}')::int <> 0 then raise exception 'migration 326: the empty answer is wrong: %', j; end if;
 
   perform set_config('request.jwt.claim.role', 'service_role', true);
   insert into public.business_lead_forms(client_id, project_id, form_name, allowed_origins) values (c1, p1, 'Shield form', array['https://example.com']) returning id into f1;
@@ -48,20 +48,20 @@ begin
 
   perform set_config('request.jwt.claim.role', 'authenticated', true);
   j := public.get_my_shield();
-  if j -> 'totals' <> '{"passed":2,"trap":3,"too_many":1,"failed_check":1}' then raise exception 'draft 40: totals are wrong (old rows or another business counted?): %', j -> 'totals'; end if;
-  if jsonb_array_length(j -> 'stopped') <> 4 or not (j -> 'stopped') @> '[{"form":"contact","reason":"trap","tries":2}]' or not (j -> 'stopped') @> '[{"form":"booking","reason":"trap","tries":1}]' then raise exception 'draft 40: the list is wrong: %', j -> 'stopped'; end if;
-  if not (j ->> 'watching')::boolean or j ->> 'url' <> 'https://example.com' then raise exception 'draft 40: the watched site is wrong: %', j; end if;
-  if j -> 'uptime' <> '{"passed":2,"recovered":1,"failed":1}' then raise exception 'draft 40: uptime counts are wrong: %', j -> 'uptime'; end if;
-  if (j #>> '{latest,uptime_check,ok}')::boolean or not (j #>> '{latest,ssl_check,ok}')::boolean or (j #>> '{latest,security_scan,ok}')::boolean or j #> '{latest,backup_check}' is not null or (j #>> '{latest,security_scan,headers,referrer_policy}')::boolean then raise exception 'draft 40: the newest checks are wrong: %', j -> 'latest'; end if;
-  if j::text like '%secret%' then raise exception 'draft 40: something internal leaked'; end if;
+  if j -> 'totals' <> '{"passed":2,"trap":3,"too_many":1,"failed_check":1}' then raise exception 'migration 326: totals are wrong (old rows or another business counted?): %', j -> 'totals'; end if;
+  if jsonb_array_length(j -> 'stopped') <> 4 or not (j -> 'stopped') @> '[{"form":"contact","reason":"trap","tries":2}]' or not (j -> 'stopped') @> '[{"form":"booking","reason":"trap","tries":1}]' then raise exception 'migration 326: the list is wrong: %', j -> 'stopped'; end if;
+  if not (j ->> 'watching')::boolean or j ->> 'url' <> 'https://example.com' then raise exception 'migration 326: the watched site is wrong: %', j; end if;
+  if j -> 'uptime' <> '{"passed":2,"recovered":1,"failed":1}' then raise exception 'migration 326: uptime counts are wrong: %', j -> 'uptime'; end if;
+  if (j #>> '{latest,uptime_check,ok}')::boolean or not (j #>> '{latest,ssl_check,ok}')::boolean or (j #>> '{latest,security_scan,ok}')::boolean or j #> '{latest,backup_check}' is not null or (j #>> '{latest,security_scan,headers,referrer_policy}')::boolean then raise exception 'migration 326: the newest checks are wrong: %', j -> 'latest'; end if;
+  if j::text like '%secret%' then raise exception 'migration 326: something internal leaked'; end if;
 
   -- the other business sees only its own
   perform set_config('request.jwt.claim.sub', 'ffffffff-0000-0000-0000-0000000040a2', true);
   j := public.get_my_shield();
-  if j -> 'totals' <> '{"passed":0,"trap":1,"too_many":0,"failed_check":0}' or (j #>> '{uptime,passed}')::int <> 0 then raise exception 'draft 40: another business leaked in: %', j; end if;
+  if j -> 'totals' <> '{"passed":0,"trap":1,"too_many":0,"failed_check":0}' or (j #>> '{uptime,passed}')::int <> 0 then raise exception 'migration 326: another business leaked in: %', j; end if;
   begin
     perform set_config('request.jwt.claim.sub', '99999999-0000-0000-0000-000000000000', true);
-    perform public.get_my_shield(); raise exception 'draft 40: a stranger got an answer';
+    perform public.get_my_shield(); raise exception 'migration 326: a stranger got an answer';
   exception when others then if sqlerrm <> 'Client account not found.' then raise; end if; end;
 end $$;
 select 'DRAFT_TEST_OK';

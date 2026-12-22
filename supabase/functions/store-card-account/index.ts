@@ -1,7 +1,7 @@
 // store-card-account: a signed-in CLIENT connects their own Stripe account, checks it, switches card checkout on or off, and refunds an order.
-// The client is worked out from the sign-in, never from the request. Switched OFF by default (503). Draft, NOT in supabase/functions yet: see ../README.md.
-import { connectAccount, refreshAccount, refundOrder, switchCards } from "../core.ts";
-import { adminClient, config, cors, readBody, realDeps, reply, switchedOn } from "../runtime.ts";
+// The client is worked out from the sign-in, never from the request. Switched OFF by default (503). Setup steps: docs/drafts/functions/store-card-payments/README.md.
+import { connectAccount, refreshAccount, refundOrder, switchCards } from "../_shared/store-card/core.ts";
+import { adminClient, config, cors, readBody, realDeps, reply, switchedOn } from "../_shared/store-card/runtime.ts";
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors(req) });

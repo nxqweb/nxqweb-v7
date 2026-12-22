@@ -1,4 +1,4 @@
--- DRAFT 40 (NOT a real migration; promote only with the owner's explicit yes, one migration at a time; needs migration 323 first).
+-- 326 (Shield tab overview): promoted from draft 40 on 2026-12-22 (owner chose Option A on the decision card). NOT applied until the guarded staging run. Needs migration 323 (applied).
 -- The read behind the client portal's Shield tab: what was stopped on this client's forms and what the website checks found, last 30 days.
 --
 -- One function, own client only, read only. It returns counts, times and plain status words: no visitor hash, no address, no message text, no
