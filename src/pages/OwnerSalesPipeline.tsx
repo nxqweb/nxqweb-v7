@@ -1,3 +1,4 @@
+import { plainError } from "../lib/plainError";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowLeft, Ban, CheckCircle2, Mail, MessageSquareText, RefreshCcw, Save, Send, ShieldCheck, Target, UserPlus } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
@@ -56,7 +57,7 @@ export function OwnerSalesPipeline() {
     setBusy(true); setError("");
     const result = await supabase.rpc("owner_sales_pipeline");
     setBusy(false);
-    if (result.error) { setError(result.error.message); return; }
+    if (result.error) { setError(plainError(result.error.message)); return; }
     const next = (result.data || {}) as Pipeline; setData(next);
     setSenderName(next.settings?.sender_display_name || "Christian at Terium Web"); setSenderEmail(next.settings?.sender_email || ""); setPostalAddress(next.settings?.postal_address || "");
     if (next.prospects?.[0]) setSelectedId(current => current || next.prospects?.[0]?.id || "");
@@ -67,7 +68,7 @@ export function OwnerSalesPipeline() {
   async function call(name: string, args: Record<string, unknown>, success: string) {
     if (!supabase) return false; setBusy(true); setError(""); setNotice("");
     const result = await supabase.rpc(name, args); setBusy(false);
-    if (result.error) { setError(result.error.message); return false; }
+    if (result.error) { setError(plainError(result.error.message)); return false; }
     setNotice(success); await load(); return true;
   }
   async function saveSettings() { await call("owner_update_sales_outreach_settings", { target_sender_display_name: senderName, target_sender_email: senderEmail, target_postal_address: postalAddress }, "Outbound identity saved. Email approval remains blocked until the sender email and postal address are complete."); }

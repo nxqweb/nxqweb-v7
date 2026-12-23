@@ -1,3 +1,4 @@
+import { plainError } from "../lib/plainError";
 import { useCallback, useEffect, useState } from "react";
 import { ArrowLeft } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
@@ -22,7 +23,7 @@ export function OwnerNetlifyBudget() {
     setBusy(true);
     try {
       const result = await supabase.rpc("owner_netlify_budget_status");
-      if (result.error) { setError(result.error.message); }
+      if (result.error) { setError(plainError(result.error.message)); }
       else {
         const next = budgetFromRpc(result.data);
         if (!next) { setError("The build limit could not be read."); }
@@ -32,7 +33,7 @@ export function OwnerNetlifyBudget() {
           setMaxBuildsText(String(next.maxBuilds)); setMaxQaText(String(next.maxQaBuilds));
         }
       }
-    } catch (e) { setError(e instanceof Error ? e.message : "The build limit could not be read."); }
+    } catch (e) { setError(e instanceof Error ? plainError(e.message) : "The build limit could not be read."); }
     setBusy(false);
   }, []);
   useEffect(() => { void load(); }, [load]);
@@ -51,9 +52,9 @@ export function OwnerNetlifyBudget() {
     setBusy(true); setError(""); setMessage("");
     try {
       const result = await supabase.rpc("owner_update_netlify_budget_settings", { target_enabled: enabled, target_emergency_stop: emergencyStop, target_max_builds_per_cycle: maxBuilds, target_max_qa_builds_per_cycle: maxQaBuilds });
-      if (result.error) setError(result.error.message);
+      if (result.error) setError(plainError(result.error.message));
       else { setMessage("Saved."); await load(); }
-    } catch (e) { setError(e instanceof Error ? e.message : "That did not work."); }
+    } catch (e) { setError(e instanceof Error ? plainError(e.message) : "That did not work."); }
     setBusy(false);
   }
 

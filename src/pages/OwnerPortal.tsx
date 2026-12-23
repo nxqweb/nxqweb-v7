@@ -1,3 +1,4 @@
+import { plainError } from "../lib/plainError";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Bot,
@@ -360,7 +361,7 @@ export function OwnerPortal() {
     });
 
     if (seenResult.error) {
-      setErrorMessage(`Message seen update failed: ${seenResult.error.message}`);
+      setErrorMessage(`Message seen update failed: ${plainError(seenResult.error.message)}`);
       return;
     }
 
@@ -442,7 +443,7 @@ function parseBuildPlanSections(buildPlan: Record<string, unknown>) {
     setIsSendingReply(false);
 
     if (replyResult.error) {
-      setErrorMessage(`Owner reply failed: ${replyResult.error.message}`);
+      setErrorMessage(`Owner reply failed: ${plainError(replyResult.error.message)}`);
       return;
     }
 
@@ -487,7 +488,7 @@ function parseBuildPlanSections(buildPlan: Record<string, unknown>) {
       setClients((current) => [...current, ...page]);
       setClientHasMore(page.length === OWNER_PAGE_SIZE);
     } catch (error) {
-      setErrorMessage(`Client page load failed: ${error instanceof Error ? error.message : "Unknown error"}`);
+      setErrorMessage(`Client page load failed: ${error instanceof Error ? plainError(error.message) : "Unknown error"}`);
     } finally {
       setIsLoadingMore(false);
     }
@@ -509,7 +510,7 @@ function parseBuildPlanSections(buildPlan: Record<string, unknown>) {
       setClients(page);
       setClientHasMore(page.length === OWNER_PAGE_SIZE);
     } catch (error) {
-      setErrorMessage(`Client search failed: ${error instanceof Error ? error.message : "Unknown error"}`);
+      setErrorMessage(`Client search failed: ${error instanceof Error ? plainError(error.message) : "Unknown error"}`);
     } finally {
       setIsLoadingMore(false);
     }
@@ -521,7 +522,7 @@ function parseBuildPlanSections(buildPlan: Record<string, unknown>) {
     try {
       await loadClientMessagePage(selectedMessageClientId, true);
     } catch (error) {
-      setErrorMessage(`Message page load failed: ${error instanceof Error ? error.message : "Unknown error"}`);
+      setErrorMessage(`Message page load failed: ${error instanceof Error ? plainError(error.message) : "Unknown error"}`);
     } finally {
       setIsLoadingMore(false);
     }
@@ -572,7 +573,7 @@ function parseBuildPlanSections(buildPlan: Record<string, unknown>) {
       setOwnerUnreadMessages(unreadRows);
       setStuckClients(await loadStuckClients(supabase));
     } catch (error) {
-      const message = error instanceof Error ? error.message : "Unknown load error";
+      const message = error instanceof Error ? plainError(error.message) : "Unknown load error";
       setErrorMessage(`Owner portal load failed: ${message}`);
     } finally {
       setIsLoading(false);
@@ -618,7 +619,7 @@ function parseBuildPlanSections(buildPlan: Record<string, unknown>) {
       }
 
       if (decisionResult.error) {
-        setErrorMessage(`Action failed: ${decisionResult.error.message}`);
+        setErrorMessage(`Action failed: ${plainError(decisionResult.error.message)}`);
         return;
       }
 
@@ -627,7 +628,7 @@ function parseBuildPlanSections(buildPlan: Record<string, unknown>) {
 
       await loadOwnerData(clientSearch);
     } catch (error) {
-      const message = error instanceof Error ? error.message : "Unknown update error";
+      const message = error instanceof Error ? plainError(error.message) : "Unknown update error";
       setErrorMessage(`Action failed: ${message}`);
     }
   }
@@ -670,7 +671,7 @@ function parseBuildPlanSections(buildPlan: Record<string, unknown>) {
       });
 
       if (pipelineResult.error) {
-        setErrorMessage(`Supabase pipeline failed: ${pipelineResult.error.message}`);
+        setErrorMessage(`Supabase pipeline failed: ${plainError(pipelineResult.error.message)}`);
         return;
       }
 
@@ -688,7 +689,7 @@ function parseBuildPlanSections(buildPlan: Record<string, unknown>) {
 
       await loadOwnerData(clientSearch);
     } catch (error) {
-      const message = error instanceof Error ? error.message : "Unknown pipeline error";
+      const message = error instanceof Error ? plainError(error.message) : "Unknown pipeline error";
       setErrorMessage(`Pipeline start failed: ${message}`);
     }
   }
@@ -847,7 +848,7 @@ function parseBuildPlanSections(buildPlan: Record<string, unknown>) {
       });
 
       if (moreInfoResult.error) {
-        setErrorMessage(`Targeted more info request failed: ${moreInfoResult.error.message}`);
+        setErrorMessage(`Targeted more info request failed: ${plainError(moreInfoResult.error.message)}`);
         return;
       }
 
@@ -860,7 +861,7 @@ function parseBuildPlanSections(buildPlan: Record<string, unknown>) {
 
       await loadOwnerData(clientSearch);
     } catch (error) {
-      const message = error instanceof Error ? error.message : "Unknown more info error";
+      const message = error instanceof Error ? plainError(error.message) : "Unknown more info error";
       setErrorMessage(`Targeted more info request failed: ${message}`);
     }
   }

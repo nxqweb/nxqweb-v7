@@ -1,3 +1,4 @@
+import { plainError } from "../lib/plainError";
 import { useEffect, useState } from "react";
 import { ArrowLeft, Gauge, RefreshCcw } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
@@ -79,7 +80,7 @@ export function OwnerCommerceUsage() {
 
     const result = await supabase.rpc("get_owner_commerce_usage_summaries");
     if (result.error) {
-      setError(`Commerce usage failed to load: ${result.error.message}`);
+      setError(`Commerce usage failed to load: ${plainError(result.error.message)}`);
     } else {
       setRows((result.data as UsageSummary[]) || []);
     }

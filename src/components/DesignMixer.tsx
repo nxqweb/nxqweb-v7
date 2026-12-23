@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { DEFAULT_SECTIONS, DESIGN_FIELDS, normalizeBrandColor, SECTION_CHOICES, type DesignField, type SiteDesign } from "../../supabase/functions/_shared/design-mixer.mjs";
 
 // The design mixer: every building block that makes one client's site look different from the next. Nothing here is required. What stays on "Mix it for me" is picked from the business name and
@@ -80,17 +80,32 @@ export function BrandColor({ value, onChange, disabled, subject = "site" }: Mixe
   );
 }
 
+// Keeps the Style step short: optional choices stay folded until someone wants them. The line says how many are already made, so nothing hides silently.
+export function FoldOut({ title, chosen, children }: { title: string; chosen: number; children: ReactNode }) {
+  return (
+    <details className="design-fold">
+      <summary><span>{title}</span><small>{chosen ? `${chosen} chosen` : "Optional, we pick for you"}</small></summary>
+      {children}
+    </details>
+  );
+}
+
 export function DesignMixer({ value, onChange, disabled }: MixerProps) {
   const field = (name: DesignField) => <Picker disabled={disabled} field={name} onChange={(next) => onChange({ ...value, [name]: next })} value={value[name]} />;
+  const count = (...names: DesignField[]) => names.filter((name) => value[name]).length;
   return (
     <div className="design-mixer" data-testid="design-mixer">
       <BrandColor disabled={disabled} onChange={onChange} value={value} />
-      {field("logo_size")}
-      {field("opening")}
-      {field("services")}
-      {field("fonts")}
-      {field("corners")}
-      <SectionOrder disabled={disabled} onChange={onChange} value={value} />
+      <FoldOut chosen={count("logo_size", "opening", "services")} title="Layout: logo size, page opening, services">
+        {field("logo_size")}
+        {field("opening")}
+        {field("services")}
+      </FoldOut>
+      <FoldOut chosen={count("fonts", "corners") + (value.sections.length ? 1 : 0)} title="Lettering, corners and section order">
+        {field("fonts")}
+        {field("corners")}
+        <SectionOrder disabled={disabled} onChange={onChange} value={value} />
+      </FoldOut>
     </div>
   );
 }

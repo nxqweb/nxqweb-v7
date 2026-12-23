@@ -1,3 +1,4 @@
+import { plainError } from "../lib/plainError";
 import { useEffect, useState } from "react";
 import { ArrowLeft, RefreshCcw } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
@@ -33,7 +34,7 @@ export function OwnerClientLifecycle() {
       const list = await supabase.from("clients").select("id, business_name, cancelled_at").order("business_name").limit(300);
       if (!list.error) setClients((list.data || []) as ClientOption[]);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not load.");
+      setError(e instanceof Error ? plainError(e.message) : "Could not load.");
     }
     setLoading(false);
   }
@@ -49,7 +50,7 @@ export function OwnerClientLifecycle() {
       setNote(""); setCancelNote(""); setCancelId(""); setBackNote(""); setBackId("");
       await load();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "That did not work.");
+      setError(e instanceof Error ? plainError(e.message) : "That did not work.");
     }
     setBusy(false);
   }

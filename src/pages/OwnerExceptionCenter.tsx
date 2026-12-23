@@ -1,3 +1,4 @@
+import { plainError } from "../lib/plainError";
 import { useEffect, useMemo, useState } from "react";
 import { AlertTriangle, ArrowLeft, CheckCircle2, RefreshCcw, RotateCcw, ShieldAlert } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
@@ -99,7 +100,7 @@ export function OwnerExceptionCenter() {
     ]);
 
     if (exceptionResult.error) {
-      setError(`Exception center failed to load: ${exceptionResult.error.message}`);
+      setError(`Exception center failed to load: ${plainError(exceptionResult.error.message)}`);
       setLoading(false);
       return;
     }
@@ -122,7 +123,7 @@ export function OwnerExceptionCenter() {
       };
     });
     const escalationNotice = escalationResult.error
-      ? `Escalations failed to load: ${escalationResult.error.message}`
+      ? `Escalations failed to load: ${plainError(escalationResult.error.message)}`
       : "";
     if (runtimeResult.error) {
       setData({
@@ -130,7 +131,7 @@ export function OwnerExceptionCenter() {
         needs_owner_attention: base.needs_owner_attention + escalationItems.length,
         exceptions: [...(base.exceptions || []), ...escalationItems],
       });
-      setError(`Runtime dispatch health failed to load: ${runtimeResult.error.message}`);
+      setError(`Runtime dispatch health failed to load: ${plainError(runtimeResult.error.message)}`);
       setLoading(false);
       return;
     }
@@ -170,7 +171,7 @@ export function OwnerExceptionCenter() {
       : await supabase.rpc("owner_retry_maintenance_exception", { target_alert_id: item.id });
     setActionId("");
     if (result.error) {
-      setError(`Retry could not be queued: ${result.error.message}`);
+      setError(`Retry could not be queued: ${plainError(result.error.message)}`);
       return;
     }
     setNotice(`${item.business_name || "Client"}: ${item.type.replaceAll("_", " ")} was safely requeued.`);

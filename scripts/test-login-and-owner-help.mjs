@@ -1,5 +1,5 @@
 // Offline test: getting in (return to your page, email links that explain themselves, plain reasons, "send it again") and the owner's approvals and chat.
-import { readFileSync } from "node:fs";
+import fs, { readFileSync } from "node:fs";
 import path from "node:path";
 import { readAuthLink } from "../src/lib/authLinkNote.ts";
 import { rememberPage, safeReturnPage, takeReturnPage } from "../src/lib/returnPage.ts";
@@ -58,6 +58,13 @@ check("a prospect or permission that did not save stays in the form", /if \(!sav
 const life = read("src/pages/OwnerClientLifecycle.tsx");
 check("Cancel sits in its own section with its own client and note, and a cancelled client can come back", life.indexOf('data-testid="cancel-client"') > life.indexOf("Set free month") && /gateway!\.cancel\(cancelId, cancelNote\)/.test(life) && /gateway!\.reactivate\(backId, backNote\)/.test(life));
 check("a cancelled client reads that the plan is cancelled", /status === "cancelled"[\s\S]{0,160}Your plan is cancelled/.test(read("src/pages/ClientBillingStatus.tsx")));
+
+// ---- plain words instead of raw database messages, on every owner page
+const { plainError } = await import("../src/lib/plainError.ts"); const { warn } = console; console.warn = () => {};
+check("raw technical messages become plain ones, our own sentences pass through", ["TypeError: Failed to fetch", "permission denied for table clients", "Edge Function returned a non-2xx status code", 'duplicate key value violates unique constraint "x"', "JWT expired", "Could not find the function public.x in the schema cache"].every((raw) => plainError(raw) && plainError(raw) !== raw && !/[_"]|function|constraint|JWT/.test(plainError(raw))) && plainError("Choose a client first.") === "Choose a client first." && plainError(undefined) === "");
+console.warn = warn;
+const rawOwnerPages = fs.readdirSync("src/pages").filter((file) => /^Owner.*\.tsx$/.test(file) && fs.readFileSync(`src/pages/${file}`, "utf8").split("\n").some((line) => /set(?:Error|ErrorMessage)\(/.test(line) && /(?<!plainError\()\b(?:\w+Result|result|r)\.error\??\.message/.test(line)));
+check("no owner page shows a raw database message", rawOwnerPages.length === 0, rawOwnerPages.join(", "));
 
 console.log(failures ? `\n${failures} check(s) failed.` : "\nAll login and owner help checks passed.");
 process.exit(failures ? 1 : 0);

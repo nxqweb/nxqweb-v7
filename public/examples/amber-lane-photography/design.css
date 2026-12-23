@@ -136,6 +136,14 @@
   :root[data-services="list"][data-style] .service-card p { grid-column: 2; }
 }
 @media (max-width: 620px) {
-  :root[data-opening][data-style] .hero h1 { font-size: clamp(2.5rem, 12vw, 4rem); }
+  /* Long words ("Transportation") have to fit a small phone: the letters shrink with the screen, and whatever is still too long wraps instead of running off the edge. */
+  :root[data-opening][data-style] .hero > * { min-width: 0; max-width: 100%; }
+  :root[data-opening][data-style] .hero h1 { font-size: clamp(1.85rem, 9.8vw, 4rem); overflow-wrap: anywhere; }
+  :root[data-opening="block"][data-style] .hero h1 { font-size: clamp(1.5rem, 8.1vw, 3.6rem); }
+  :root[data-opening="block"][data-style] .hero-copy { padding: 26px 22px; }
+  /* The floating logo is small on a phone, and the end of the page leaves room for it, so no text stays covered. */
+  .logo-badge { padding: 5px; border-radius: 12px; }
+  .logo-badge img { width: min(var(--logo-badge, 56px), 40px); height: min(var(--logo-badge, 56px), 40px); }
+  body:has(.logo-badge:not([hidden])) footer { padding-bottom: 84px; }
   :root[data-opening] body[data-page="home"] section:not(.hero) + .trust-strip { margin-bottom: 70px; }
 }

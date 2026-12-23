@@ -1,3 +1,4 @@
+import { plainError } from "../lib/plainError";
 import { useEffect, useMemo, useState } from "react";
 import {
   ArrowLeft,
@@ -75,7 +76,7 @@ export function OwnerFiles() {
     ]);
 
     if (clientResult.error || fileResult.error || scanResult.error) {
-      setErrorMessage(clientResult.error?.message || fileResult.error?.message || scanResult.error?.message || "Unable to load client files.");
+      setErrorMessage(plainError(clientResult.error?.message) || plainError(fileResult.error?.message) || plainError(scanResult.error?.message) || "Unable to load client files.");
       setIsLoading(false);
       return;
     }
@@ -103,7 +104,7 @@ export function OwnerFiles() {
       body: { client_file_id: file.id, download },
     });
     if (result.error) {
-      setErrorMessage(result.error.message || "Unable to create a secure file link.");
+      setErrorMessage(plainError(result.error.message) || "Unable to create a secure file link.");
       return null;
     }
     const data = result.data as { ok?: boolean; signed_url?: string; error?: string } | null;
@@ -133,11 +134,11 @@ export function OwnerFiles() {
     if (!window.confirm(`Permanently delete “${file.file_name}” from ${clientName}?\n\nThis removes the private Storage object and its file record. This cannot be undone.`)) return;
     setDeletingFileId(file.id); setErrorMessage(""); setActionMessage("");
     const storageResult = await supabase.storage.from(file.bucket_id || "client-files").remove([file.storage_path]);
-    if (storageResult.error) { setDeletingFileId(null); setErrorMessage(`File was not deleted: ${storageResult.error.message}`); return; }
+    if (storageResult.error) { setDeletingFileId(null); setErrorMessage(`File was not deleted: ${plainError(storageResult.error.message)}`); return; }
     const metadataResult = await supabase.rpc("owner_finalize_client_file_delete", { target_file_id: file.id });
     if (metadataResult.error) {
       setDeletingFileId(null);
-      setErrorMessage(`The private file was removed, but its record still needs cleanup: ${metadataResult.error.message}. Press Delete again to retry safely.`);
+      setErrorMessage(`The private file was removed, but its record still needs cleanup: ${plainError(metadataResult.error.message)}. Press Delete again to retry safely.`);
       return;
     }
     setFiles((current) => current.filter((item) => item.id !== file.id));

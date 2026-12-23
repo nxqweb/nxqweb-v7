@@ -1,3 +1,4 @@
+import { plainError } from "../lib/plainError";
 import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, CheckCircle2, Clock3, RefreshCcw, Snowflake } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
@@ -113,7 +114,7 @@ export function OwnerBillingLifecycle() {
       .order("business_name");
 
     if (result.error) {
-      setError(`Billing clients could not load: ${result.error.message}`);
+      setError(`Billing clients could not load: ${plainError(result.error.message)}`);
       setLoading(false);
       return;
     }
@@ -206,7 +207,7 @@ export function OwnerBillingLifecycle() {
     setWorkingClientId(null);
 
     if (result.error) {
-      setError(`Billing change failed: ${result.error.message}`);
+      setError(`Billing change failed: ${plainError(result.error.message)}`);
       return;
     }
 
@@ -257,7 +258,7 @@ export function OwnerBillingLifecycle() {
     setWorkingClientId(null);
 
     if (result.error) {
-      setError(`Payment record failed: ${result.error.message}`);
+      setError(`Payment record failed: ${plainError(result.error.message)}`);
       return;
     }
 

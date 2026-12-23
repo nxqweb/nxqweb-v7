@@ -1,3 +1,4 @@
+import { plainError } from "../lib/plainError";
 import { useEffect, useMemo, useState } from "react";
 import { Activity, ArrowLeft, Clock3, ServerCog } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
@@ -47,7 +48,7 @@ export function OwnerAutomationHealth() {
 
       if (!active) return;
       if (workerResult.error || jobResult.error) {
-        setError(workerResult.error?.message || jobResult.error?.message || "Automation health could not load.");
+        setError(plainError(workerResult.error?.message) || plainError(jobResult.error?.message) || "Automation health could not load.");
         return;
       }
 

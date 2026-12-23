@@ -1,3 +1,4 @@
+import { plainError } from "../lib/plainError";
 import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, ArrowRightLeft, CheckCircle2, RefreshCcw, XCircle } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
@@ -106,7 +107,7 @@ export function OwnerPlanChanges() {
       .order("created_at", { ascending: false });
 
     if (requestResult.error) {
-      setError(`Plan-change requests failed to load: ${requestResult.error.message}`);
+      setError(`Plan-change requests failed to load: ${plainError(requestResult.error.message)}`);
       setLoading(false);
       return;
     }
@@ -146,7 +147,7 @@ export function OwnerPlanChanges() {
     const relatedError = clientResult.error || familyResult.error || tierResult.error;
 
     if (relatedError) {
-      setError(`Plan-change details failed to load: ${relatedError.message}`);
+      setError(`Plan-change details failed to load: ${plainError(relatedError.message)}`);
       setLoading(false);
       return;
     }
@@ -289,7 +290,7 @@ export function OwnerPlanChanges() {
     setBusyId("");
 
     if (result.error) {
-      setError(`Plan-change decision failed: ${result.error.message}`);
+      setError(`Plan-change decision failed: ${plainError(result.error.message)}`);
       return;
     }
 

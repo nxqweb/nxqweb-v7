@@ -1,3 +1,4 @@
+import { plainError } from "../lib/plainError";
 import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, ExternalLink, Play, RefreshCcw, Rocket, RotateCcw, ServerCog } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
@@ -61,10 +62,10 @@ export function OwnerStorefrontProvisioning() {
       supabase.from("clients").select("id, business_name"),
     ]);
 
-    if (jobResult.error) setError(`Provisioning load failed: ${jobResult.error.message}`);
+    if (jobResult.error) setError(`Provisioning load failed: ${plainError(jobResult.error.message)}`);
     else setJobs((jobResult.data || []) as ProvisioningJob[]);
 
-    if (clientResult.error) setError(`Client names failed: ${clientResult.error.message}`);
+    if (clientResult.error) setError(`Client names failed: ${plainError(clientResult.error.message)}`);
     else setClients((clientResult.data || []) as ClientName[]);
 
     setLoading(false);
@@ -118,7 +119,7 @@ export function OwnerStorefrontProvisioning() {
     });
 
     if (result.error) {
-      setError(`Retry failed: ${result.error.message}`);
+      setError(`Retry failed: ${plainError(result.error.message)}`);
       setBusyJobId("");
       return;
     }
@@ -142,7 +143,7 @@ export function OwnerStorefrontProvisioning() {
     });
 
     if (result.error) {
-      setError(`Launch approval failed: ${result.error.message}`);
+      setError(`Launch approval failed: ${plainError(result.error.message)}`);
       setBusyJobId("");
       return;
     }

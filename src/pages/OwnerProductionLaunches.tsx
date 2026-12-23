@@ -1,3 +1,4 @@
+import { plainError } from "../lib/plainError";
 import { useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
@@ -139,7 +140,7 @@ export function OwnerProductionLaunches() {
     ]);
     const firstError = clientResult.error || previewResult.error || configResult.error || launchResult.error;
     if (firstError) {
-      setErrorMessage(firstError.message || "Unable to load production launch requests.");
+      setErrorMessage(plainError(firstError.message) || "Unable to load production launch requests.");
       setIsLoading(false);
       return;
     }
@@ -190,7 +191,7 @@ export function OwnerProductionLaunches() {
     });
     setCreating(false);
     if (result.error) {
-      setErrorMessage(`Production launch request creation failed: ${result.error.message}`);
+      setErrorMessage(`Production launch request creation failed: ${plainError(result.error.message)}`);
       return;
     }
     setLaunches((current) => [result.data as LaunchRow, ...current]);
@@ -208,7 +209,7 @@ export function OwnerProductionLaunches() {
     });
     setAuditingId("");
     if (result.error) {
-      setErrorMessage(`Production launch audit failed: ${result.error.message}`);
+      setErrorMessage(`Production launch audit failed: ${plainError(result.error.message)}`);
       return;
     }
     const audit = result.data as AuditResult;
@@ -263,7 +264,7 @@ export function OwnerProductionLaunches() {
     });
     setDecidingId("");
     if (result.error) {
-      setErrorMessage(`Production decision failed: ${result.error.message}`);
+      setErrorMessage(`Production decision failed: ${plainError(result.error.message)}`);
       return;
     }
     setLaunches((current) => current.map((item) => (item.id === launch.id ? (result.data as LaunchRow) : item)));
@@ -289,7 +290,7 @@ export function OwnerProductionLaunches() {
     setPreparingId("");
     if (result.error) {
       setErrorMessage(
-        `Production preparation failed: ${result.error.message}. Run a fresh production launch audit and try again.`
+        `Production preparation failed: ${plainError(result.error.message)}. Run a fresh production launch audit and try again.`
       );
       return;
     }
@@ -329,7 +330,7 @@ export function OwnerProductionLaunches() {
         next.delete(launch.id);
         return next;
       });
-      setErrorMessage(`Preparation refresh failed: ${result.error.message}. No production build was started.`);
+      setErrorMessage(`Preparation refresh failed: ${plainError(result.error.message)}. No production build was started.`);
       return;
     }
     const refreshed = result.data as RefreshPreparationResult;
@@ -380,7 +381,7 @@ export function OwnerProductionLaunches() {
       return next;
     });
     if (result.error) {
-      setErrorMessage(`Production build start failed: ${result.error.message}. Do not click again until this error is reviewed.`);
+      setErrorMessage(`Production build start failed: ${plainError(result.error.message)}. Do not click again until this error is reviewed.`);
       return;
     }
     const execution = result.data as BuildStartResult;

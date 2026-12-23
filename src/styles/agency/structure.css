@@ -587,6 +587,13 @@ canvas { max-width: 100%; }
 .logo-spot-example .ls-foot { display: grid; align-items: center; height: 22%; padding: 0 6px; }
 .logo-spot-example .ls-foot i { width: 20%; height: 62%; }
 .logo-spot-example .ls-logo-badge { position: absolute; left: 5%; bottom: 7%; width: 13%; height: 20%; }
+.design-fold { min-width: 0; border: 1px solid var(--line, rgba(128, 128, 128, .3)); border-radius: 14px; }
+.design-fold > summary { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .2rem 1rem; min-height: 48px; padding: .8rem 1rem; cursor: pointer; font-weight: 600; }
+.design-fold > summary::before { content: "+"; font-weight: 700; }
+.design-fold[open] > summary::before { content: "\2212"; }
+.design-fold > summary > span { flex: 1 1 12rem; min-width: 0; }
+.design-fold > summary > small { font-weight: 400; opacity: .85; }
+.design-fold > :not(summary) { margin: 0 1rem 1rem; }
 .design-mixer { display: grid; gap: 1rem; min-width: 0; }
 .design-mixer-field { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
 :is(.design-mixer-field, .logo-spot-picker) .look-mode:first-of-type { grid-column: 1 / -1; }

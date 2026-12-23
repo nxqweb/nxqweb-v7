@@ -14,9 +14,11 @@ export function StoreProductCard({ product, currency, onOpen, onAdd, viewOnly = 
   const lowest = options.map((v) => ({ v, label: stockLabel(v) })).find((x) => x.label.startsWith("Only"));
   const blurb = (product.short_description || product.description || "").trim();
 
+  const badges = [!viewOnly && !inStock ? "Sold out" : "", (viewOnly || inStock) && sale.onSale ? `${sale.percentOff}% off` : "", !viewOnly && inStock && lowest ? lowest.label : ""].filter(Boolean); // said out loud with the name
+
   return (
     <article className="settings-card store-product-card" data-testid="store-product-card">
-      <button type="button" className="store-product-open" onClick={() => onOpen(product)} aria-label={`View ${product.name}`}>
+      <button type="button" className="store-product-open" onClick={() => onOpen(product)} aria-label={[`View ${product.name}`, ...badges].join(", ")}>
         {photo ? <img className="store-product-photo" src={photo} alt="" loading="lazy" /> : <span className="store-product-photo store-product-photo-empty" aria-hidden="true"><Store size={28} /></span>}
         <span className="store-badges">
           {!viewOnly && !inStock ? <span className="store-badge store-badge-soldout">Sold out</span> : null}

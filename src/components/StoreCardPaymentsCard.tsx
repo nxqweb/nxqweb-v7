@@ -5,7 +5,7 @@ import { askCardAccount, cardAccountError, type CardAccount } from "../lib/store
 const words: Record<CardAccount["status"], { title: string; text: string; button: string }> = {
   none: { title: "Take card payments", text: "Customers pay by card, Apple Pay or Google Pay on your store, and the money goes straight into your own Stripe account. Orders mark themselves paid.", button: "Connect Stripe" },
   onboarding: { title: "Almost there", text: "Stripe still needs a few details, or is checking the ones you gave. Card payments start as soon as Stripe says yes.", button: "Continue on Stripe" },
-  restricted: { title: "Stripe needs something from you", text: "Stripe needs a few more details before this account can take cards. Open Stripe to see what is missing. Until then customers cannot pay by card.", button: "Open Stripe" },
+  restricted: { title: "Finish your Stripe details", text: "Stripe needs a few more details before this account can take cards. That is normal when the sign-up is not finished yet. Open Stripe to see what is missing. Until then customers cannot pay by card.", button: "Open Stripe" },
   disconnected: { title: "Stripe was disconnected", text: "Your store can no longer take cards. Connect Stripe again to turn them back on.", button: "Connect Stripe" },
   ready: { title: "Card payments are ready", text: "Customers can pay by card on your store. The money goes straight into your own Stripe account, and orders mark themselves paid.", button: "" },
 };

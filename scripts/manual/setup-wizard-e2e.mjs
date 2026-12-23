@@ -176,7 +176,11 @@ await page.getByRole("radio", { name: /^Light/ }).check();
 await settle(page);
 ok("tapping a look changes the preview: colors, style and light mode", (await root("data-theme")) === "fresh_green" && (await root("data-style")) === "signature" && (await root("data-mode")) === "light");
 if (shot) await page.screenshot({ path: `${shot}/wizard-style.png` });
-// the design mixer
+// the design mixer: the optional choices wait in fold-outs, which say how many are made
+const folds = page.locator("details.design-fold");
+ok("the style step keeps the optional choices folded", (await folds.count()) === 3 && (await folds.evaluateAll((list) => list.every((fold) => !fold.open))));
+if (shot) { const wide = page.viewportSize(); await page.setViewportSize({ width: 390, height: 844 }); await folds.first().scrollIntoViewIfNeeded(); await page.screenshot({ path: `${shot}/wizard-folds.png` }); await page.setViewportSize(wide); }
+for (const fold of await folds.all()) await fold.locator("summary").click();
 await page.getByTestId("design-opening").getByRole("radio", { name: /^Color block/ }).check();
 await page.getByTestId("design-fonts").getByRole("radio", { name: /^Strong and tall/ }).check();
 await page.getByTestId("design-corners").getByRole("radio", { name: /^Round/ }).check();
@@ -202,6 +206,7 @@ await context.close();
 await page.locator("#style-direction").waitFor({ state: "attached" });
 await page.waitForFunction(() => document.querySelector("#style-direction")?.value === "Elegant");
 ok("on another device the wizard comes back on the same step with every answer", (await page.locator("#style-direction").isVisible()) && (await page.inputValue("#services")) === "Crane removal, Hedge care");
+for (const fold of await page.locator("details.design-fold").all()) await fold.locator("summary").click();
 ok("the mixer choices came back too", await page.getByTestId("design-opening").getByRole("radio", { name: /^Color block/ }).isChecked() && (await page.getByTestId("design-brand-color").getByLabel("Color code").inputValue()) === "#7a1f3d" && (await page.getByTestId("design-sections").locator("li").nth(3).textContent()).startsWith("Reviews"));
 ok("on a phone the preview waits behind a button", !(await page.getByTestId("site-preview").isVisible()));
 await page.getByTestId("preview-toggle").click();

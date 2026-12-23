@@ -1,3 +1,4 @@
+import { plainError } from "../lib/plainError";
 import { useEffect, useMemo, useState } from "react";
 import {
   ArrowLeft,
@@ -134,7 +135,7 @@ export function OwnerDeployments() {
       clientResult.error || projectResult.error || configResult.error || deploymentResult.error;
 
     if (firstError) {
-      setErrorMessage(firstError.message || "Unable to load deployment data.");
+      setErrorMessage(plainError(firstError.message) || "Unable to load deployment data.");
       setIsLoading(false);
       return;
     }
@@ -246,7 +247,7 @@ export function OwnerDeployments() {
     setIsSaving(false);
 
     if (saveResult.error) {
-      setErrorMessage(`Connection save failed: ${saveResult.error.message}`);
+      setErrorMessage(`Connection save failed: ${plainError(saveResult.error.message)}`);
       return;
     }
 
@@ -282,7 +283,7 @@ export function OwnerDeployments() {
     setVerifyingConfigId("");
 
     if (result.error) {
-      setErrorMessage(`Connection verification failed: ${result.error.message}`);
+      setErrorMessage(`Connection verification failed: ${plainError(result.error.message)}`);
       return;
     }
 

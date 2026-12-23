@@ -1,3 +1,4 @@
+import { plainError } from "../lib/plainError";
 import { useEffect, useState } from "react";
 import { AlertTriangle, ArrowLeft, CheckCircle2, FlaskConical, KeyRound, RefreshCcw, Rocket, ServerCog, ShieldAlert } from "lucide-react";
 import { providerSetupGroups, providerSetupSafetyRules } from "../lib/providerSetup";
@@ -77,7 +78,7 @@ export function OwnerLaunchReadiness() {
         .limit(20),
     ]);
     if (checkResult.error || qaResult.error) {
-      setError(checkResult.error?.message || qaResult.error?.message || "Launch readiness could not be loaded.");
+      setError(plainError(checkResult.error?.message) || plainError(qaResult.error?.message) || "Launch readiness could not be loaded.");
       return;
     }
     setError("");
@@ -103,7 +104,7 @@ export function OwnerLaunchReadiness() {
     });
     setStartingQa(null);
     if (result.error) {
-      setError(result.error.message);
+      setError(plainError(result.error.message));
       return;
     }
     const data = result.data as { run_code?: string } | null;
@@ -130,7 +131,7 @@ export function OwnerLaunchReadiness() {
     });
     setBootstrappingRuntime(false);
     if (result.error) {
-      setError(result.error.message);
+      setError(plainError(result.error.message));
       return;
     }
     const data = (result.data || {}) as {
@@ -164,7 +165,7 @@ export function OwnerLaunchReadiness() {
     });
     setApprovingLaunch(false);
     if (result.error) {
-      setError(result.error.message);
+      setError(plainError(result.error.message));
       return;
     }
     setActionMessage("Final owner launch-readiness approval recorded. No production deployment was performed.");

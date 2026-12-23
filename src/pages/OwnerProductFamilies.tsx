@@ -1,3 +1,4 @@
+import { plainError } from "../lib/plainError";
 import { useEffect, useMemo, useState } from "react";
 import type { LucideIcon } from "lucide-react";
 import {
@@ -92,7 +93,7 @@ export function OwnerProductFamilies() {
     }
     const result = await supabase.rpc("owner_product_family_foundation_status");
     if (result.error) {
-      setError(`Live family readiness could not load: ${result.error.message}. Showing the launch-safe blueprint included in this build.`);
+      setError(`Live family readiness could not load: ${plainError(result.error.message)}. Showing the launch-safe blueprint included in this build.`);
     } else {
       const response = result.data as FamilyResponse;
       if (Array.isArray(response?.families) && response.families.length > 0) setFamilies(response.families);

@@ -1,3 +1,4 @@
+import { plainError } from "../lib/plainError";
 import { useEffect, useMemo, useState } from "react";
 import { RefreshCcw, ShieldCheck, Users } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
@@ -34,7 +35,7 @@ export function OwnerCommerceReviews() {
     }
 
     const result = await client.rpc("get_owner_commerce_reviews");
-    if (result.error) setError(`Commerce clients failed to load: ${result.error.message}`);
+    if (result.error) setError(`Commerce clients failed to load: ${plainError(result.error.message)}`);
     else setClients((result.data as CommerceClient[]) || []);
     setLoading(false);
   }

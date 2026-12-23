@@ -1,3 +1,4 @@
+import { plainError } from "../lib/plainError";
 import { useEffect, useMemo, useState } from "react";
 import {
   ArrowLeft,
@@ -165,7 +166,7 @@ export function OwnerPreviewRequests() {
 
     const firstError = clientResult.error || configResult.error || requestResult.error;
     if (firstError) {
-      setErrorMessage(firstError.message || "Unable to load preview requests.");
+      setErrorMessage(plainError(firstError.message) || "Unable to load preview requests.");
       setIsLoading(false);
       return;
     }
@@ -221,7 +222,7 @@ export function OwnerPreviewRequests() {
 
     setIsCreating(false);
     if (result.error) {
-      setErrorMessage(`Preview request creation failed: ${result.error.message}`);
+      setErrorMessage(`Preview request creation failed: ${plainError(result.error.message)}`);
       return;
     }
 
@@ -261,7 +262,7 @@ export function OwnerPreviewRequests() {
 
     setDecidingRequestId("");
     if (result.error) {
-      setErrorMessage(`Preview decision failed: ${result.error.message}`);
+      setErrorMessage(`Preview decision failed: ${plainError(result.error.message)}`);
       return;
     }
 
@@ -287,7 +288,7 @@ export function OwnerPreviewRequests() {
 
     setCheckingRequestId("");
     if (result.error) {
-      setErrorMessage(`Preview safety check failed: ${result.error.message}`);
+      setErrorMessage(`Preview safety check failed: ${plainError(result.error.message)}`);
       return;
     }
 
@@ -332,7 +333,7 @@ export function OwnerPreviewRequests() {
 
     setPreparingRequestId("");
     if (result.error) {
-      setErrorMessage(`Preview execution preparation failed: ${result.error.message}`);
+      setErrorMessage(`Preview execution preparation failed: ${plainError(result.error.message)}`);
       return;
     }
 
@@ -379,7 +380,7 @@ export function OwnerPreviewRequests() {
     setExecutingRequestId("");
     if (result.error) {
       await loadPreviewData();
-      setErrorMessage(`Netlify preview build failed to start: ${result.error.message}`);
+      setErrorMessage(`Netlify preview build failed to start: ${plainError(result.error.message)}`);
       return;
     }
 
@@ -414,7 +415,7 @@ export function OwnerPreviewRequests() {
 
     setStatusRequestId("");
     if (result.error) {
-      setErrorMessage(`Preview status check failed: ${result.error.message}`);
+      setErrorMessage(`Preview status check failed: ${plainError(result.error.message)}`);
       return;
     }
 

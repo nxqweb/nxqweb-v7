@@ -92,10 +92,14 @@ export function PublicCommerceStorefront() {
   const [filters, setFilters] = useState<StoreFilters>(() => filtersFromSearch(window.location.search));
   const [pages, setPages] = useState(1); // big catalogs show 24 products at a time
   // The filters are kept in the address bar, so a filtered view survives a reload and can be shared.
+  const addressTimer = useRef(0);
   function changeFilters(next: StoreFilters) {
     setFilters(next);
     setPages(1);
-    window.history.replaceState(null, "", `${window.location.pathname}${filtersToSearch(next, window.location.search)}${window.location.hash}`);
+    // Typing fast must not flood the address bar: Safari stops a page that changes it too often.
+    window.clearTimeout(addressTimer.current);
+    const page = window.location.pathname;
+    addressTimer.current = window.setTimeout(() => { if (window.location.pathname === page) window.history.replaceState(null, "", `${page}${filtersToSearch(next, window.location.search)}${window.location.hash}`); }, 350);
   }
   useEffect(() => {
     const source = branding?.logo;

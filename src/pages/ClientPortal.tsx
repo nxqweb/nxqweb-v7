@@ -45,7 +45,7 @@ import { siteAssistantGateway } from "../lib/siteAssistantConfig";
 import { uploadDeniedFromError } from "../lib/uploadDenied";
 import { LogoSpotPicker } from "../components/LogoSpotPicker";
 import { SiteStylePicker } from "../components/SiteStylePicker";
-import { DesignMixer } from "../components/DesignMixer";
+import { DesignMixer, FoldOut } from "../components/DesignMixer";
 import { designFromReport, designReportLines, normalizeDesign, type SiteDesign } from "../../supabase/functions/_shared/design-mixer.mjs";
 import { ScrollEffectsPicker } from "../components/ScrollEffectsPicker";
 import { appConfig } from "../lib/appConfig";
@@ -1459,7 +1459,9 @@ export function ClientPortal() {
                           </label>
                         ))}
                       </div>
-                      <LogoSpotPicker onChange={setLogoSpot} value={logoSpot} />
+                      <FoldOut chosen={logoSpot === "mix" ? 0 : 1} title="Where your logo goes">
+                        <LogoSpotPicker onChange={setLogoSpot} value={logoSpot} />
+                      </FoldOut>
                       <SiteStylePicker onChange={setSiteStyle} value={siteStyle} />
                       <DesignMixer onChange={setDesign} value={design} />
                       <ScrollEffectsPicker onChange={setScrollEffects} value={scrollEffects} />

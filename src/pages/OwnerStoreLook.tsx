@@ -1,3 +1,4 @@
+import { plainError } from "../lib/plainError";
 import { useState } from "react";
 import { ArrowLeft } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
@@ -16,9 +17,9 @@ export function OwnerStoreLook() {
     setBusy(true); setError(""); setMessage("");
     try {
       const result = await action();
-      if (result.error) setError(result.error.message);
+      if (result.error) setError(plainError(result.error.message));
       else after?.(result.data);
-    } catch (e) { setError(e instanceof Error ? e.message : "That did not work."); }
+    } catch (e) { setError(e instanceof Error ? plainError(e.message) : "That did not work."); }
     setBusy(false);
   }
 

@@ -1,3 +1,4 @@
+import { plainError } from "../lib/plainError";
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft } from "lucide-react";
 import { productFamilyCatalog, productTiers } from "../lib/productCatalog";
@@ -43,7 +44,7 @@ export function OwnerClientProducts() {
     if (!id || !gateway) return;
     setBusy(true); setError("");
     try { const next = await gateway.list(id); if (seq === loadSeq.current) setRows(next); }
-    catch (e) { if (seq === loadSeq.current) setError(e instanceof Error ? e.message : "Could not load this client's products."); }
+    catch (e) { if (seq === loadSeq.current) setError(e instanceof Error ? plainError(e.message) : "Could not load this client's products."); }
     if (seq === loadSeq.current) setBusy(false);
   }
 
@@ -57,7 +58,7 @@ export function OwnerClientProducts() {
       setNote("");
       setRows(await gateway.list(pickId));
     } catch (e) {
-      setError(e instanceof Error ? e.message : "That did not work.");
+      setError(e instanceof Error ? plainError(e.message) : "That did not work.");
     }
     setBusy(false);
   }
