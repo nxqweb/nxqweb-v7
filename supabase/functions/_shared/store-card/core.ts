@@ -4,8 +4,8 @@
 // The one rule behind every step: the database decides the price and who may be paid, Stripe decides whether money moved, and this code only carries messages
 // between them. When an answer is unclear nothing is guessed: the order stays as it is and the same request can safely be sent again.
 import {
-  buildAccountLinkRequest, buildAccountReadRequest, buildAccountRequest, buildRefundRequest, buildSessionExpireRequest, buildSessionReadRequest, buildSessionRequest,
-  readAccount, readAccountLink, readEvent, readKeyMode, readRefund, readSession, sessionPattern, signatureOk,
+  buildAccountLinkRequest, buildAccountReadRequest, buildAccountRequest, buildRefundListRequest, buildRefundRequest, buildSessionExpireRequest, buildSessionReadRequest, buildSessionRequest,
+  readAccount, readAccountLink, readEvent, readKeyMode, readRefund, readRefundList, readSession, sessionPattern, signatureOk,
   type KeyMode, type SessionFacts, type StripeAnswer, type StripeRequest,
 } from "./stripe.ts";
 
@@ -14,8 +14,8 @@ export type CardOrder = {
   expires_at: number; email: string; store_slug: string; replay: boolean; shipping_minor: number; lines: { name: string; unit_minor: number; quantity: number }[]; total?: number;
 };
 export type AccountRow = { client_id: string; qa_only: boolean; client_status: string; store_name: string | null; currency: string; account_id: string | null; livemode: boolean | null; status: string; card_checkout_on: boolean };
-export type RefundRow = { payment_id: string; account_id: string; livemode: boolean; payment_intent_id: string | null; status: string; currency: string; amount_minor: number; refunded_minor: number };
-type Outcome = { ok: boolean; known?: boolean; reason?: string };
+export type RefundRow = { payment_id: string; account_id: string; livemode: boolean; payment_intent_id: string | null; status: string; currency: string; amount_minor: number; refunded_minor: number; attempt?: number };
+type Outcome = { ok: boolean; known?: boolean; reason?: string; bounced_before?: boolean };
 
 export type Deps = {
   // message is set only when the database refused on purpose, with words meant for the shopper
@@ -30,6 +30,9 @@ export type Deps = {
   switchCards: (clientId: string, on: boolean) => Promise<AccountRow>;
   refundStart: (clientId: string, orderId: string) => Promise<RefundRow | null>;
   refunded: (accountId: string, intentId: string, totalMinor: number) => Promise<Outcome>;
+  // The exact total Stripe reports, which can also be LOWER than before (a refund that bounced).
+  refundTotal: (accountId: string, intentId: string, totalMinor: number) => Promise<Outcome>;
+  disputeClosed: (accountId: string, intentId: string, lost: boolean, amountMinor: number) => Promise<Outcome>;
   problem: (accountId: string, intentId: string, problem: "disputed" | "refund_failed") => Promise<Outcome>;
   // Sends one request to Stripe. Resolves on any HTTP answer; may throw on a network failure.
   send: (request: StripeRequest) => Promise<StripeAnswer>;
@@ -152,6 +155,13 @@ async function refreshStatus(accountId: string, deps: Deps, config: Config, mode
   if (!now.ok || now.accountId !== accountId) return null;
   try { await deps.accountStatus(accountId, now.status); return now.status; } catch { return null; }
 }
+// Asks Stripe for the real refund total and saves exactly that.
+async function settleRefunds(accountId: string, intentId: string, deps: Deps, config: Config): Promise<{ ok: true; totalMinor: number } | { ok: false; retry: boolean }> {
+  const now = await ask(deps, () => buildRefundListRequest(config.secretKey, accountId, intentId), readRefundList);
+  if (!now.ok) return { ok: false, retry: now.kind === "unknown" };
+  await deps.refundTotal(accountId, intentId, now.totalRefundedMinor);
+  return { ok: true, totalMinor: now.totalRefundedMinor };
+}
 async function digest(text: string): Promise<string> {
   return [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)))].slice(0, 12).map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
@@ -214,12 +224,19 @@ export async function refundOrder(input: { clientId: string; orderId: string; am
   const amount = input.amountMinor ?? left;
   if (left <= 0) return no("already_refunded");
   if (!Number.isSafeInteger(amount) || amount <= 0 || amount > left) return no("amount_invalid");
-  const { payment_id: paymentId, account_id: accountId, payment_intent_id: intentId, refunded_minor: alreadyMinor } = row;
-  const done = await ask(deps, () => buildRefundRequest(config.secretKey, { paymentId, accountId, intentId, amountMinor: amount, alreadyMinor }), readRefund);
+  const { payment_id: paymentId, account_id: accountId, payment_intent_id: intentId, refunded_minor: alreadyMinor, attempt = 0 } = row;
+  const done = await ask(deps, () => buildRefundRequest(config.secretKey, { paymentId, accountId, intentId, amountMinor: amount, alreadyMinor, attempt }), readRefund);
   if (!done.ok) return no(done.reason, done.kind === "unknown");
   // If saving fails here the money still went back; Stripe's own signal records it a moment later.
-  try { await deps.refunded(accountId, intentId, done.totalRefundedMinor); } catch { return no("refunded_not_saved"); }
-  return { ok: true, refunded_minor: done.totalRefundedMinor, full: done.totalRefundedMinor >= row.amount_minor };
+  let total = done.totalRefundedMinor;
+  try {
+    if (attempt > 0) { // an earlier refund bounced, so only the list of refunds can be trusted for the total
+      const settled = await settleRefunds(accountId, intentId, deps, config);
+      if (!settled.ok) return no("refunded_not_saved");
+      total = settled.totalMinor;
+    } else await deps.refunded(accountId, intentId, total);
+  } catch { return no("refunded_not_saved"); }
+  return { ok: true, refunded_minor: total, full: total >= row.amount_minor };
 }
 
 // ------------------------------------------------------------------------------------------------ Stripe's signed signal
@@ -232,10 +249,23 @@ export async function handleStoreEvent(input: { raw: string; signature: string; 
   try {
     if (event.kind === "ignore") return { status: 200, result: event.reason };
     if (event.kind === "disconnected") { await deps.accountStatus(event.accountId, "disconnected"); return { status: 200, result: "disconnected" }; }
+    if (event.kind === "account_changed") {
+      // The message only says "something changed", so Stripe is asked how the account stands. The client hears about it when cards stop working.
+      const now = await ask(deps, () => buildAccountReadRequest(config.secretKey, event.accountId), (answer) => readAccount(answer, ready.mode));
+      if (!now.ok) return now.kind === "unknown" ? { status: 500, result: "not_read" } : { status: 200, result: "not_ours" };
+      await deps.accountStatus(event.accountId, now.status);
+      return { status: 200, result: "account_checked" };
+    }
     const saved = event.kind === "paid" ? await deps.paid(event.session, event.accountId)
       : event.kind === "closed" ? await deps.closed({ paymentId: event.session.paymentId || null, sessionId: event.session.sessionId, accountId: event.accountId, outcome: event.outcome })
       : event.kind === "refunded" ? await deps.refunded(event.accountId, event.intentId, event.totalRefundedMinor)
+      : event.kind === "dispute_closed" ? await deps.disputeClosed(event.accountId, event.intentId, event.lost, event.amountMinor)
       : await deps.problem(event.accountId, event.intentId, event.problem);
+    // A bounced refund is money the store still has, so the order must be refundable again. Late or repeated news is settled the same way.
+    if (saved.known !== false && ((event.kind === "problem" && event.problem === "refund_failed") || (event.kind === "refunded" && saved.bounced_before === true))) {
+      const settled = await settleRefunds(event.accountId, event.intentId, deps, config);
+      if (!settled.ok && settled.retry) return { status: 500, result: "not_read" };
+    }
     // A refund that arrives before its payment was saved: ask Stripe to send it again.
     if (event.kind === "refunded" && saved.reason === "not_paid") return { status: 500, result: "too_early" };
     return { status: 200, result: saved.known === false ? "not_ours" : saved.ok ? event.kind : saved.reason || "flagged" };

@@ -21,6 +21,13 @@ export function realDeps(admin: Admin): Deps {
     if (result.error) throw new Error("database call failed");
     return result.data as unknown;
   };
+  // Two database functions arrive with a later migration (draft 48). Until it is applied these messages change nothing, as before, instead of failing.
+  const callIfThere = async (name: string, args: Record<string, unknown>) => {
+    const result = await admin.rpc(name, args);
+    if (result.error?.code === "PGRST202") return { ok: true };
+    if (result.error) throw new Error("database call failed");
+    return result.data as unknown;
+  };
   return {
     async createOrder({ slug, items, customer, live }) {
       const result = await admin.rpc("store_card_order_create", { store_slug_value: slug, items_payload: items, customer_payload: customer, livemode_value: live });
@@ -41,6 +48,8 @@ export function realDeps(admin: Admin): Deps {
     switchCards: async (clientId, value) => await call("store_card_switch", { client_uuid: clientId, on_value: value }) as AccountRow,
     refundStart: async (clientId, orderId) => await call("store_card_refund_start", { client_uuid: clientId, order_uuid: orderId }) as RefundRow | null,
     refunded: async (accountId, intentId, total) => await call("store_card_refunded", { account_value: accountId, intent_value: intentId, total_refunded_value: total }) as { ok: boolean },
+    refundTotal: async (accountId, intentId, total) => await callIfThere("store_card_refund_total", { account_value: accountId, intent_value: intentId, total_refunded_value: total }) as { ok: boolean },
+    disputeClosed: async (accountId, intentId, lost, amount) => await callIfThere("store_card_dispute_closed", { account_value: accountId, intent_value: intentId, lost_value: lost, amount_value: amount }) as { ok: boolean },
     problem: async (accountId, intentId, problem) => await call("store_card_problem", { account_value: accountId, intent_value: intentId, problem_value: problem }) as { ok: boolean },
     async send(request) {
       const controller = new AbortController();

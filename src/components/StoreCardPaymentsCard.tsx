@@ -5,15 +5,16 @@ import { askCardAccount, cardAccountError, type CardAccount } from "../lib/store
 const words: Record<CardAccount["status"], { title: string; text: string; button: string }> = {
   none: { title: "Take card payments", text: "Customers pay by card, Apple Pay or Google Pay on your store, and the money goes straight into your own Stripe account. Orders mark themselves paid.", button: "Connect Stripe" },
   onboarding: { title: "Almost there", text: "Stripe still needs a few details, or is checking the ones you gave. Card payments start as soon as Stripe says yes.", button: "Continue on Stripe" },
-  restricted: { title: "Stripe needs something from you", text: "Stripe is not letting this account take cards right now. Open Stripe to see what it needs.", button: "Open Stripe" },
+  restricted: { title: "Stripe needs something from you", text: "Stripe needs a few more details before this account can take cards. Open Stripe to see what is missing. Until then customers cannot pay by card.", button: "Open Stripe" },
   disconnected: { title: "Stripe was disconnected", text: "Your store can no longer take cards. Connect Stripe again to turn them back on.", button: "Connect Stripe" },
   ready: { title: "Card payments are ready", text: "Customers can pay by card on your store. The money goes straight into your own Stripe account, and orders mark themselves paid.", button: "" },
 };
 
 // "Take card payments" on the Live storefront page. The client types business and bank details only on Stripe's own page, never here.
-export function StoreCardPaymentsCard({ account, cardOnly, onChanged }: { account: CardAccount; cardOnly: boolean; onChanged: () => Promise<void> }) {
+export function StoreCardPaymentsCard({ account, cardOnly, storeOpen, onOpenStore, onChanged }: { account: CardAccount; cardOnly: boolean; storeOpen: boolean; onOpenStore: () => Promise<void>; onChanged: () => Promise<void> }) {
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
+  const [closedNow, setClosedNow] = useState(false); // cards are on again, but turning them off had closed the store
   const checked = useRef(false);
   const changed = useRef(onChanged);
   useEffect(() => { changed.current = onChanged; });
@@ -42,10 +43,10 @@ export function StoreCardPaymentsCard({ account, cardOnly, onChanged }: { accoun
     setBusy("");
   }
   async function turn(on: boolean) {
-    if (!on && !window.confirm(cardOnly ? "Turn card payments off? Card is the only way to pay you, so your store will close until you turn it back on or add a payment link." : "Turn card payments off? Customers will see your payment link instead.")) return;
+    if (!on && !window.confirm(cardOnly ? "Turn card payments off? Card is the only way to pay you, so your store will close too. To sell again you turn cards back on and open the store." : "Turn card payments off? Customers will see your payment link instead.")) return;
     setBusy("switch"); setError("");
     const answer = await askCardAccount({ action: "switch", on });
-    if (answer.ok) await onChanged(); else setError(cardAccountError(answer.reason));
+    if (answer.ok) { setClosedNow(on && !storeOpen); await onChanged(); } else setError(cardAccountError(answer.reason));
     setBusy("");
   }
 
@@ -59,6 +60,7 @@ export function StoreCardPaymentsCard({ account, cardOnly, onChanged }: { accoun
       </div>
       {error ? <div className="auth-error" role="alert">{error}</div> : null}
       {busy === "check" ? <p className="subtle" role="status">Checking with Stripe...</p> : null}
+      {ready && account.on && closedNow && !storeOpen ? <div className="notice-card" role="status" data-testid="store-still-closed"><p><strong>Card payments are on, but your store is still closed.</strong> Customers cannot see it yet.</p><button className="wide-btn" type="button" disabled={Boolean(busy)} onClick={() => void onOpenStore()}>Open storefront</button></div> : null}
       {ready && !account.live ? <p className="subtle">Test mode: no real money moves, and orders are marked as tests.</p> : null}
       {say.button ? <button className="wide-btn" type="button" disabled={Boolean(busy)} onClick={() => void connect()}><ExternalLink size={16} /> {busy === "connect" ? "Opening Stripe..." : say.button}</button> : null}
       {account.status === "none" ? <p className="subtle">Stripe asks for your business and bank details on its own page. We never see them. Already use Stripe? Sign in there with the same email. Stripe takes its own card fee from each payment.</p> : null}

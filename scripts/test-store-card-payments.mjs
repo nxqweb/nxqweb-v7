@@ -54,6 +54,7 @@ function pretendStripe(opts = {}) {
     const parts = path.split("/"); const session = sessions.get(parts[4]);
     if (session && parts[5] === "expire") { if (session.status !== "open") return error(400, "checkout_session_not_open"); session.status = "expired"; session.url = null; return answer(200, session); }
     if (session) return answer(200, session);
+    if (path === "/v1/refunds" && request.method === "GET") return answer(200, { object: "list", has_more: false, data: opts.refunds ? opts.refunds() : refunded ? [{ id: "re_1", object: "refund", amount: refunded, status: "succeeded" }] : [] });
     if (path === "/v1/refunds") {
       const amount = Number(form.get("amount"));
       if (refunded + amount > 4498) return error(400, "charge_already_refunded");
@@ -71,7 +72,7 @@ function pretendDb(opts = {}) {
   const row = { payment_id: PAY, order_id: ORDER, order_number: "CS-1", account_id: ACCOUNT, livemode: false, status: "none", session_id: null, amount_minor: 4498, currency: "USD", expires_at: NOW + 2700, email: "sam@synthetic.invalid",
     store_slug: "card-shop", replay: false, shipping_minor: 500, lines: [{ name: "Candle (Large)", unit_minor: 1999, quantity: 2 }], total: 44.98, ...opts.order };
   const acct = { client_id: CLIENT, qa_only: false, client_status: "active", store_name: "Card Shop", currency: "USD", account_id: null, livemode: null, status: "none", card_checkout_on: false, ...opts.account };
-  const calls = []; let refunded = opts.refunded ?? 0; let intent = opts.intent ?? null;
+  const calls = []; let refunded = opts.refunded ?? 0; let bounces = 0; let intent = opts.intent ?? null;
   const note = (name, value) => { calls.push([name, value]); if (opts.fail === name) throw new Error("db down"); };
   const deps = (fake) => ({
     createOrder: async (input) => { note("createOrder", input); if (opts.refuse) return { ok: false, message: opts.refuse }; if (row.status === "none") row.status = "creating"; return { ok: true, order: { ...row } }; },
@@ -88,8 +89,10 @@ function pretendDb(opts = {}) {
     saveAccount: async (client, id, live) => { note("saveAccount", id); Object.assign(acct, { account_id: id, livemode: live, status: "onboarding", card_checkout_on: true }); return { ...acct }; },
     accountStatus: async (id, status) => { note("accountStatus", status); acct.status = status; },
     switchCards: async (client, on) => { note("switchCards", on); acct.card_checkout_on = on; return { ...acct }; },
-    refundStart: async (client) => { note("refundStart"); return client === CLIENT ? { payment_id: PAY, account_id: ACCOUNT, livemode: false, payment_intent_id: intent, status: row.status, currency: "USD", amount_minor: row.amount_minor, refunded_minor: refunded } : null; },
-    refunded: async (account, id, total) => { note("refunded", total); if (row.status !== "paid") return { ok: false, known: true, reason: "not_paid" }; refunded = Math.max(refunded, total); return { ok: true, known: true }; },
+    refundStart: async (client) => { note("refundStart"); return client === CLIENT ? { payment_id: PAY, account_id: ACCOUNT, livemode: false, payment_intent_id: intent, status: row.status, currency: "USD", amount_minor: row.amount_minor, refunded_minor: refunded, attempt: bounces } : null; },
+    refunded: async (account, id, total) => { note("refunded", total); if (row.status !== "paid") return { ok: false, known: true, reason: "not_paid" }; refunded = Math.max(refunded, total); return { ok: true, known: true, bounced_before: bounces > 0 }; },
+    refundTotal: async (account, id, total) => { note("refundTotal", total); if (total < refunded) bounces += 1; refunded = total; return { ok: true, known: true }; },
+    disputeClosed: async (account, id, lost, amount) => { note("disputeClosed", { lost, amount }); return { ok: true, known: true }; },
     problem: async (account, id, problem) => { note("problem", problem); return { ok: true, known: true }; },
     send: fake.send, nowSeconds: () => NOW,
   });
@@ -186,6 +189,37 @@ const post = (raw, deps, signature = sign(raw)) => core.handleStoreEvent({ raw, 
   check("a store that disconnects Stripe stops offering cards", (await post(event("account.application.deauthorized", { id: "ca_1" }), w.deps)).result === "disconnected" && w.db.acct.status === "disconnected");
 }
 {
+  const w = await opened({ account: { account_id: ACCOUNT, status: "ready" } }, { account: "restricted" });
+  check("when Stripe says an account changed, Stripe is asked how it stands and that is saved", (await post(event("account.updated", { id: ACCOUNT, charges_enabled: true }), w.deps)).result === "account_checked" && w.db.acct.status === "restricted");
+  const down = world({}, { on: () => "down" }); const theirs = world({}, { on: () => ({ status: 403, text: "{}" }) });
+  check("no answer from Stripe means ask again later; an account that is not ours is left alone", (await post(event("account.updated", { id: ACCOUNT }), down.deps)).status === 500 && (await post(event("account.updated", { id: ACCOUNT }), theirs.deps)).status === 200 && theirs.db.did("accountStatus") === 0);
+}
+{
+  // Refunded in full, the refund comes back, and the client sends it again.
+  let list = [{ amount: 4498, status: "succeeded" }]; let tries = 0;
+  const w = world({ order: { status: "paid" }, intent: "pi_Pretend1" }, { refunds: () => list, on: (r) => (r.method === "POST" && r.url.endsWith("/v1/refunds") ? (tries += 1, { status: 200, text: JSON.stringify({ id: `re_${tries}`, object: "refund", status: "succeeded", charge: { id: "ch_1", amount_refunded: 4498 } }) }) : null) });
+  const ask = () => core.refundOrder({ clientId: CLIENT, orderId: ORDER, amountMinor: null }, w.deps, config());
+  const first = await ask();
+  list = [{ amount: 4498, status: "failed" }];
+  const bounced = await post(event("refund.failed", { payment_intent: "pi_Pretend1" }), w.deps);
+  check("a refund that bounces puts the money back on the order, so it can be refunded again", first.ok && bounced.status === 200 && w.db.refunded() === 0);
+  await post(event("charge.refunded", { payment_intent: "pi_Pretend1", amount_refunded: 4498 }), w.deps);
+  check("late news about the bounced refund does not count it again", w.db.refunded() === 0);
+  list = [{ amount: 4498, status: "failed" }, { amount: 4498, status: "pending" }];
+  const second = await ask();
+  const keys = w.fake.log.filter((r) => r.method === "POST").map((r) => r.headers["Idempotency-Key"]);
+  check("the second try is a new refund with its own key, and the total comes from the list", second.ok && second.full && new Set(keys).size === 2 && w.db.refunded() === 4498, JSON.stringify([second, keys]));
+  const unread = world({ order: { status: "paid" }, intent: "pi_Pretend1", refunded: 4498 }, { on: (r) => (r.method === "GET" ? "down" : null) });
+  check("if Stripe cannot be asked for the real total, the news is sent again later", (await post(event("refund.failed", { payment_intent: "pi_Pretend1" }), unread.deps)).status === 500 && unread.db.refunded() === 4498);
+  check("a longer list than one page is never guessed", !stripe.readRefundList({ status: 200, text: JSON.stringify({ data: [], has_more: true }) }).ok);
+}
+{
+  const w = await opened({ order: { status: "paid" }, intent: "pi_Pretend1" });
+  await post(event("charge.dispute.closed", { payment_intent: "pi_Pretend1", status: "lost", amount: 4498 }), w.deps);
+  await post(event("charge.dispute.closed", { payment_intent: "pi_Pretend1", status: "won", amount: 4498 }), w.deps);
+  check("a closed dispute is recorded as lost or kept", JSON.stringify(w.db.calls.filter(([n]) => n === "disputeClosed").map(([, v]) => v)) === JSON.stringify([{ lost: true, amount: 4498 }, { lost: false, amount: 4498 }]));
+}
+{
   const w = await opened(); const session = w.fake.sessions.get(mine.sessionId);
   check("finished but not paid does not count as paid", (await post(event("checkout.session.completed", { ...session, status: "complete" }), w.deps)).result === "session_not_settled" && w.db.did("paid") === 0);
   check("a wrong amount is flagged, not paid", (await post(event("checkout.session.completed", { ...session, payment_status: "paid", payment_intent: "pi_Pretend1", amount_total: 1 }), w.deps)).result === "payment_does_not_match" && w.db.row.status === "open");
@@ -239,6 +273,11 @@ check("the card button shows only when the store says so", ui.cardModeFrom("live
 check("the page itself also refuses to leave for anything but Stripe", ui.readCardAnswer({ ok: true, state: "pay", session_id: "cs_test_abcd", url: "https://checkout.stripe.com/c/1" }).kind === "pay" && ["https://checkout.stripe.com.evil.test/", "http://checkout.stripe.com/", "javascript:alert(1)", "https://a@checkout.stripe.com/", null].every((url) => ui.readCardAnswer({ ok: true, state: "pay", session_id: "cs_test_abcd", url }).kind === "error"));
 check("every refusal becomes one clear sentence with no codes in it", ["off", "broken", "order_not_saved", "too_many", "already_paid", "payment_needs_a_person", "mode_mismatch", "weird_code"].every((reason) => { const a = ui.readCardAnswer({ ok: false, reason }); return a.kind === "error" && a.message.length > 20 && !/_/.test(a.message); }) && ui.readCardAnswer({ ok: false, reason: "start_again" }).kind === "again" && ui.readCardAnswer(null).kind === "error");
 check("a stock refusal is recognised so the cart can be refitted", ui.readCardAnswer({ ok: false, reason: "order_refused", message: "Candle does not have enough available stock." }).stock === true);
+{
+  const refusal = (message) => ui.readCardAnswer({ ok: false, reason: "order_refused", message });
+  check("a product with card in its name that sells out is a stock message, not a card problem", ["Birthday Card Set does not have enough available stock.", "Blue Cardigan does not have enough available stock."].every((m) => refusal(m).stock && /stock/.test(refusal(m).message)));
+  check("a total that is too small says so, and a store that stopped taking cards says that", /too small/.test(refusal("This order total cannot be paid by card.").message) && /not available right now/.test(refusal("This store is not taking card payments right now.").message));
+}
 const saved = ui.serializePendingCard("cs_test_abcd", 1000, true);
 check("what this tab remembers survives a reload, runs out after a day, and holds only the session", ui.restorePendingCard(saved, 2000)?.finished === true && ui.restorePendingCard(saved, 1000 + 25 * 3_600_000) === null && ui.restorePendingCard("{", 1) === null && ui.restorePendingCard('{"session":"x","at":1}', 2) === null && Object.keys(JSON.parse(saved)).join() === "session,at,finished");
 check("the address is cleaned after coming back and filters stay", ui.finishedOnStripe("?card=done&session=cs_test_abcd&q=a").session === "cs_test_abcd" && !ui.finishedOnStripe("?card=back").finished && ui.withoutCardParam("?q=a&card=done&session=cs_test_abcd") === "?q=a" && ui.withoutCardParam("?session=x") === "?session=x");
@@ -252,10 +291,12 @@ const cardRow = (card, extra = {}) => deliveryFromRow({ payment_provider: "strip
 const open = { payment_status: "unpaid", fulfillment_status: "new", is_test: false };
 check("nobody confirms a card order by hand, before or after its hold", !canConfirmByHand(open, cardRow({ status: "open" })) && !canConfirmByHand({ ...open, payment_status: "pending" }, cardRow({ status: "open" })) && !canConfirmByHand(open, undefined) && !canConfirmLate({ ...cardRow({ status: "expired" }), released: true }, false, false, true) && holdMessage(cardRow({ status: "open" }), false, 0, String, false) === "");
 check("orders paid by link are confirmed as before", canConfirmByHand({ ...open, payment_status: "pending" }, deliveryFromRow({ payment_provider: "direct_link_manual_confirmation" })) && !canConfirmByHand({ ...open, payment_status: "refunded", fulfillment_status: "refunded" }, undefined));
-check("a card order explains itself", /Paid by card/.test(ui.cardOrderNote(cardRow({ status: "paid", refunded: 0 }).card, "$0")) && /\$10 refunded/.test(ui.cardOrderNote(cardRow({ status: "paid", refunded: 10 }).card, "$10")) && /sold out/.test(ui.cardOrderNote(cardRow({ status: "paid", sold_out: "Candle" }).card, "")) && /disputed/.test(ui.cardOrderNote(cardRow({ status: "paid", problem: "disputed" }).card, "")) && deliveryFromRow({}).card === null);
+check("a card order explains itself", /Paid by card/.test(ui.cardOrderNote(cardRow({ status: "paid", refunded: 0 }).card, "$0")) && /\$10 refunded/.test(ui.cardOrderNote(cardRow({ status: "paid", refunded: 10 }).card, "$10")) && /sold out/.test(ui.cardOrderNote(cardRow({ status: "paid", sold_out: "Candle" }).card, "")) && /disputed/.test(ui.cardOrderNote(cardRow({ status: "paid", problem: "disputed" }).card, "")) && /does not count as a sale/.test(ui.cardOrderNote(cardRow({ status: "paid", problem: "dispute_lost" }).card, "")) && deliveryFromRow({}).card === null);
 check("refund amounts are read to the cent and odd text is refused", ui.toMinorUnits("12.50", "USD") === 1250 && ui.toMinorUnits("$12.5", "USD") === 1250 && ui.toMinorUnits("500", "JPY") === 500 && ["", "0", "1.234", "1e3", "-5", "abc", "12.5x"].every((t) => ui.toMinorUnits(t, "USD") === null) && ui.toMinorUnits("1.5", "JPY") === null && ui.toMinorUnits("0.29", "USD") === 29 && ui.toMinorUnits("1.15", "USD") === 115);
 const refund = read("src/components/OrderRefund.tsx"); const connect = read("src/components/StoreCardPaymentsCard.tsx"); const live = read("src/pages/ClientCommerceLiveStore.tsx");
 check("a refund always asks first and says it cannot be undone", /window\.confirm\(`Refund \$\{words\}/.test(refund) && /cannot be undone/.test(refund));
+check("saving an open store keeps it open, and only Close store closes it", /action === "save" && wasOpen/.test(live) && /data\.status === "active" \? "Save changes" : "Save private draft"/.test(live) && /save\("close"\)/.test(live) && /store-still-closed/.test(connect));
+check("a store nobody can pay says so before the form", /const cannotPay = /.test(page) && /const canOrder = orderMode\.mode !== "menu" && !closed;/.test(page));
 check("the connect card is hidden on a database without card payments and never asks for a key", /cardAccount && orderMode !== "email"/.test(live) && !/<input/.test(connect) && /We never see them/.test(connect));
 
 // ---------------------------------------------------------------- the functions as they are deployed
@@ -266,9 +307,10 @@ const gate = { "store-card-checkout": ["false", "public-visitor-limit"], "store-
 check("the three functions are in the manifest and the settings with the right front door", names.every((name) => manifest.includes(`entry("${name}", ${gate[name][0]}, "${gate[name][1]}")`) && settings.includes(`[functions.${name}]\nverify_jwt = ${gate[name][0]}\n`)));
 check("each function answers 503 until its switch is on, before it reads a key or the database", names.every((name) => { const text = read(`${dir}/${name}/index.ts`); const serve = text.slice(text.indexOf("Deno.serve")); return serve.indexOf("!switchedOn()") > 0 && serve.indexOf("!switchedOn()") < serve.indexOf("adminClient()"); }));
 check("the client is taken from the sign-in, the public function limits each visitor, and no function logs", /eq\("auth_user_id", user\.id\)/.test(read(`${dir}/store-card-account/index.ts`)) && !/body\??\.client/.test(read(`${dir}/store-card-account/index.ts`)) && /nxq_reserve_ingress_capacity/.test(read(`${dir}/store-card-checkout/index.ts`)) && ["_shared/store-card/core.ts", "_shared/store-card/stripe.ts", "_shared/store-card/runtime.ts", ...names.map((n) => `${n}/index.ts`)].every((f) => !/console\./.test(read(`${dir}/${f}`))));
-const sql = read("supabase/migrations/325_store_card_payments.sql");
-const used = [...read(`${dir}/_shared/store-card/runtime.ts`).matchAll(/(?:call|rpc)\("(store_card_[a-z_]+)", \{([^}]*)\}/g)].map((m) => [m[1], [...m[2].matchAll(/([a-z_]+):/g)].map((a) => a[1])]);
-check("every database call matches a function and its argument names in migration 325", used.length === 12 && used.every(([name, args]) => { const found = new RegExp(`function public\\.${name}\\(([^)]*)\\)`).exec(sql); return found && args.length === found[1].split(",").length && args.every((a) => new RegExp(`\\b${a} `).test(found[1])); }), JSON.stringify(used.map((u) => u[0])));
+const later = fs.readdirSync(new URL("../supabase/migrations/", import.meta.url)).find((name) => name.endsWith("_store_card_safety.sql"));
+const sql = read("supabase/migrations/325_store_card_payments.sql") + read(later ? `supabase/migrations/${later}` : "docs/drafts/migrations/48_store_card_safety.sql");
+const used = [...read(`${dir}/_shared/store-card/runtime.ts`).matchAll(/(?:call|callIfThere|rpc)\("(store_card_[a-z_]+)", \{([^}]*)\}/g)].map((m) => [m[1], [...m[2].matchAll(/([a-z_]+):/g)].map((a) => a[1])]);
+check("every database call matches a function and its argument names in migration 325 or the safety migration", used.length === 14 && used.every(([name, args]) => { const found = new RegExp(`function public\\.${name}\\(([^)]*)\\)`).exec(sql); return found && args.length === found[1].split(",").length && args.every((a) => new RegExp(`\\b${a} `).test(found[1])); }), JSON.stringify(used.map((u) => u[0])));
 
 console.log(failures ? `\n${failures} check(s) failed.` : "\nAll store card payment checks passed (offline, pretend Stripe).");
 process.exit(failures ? 1 : 0);

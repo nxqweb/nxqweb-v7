@@ -20,6 +20,8 @@ export function stripePageUrl(value: unknown): string {
 const sessionPattern = /^cs_(test|live)_[A-Za-z0-9_]{4,255}$/;
 const busy = "We could not reach the card page. Your card was not charged and your cart is still here. Please try again.";
 const away = "Card payments are not available right now. Your card was not charged and your cart is still here. Please try again later or contact the shop.";
+const tooSmall = "This total is too small to pay by card. Add something to your cart or pay another way. Your card was not charged.";
+const cardRefusals = new Set(["This store is not taking card payments right now.", "This store's currency cannot be paid by card here."]);
 const person = "Your payment needs a quick look by the shop. Please do not pay again. Contact the shop and give them your email.";
 
 export function readCardAnswer(value: unknown): CardAnswer {
@@ -35,7 +37,12 @@ export function readCardAnswer(value: unknown): CardAnswer {
   if (row.reason === "start_again") return { kind: "again" };
   if (row.reason === "payment_needs_a_person") return error(person);
   if (row.reason === "already_paid") return error("This order is already paid. Check your email for the receipt.");
-  if (row.reason === "order_refused") { const text = String(row.message ?? ""); return error(/card/i.test(text) ? away : friendlyCheckoutError(text), /available stock|no longer available/i.test(text)); }
+  if (row.reason === "order_refused") {
+    // The server's exact sentences (migration 325). Product names can hold any word, "Birthday Card Set" included, so a single word proves nothing.
+    const text = String(row.message ?? "");
+    if (text === "This order total cannot be paid by card.") return error(tooSmall);
+    return error(cardRefusals.has(text) ? away : friendlyCheckoutError(text), /available stock|no longer available/i.test(text));
+  }
   if (row.reason === "too_many") return error("Too many tries. Please wait a little and try again.");
   return error(row.retry === true ? busy : away);
 }
@@ -79,7 +86,8 @@ export function cardOrderInfo(row: unknown): CardOrderInfo | null {
 }
 export function cardOrderNote(info: CardOrderInfo, refundedText: string): string {
   if (info.problem === "disputed") return "The customer disputed this payment with their bank. Answer it in your Stripe dashboard before the deadline there.";
-  if (info.problem === "refund_failed") return "A refund did not reach the customer's card. Open your Stripe dashboard to see what to do.";
+  if (info.problem === "dispute_lost") return "The bank decided the dispute for the customer, so the money went back to them. This order does not count as a sale.";
+  if (info.problem === "refund_failed") return "A refund did not reach the customer's card, so the money is back in your Stripe balance. Try the refund again below, or pay the customer back another way.";
   if (info.soldOut) return `Paid, but ${info.soldOut} sold out just before the payment arrived. Restock it or refund the order.`;
   if (info.state === "paid") return info.refunded > 0 ? `Paid by card. ${refundedText} refunded.` : "Paid by card. The money is in your Stripe account.";
   if (info.state === "open" || info.state === "creating") return "The customer is on the card page. If they do not pay, this order closes by itself and the items go back on sale.";

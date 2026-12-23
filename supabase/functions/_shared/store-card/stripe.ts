@@ -125,12 +125,18 @@ export function buildSessionExpireRequest(key: string, accountId: string, sessio
   need(accountPattern.test(accountId) && sessionPattern.test(sessionId), "Session is invalid.");
   return form(key, `checkout/sessions/${sessionId}/expire`, new URLSearchParams(), { "Stripe-Account": accountId });
 }
-export function buildRefundRequest(key: string, input: { paymentId: string; accountId: string; intentId: string; amountMinor: number; alreadyMinor: number }): StripeRequest {
+export function buildRefundRequest(key: string, input: { paymentId: string; accountId: string; intentId: string; amountMinor: number; alreadyMinor: number; attempt?: number }): StripeRequest {
   need(uuidPattern.test(input.paymentId) && accountPattern.test(input.accountId) && intentPattern.test(input.intentId), "Payment is invalid.");
   need(Number.isSafeInteger(input.amountMinor) && input.amountMinor > 0 && wholeMoney(input.alreadyMinor), "Refund amount is invalid.");
   const params = new URLSearchParams({ payment_intent: input.intentId, amount: String(input.amountMinor), reason: "requested_by_customer", "expand[0]": "charge", "metadata[payment_id]": input.paymentId });
-  // A double press repeats the key and gives the same refund. A second, later refund has a different "already" part.
-  return form(key, "refunds", params, { "Stripe-Account": input.accountId, "Idempotency-Key": `refund-${input.paymentId}-${input.alreadyMinor}-${input.amountMinor}` });
+  // A double press repeats the key and gives the same refund. A second, later refund has a different "already" part, and a refund that bounced
+  // (the total went back down) counts as a new try, or Stripe would answer with the bounced one again.
+  const retry = input.attempt && input.attempt > 0 ? `-again${input.attempt}` : "";
+  return form(key, "refunds", params, { "Stripe-Account": input.accountId, "Idempotency-Key": `refund-${input.paymentId}-${input.alreadyMinor}-${input.amountMinor}${retry}` });
+}
+export function buildRefundListRequest(key: string, accountId: string, intentId: string): StripeRequest {
+  need(accountPattern.test(accountId) && intentPattern.test(intentId), "Payment is invalid.");
+  return { url: `https://api.stripe.com/v1/refunds?payment_intent=${intentId}&limit=100`, method: "GET", headers: base(key, { "Stripe-Account": accountId }) };
 }
 
 // ---------------------------------------------------------------- reading answers
@@ -196,6 +202,19 @@ export function readRefund(answer: StripeAnswer): { ok: true; status: string; to
   if (status === "failed" || status === "canceled") return { ok: false, kind: "refused", reason: "refund_failed" };
   return { ok: true, status, totalRefundedMinor: total };
 }
+// What really went back: every refund of the payment except the ones that failed or were cancelled.
+export function readRefundList(answer: StripeAnswer): { ok: true; totalRefundedMinor: number } | ReadFail {
+  if (!good(answer)) return failure(answer);
+  const body = parse(answer.text);
+  if (!body || !Array.isArray(body.data) || body.has_more === true) return odd("refund_list_unusable");
+  let total = 0;
+  for (const refund of body.data) {
+    const amount = Number(deep(refund, "amount"));
+    if (!wholeMoney(amount)) return odd("refund_list_unusable");
+    if (!["failed", "canceled"].includes(String(deep(refund, "status")))) total += amount;
+  }
+  return { ok: true, totalRefundedMinor: total };
+}
 
 // ---------------------------------------------------------------- signed events from the stores' accounts
 const encoder = new TextEncoder();
@@ -214,6 +233,8 @@ export type StoreEvent =
   | { kind: "closed"; accountId: string; session: SessionFacts; outcome: "expired" | "failed" }
   | { kind: "refunded"; accountId: string; intentId: string; totalRefundedMinor: number }
   | { kind: "problem"; accountId: string; intentId: string; problem: "disputed" | "refund_failed" }
+  | { kind: "dispute_closed"; accountId: string; intentId: string; lost: boolean; amountMinor: number }
+  | { kind: "account_changed"; accountId: string }
   | { kind: "disconnected"; accountId: string }
   | { kind: "ignore"; reason: string };
 export function readEvent(raw: string, mode: KeyMode): StoreEvent {
@@ -224,6 +245,7 @@ export function readEvent(raw: string, mode: KeyMode): StoreEvent {
   const type = String(event.type ?? "");
   const object = deep(event, "data", "object");
   if (type === "account.application.deauthorized") return { kind: "disconnected", accountId };
+  if (type === "account.updated") return { kind: "account_changed", accountId };
   if (type.startsWith("checkout.session.")) {
     const session = sessionFacts(object);
     if (!session) return { kind: "ignore", reason: "not_a_payment_session" };
@@ -239,6 +261,10 @@ export function readEvent(raw: string, mode: KeyMode): StoreEvent {
     return Number.isSafeInteger(total) && total > 0 ? { kind: "refunded", accountId, intentId, totalRefundedMinor: total } : { kind: "ignore", reason: "no_amount" };
   }
   if (type === "charge.dispute.created") return { kind: "problem", accountId, intentId, problem: "disputed" };
+  if (type === "charge.dispute.closed") {
+    const amount = Number(deep(object, "amount"));
+    return wholeMoney(amount) ? { kind: "dispute_closed", accountId, intentId, lost: deep(object, "status") === "lost", amountMinor: amount } : { kind: "ignore", reason: "no_amount" };
+  }
   if (type === "refund.failed") return { kind: "problem", accountId, intentId, problem: "refund_failed" };
   return { kind: "ignore", reason: "not_needed" };
 }

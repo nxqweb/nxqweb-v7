@@ -151,7 +151,7 @@ export function ClientCommerceLiveStore() {
     // An open store set to online ordering with no SAVED payment link would let shoppers fill a cart and then fail at checkout, so it is stopped here (typed but unsaved text does not count).
     if (orderChoice === "online" && (makeLive || data?.status === "active") && !data?.stripe_payment_link?.trim() && !data?.paypal_url?.trim() && !data?.venmo_url?.trim() && !takesCards(data)) {
       setMessage("");
-      setError("Online ordering needs a payment link first. Add your Stripe Payment Link (or PayPal or Venmo link) in the payment settings below and press Save private draft, then switch to online ordering.");
+      setError("Online ordering needs a payment link first. Add your Stripe Payment Link (or PayPal or Venmo link) in the payment settings below and save it, then switch to online ordering.");
       return;
     }
     if (makeLive && !window.confirm(orderChoice === "menu" ? "Open your menu now? Customers will be able to see your items and prices, and call or email you to order. Nothing is charged online." : "Open this store now? Customers will be able to see it and send you orders by email. Nothing is charged online.")) return;
@@ -184,10 +184,20 @@ export function ClientCommerceLiveStore() {
     setBusy("");
   }
 
-  async function save(makeLive: boolean) {
+  // "save" never changes whether the store is open. Opening and closing are their own buttons, and both ask first.
+  async function save(action: "save" | "open" | "close") {
     if (!supabase || !verified || !data) return;
+    const wasOpen = data.status === "active";
+    const takesOrdersWithoutPayment = orderMode === "email" || orderMode === "menu";
+    const makeLive = action === "open" || (action === "save" && wasOpen && !takesOrdersWithoutPayment);
 
-    if (makeLive) {
+    if (action === "close" && !window.confirm("Close your store? Customers cannot see it or order until you open it again. Your products and settings are kept.")) return;
+    if (action === "save" && makeLive && !stripePaymentLink.trim() && !paypalUrl.trim() && !venmoUrl.trim() && !takesCards(data)) {
+      setMessage("");
+      setError("Your store is open, so customers need a way to pay you. Add a payment link, or press Close store first. Nothing was saved.");
+      return;
+    }
+    if (action === "open") {
       const confirmed = window.confirm(
         "Open this storefront now? This can make the storefront publicly reachable, but it does not activate a payment provider or charge anyone."
       );
@@ -218,7 +228,7 @@ export function ClientCommerceLiveStore() {
 
     // In email mode saving the name must not close an open store (the save above puts a store without a payment link back to private).
     let reopened = false;
-    if (!result.error && (orderMode === "email" || orderMode === "menu") && data.status === "active" && !makeLive) {
+    if (!result.error && takesOrdersWithoutPayment && wasOpen && action === "save") {
       reopened = true;
       const reopen = await supabase.rpc("save_my_store_order_mode", { order_mode_value: orderMode, make_live: true });
       if (reopen.error) { setError("Saved, but your store went back to private. Press Open my store in How do customers order?"); setBusy(""); await load({ initial: false, resetFields: true }); return; }
@@ -227,9 +237,11 @@ export function ClientCommerceLiveStore() {
     if (result.error) {
       setError(
         withCommerceReason(
-          makeLive
+          action === "open"
             ? "We could not open your store. Nothing was changed."
-            : "We could not save your store settings. Nothing was changed.",
+            : action === "close"
+              ? "We could not close your store. Nothing was changed."
+              : "We could not save your store settings. Nothing was changed.",
           result.error
         )
       );
@@ -238,11 +250,13 @@ export function ClientCommerceLiveStore() {
     }
 
     setMessage(
-      makeLive
+      action === "open"
         ? "Your store is open. Customers can now order from it."
-        : reopened
-          ? "Saved. Your store is still open."
-          : "Saved. Your store stays private until you press Open storefront."
+        : action === "close"
+          ? "Your store is closed. Customers cannot see it until you open it again."
+          : makeLive || reopened
+            ? "Saved. Your store is still open."
+            : "Saved. Your store stays private until you press Open storefront."
     );
     await load({ initial: false, resetFields: true });
     setBusy("");
@@ -324,10 +338,10 @@ export function ClientCommerceLiveStore() {
           </div>
         </section> : null}
 
-        {cardAccount && orderMode !== "email" && orderMode !== "menu" ? <StoreCardPaymentsCard account={cardAccount} cardOnly={!hasLink(data)} onChanged={() => load({ initial: false, resetFields: false })} /> : null}
+        {cardAccount && orderMode !== "email" && orderMode !== "menu" ? <StoreCardPaymentsCard account={cardAccount} cardOnly={!hasLink(data)} storeOpen={data.status === "active"} onOpenStore={() => save("open")} onChanged={() => load({ initial: false, resetFields: false })} /> : null}
 
         <section className="panel panel-wide" data-tour="live-payment">
-          <div className="panel-title"><Save size={20} /><div><h2>Store and payment handoff</h2><p className="subtle">A public payment link can be recorded here later, but this page does not create a payment account, store secrets, charge customers, or connect payouts.</p></div></div>
+          <div className="panel-title"><Save size={20} /><div><h2>Store and payment handoff</h2><p className="subtle">Your store name, and a payment link if you use one. Customers pay you directly; this page never charges anyone or holds your money.</p></div></div>
           {orderMode === "email" || orderMode === "menu" ? <p className="subtle">{orderMode === "menu" ? "Your menu does not take payments online, so no payment link is needed." : "Your store takes orders by email, so no payment link is needed."} Just set the store name.</p> : null}
           {orderMode === "email" || orderMode === "menu" ? null : <p className="subtle" data-testid="payment-link-hint">{takesCards(data) ? "You take cards, so a payment link is optional. " : ""}You only need one payment link: Stripe, PayPal or Venmo. Fill in just the one you use and leave the others empty. PayPal and Venmo links carry the exact order total.</p>}
           <div className="setup-form-grid">
@@ -341,8 +355,9 @@ export function ClientCommerceLiveStore() {
           </div>
           {orderMode === "email" || orderMode === "menu" ? null : <GetPaidHelper links={{ stripe: stripePaymentLink, paypal: paypalUrl, venmo: venmoUrl }} />}
           <div className="settings-grid">
-            <button className="wide-btn" disabled={Boolean(busy)} onClick={() => void save(false)} type="button">{busy === "settings" ? "Saving..." : "Save private draft"}</button>
-            {orderMode === "email" || orderMode === "menu" ? null : <button className="wide-btn" disabled={Boolean(busy)} onClick={() => void save(true)} type="button">{busy === "settings" ? "Saving..." : "Open storefront"}</button>}
+            <button className="wide-btn" disabled={Boolean(busy)} onClick={() => void save("save")} type="button">{busy === "settings" ? "Saving..." : data.status === "active" ? "Save changes" : "Save private draft"}</button>
+            {data.status === "active" ? <button className="icon-btn" disabled={Boolean(busy)} onClick={() => void save("close")} type="button">Close store</button>
+              : orderMode === "email" || orderMode === "menu" ? null : <button className="wide-btn" disabled={Boolean(busy)} onClick={() => void save("open")} type="button">{busy === "settings" ? "Saving..." : "Open storefront"}</button>}
           </div>
           {orderMode === "email" || orderMode === "menu" ? null : <p className="subtle" style={{ marginTop: ".75rem" }}>How amounts work: a Stripe Payment Link has its price set inside Stripe, and a store link cannot change it. If your orders can have different totals, create the link in Stripe with the option that lets customers choose what to pay (if your Stripe account offers it); customers are told the exact amount to enter. PayPal.me and Venmo links get each order's exact total added automatically. Every order number appears in your Orders page so you can match payments.</p>}
           <p className="subtle" style={{ marginTop: ".75rem" }}>Never enter a Stripe secret key, webhook secret, password, bank account, login code, or other protected credential here. Only a public Stripe Payment Link (https://buy.stripe.com/...) belongs in this field.</p>
