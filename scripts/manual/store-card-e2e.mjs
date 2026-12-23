@@ -57,6 +57,10 @@ async function openStore(browser, options, rpc = {}) {
   return { page, seen, context };
 }
 const shot = (page, name) => (out ? page.screenshot({ path: `${out}/${name}.png` }) : null);
+const details = { Email: "sam@example.com", "Full name": "Sam Shopper", "Street address": "1 Main St", "Apartment or unit": "Unit 4", City: "Springfield", State: "IL", "ZIP code": "62701" };
+const box = (page, label) => page.getByLabel(label, { exact: false }).and(page.locator("input"));
+const fill = async (page) => { for (const [label, value] of Object.entries(details)) await box(page, label).fill(value); };
+const filled = async (page) => { for (const [label, value] of Object.entries(details)) if ((await box(page, label).inputValue()) !== value) return false; return true; };
 const cards = (page) => page.locator("[data-testid=store-product-card]").count();
 
 const browser = await chromium.launch();
@@ -85,12 +89,27 @@ await Promise.all([
     ok("the detail view suggests other products", (await page.locator("[data-testid=store-related] button").count()) === 3);
     await shot(page, "2-product-computer");
     await page.locator("dialog[open]").getByRole("button", { name: /Add/ }).last().click();
-    ok("two were added at once", (await page.locator(".store-cart-line .store-qty").innerText()).includes("2"));
+    const drawer = page.getByTestId("store-drawer");
+    await drawer.waitFor();
+    ok("adding slides the cart open with two of them, and the product view is gone", (await drawer.locator(".store-qty").innerText()).includes("2") && (await page.locator("dialog[open]").count()) === 1);
+    await shot(page, "3-cart-computer");
+    await page.keyboard.press("Escape");
+    ok("Escape closes the cart", await drawer.waitFor({ state: "detached", timeout: 2000 }).then(() => true, () => false));
+    await page.getByRole("button", { name: "Cart, 2 items" }).click();
+    await drawer.getByRole("button", { name: "Checkout" }).click();
+    ok("the checkout has its own address and none of the shop around it", page.url().endsWith("/store/maple/checkout") && (await cards(page)) === 0 && (await drawer.count()) === 0);
+    ok("there is one main button", (await page.locator("main .wide-btn").count()) === 1);
+    await page.goBack();
+    ok("the browser's back button goes to the shop", (await cards(page)) === 12);
+    await page.goForward();
     await page.getByRole("button", { name: /Pay \$61\.00 by card/ }).click();
-    ok("missing details stop the payment", (await page.locator(".store-field-error").count()) === 3 && seen.calls.length === 0);
-    await page.getByLabel(/^Name/).fill("Sam Shopper"); await page.getByLabel(/^Email/).fill("sam@example.com"); await page.getByLabel(/^Shipping address/).fill("1 Main St, Springfield");
-    await page.evaluate(() => document.querySelector("form").scrollIntoView({ block: "center" }));
-    await shot(page, "3-pay-by-card-computer");
+    ok("missing details stop the payment and the first box gets the cursor", (await page.locator(".store-field-error").count()) === 5 && seen.calls.length === 0 && await page.getByLabel("Email").evaluate((el) => el === document.activeElement));
+    await fill(page);
+    ok("a fixed box stops complaining", (await page.locator(".store-field-error").count()) === 0);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await shot(page, "4-checkout-computer");
+    await page.reload({ waitUntil: "networkidle" });
+    ok("a refresh keeps the page, the cart and everything typed", page.url().endsWith("/checkout") && await filled(page));
     seen.start = { ok: false, reason: "order_refused", message: "Clay mug does not have enough available stock.", retry: false };
     await page.getByRole("button", { name: /by card/ }).click();
     await page.waitForSelector(".auth-error");
@@ -100,23 +119,39 @@ await Promise.all([
     await page.waitForURL("https://checkout.stripe.com/**");
     const sent = seen.calls.filter((c) => c.action === "start").at(-1);
     ok("only ids and amounts of items are sent, never a price", JSON.stringify(sent.items) === '[{"variant_id":"v7","quantity":2}]' && !/price|total/.test(JSON.stringify(sent)) && sent.customer.idempotency_key.length >= 12);
+    ok("the address boxes arrive as one address", sent.customer.shipping_address.address === "1 Main St, Unit 4, Springfield, IL 62701");
     await page.goBack({ waitUntil: "networkidle" });
     await page.waitForSelector("[data-testid=card-left]");
-    ok("the back button: the payment page is closed, the cart is still there, and it says the card was not charged", seen.calls.at(-1).action === "leave" && (await page.locator(".store-cart-line").count()) === 1 && (await page.locator("[data-testid=card-left]").innerText()).includes("not charged"));
-    // details are typed again after a full page load
-    if (!(await page.getByLabel(/^Name/).inputValue())) { await page.getByLabel(/^Name/).fill("Sam Shopper"); await page.getByLabel(/^Email/).fill("sam@example.com"); await page.getByLabel(/^Shipping address/).fill("1 Main St, Springfield"); }
+    ok("the back button: the payment page is closed, the cart is still there, and it says the card was not charged", seen.calls.at(-1).action === "leave" && (await page.locator(".store-summary li").count()) === 1 && (await page.locator("[data-testid=card-left]").innerText()).includes("not charged"));
+    ok("the back button: everything typed is still there", await filled(page));
     seen.state = "open";
     await page.getByRole("button", { name: /by card/ }).click();
     await page.waitForURL("https://checkout.stripe.com/**");
     const keys = seen.calls.filter((c) => c.action === "start").map((c) => c.customer.idempotency_key);
     ok("the next try is a new checkout", keys.at(-1) !== keys.at(-2));
+    // Stripe's own back arrow comes to the store's address, not to the checkout's.
+    await page.goto(`${base}/store/maple?card=back`, { waitUntil: "networkidle" });
+    await page.waitForSelector("[data-testid=card-left]");
+    ok("Stripe's back arrow lands on the checkout with everything still filled in", page.url().endsWith("/store/maple/checkout") && await filled(page));
+    await shot(page, "5-back-from-card-page-computer");
+    await page.getByRole("button", { name: /Back to the shop/ }).click();
+    ok("and the shopper can walk on to the shop", (await cards(page)) === 12);
+    await page.getByTestId("store-cart-bar").click();
+    await drawer.getByRole("button", { name: "Checkout" }).click();
+    seen.state = "open";
+    await page.getByRole("button", { name: /by card/ }).click();
+    await page.waitForURL("https://checkout.stripe.com/**");
     seen.state = "paid";
     await page.goto(`${base}/store/maple?card=done&session=cs_live_pretend1`, { waitUntil: "networkidle" });
     await page.waitForSelector("[data-testid=card-paid]");
-    ok("after paying: thank you, order number, empty cart, clean address", (await page.locator("[data-testid=card-paid]").innerText()).includes("MW-7F3A21") && (await page.locator(".store-cart-line").count()) === 0 && !page.url().includes("card="));
-    await shot(page, "4-thank-you-computer");
+    const thanks = await page.locator("[data-testid=card-paid]").innerText();
+    ok("after paying: thank you by name, order number, what was bought, where it goes", ["Sam", "MW-7F3A21", "$61.00", "Clay mug", "1 Main St, Unit 4"].every((words) => thanks.includes(words)), thanks);
+    ok("clean address, and nothing typed is left in the browser", !page.url().includes("card=") && await page.evaluate(() => !JSON.stringify([{ ...localStorage }, { ...sessionStorage }]).includes("sam@example.com")));
+    await shot(page, "6-thank-you-computer");
+    await page.getByRole("button", { name: "Keep shopping" }).click();
+    ok("keep shopping: the shop again, with an empty cart", (await cards(page)) === 12 && (await page.getByRole("button", { name: "Cart, 0 items" }).count()) === 1);
     await page.reload({ waitUntil: "networkidle" });
-    ok("a reload does not bring the old cart or message back", (await page.locator(".store-cart-line").count()) === 0 && (await page.locator("[data-testid=card-paid]").count()) === 0);
+    ok("a reload does not bring the old cart or message back", (await page.getByRole("button", { name: "Cart, 0 items" }).count()) === 1 && (await page.locator("[data-testid=card-paid]").count()) === 0);
     ok("no page errors on a computer", seen.errors.length === 0, seen.errors.join(" | "));
   })(),
   // ------------------------------------------------------------------ phone
@@ -127,13 +162,29 @@ await Promise.all([
     ok("on a phone the filters fold behind one button", !(await page.locator("#store-filter-panel").isVisible()));
     await page.getByRole("button", { name: /^Filters/ }).click();
     ok("and open when tapped", await page.locator("#store-filter-panel").isVisible());
-    await shot(page, "5-store-phone");
+    await shot(page, "7-store-phone");
     ok("nothing is wider than the phone", await page.evaluate(() => [document.documentElement, document.querySelector("main")].every((el) => el.scrollWidth <= window.innerWidth + 1)));
     await page.locator("[data-testid=store-product-card]").first().getByRole("button", { name: "Add to cart" }).click();
+    await page.getByTestId("store-drawer").waitFor();
+    await shot(page, "8-cart-phone");
+    ok("the cart fits the phone", await page.getByTestId("store-drawer").evaluate((el) => el.scrollWidth <= window.innerWidth && el.getBoundingClientRect().right <= window.innerWidth + 1));
+    await page.getByTestId("store-drawer").getByRole("button", { name: "Checkout" }).click();
+    ok("on a phone the order folds into one line above the form", !(await page.locator(".store-summary li").first().isVisible()) && (await page.locator(".store-summary summary").innerText()).includes("$23.00"));
+    await shot(page, "9-checkout-phone");
+    await page.getByLabel("I will pick it up (free)").check();
+    ok("pickup takes the address boxes away", (await page.getByTestId("store-address").count()) === 0 && (await page.getByRole("button", { name: /Pay \$18\.00 by card/ }).count()) === 1);
+    await page.getByLabel("Ship it to me").check();
+    await fill(page);
     await page.evaluate(() => document.querySelector("form button[type=submit]").scrollIntoView({ block: "center" }));
-    await page.waitForTimeout(3700);
-    await shot(page, "6-pay-by-card-phone");
+    await shot(page, "10-pay-phone");
     ok("nothing is wider than the phone at checkout", await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
+    await page.getByRole("button", { name: /by card/ }).click();
+    await page.waitForURL("https://checkout.stripe.com/**");
+    seen.state = "paid";
+    await page.goto(`${base}/store/maple?card=done&session=cs_live_pretend1`, { waitUntil: "networkidle" });
+    await page.waitForSelector("[data-testid=card-paid]");
+    ok("a cart that does not add up to what was paid is not shown as the order", !(await page.locator("[data-testid=card-paid]").innerText()).includes("Vanilla candle"));
+    await shot(page, "11-thank-you-phone");
     ok("no page errors on a phone", seen.errors.length === 0, seen.errors.join(" | "));
   })(),
 ]);

@@ -1,7 +1,7 @@
 // The browser's side of the smart (AI) sorter for "talk to add products". The AI is not trusted: every price, old price and count it returns must be a number the client
 // really said, or the box stays empty and the card asks for it. Sentences and facts with a number or a promise the client never said are dropped.
 // Whatever goes wrong, the simple sorter's drafts are used and the client is told in one line.
-import { maxTalkProducts, productsFromTalk, saidNumbers, type TalkedFact, type TalkedOption, type TalkedProduct, type TalkResult } from "./productTalk.ts";
+import { maxTalkProducts, ownCost, productsFromTalk, saidNumbers, type TalkedFact, type TalkedOption, type TalkedProduct, type TalkResult } from "./productTalk.ts";
 
 export const smartSortMaxLength = 10_000; // same as MAX_WORDS_LENGTH in the function; longer talks go straight to the simple sorter
 export type SmartSorter = (words: string) => Promise<{ result: TalkResult | null; note: string }>;
@@ -18,7 +18,7 @@ export function checkSmartAnswer(answer: unknown, words: string): TalkResult | n
   const spoken = words.toLowerCase();
   const spokenTokens = new Set(tokens(words));
   const number = (value: unknown, whole: boolean) => (typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 1_000_000 && (!whole || Number.isInteger(value)) && said.has(Math.round(value * 100) / 100) ? value : null);
-  const honest = (text: string) => (text.match(/\d[\d,]*(?:\.\d+)?/g) ?? []).every((part) => said.has(Math.round(Number(part.replace(/,/g, "")) * 100) / 100)) && (text.match(promises) ?? []).every((promise) => spoken.includes(promise.toLowerCase()));
+  const honest = (text: string) => !new RegExp(`\\b${ownCost}\\b`, "i").test(text) && (text.match(/\d[\d,]*(?:\.\d+)?/g) ?? []).every((part) => said.has(Math.round(Number(part.replace(/,/g, "")) * 100) / 100)) && (text.match(promises) ?? []).every((promise) => spoken.includes(promise.toLowerCase()));
   const sentences = (text: string) => (text.match(/[^.!?]+(?:[.!?]+(?=\s|$)|\.(?=\d)[^.!?]*[.!?]?|$)/g) ?? []).map((part) => part.trim()).filter((part) => part && honest(part)).join(" ");
 
   const root = answer && typeof answer === "object" ? (answer as Record<string, unknown>) : {};

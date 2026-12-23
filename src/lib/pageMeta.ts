@@ -57,7 +57,7 @@ export function pageTitleFor(pathname: string, brand: BrandNames): string {
 // Signed-in areas and one-off account pages are not for search engines.
 export function isPrivatePath(pathname: string): boolean {
   const path = normalizePath(pathname);
-  return path.startsWith("/client") || path.startsWith("/owner") || (path.startsWith("/portal/") && path !== "/portal/login" && path !== "/portal/signup") || path === "/store/checkout";
+  return path.startsWith("/client") || path.startsWith("/owner") || (path.startsWith("/portal/") && path !== "/portal/login" && path !== "/portal/signup") || path === "/store/checkout" || /^\/store\/[^/]+\/checkout$/.test(path);
 }
 
 function setMeta(name: string, content: string | null) {

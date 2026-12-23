@@ -55,18 +55,19 @@ await page.waitForSelector("dialog[open]");
 await page.getByLabel(/12 oz/).check();
 await page.getByRole("button", { name: "Add to cart" }).last().click();
 await page.waitForTimeout(300);
-ok("adding from the dialog closes it and puts the chosen option in the cart", (await page.locator("dialog[open]").count()) === 0 && (await page.locator(".store-cart-line").count()) === 1 && (await page.locator(".store-cart-line").first().innerText()).includes("12 oz"));
-ok("a confirmation message is announced", (await page.locator("[data-testid=store-toast]").innerText()).includes("Added Vanilla Candle"));
+ok("adding from the dialog closes it, slides the cart open and puts the chosen option in the cart", (await page.locator(".store-dialog").count()) === 0 && (await page.locator(".store-cart-line").count()) === 1 && (await page.locator(".store-cart-line").first().innerText()).includes("12 oz"));
+ok("a confirmation message is announced", (await page.locator(".store-drawer-note").innerText()).includes("Added Vanilla Candle"));
 // stock cap on soap (2 available)
 const soap = page.locator("[data-testid=store-product-card]").nth(1).getByRole("button", { name: "Add to cart" });
-await soap.click(); await soap.click(); await soap.click();
+for (let i = 0; i < 3; i += 1) { await page.getByRole("button", { name: "Keep shopping" }).click(); await soap.click(); }
 await page.waitForTimeout(200);
 const soapLine = page.locator(".store-cart-line", { hasText: "Soap Bar" });
-ok("the cart stops at the 2 in stock and says so", (await soapLine.locator(".store-qty").innerText()).includes("2") && (await page.locator("[data-testid=store-toast]").innerText()).includes("all we have in stock"));
+ok("the cart stops at the 2 in stock and says so", (await soapLine.locator(".store-qty").innerText()).includes("2") && (await page.locator(".store-drawer-note").innerText()).includes("all we have in stock"));
 ok("the plus button is disabled at the limit", await soapLine.getByRole("button", { name: /More Soap Bar/ }).isDisabled());
 ok("the cart bar shows count and total (3 items, $42)", (await page.locator("[data-testid=store-cart-bar]").innerText()).includes("3 items") && (await page.locator("[data-testid=store-cart-bar]").innerText()).includes("$42.00"));
 // reload keeps cart
 await page.reload({ waitUntil: "networkidle" });
+await page.getByRole("button", { name: "Cart, 3 items" }).click();
 ok("the cart is still there after a reload", (await page.locator(".store-cart-line").count()) === 2);
 // remove
 await page.locator(".store-cart-line", { hasText: "Vanilla Candle" }).getByRole("button", { name: /Remove/ }).click();
@@ -76,14 +77,16 @@ await page.goto(base + "#product-soap-bar", { waitUntil: "networkidle" });
 ok("a product link opens that product's dialog", (await page.locator("dialog[open] h2").innerText()) === "Soap Bar");
 await page.keyboard.press("Escape");
 // validation
+await page.getByTestId("store-cart-bar").click();
+await page.getByTestId("store-drawer").getByRole("button", { name: "Checkout" }).click();
 await page.getByRole("button", { name: /place order/i }).click();
-ok("empty details show messages and focus the first box", (await page.locator(".store-field-error").count()) === 3 && (await page.evaluate(() => document.activeElement?.id)) === "field-name");
-await page.getByLabel(/^Name/).fill("Jo Shopper");
-await page.getByLabel(/^Email/).fill("bad-email");
+ok("empty details show messages and focus the first box", (await page.locator(".store-field-error").count()) === 5 && (await page.evaluate(() => document.activeElement?.id)) === "field-email");
+await page.getByLabel("Full name").fill("Jo Shopper");
+await page.getByLabel("Email").fill("bad-email");
 await page.getByRole("button", { name: /place order/i }).click();
-ok("a bad email is explained", (await page.locator("#err-email").innerText()).includes("does not look right") && orderPayload === null);
-await page.getByLabel(/^Email/).fill("jo@example.com");
-await page.getByLabel(/^Shipping address/).fill("1 Main St");
+ok("a bad email is explained", (await page.locator("#field-email-problem").innerText()).includes("does not look right") && orderPayload === null);
+await page.getByLabel("Email").fill("jo@example.com");
+await page.getByLabel("Street address").fill("1 Main St"); await page.getByLabel("City").fill("Springfield"); await page.getByLabel("ZIP code").fill("62701");
 orderError = 'duplicate key value violates unique constraint "commerce_orders_pkey"';
 await page.getByRole("button", { name: /place order/i }).click();
 await page.waitForTimeout(300);
@@ -92,7 +95,7 @@ orderError = null;
 await page.getByRole("button", { name: /place order/i }).click();
 await page.waitForTimeout(500);
 ok("the order was sent with variant ids and quantities (no prices)", orderPayload && JSON.stringify(orderPayload.items_payload) === JSON.stringify([{ variant_id: "v2", quantity: 2 }]) && !JSON.stringify(orderPayload).includes("price"));
-ok("the confirmation shows the number, next steps and a Venmo button; the cart is gone", (await page.locator("h2", { hasText: "NXQ-AB12CD34" }).count()) === 1 && (await page.locator("[data-testid=store-next-steps] li").count()) === 3 && (await page.getByRole("link", { name: "Pay with Venmo" }).count()) === 1);
+ok("the confirmation shows the number, next steps and a Venmo button; the cart is gone", (await page.locator("h2", { hasText: "NXQ-AB12CD34" }).count()) === 1 && (await page.locator("[data-testid=store-next-steps] li").count()) === 4 && (await page.getByRole("link", { name: "Pay with Venmo" }).count()) === 1);
 ok("the cart is cleared from the browser after ordering", (await page.evaluate(() => localStorage.getItem("nxq-cart-v1-x"))) === null);
 ok("no page errors happened", errors.length === 0, errors.join(" | "));
 await browser.close();

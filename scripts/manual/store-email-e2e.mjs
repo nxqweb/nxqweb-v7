@@ -40,7 +40,7 @@ if (MENU) {
   process.exit(failCount ? 1 : 0);
 }
 await page.getByRole("button", { name: "Add to cart" }).first().click();
-await page.waitForTimeout(200);
+await page.getByTestId("store-drawer").getByRole("button", { name: "Checkout" }).click();
 if (process.env.NO_MODE) {
   ok("without the database feature the store keeps normal online ordering", (await page.getByRole("button", { name: /place order/i }).count()) === 1 && (await page.getByRole("button", { name: "Email my order" }).count()) === 0);
 } else {
@@ -48,21 +48,23 @@ if (process.env.NO_MODE) {
   ok("the button says Email my order", (await page.getByRole("button", { name: "Email my order" }).count()) === 1);
   await page.getByRole("button", { name: "Email my order" }).click();
   ok("empty details are refused kindly, no email panel", (await page.locator("[data-testid=email-order-panel]").count()) === 0 && (await page.locator(".auth-error").first().innerText()).includes("check the details"));
-  await page.getByLabel(/^Name/).fill("Sam Customer");
-  await page.getByLabel(/^Email/).fill("sam@example.com");
-  await page.getByLabel(/^Shipping address/).fill("1 Main St");
+  await page.getByLabel("Full name").fill("Sam Customer");
+  await page.getByLabel("Email").fill("sam@example.com");
+  await page.getByLabel("Street address").fill("1 Main St"); await page.getByLabel("City").fill("Springfield"); await page.getByLabel("ZIP code").fill("62701");
   await page.getByRole("button", { name: "Email my order" }).click();
   await page.waitForSelector("[data-testid=email-order-panel]");
   const href = await page.locator("[data-testid=email-order-link]").getAttribute("href");
-  ok("the link goes to the shop with the order in the body", href.startsWith("mailto:shop@example.com?subject=") && decodeURIComponent(href).includes("1 x Soap Bar - $9.00") && decodeURIComponent(href).includes("Ship to: 1 Main St"), href);
+  ok("the link goes to the shop with the order in the body", href.startsWith("mailto:shop@example.com?subject=") && decodeURIComponent(href).includes("1 x Soap Bar - $9.00") && decodeURIComponent(href).includes("Ship to: 1 Main St, Springfield, 62701"), href);
   ok("no online order was created", orderCalls === 0);
-  await page.getByRole("button", { name: /\+|More Soap Bar/ }).first().click().catch(() => {});
+  await page.getByRole("button", { name: "Edit cart" }).click();
+  await page.getByRole("button", { name: "More Soap Bar" }).click();
+  await page.getByRole("button", { name: "Back to checkout" }).click();
   await page.waitForTimeout(200);
   ok("changing the cart removes the old email", (await page.locator("[data-testid=email-order-panel]").count()) === 0);
   await page.getByRole("button", { name: "Email my order" }).click();
   await page.getByRole("button", { name: "I sent it, clear my cart" }).click();
   await page.waitForTimeout(200);
-  ok("clearing after sending empties the cart", (await page.locator(".store-cart-line").count()) === 0);
+  ok("clearing after sending empties the cart", (await page.getByRole("button", { name: "Cart, 0 items" }).count()) === 1);
 }
 ok("no page errors happened", errors.length === 0, errors.join(" | "));
 await browser.close();
