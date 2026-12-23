@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { FIRST_STEP, LAST_STEP, minutesLeft, SETUP_STEPS, type MissingAnswer, type SetupStep } from "../lib/setupWizard";
+import { FIRST_STEP, LAST_STEP, MAX_SITE_SERVICES, minutesLeft, servicesRead, SETUP_STEPS, type MissingAnswer, type SetupStep } from "../lib/setupWizard";
 
 // The wizard's frame: the step bar on top and Back / Next at the bottom. Nobody is ever stuck on a step: every step can be opened at any time, and what is missing is listed on the last one.
 export function SetupWizardProgress({ step, visited, missing, onStep }: { step: SetupStep; visited: SetupStep; missing: MissingAnswer[]; onStep: (next: SetupStep) => void }) {
@@ -52,6 +52,18 @@ export function SetupMissingList({ missing, onOpen }: { missing: MissingAnswer[]
     <div className="notice-card warning" data-testid="setup-missing">
       <strong>{missing.length === 1 ? "One answer is still missing." : `${missing.length} answers are still missing.`}</strong>
       <ul className="setup-missing-list">{missing.map((answer) => <li key={answer.fieldId}><button className="icon-btn" onClick={() => onOpen(answer)} type="button">{answer.label}</button></li>)}</ul>
+    </div>
+  );
+}
+
+// Reads the typed services back the way the website will split them, and says so when there are more than fit.
+export function ServicesRead({ value }: { value: string }) {
+  const { shown, left } = servicesRead(value);
+  if (shown.length === 0) return null;
+  return (
+    <div className="setup-services-read" data-testid="services-read" role="status">
+      <p className="subtle">Your website will show {shown.length === 1 ? "1 service" : `${shown.length} services`}: {shown.join(" · ")}. A comma or a new line starts a new one.</p>
+      {left.length ? <p className="notice-card warning" data-testid="services-too-many"><strong>The website has room for {MAX_SITE_SERVICES} services.</strong> These do not fit yet: {left.join(" · ")}. Put your best {MAX_SITE_SERVICES} first, or join some together.</p> : null}
     </div>
   );
 }

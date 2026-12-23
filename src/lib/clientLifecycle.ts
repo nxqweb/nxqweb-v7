@@ -50,7 +50,7 @@ type Rpc = { rpc: (fn: string, args?: Record<string, unknown>) => PromiseLike<{ 
 
 async function call(client: Rpc, fn: string, args?: Record<string, unknown>) {
   const { data, error } = await client.rpc(fn, args);
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(/could not find the function/i.test(error.message) ? "This needs a database update that is not switched on yet. Nothing was changed." : error.message);
   return data as { message?: string } | null;
 }
 
@@ -60,6 +60,7 @@ export function createClientLifecycleGateway(client: Rpc) {
     pause: (id: string, reason: string) => call(client, "owner_pause_client", { target_client_id: id, reason_value: reason }),
     resume: (id: string) => call(client, "owner_resume_client", { target_client_id: id }),
     cancel: (id: string, note: string) => call(client, "owner_cancel_client", { target_client_id: id, note_value: note }),
+    reactivate: (id: string, note: string) => call(client, "owner_reactivate_client", { target_client_id: id, note_value: note }),
     markTakenDown: (id: string) => call(client, "owner_mark_site_taken_down", { target_client_id: id }),
     setFirstMonth: (id: string, start: string) => call(client, "owner_set_first_month", { target_client_id: id, start_value: start }),
     noteFirstInvoice: (id: string) => call(client, "owner_note_first_invoice", { target_client_id: id }),

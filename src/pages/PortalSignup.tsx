@@ -10,6 +10,8 @@ import {
 } from "../lib/productCatalog";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
 import { authBotCheck } from "../lib/botCheck";
+import { authReason } from "../lib/authMessages";
+import { rememberSignupEmail } from "../lib/signupEmail";
 import { referralCodeFromSearch, savePendingReferral } from "../lib/referralCode";
 
 export function PortalSignup() {
@@ -177,11 +179,12 @@ export function PortalSignup() {
     setIsSubmitting(false);
 
     if (error) {
-      setErrorMessage("We could not create the account right now. Check your details or try again shortly.");
+      setErrorMessage(authReason(error, "We could not create the account right now. Check your details or try again shortly."));
       return;
     }
 
     setStatusMessage("Account created. Check your email to verify your account.");
+    rememberSignupEmail(trimmedEmail);
     window.location.href = "/portal/check-email";
   }
 

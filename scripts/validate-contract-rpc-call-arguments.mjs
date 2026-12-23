@@ -13,9 +13,16 @@ const root = process.cwd();
 let failures = 0;
 const fail = (message) => { failures += 1; console.error(`FAIL ${message}`); };
 
+// Calls that may be in the code before their draft migration is applied, because the code works without it (a missing function hides the card). They are checked against the draft.
+// Take an entry out once the draft is a real migration; an entry that is no longer needed fails below.
+const WAITING_FOR_DRAFT = {
+  "src/lib/missingBuildAnswers.ts": ["get_my_missing_build_answers", "save_my_missing_build_answers", "owner_clients_missing_build_answers"], // draft 49
+};
+
 // 1. Function signatures from migrations (all overloads, all definitions).
 const functions = new Map(); // name -> [{ names: string[], required: Set<string> }]
-for (const file of walk(path.join(root, "supabase/migrations"), [".sql"])) {
+const drafts = new Map(); // the same, from docs/drafts/migrations
+for (const [folder, found] of [["supabase/migrations", functions], ["docs/drafts/migrations", drafts]]) for (const file of walk(path.join(root, folder), [".sql"])) {
   const sql = fs.readFileSync(file, "utf8").replace(/--[^\n]*/g, "");
   const re = /create\s+(?:or\s+replace\s+)?function\s+(?:public\.)?"?(\w+)"?\s*\(/gi;
   let match;
@@ -33,8 +40,8 @@ for (const file of walk(path.join(root, "supabase/migrations"), [".sql"])) {
       if (!/\sdefault\s|\s=\s/i.test(arg)) required.add(nameMatch[1]);
     }
     if (positionalOnly) continue;
-    if (!functions.has(match[1])) functions.set(match[1], []);
-    functions.get(match[1]).push({ names, required });
+    if (!found.has(match[1])) found.set(match[1], []);
+    found.get(match[1]).push({ names, required });
   }
 }
 
@@ -43,7 +50,9 @@ let sites = 0; let skipped = 0;
 for (const site of collectRpcCallSites(root)) {
   const where = `${site.file} -> ${site.name}`;
   sites += 1;
-  const overloads = functions.get(site.name);
+  const waiting = (WAITING_FOR_DRAFT[site.file.replaceAll("\\", "/")] ?? []).includes(site.name);
+  if (waiting && functions.has(site.name)) fail(`${where}: this function is in a real migration now, take it out of WAITING_FOR_DRAFT`);
+  const overloads = functions.get(site.name) ?? (waiting ? drafts.get(site.name) : undefined);
   if (!overloads) { fail(`${where}: no function with this name is defined in supabase/migrations`); continue; }
   if (site.keys === null) { skipped += 1; continue; }
   const matches = overloads.some((o) => site.keys.every((k) => o.names.includes(k)) && [...o.required].every((r) => site.keys.includes(r)));

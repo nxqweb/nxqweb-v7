@@ -8,3 +8,21 @@ export function inlineReportLines(label: string, value: string): string[] {
   if (!flat || /^not provided$/i.test(flat)) return [`${label}:`, "Not provided"];
   return [`${label}: ${flat}`];
 }
+
+// Every other "Label: value" answer, on one line: a typed line break becomes a comma, so "one city per line" keeps every city and "one day per line" keeps every day.
+export function lineAnswer(value: string): string {
+  return String(value ?? "").split(/\r?\n/).map((line) => line.replace(/\s+/g, " ").trim()).filter(Boolean)
+    .reduce((all, line) => (all ? `${all}${/[.,;:!?]$/.test(all) ? " " : ", "}${line}` : line), "");
+}
+
+// Answers that keep their own lines (services, pages, what makes you different). The database reads a section up to its first EMPTY line, so empty lines are taken out.
+export function blockAnswer(value: string): string {
+  return String(value ?? "").split(/\r?\n/).map((line) => line.trim()).filter(Boolean).join("\n");
+}
+
+export const ONLINE_LOCATION_TYPE = "National / online";
+export const NO_SERVICE_AREA = "Not provided";
+// Where the business works. A national or online business has no town to type; everyone else is asked for one, so this never has to guess.
+export function serviceAreaAnswer(locations: string, locationType: string): string {
+  return lineAnswer(locations) || (locationType === ONLINE_LOCATION_TYPE ? "the whole country" : "");
+}

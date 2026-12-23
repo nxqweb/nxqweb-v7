@@ -6,7 +6,7 @@ import {
   type LifecycleOverview, type LifecycleRow,
 } from "../lib/clientLifecycle";
 
-type ClientOption = { id: string; business_name: string };
+type ClientOption = { id: string; business_name: string; cancelled_at: string | null };
 
 export function OwnerClientLifecycle() {
   const gateway = supabase ? createClientLifecycleGateway(supabase) : null;
@@ -14,6 +14,10 @@ export function OwnerClientLifecycle() {
   const [clients, setClients] = useState<ClientOption[]>([]);
   const [pickId, setPickId] = useState("");
   const [note, setNote] = useState("");
+  const [cancelId, setCancelId] = useState("");
+  const [cancelNote, setCancelNote] = useState("");
+  const [backId, setBackId] = useState("");
+  const [backNote, setBackNote] = useState("");
   const [startDate, setStartDate] = useState("");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -26,7 +30,7 @@ export function OwnerClientLifecycle() {
     if (!gateway || !supabase || !isSupabaseConfigured) { setError("Supabase is not configured."); setLoading(false); return; }
     try {
       setOverview(await gateway.overview());
-      const list = await supabase.from("clients").select("id, business_name").order("business_name").limit(300);
+      const list = await supabase.from("clients").select("id, business_name, cancelled_at").order("business_name").limit(300);
       if (!list.error) setClients((list.data || []) as ClientOption[]);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not load.");
@@ -42,7 +46,7 @@ export function OwnerClientLifecycle() {
     try {
       const result = await action();
       setMessage(result?.message || "Done.");
-      setNote("");
+      setNote(""); setCancelNote(""); setCancelId(""); setBackNote(""); setBackId("");
       await load();
     } catch (e) {
       setError(e instanceof Error ? e.message : "That did not work.");
@@ -50,7 +54,9 @@ export function OwnerClientLifecycle() {
     setBusy(false);
   }
 
-  const picked = clients.find((c) => c.id === pickId);
+  const running = clients.filter((c) => !c.cancelled_at);
+  const cancelled = clients.filter((c) => c.cancelled_at);
+  const cancelName = running.find((c) => c.id === cancelId)?.business_name || "this client";
   const noteOk = validNote(note);
 
   function Row({ row, children }: { row: LifecycleRow; children: React.ReactNode }) {
@@ -119,7 +125,7 @@ export function OwnerClientLifecycle() {
           <label className="field">Client
             <select value={pickId} onChange={(e) => setPickId(e.target.value)}>
               <option value="">Choose a client</option>
-              {clients.map((c) => <option key={c.id} value={c.id}>{c.business_name}</option>)}
+              {running.map((c) => <option key={c.id} value={c.id}>{c.business_name}</option>)}
             </select>
           </label>
           <label className="field">Reason or note (8 characters or more)
@@ -127,13 +133,44 @@ export function OwnerClientLifecycle() {
           </label>
           <div className="button-row">
             <button className="wide-btn" type="button" disabled={busy || !pickId || !noteOk} onClick={() => void run(() => gateway!.pause(pickId, note))}>Pause</button>
-            <button className="wide-btn" type="button" disabled={busy || !pickId || !noteOk} onClick={() => void run(() => gateway!.cancel(pickId, note), `Cancel ${picked?.business_name || "this client"}? New submissions stop and you get a take-down to-do.`)}>Cancel client</button>
           </div>
           <label className="field">Start the free month on (optional, to set it by hand)
             <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
           </label>
           <button className="wide-btn" type="button" disabled={busy || !pickId || !startDate} onClick={() => void run(() => gateway!.setFirstMonth(pickId, startDate))}>Set free month</button>
         </section>
+
+        <section className="panel panel-wide" data-testid="cancel-client">
+          <div className="panel-title"><h2>Cancel a client</h2></div>
+          <p className="subtle">This stops their billing too. To stop new orders for a while, use Pause above instead.</p>
+          <label className="field">Client to cancel
+            <select value={cancelId} onChange={(e) => setCancelId(e.target.value)}>
+              <option value="">Choose a client</option>
+              {running.map((c) => <option key={c.id} value={c.id}>{c.business_name}</option>)}
+            </select>
+          </label>
+          <label className="field">Why are they leaving? (8 characters or more)
+            <input type="text" value={cancelNote} maxLength={500} onChange={(e) => setCancelNote(e.target.value)} />
+          </label>
+          <button className="icon-btn" type="button" disabled={busy || !cancelId || !validNote(cancelNote)} onClick={() => void run(() => gateway!.cancel(cancelId, cancelNote), `Cancel ${cancelName}? Their billing and new submissions stop, and you get a take-down to-do.`)}>Cancel client</button>
+        </section>
+
+        {cancelled.length > 0 ? (
+          <section className="panel panel-wide" data-testid="reactivate-client">
+            <div className="panel-title"><h2>Bring a cancelled client back</h2></div>
+            <p className="subtle">They come back paused and not paid. Confirm their payment on the Billing page, then press Resume in the Paused list.</p>
+            <label className="field">Cancelled client
+              <select value={backId} onChange={(e) => setBackId(e.target.value)}>
+                <option value="">Choose a client</option>
+                {cancelled.map((c) => <option key={c.id} value={c.id}>{c.business_name}</option>)}
+              </select>
+            </label>
+            <label className="field">Note (8 characters or more)
+              <input type="text" value={backNote} maxLength={500} onChange={(e) => setBackNote(e.target.value)} />
+            </label>
+            <button className="wide-btn" type="button" disabled={busy || !backId || !validNote(backNote)} onClick={() => void run(() => gateway!.reactivate(backId, backNote))}>Reactivate</button>
+          </section>
+        ) : null}
       </section>
     </main>
   );

@@ -91,7 +91,6 @@ export function OwnerPlanChanges() {
   async function loadRequests() {
     setLoading(true);
     setError("");
-    setMessage("");
 
     if (!isSupabaseConfigured || !supabase) {
       setError("Supabase is not configured.");

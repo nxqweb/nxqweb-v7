@@ -17,6 +17,8 @@ import { formatDateTimeShort as formatDateTime, formatStatus, formatUsdWhole as 
 import { setupFieldsFromNotes } from "../lib/aiDesk";
 import { OwnerAiDesk } from "../components/OwnerAiDesk";
 import { aiDeskGateway } from "../lib/aiDeskConfig";
+import { loadApprovals, loadClientsById, messageSender, missingClientIds } from "../lib/ownerApprovals";
+import { loadStuckClients, missingWords, type StuckClient } from "../lib/missingBuildAnswers";
 
 type ApprovalStatus =
   | "pending"
@@ -292,6 +294,9 @@ function groupSetupReportFields(fields: { label: string; value: string }[]) {
 export function OwnerPortal() {
   const [approvals, setApprovals] = useState<ApprovalRow[]>([]);
   const [clients, setClients] = useState<ClientRow[]>([]);
+  const [otherClients, setOtherClients] = useState<ClientRow[]>([]); // clients of a request or message that are not on the loaded client page
+  const [stuckClients, setStuckClients] = useState<StuckClient[]>([]);
+  const [isSendingReply, setIsSendingReply] = useState(false);
   const [clientMessages, setClientMessages] = useState<ClientMessageRow[]>([]);
   const [ownerUnreadMessages, setOwnerUnreadMessages] = useState<ClientMessageRow[]>([]);
   const [ownerSummary, setOwnerSummary] = useState<OwnerPortalSummary>({
@@ -344,7 +349,7 @@ export function OwnerPortal() {
 
     setSelectedMessageClientId(clientId);
     setOwnerView("chat");
-    setActionMessage("Opened client chat thread.");
+    setActionMessage("");
 
     if (!supabase) {
       return;
@@ -359,14 +364,23 @@ export function OwnerPortal() {
       return;
     }
 
-    await loadClientMessagePage(clientId, false);
+    try {
+      await loadClientMessagePage(clientId, false);
+    } catch {
+      setErrorMessage("This chat could not be loaded. Please try again.");
+      return;
+    }
     await loadOwnerData(clientSearch);
   }
 const selectedReplyClientId = useMemo(() => {
     return selectedMessageClientId || "";
   }, [selectedMessageClientId]);
+  function findClient(clientId: string | null) {
+    return clients.find((client) => client.id === clientId) || otherClients.find((client) => client.id === clientId) || null;
+  }
+
   function getClientForApproval(approval: ApprovalRow) {
-    return clients.find((client) => client.id === approval.client_id) || null;
+    return findClient(approval.client_id);
   }
 
   function getProjectForClient(clientId: string) {
@@ -380,7 +394,7 @@ const selectedReplyClientId = useMemo(() => {
     } satisfies ProjectRow;
   }
   function getClientForMessage(message: ClientMessageRow) {
-    return clients.find((client) => client.id === message.client_id) || null;
+    return findClient(message.client_id);
   }
 
 function parseBuildPlanSections(buildPlan: Record<string, unknown>) {
@@ -419,10 +433,13 @@ function parseBuildPlanSections(buildPlan: Record<string, unknown>) {
       return;
     }
 
+    if (isSendingReply) return;
+    setIsSendingReply(true);
     const replyResult = await supabase.rpc("send_owner_portal_reply", {
       target_client_id: selectedReplyClientId,
       reply_message: trimmedMessage,
     });
+    setIsSendingReply(false);
 
     if (replyResult.error) {
       setErrorMessage(`Owner reply failed: ${replyResult.error.message}`);
@@ -433,7 +450,9 @@ function parseBuildPlanSections(buildPlan: Record<string, unknown>) {
 
     setOwnerReplyText("");
     setActionMessage(resultData?.message || "Owner reply sent to client portal.");
-    await loadOwnerData(clientSearch);
+    // The thread on screen is its own list, so it has to be read again for the new reply to show.
+    await loadClientMessagePage(selectedReplyClientId, false).catch(() => setErrorMessage("Your reply was sent, but the chat could not be refreshed. Press the refresh button before you send it again."));
+    await loadOwnerData(clientSearch, { keepError: true });
   }
   async function loadClientMessagePage(clientId: string, append: boolean) {
     if (!supabase) return;
@@ -508,10 +527,10 @@ function parseBuildPlanSections(buildPlan: Record<string, unknown>) {
     }
   }
 
-  const loadOwnerData = useCallback(async (searchValue = "") => {
+  // The green "done" message stays up: every action clears it itself before it starts.
+  const loadOwnerData = useCallback(async (searchValue = "", options: { keepError?: boolean } = {}) => {
     setIsLoading(true);
-    setErrorMessage("");
-    setActionMessage("");
+    if (!options.keepError) setErrorMessage("");
 
     if (!isSupabaseConfigured || !supabase) {
       setIsLoading(false);
@@ -520,7 +539,7 @@ function parseBuildPlanSections(buildPlan: Record<string, unknown>) {
     }
 
     try {
-      const [summaryResult, clientResult, approvalResult, unreadResult] = await Promise.all([
+      const [summaryResult, clientResult, approvalRows, unreadResult] = await Promise.all([
         supabase.rpc("owner_portal_summary"),
         supabase.rpc("owner_client_directory_page", {
           target_limit: OWNER_PAGE_SIZE,
@@ -529,12 +548,7 @@ function parseBuildPlanSections(buildPlan: Record<string, unknown>) {
           target_search: searchValue.trim() || null,
           target_status: null,
         }),
-        supabase.rpc("owner_approval_page", {
-          target_limit: OWNER_PAGE_SIZE,
-          target_cursor_created_at: null,
-          target_cursor_id: null,
-          target_status: null,
-        }),
+        loadApprovals<ApprovalRow>(supabase),
         supabase.rpc("owner_unread_message_page", {
           target_limit: OWNER_UNREAD_PAGE_SIZE,
           target_cursor_created_at: null,
@@ -544,7 +558,6 @@ function parseBuildPlanSections(buildPlan: Record<string, unknown>) {
 
       if (summaryResult.error) throw summaryResult.error;
       if (clientResult.error) throw clientResult.error;
-      if (approvalResult.error) throw approvalResult.error;
       if (unreadResult.error) throw unreadResult.error;
 
       const summary = Array.isArray(summaryResult.data) ? summaryResult.data[0] : summaryResult.data;
@@ -553,8 +566,11 @@ function parseBuildPlanSections(buildPlan: Record<string, unknown>) {
       const clientPage = (clientResult.data || []) as ClientRow[];
       setClients(clientPage);
       setClientHasMore(clientPage.length === OWNER_PAGE_SIZE);
-      setApprovals((approvalResult.data || []) as ApprovalRow[]);
-      setOwnerUnreadMessages((unreadResult.data || []) as ClientMessageRow[]);
+      const unreadRows = (unreadResult.data || []) as ClientMessageRow[];
+      setOtherClients(await loadClientsById<ClientRow>(supabase, missingClientIds([...approvalRows, ...unreadRows], clientPage)));
+      setApprovals(approvalRows);
+      setOwnerUnreadMessages(unreadRows);
+      setStuckClients(await loadStuckClients(supabase));
     } catch (error) {
       const message = error instanceof Error ? error.message : "Unknown load error";
       setErrorMessage(`Owner portal load failed: ${message}`);
@@ -1002,7 +1018,7 @@ function parseBuildPlanSections(buildPlan: Record<string, unknown>) {
 
             </div>
 
-            <OwnerProblemReports messages={ownerReviewMessages} clientName={(clientId) => clients.find((client) => client.id === clientId)?.business_name || "Unknown client"} formatWhen={formatDateTime} onOpen={(clientId) => void openClientMessageThread(clientId)} />
+            <OwnerProblemReports messages={ownerReviewMessages} clientName={(clientId) => findClient(clientId)?.business_name || "Unknown client"} formatWhen={formatDateTime} onOpen={(clientId) => void openClientMessageThread(clientId)} />
 
             <div className="chat-feed">
 
@@ -1020,6 +1036,19 @@ function parseBuildPlanSections(buildPlan: Record<string, unknown>) {
               {!isLoading && pendingApprovals.length === 0 ? (
                 <div className="empty-state">
                   No completed intake is waiting for approval right now.
+                </div>
+              ) : null}
+
+              {stuckClients.length > 0 ? (
+                <div className="completed-section" data-testid="stuck-clients">
+                  <h3>Approved, but the build is waiting</h3>
+                  <p className="subtle">These websites start building by themselves as soon as the missing answer is in. The client sees the same question in their portal.</p>
+                  {stuckClients.map((row) => (
+                    <div className="completed-row" key={`stuck-${row.clientId}`}>
+                      <span>{row.name}</span>
+                      <strong>Missing: {missingWords(row.missing, true)}</strong>
+                    </div>
+                  ))}
                 </div>
               ) : null}
 
@@ -1425,7 +1454,7 @@ function parseBuildPlanSections(buildPlan: Record<string, unknown>) {
       <h2>Client chat</h2>
     </div>
 
-    <button aria-label="Refresh client chat" className="icon-btn" onClick={() => void loadOwnerData(clientSearch)} type="button">
+    <button aria-label="Refresh client chat" className="icon-btn" onClick={() => (selectedMessageClientId ? void openClientMessageThread(selectedMessageClientId) : void loadOwnerData(clientSearch))} type="button">
       <RefreshCcw size={16} />
     </button>
   </div>
@@ -1437,6 +1466,7 @@ function parseBuildPlanSections(buildPlan: Record<string, unknown>) {
                 onChange={(event) => void openClientMessageThread(event.target.value || null)}
               >
                 <option value="">Pick a client</option>
+                {otherClients.filter((client) => !clients.some((row) => row.id === client.id)).map((client) => <option key={client.id} value={client.id}>{client.business_name}</option>)}
                 {clients.map((client) => (
                   <option key={client.id} value={client.id}>
                     {client.business_name}
@@ -1464,7 +1494,7 @@ function parseBuildPlanSections(buildPlan: Record<string, unknown>) {
       return (
         <article className="owner-message-card" key={message.id}>
           <div className="owner-message-top">
-            <strong>{client?.business_name || "Unknown client"}</strong>
+            <strong>{messageSender(message.sender_type, client?.business_name || "Client")}</strong>
             <span>{formatDateTime(message.created_at)}</span>
           </div>
 
@@ -1496,9 +1526,9 @@ function parseBuildPlanSections(buildPlan: Record<string, unknown>) {
                 className="wide-btn"
                 onClick={sendOwnerReply}
                 type="button"
-                disabled={!selectedReplyClientId}
+                disabled={!selectedReplyClientId || isSendingReply}
               >
-                Send reply
+                {isSendingReply ? "Sending..." : "Send reply"}
               </button>
 
               <small>

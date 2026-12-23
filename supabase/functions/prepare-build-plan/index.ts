@@ -6,6 +6,7 @@ import { assertGroundedMarketingClaims } from "../_shared/ai-grounding.mjs";
 import { markDeskPlanUsed, rejectDeskPlan, resolveDeskPlan } from "../_shared/ai-desk-plan.mjs";
 import { siteOptionsFromReport } from "../_shared/site-options.mjs";
 import { finishDesign } from "../_shared/design-mixer.mjs";
+import { realAnswer, realLines } from "../_shared/blank-answers.mjs";
 import { limitPages, suggestedPages } from "../_shared/page-plan.mjs";
 import { PAGE_LABELS, TEMPLATES, choosePages } from "../_shared/multi-page.mjs";
 import { constantTimeEqual } from "../_shared/constant-time-equal.ts";
@@ -422,9 +423,9 @@ Deno.serve(async (request) => {
     const services = legacyServices.length > 0
       ? legacyServices
       : listFromText(setupField(setupFields, "Services / products"));
-    const goals = clean(intake.goals) || setupField(setupFields, "Brand difference / positioning");
+    const goals = realLines(intake.goals) || setupField(setupFields, "Brand difference / positioning");
     const desiredStyle = clean(intake.desired_style) || setupField(setupFields, "Style direction");
-    const serviceArea = clean(intake.service_area) || clean(clientRes.data.service_area);
+    const serviceArea = realAnswer(intake.service_area) || realAnswer(clientRes.data.service_area);
     if (!businessName || !businessType || services.length === 0 || !goals || !desiredStyle) {
       throw new Error("Approved intake is missing required Business build-plan content.");
     }
@@ -472,8 +473,8 @@ Deno.serve(async (request) => {
         type: businessType,
         service_area: serviceArea,
         contact_name: clean(intake.contact_name) || clean(clientRes.data.contact_name),
-        contact_email: clean(intake.contact_email) || clean(clientRes.data.contact_email),
-        contact_phone: clean(intake.contact_phone) || clean(clientRes.data.contact_phone),
+        contact_email: realAnswer(intake.contact_email) || clean(clientRes.data.contact_email),
+        contact_phone: realAnswer(intake.contact_phone) || realAnswer(clientRes.data.contact_phone),
       },
       services,
       goals,

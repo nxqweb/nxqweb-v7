@@ -130,6 +130,15 @@ export function ClientBillingStatus() {
       };
     }
 
+    if (status === "cancelled") {
+      return {
+        tone: "warning",
+        icon: <Clock3 size={22} />,
+        title: "Your plan is cancelled",
+        body: "You are not billed any more, and your site takes no new orders, requests or inquiries. If this is a mistake or you want to come back, contact support and we will switch it on again.",
+      };
+    }
+
     return {
       tone: "info",
       icon: <Clock3 size={22} />,

@@ -1,4 +1,6 @@
-﻿import { MailCheck } from "lucide-react";
+import { MailCheck } from "lucide-react";
+import { ResendConfirmation } from "../components/ResendConfirmation";
+import { signupEmail } from "../lib/signupEmail";
 
 export function CheckEmail() {
   return (
@@ -18,6 +20,10 @@ export function CheckEmail() {
             We sent a verification link to your email. After verification, you
             will be able to access your Terium Web client portal.
           </p>
+          <p className="subtle" data-testid="already-have-account">
+            Already had an account with this email? Then no email comes. <a href="/portal/login">Log in</a> or <a href="/portal/forgot-password">reset your password</a> instead.
+          </p>
+          <ResendConfirmation startEmail={signupEmail()} />
 
           <div className="auth-actions">
             <a className="primary-btn" href="/portal/login">

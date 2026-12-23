@@ -3,6 +3,7 @@
 // supabase/functions/build-business-website/index.ts) next to previewConfig on many clients and demands the same answer. Planted-bug controls included.
 // The real-browser half (preview pixels vs the real template, the walk through the steps) is scripts/manual/setup-wizard-e2e.mjs.
 import fs from "node:fs";
+import { realAnswer, realLines } from "../supabase/functions/_shared/blank-answers.mjs";
 import { stripTypeScriptTypes } from "node:module";
 import { getBusinessIndustryPreset, getPresetServiceDescription } from "../supabase/functions/_shared/business-industry-presets.ts";
 import * as defaultCopy from "../supabase/functions/_shared/business-default-copy.ts";
@@ -33,7 +34,7 @@ const cut = (source, start) => { const from = source.indexOf(start); const to = 
 function loadBuilder(source) {
   const themes = source.match(/^const supportedThemeKeys = .*$/m)[0];
   const code = stripTypeScriptTypes([themes, ...["clean(", "clipText(", "record(", "textList(", "serviceDescription(", "buildSiteConfig("].map((name) => cut(source, `function ${name}`))].join("\n"));
-  const tools = { getBusinessIndustryPreset, getPresetServiceDescription, defaultCopy, normalizeSiteOptions, resolveColourMode, reviewsConfigExtra, creatorLinksConfigExtra, pageCopyConfigExtra, designConfig };
+  const tools = { getBusinessIndustryPreset, getPresetServiceDescription, defaultCopy, normalizeSiteOptions, resolveColourMode, reviewsConfigExtra, creatorLinksConfigExtra, pageCopyConfigExtra, designConfig, realAnswer, realLines };
   return new Function(...Object.keys(tools), `${code}\nreturn buildSiteConfig;`)(...Object.values(tools));
 }
 const buildSiteConfig = loadBuilder(builderSource);
@@ -121,10 +122,10 @@ const wizardSource = read("src/lib/setupWizard.ts");
 const portal = read("src/pages/ClientPortal.tsx");
 const panels = (src) => [1, 2, 3, 4, 5].map((n) => { const from = src.indexOf(`data-testid="setup-panel-${n}"`); const to = n < 5 ? src.indexOf(`data-testid="setup-panel-${n + 1}"`) : src.indexOf("<SetupWizardNav", from); return from > 0 && to > from ? src.slice(from, to) : ""; });
 const submitCode = (src) => src.slice(src.indexOf("async function submitWebsiteSetup("), src.indexOf("if (!agreementAccepted) return", src.indexOf("async function submitWebsiteSetup(")));
-const requiredFields = missingAnswers({ industry: "", services: " ", brandNotes: "", styleDirection: "", pagesNeeded: "\n" });
+const requiredFields = missingAnswers({ industry: "", services: " ", brandNotes: "", locations: "", businessPhone: " ", styleDirection: "", pagesNeeded: "\n" });
 const rules = {
-  "every required answer sits on the step the missing list sends the client to": (src) => requiredFields.length === 5 && requiredFields.every((f) => panels(src)[f.step - 1].includes(`id="${f.fieldId}"`)),
-  "the missing list holds the same answers the send button insists on": (src) => ["cleanIndustry", "cleanServices", "cleanPagesNeeded", "cleanStyleDirection", "cleanBrandNotes"].every((name) => submitCode(src).includes(`if (!${name}) return setErrorMessage(`)) && (submitCode(src).match(/if \(!clean[A-Za-z]+\) return setErrorMessage\(/g) || []).length === requiredFields.length,
+  "every required answer sits on the step the missing list sends the client to": (src) => requiredFields.length === 7 && requiredFields.every((f) => panels(src)[f.step - 1].includes(`id="${f.fieldId}"`)),
+  "the missing list holds the same answers the send button insists on": (src) => ["cleanIndustry", "cleanServices", "cleanPagesNeeded", "cleanStyleDirection", "cleanBrandNotes", "cleanLocations", "cleanBusinessPhone"].every((name) => submitCode(src).includes(`if (!${name}) return setErrorMessage(`)) && (submitCode(src).match(/if \(!clean[A-Za-z]+\) return setErrorMessage\(/g) || []).length === requiredFields.length,
   "steps are hidden, not removed, so nothing typed is lost between them": (src) => [1, 2, 3, 4, 5].every((n) => src.includes(`data-testid="setup-panel-${n}" hidden={setupStep !== ${n}}`)),
   "the step is saved with the answers and restored": (src) => /step: setupStep,/.test(src) && src.includes("if (draft.step) goToStep(normalizeStep(draft.step));"),
   "sending stays locked until the plan is active, and only the last step sends": (src) => /disabled=\{isSubmittingSetup \|\| !client \|\| !planActive\} onClick=\{\(\) => void submitWebsiteSetup\(\)\}/.test(panels(src)[4]) && (src.match(/submitWebsiteSetup\(\)\}/g) || []).length === 1,
@@ -134,7 +135,7 @@ const rules = {
 for (const [name, rule] of Object.entries(rules)) check(name, rule(portal));
 const plant = (label, name, from, to) => check(`control: ${label}`, portal.includes(from) && rules[name](portal.split(from).join(to)) === false);
 plant("moving a required field to another step is noticed", "every required answer sits on the step the missing list sends the client to", 'id="style-direction"', 'id="style-x"');
-plant("a new required answer that the list does not know is noticed", "the missing list holds the same answers the send button insists on", "    if (!cleanServices) return setErrorMessage(", '    if (!cleanLocations) return setErrorMessage("x");\n    if (!cleanServices) return setErrorMessage(');
+plant("a new required answer that the list does not know is noticed", "the missing list holds the same answers the send button insists on", "    if (!cleanServices) return setErrorMessage(", '    if (!cleanCompetitors) return setErrorMessage("x");\n    if (!cleanServices) return setErrorMessage(');
 plant("a step that is taken off the page is noticed", "steps are hidden, not removed, so nothing typed is lost between them", "hidden={setupStep !== 3}", "");
 plant("forgetting to save the step is noticed", "the step is saved with the answers and restored", "step: setupStep,", "");
 plant("an unlocked send button is noticed", "sending stays locked until the plan is active, and only the last step sends", "|| !client || !planActive}", "|| !client}");

@@ -3,12 +3,18 @@ import { ArrowRight, LockKeyhole } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
 import { authBotCheck } from "../lib/botCheck";
 import { appConfig } from "../lib/appConfig";
+import { authLinkNote } from "../lib/authLinkNote";
+import { authReason } from "../lib/authMessages";
+import { takeReturnPage } from "../lib/returnPage";
+import { ResendConfirmation } from "../components/ResendConfirmation";
 
 export function PortalLogin() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [statusMessage, setStatusMessage] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
+  const [linkNote, setLinkNote] = useState(authLinkNote);
+  const [needsConfirming, setNeedsConfirming] = useState(authLinkNote === "expired" || authLinkNote === "failed");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   async function handleLogin(event: React.FormEvent<HTMLFormElement>) {
@@ -18,6 +24,7 @@ export function PortalLogin() {
 
     setStatusMessage("");
     setErrorMessage("");
+    setLinkNote("");
 
     if (!isSupabaseConfigured || !supabase) {
       setErrorMessage("Portal access is temporarily unavailable. Please try again later.");
@@ -39,7 +46,8 @@ export function PortalLogin() {
 
     if (error || !data.user) {
       setIsSubmitting(false);
-      setErrorMessage(error?.message || "Login failed.");
+      setErrorMessage(authReason(error, "We could not log you in right now. Please try again."));
+      if (error?.code === "email_not_confirmed") setNeedsConfirming(true);
       return;
     }
 
@@ -58,7 +66,7 @@ export function PortalLogin() {
 
     if (ownerResult.data) {
       setStatusMessage("Owner account verified. Opening the Owner Portal...");
-      window.location.href = "/owner";
+      window.location.href = takeReturnPage("owner");
       return;
     }
 
@@ -78,7 +86,7 @@ export function PortalLogin() {
 
     if (clientResult.data) {
       setStatusMessage("Client account verified. Opening your client portal...");
-      window.location.href = "/client";
+      window.location.href = takeReturnPage("client");
       return;
     }
 
@@ -106,6 +114,9 @@ export function PortalLogin() {
             Portal, and client accounts open their own Client Portal.
           </p>
 
+          {linkNote === "confirmed" ? <div className="auth-success" role="status" data-testid="email-confirmed">Your email is confirmed. Log in to open your portal.</div> : null}
+          {linkNote === "expired" ? <div className="auth-error" role="alert" data-testid="link-expired">That email link has run out or was already used. If you confirmed your email before, just log in. If not, ask for a new link below.</div> : null}
+          {linkNote === "failed" ? <div className="auth-error" role="alert" data-testid="link-failed">That email link did not work. Try to log in, or ask for a new link below.</div> : null}
           {errorMessage ? <div className="auth-error" role="alert">{errorMessage}</div> : null}
           {statusMessage ? <div className="auth-success" role="status">{statusMessage}</div> : null}
 
@@ -148,6 +159,7 @@ export function PortalLogin() {
             Need client access? <a href="/portal/signup">Create an account</a>
           </p>
         </form>
+        {needsConfirming ? <div className="auth-card"><ResendConfirmation startEmail={email} /></div> : null}
       </section>
     </main>
   );

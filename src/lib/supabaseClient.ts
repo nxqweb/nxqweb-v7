@@ -1,3 +1,4 @@
+import "./authLinkNote"; // must stay first: it reads the email link in the address before the client below clears it
 import { createClient } from "@supabase/supabase-js";
 
 const rawSupabaseUrl = import.meta.env.VITE_SUPABASE_URL as string | undefined;

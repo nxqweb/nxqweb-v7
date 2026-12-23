@@ -4,7 +4,7 @@ import { listFromAnswer } from "./sitePreview.ts";
 export type SetupStep = 1 | 2 | 3 | 4 | 5;
 export const SETUP_STEPS: { step: SetupStep; title: string; hint: string; minutes: number }[] = [
   { step: 1, title: "Your business", hint: "What you do and who you help.", minutes: 3 },
-  { step: 2, title: "Contact and hours", hint: "How customers reach you. All optional.", minutes: 1 },
+  { step: 2, title: "Contact and hours", hint: "How customers reach you. Only the phone is needed.", minutes: 1 },
   { step: 3, title: "Style", hint: "Tap a look and watch your site change.", minutes: 2 },
   { step: 4, title: "Pages and pictures", hint: "What goes on the site, plus your logo and photos.", minutes: 3 },
   { step: 5, title: "Review and send", hint: "Check it over, then send it to your team.", minutes: 1 },
@@ -21,18 +21,28 @@ export function minutesLeft(step: SetupStep) {
   return SETUP_STEPS.filter((item) => item.step >= step).reduce((total, item) => total + item.minutes, 0);
 }
 
-export type RequiredAnswers = { industry: string; services: string; brandNotes: string; styleDirection: string; pagesNeeded: string };
+export type RequiredAnswers = { industry: string; services: string; brandNotes: string; locations: string; businessPhone: string; styleDirection: string; pagesNeeded: string };
 export type MissingAnswer = { step: SetupStep; fieldId: string; label: string };
 const REQUIRED: (MissingAnswer & { key: keyof RequiredAnswers })[] = [
   { key: "industry", step: 1, fieldId: "industry", label: "Your industry" },
   { key: "services", step: 1, fieldId: "services", label: "Your services or products" },
   { key: "brandNotes", step: 1, fieldId: "brand-notes", label: "What makes you different" },
+  { key: "locations", step: 1, fieldId: "locations", label: "Where you work" },
+  { key: "businessPhone", step: 2, fieldId: "business-phone", label: "Your business phone" },
   { key: "styleDirection", step: 3, fieldId: "style-direction", label: "Your style in a few words" },
   { key: "pagesNeeded", step: 4, fieldId: "pages-needed", label: "The pages you want" },
 ];
 // The same answers the send button insists on, so the last step can list them before anyone presses it. (The agreement and signature sit right on the last step.)
 export function missingAnswers(answers: RequiredAnswers): MissingAnswer[] {
   return REQUIRED.filter((item) => !answers[item.key].trim()).map(({ step, fieldId, label }) => ({ step, fieldId, label }));
+}
+
+// The website shows up to this many services (scripts/test-setup-wizard.mjs checks it against the builder). Every comma or new line starts a new one, so the form reads the
+// list back to the client before they send it.
+export const MAX_SITE_SERVICES = 8;
+export function servicesRead(text: string) {
+  const all = listFromAnswer(text);
+  return { shown: all.slice(0, MAX_SITE_SERVICES), left: all.slice(MAX_SITE_SERVICES) };
 }
 
 export const STYLE_WORDS = ["Clean", "Modern", "Bold", "Elegant", "Friendly", "Warm", "Classic", "Playful", "Minimal"];

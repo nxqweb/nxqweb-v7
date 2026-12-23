@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { KeyRound } from "lucide-react";
+import { authReason } from "../lib/authMessages";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
 
 export function ResetPassword() {
@@ -62,7 +63,7 @@ export function ResetPassword() {
     setIsSubmitting(false);
 
     if (error) {
-      setErrorMessage("We could not update your password right now. Request a new recovery link or try again.");
+      setErrorMessage(authReason(error, "We could not update your password right now. Request a new recovery link or try again."));
       return;
     }
 

@@ -5,6 +5,7 @@ import { applyStaticSeoToBase64, staticSeoFacts } from "../_shared/static-seo.mj
 import { TEMPLATES, applyPageToBase64, choosePages, filesFor, pageIdForFile, pagesConfig, templateFor } from "../_shared/multi-page.mjs";
 import { getBusinessIndustryPreset, getPresetServiceDescription } from "../_shared/business-industry-presets.ts";
 import * as defaultCopy from "../_shared/business-default-copy.ts";
+import { realAnswer, realLines } from "../_shared/blank-answers.mjs";
 import { constantTimeEqual } from "../_shared/constant-time-equal.ts";
 import { applyStaticOptionsToBase64, normalizeSiteOptions, resolveColourMode } from "../_shared/site-options.mjs";
 import { applyDesignToBase64, designConfig, fontFilesFor } from "../_shared/design-mixer.mjs";
@@ -328,9 +329,9 @@ function buildSiteConfig(buildPlan: JsonRecord, runtime: JsonRecord = {}, extras
   const serviceCopyLookup = new Map(serviceCopy.map((item) => [clean(item.service).toLowerCase(), clean(item.description)]));
   const businessName = clean(business.name) || "Local Business";
   const businessType = clean(business.type) || "local service business";
-  const serviceArea = clean(business.service_area);
+  const serviceArea = realAnswer(business.service_area);
   const industryPreset = getBusinessIndustryPreset(businessType);
-  const goals = clean(buildPlan.goals);
+  const goals = realLines(buildPlan.goals);
   const desiredStyle = clean(buildPlan.desired_style);
   const primaryCta = clean(architecture.primary_cta) || "Contact us";
   const secondaryCta = clean(architecture.secondary_cta) || "View Services";
@@ -356,8 +357,8 @@ function buildSiteConfig(buildPlan: JsonRecord, runtime: JsonRecord = {}, extras
     business: {
       name: businessName,
       type: businessType,
-      phone: clean(business.contact_phone),
-      email: clean(business.contact_email),
+      phone: realAnswer(business.contact_phone),
+      email: realAnswer(business.contact_email),
       serviceArea,
     },
     brand: {

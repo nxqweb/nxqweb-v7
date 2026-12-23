@@ -22,7 +22,8 @@ import {
 import { loadServerDraft, saveServerDraft } from "../lib/setupDraftServer";
 import { OptionalSection } from "../components/OptionalSection";
 import { AnswerChips } from "../components/AnswerChips";
-import { SetupMissingList, SetupWizardNav, SetupWizardProgress } from "../components/SetupWizardSteps";
+import { MissingBuildAnswers } from "../components/MissingBuildAnswers";
+import { ServicesRead, SetupMissingList, SetupWizardNav, SetupWizardProgress } from "../components/SetupWizardSteps";
 import { FIRST_STEP, missingAnswers, normalizeStep, PAGE_WORDS, planPagesSentence, STYLE_WORDS, type SetupStep } from "../lib/setupWizard";
 import { NO_PREVIEW_BRAND, PREVIEW_PAGE_LABELS, previewPages, type PreviewBrand } from "../lib/sitePreview";
 import { ClientSitePhotos } from "../components/ClientSitePhotos";
@@ -36,7 +37,7 @@ import { AssistantChat } from "../components/AssistantChat";
 import { activationRequestMessage } from "../lib/assistantAnswers";
 import { HelpTerm } from "../components/HelpTerm";
 import { clearPendingReferral } from "../lib/referralCode";
-import { inlineReportLines } from "../lib/setupReportLines";
+import { blockAnswer, inlineReportLines, lineAnswer, NO_SERVICE_AREA, serviceAreaAnswer } from "../lib/setupReportLines";
 import { COLON_STAND_IN, REVIEWS_LABEL, reviewsReportText } from "../../supabase/functions/_shared/reviews.mjs";
 import { COLON_STAND_IN as LINK_COLON_STAND_IN, CREATOR_LINKS_LABEL, creatorLinksReportText } from "../../supabase/functions/_shared/creator-links.mjs";
 import { productTiers } from "../lib/productCatalog";
@@ -718,7 +719,7 @@ export function ClientPortal() {
     pagesNeeded, styleDirection, brandNotes, competitors, preferredContactMethod, urgentLeadRules, rejectedJobs, areasNotServed, aiCanAnswer, aiNeverPromise,
     escalationRules, reviewsText, creatorLinksText, design, colourMode, seoPreference, smoothScroll, colourTheme, background, logoSpot, siteStyle, scrollEffects, colourNotes, setupStep]);
 
-  const missingSetupAnswers = missingAnswers({ industry, services, brandNotes, styleDirection, pagesNeeded });
+  const missingSetupAnswers = missingAnswers({ industry, services, brandNotes, locations: serviceAreaAnswer(locations, locationType), businessPhone, styleDirection, pagesNeeded });
   // The preview draws the business website template, so it is only shown to clients whose site is built from it. Plans arranged by hand get every page the template has.
   const showSitePreview = flow.family === "business";
   const previewTier = standardPackage ? selectedPackage : "enterprise";
@@ -751,24 +752,24 @@ export function ClientPortal() {
     const selectedPlanCapabilities = selectedPlan.capabilities.join("\n- ");
     const selectedPlanRules = selectedPlan.serviceRules.join("\n- ");
     const cleanIndustry = safeReportText(industry.trim());
-    const cleanServices = safeReportText(services.trim());
-    const cleanPagesNeeded = safeReportText(pagesNeeded.trim());
+    const cleanServices = blockAnswer(safeReportText(services.trim()));
+    const cleanPagesNeeded = blockAnswer(safeReportText(pagesNeeded.trim()));
     const cleanStyleDirection = safeReportText(styleDirection.trim());
-    const cleanBrandNotes = safeReportText(brandNotes.trim());
-    const cleanLocations = safeReportText(locations.trim());
-    const cleanBusinessPhone = safeReportText(businessPhone.trim());
-    const cleanBusinessEmail = safeReportText(businessEmail.trim());
-    const cleanBusinessAddress = safeReportText(businessAddress.trim());
-    const cleanBusinessHours = safeReportText(businessHours.trim());
-    const cleanEmergencyAvailability = safeReportText(emergencyAvailability.trim());
-    const cleanCompetitors = safeReportText(competitors.trim());
-    const cleanPreferredContactMethod = safeReportText(preferredContactMethod.trim());
-    const cleanUrgentLeadRules = safeReportText(urgentLeadRules.trim());
-    const cleanRejectedJobs = safeReportText(rejectedJobs.trim());
-    const cleanAreasNotServed = safeReportText(areasNotServed.trim());
-    const cleanAiCanAnswer = safeReportText(aiCanAnswer.trim());
-    const cleanAiNeverPromise = safeReportText(aiNeverPromise.trim());
-    const cleanEscalationRules = safeReportText(escalationRules.trim());
+    const cleanBrandNotes = blockAnswer(safeReportText(brandNotes.trim()));
+    const cleanLocations = serviceAreaAnswer(safeReportText(locations.trim()), locationType);
+    const cleanBusinessPhone = lineAnswer(safeReportText(businessPhone.trim()));
+    const cleanBusinessEmail = lineAnswer(safeReportText(businessEmail.trim()));
+    const cleanBusinessAddress = lineAnswer(safeReportText(businessAddress.trim()));
+    const cleanBusinessHours = lineAnswer(safeReportText(businessHours.trim()));
+    const cleanEmergencyAvailability = lineAnswer(safeReportText(emergencyAvailability.trim()));
+    const cleanCompetitors = blockAnswer(safeReportText(competitors.trim()));
+    const cleanPreferredContactMethod = lineAnswer(safeReportText(preferredContactMethod.trim()));
+    const cleanUrgentLeadRules = lineAnswer(safeReportText(urgentLeadRules.trim()));
+    const cleanRejectedJobs = lineAnswer(safeReportText(rejectedJobs.trim()));
+    const cleanAreasNotServed = lineAnswer(safeReportText(areasNotServed.trim()));
+    const cleanAiCanAnswer = lineAnswer(safeReportText(aiCanAnswer.trim()));
+    const cleanAiNeverPromise = lineAnswer(safeReportText(aiNeverPromise.trim()));
+    const cleanEscalationRules = lineAnswer(safeReportText(escalationRules.trim()));
     const cleanSignature = safeReportText(typedSignature.trim());
     const previousMoreInfoRequest = getLatestMoreInfoRequest(client.notes);
     const isMoreInfoResubmission = Boolean(previousMoreInfoRequest);
@@ -778,6 +779,8 @@ export function ClientPortal() {
     if (!cleanIndustry) return setErrorMessage("Enter the client's industry before submitting.");
     if (cleanIndustry.length < 2 || cleanIndustry.length > 120) return setErrorMessage("Industry must be between 2 and 120 characters, for example plumbing or tree service.");
     if (!cleanServices) return setErrorMessage("Enter the services/products this website needs to explain.");
+    if (!cleanLocations) return setErrorMessage("Enter the town or area you work in (or pick National / online under Location setup). Your website and Google use it.");
+    if (!cleanBusinessPhone) return setErrorMessage("Enter your business phone. We cannot start building your website without it.");
     if (!cleanPagesNeeded) return setErrorMessage("Enter the pages or sections the website needs.");
     if (!cleanStyleDirection) return setErrorMessage("Enter the style direction for the website.");
     if (!cleanBrandNotes) return setErrorMessage("Enter what makes this business different.");
@@ -802,8 +805,8 @@ export function ClientPortal() {
         ``,
         `Company scale: ${companyScale}`,
         `Location setup: ${locationType}`,
-        `Locations: ${cleanLocations || "Not provided / single location"}`,
-        `Business phone: ${cleanBusinessPhone || "Not provided"}`,
+        `Locations: ${cleanLocations}`,
+        `Business phone: ${cleanBusinessPhone}`,
         `Business email: ${cleanBusinessEmail || "Not provided"}`,
         `Business address: ${cleanBusinessAddress || "Not provided"}`,
         `Business hours: ${cleanBusinessHours || "Not provided"}`,
@@ -861,7 +864,7 @@ export function ClientPortal() {
         target_setup_report: setupReport,
         target_tier_key: selectedPackage,
         target_business_type: cleanIndustry,
-        target_service_area: (cleanLocations || locationType).replace(/\s+/g, " ").slice(0, 500),
+        target_service_area: cleanLocations.slice(0, 500),
         target_submission_kind: isMoreInfoResubmission ? "resubmission" : "initial",
         target_requested_field_key: null,
         target_requested_field_label: null,
@@ -957,6 +960,9 @@ export function ClientPortal() {
     const selectedPlanRules = selectedPlan.serviceRules.join("\n- ");
     const targetedAnswer = safeReportText(getTargetedFieldValue(request.fieldKey));
     const t = (value: string) => safeReportText(value.trim());
+    const line = (value: string) => lineAnswer(t(value));
+    const block = (value: string) => blockAnswer(t(value));
+    const serviceArea = serviceAreaAnswer(t(locations), locationType) || NO_SERVICE_AREA;
 
     if (!targetedAnswer) {
       setErrorMessage(`Please answer: ${request.fieldLabel}`);
@@ -985,23 +991,23 @@ export function ClientPortal() {
         ``,
         `Company scale: ${companyScale}`,
         `Location setup: ${locationType}`,
-        `Locations: ${t(locations) || "Not provided / single location"}`,
-        `Business phone: ${t(businessPhone) || "Not provided"}`,
-        `Business email: ${t(businessEmail) || "Not provided"}`,
-        `Business address: ${t(businessAddress) || "Not provided"}`,
-        `Business hours: ${t(businessHours) || "Not provided"}`,
-        `Emergency / after-hours availability: ${t(emergencyAvailability) || "Not provided"}`,
+        `Locations: ${serviceArea}`,
+        `Business phone: ${line(businessPhone) || "Not provided"}`,
+        `Business email: ${line(businessEmail) || "Not provided"}`,
+        `Business address: ${line(businessAddress) || "Not provided"}`,
+        `Business hours: ${line(businessHours) || "Not provided"}`,
+        `Emergency / after-hours availability: ${line(emergencyAvailability) || "Not provided"}`,
         `Industry: ${t(industry) || "Not provided"}`,
         ``,
-        `Services / products:`, t(services) || "Not provided",
+        `Services / products:`, block(services) || "Not provided",
         ``,
-        `Pages / sections needed:`, t(pagesNeeded) || "Not provided",
+        `Pages / sections needed:`, block(pagesNeeded) || "Not provided",
         ``,
         ...inlineReportLines("Style direction", t(styleDirection)),
         ``,
-        `Brand difference / positioning:`, t(brandNotes) || "Not provided",
+        `Brand difference / positioning:`, block(brandNotes) || "Not provided",
         ``,
-        `Competitors / examples:`, t(competitors) || "Not provided",
+        `Competitors / examples:`, block(competitors) || "Not provided",
         ``,
         `${REVIEWS_LABEL}:`, reviewsReportText(reviewsText) || "Not provided",
         ``, `${CREATOR_LINKS_LABEL}:`, creatorLinksReportText(creatorLinksText) || "Not provided",
@@ -1011,15 +1017,15 @@ export function ClientPortal() {
         ...signupAnswerLines(signupAnswers),
         ``,
         `Lead handling rules:`,
-        `Preferred contact method: ${t(preferredContactMethod) || "Not provided"}`,
-        `Urgent lead rules: ${t(urgentLeadRules) || "Not provided"}`,
-        `Jobs / customers to reject: ${t(rejectedJobs) || "Not provided"}`,
-        `Areas not served: ${t(areasNotServed) || "Not provided"}`,
+        `Preferred contact method: ${line(preferredContactMethod) || "Not provided"}`,
+        `Urgent lead rules: ${line(urgentLeadRules) || "Not provided"}`,
+        `Jobs / customers to reject: ${line(rejectedJobs) || "Not provided"}`,
+        `Areas not served: ${line(areasNotServed) || "Not provided"}`,
         ``,
         `Website assistant rules:`,
-        `Assistant can answer: ${t(aiCanAnswer) || "Not provided"}`,
-        `Assistant should never promise: ${t(aiNeverPromise) || "Not provided"}`,
-        `Escalation rules: ${t(escalationRules) || "Not provided"}`,
+        `Assistant can answer: ${line(aiCanAnswer) || "Not provided"}`,
+        `Assistant should never promise: ${line(aiNeverPromise) || "Not provided"}`,
+        `Escalation rules: ${line(escalationRules) || "Not provided"}`,
         ``,
         `Agreement accepted: Yes`,
         `Typed signature: ${typedSignature.trim() || "Previously verified on the original setup submission"}`,
@@ -1036,7 +1042,7 @@ export function ClientPortal() {
         target_setup_report: setupReport,
         target_tier_key: selectedPackage,
         target_business_type: (t(industry) || "Website Client").slice(0, 120),
-        target_service_area: (t(locations) || locationType).replace(/\s+/g, " ").slice(0, 500),
+        target_service_area: serviceArea.slice(0, 500),
         target_submission_kind: "targeted",
         target_requested_field_key: request.fieldKey,
         target_requested_field_label: request.fieldLabel,
@@ -1342,6 +1348,7 @@ export function ClientPortal() {
         {errorMessage ? <div className="notice-card error">{errorMessage}</div> : null}
         {notice ? <div className="notice-card success">{notice}</div> : null}
         {portalDecisionNotice ? <div className={`notice-card portal-decision-notice ${portalDecisionNotice.tone}`}><strong>{portalDecisionNotice.title}</strong><p>{portalDecisionNotice.body}</p></div> : null}
+        {client ? <MissingBuildAnswers key={client.id} /> : null}
         <PortalFindBar />
         <ClientWebsiteSecurity />
 
@@ -1405,16 +1412,16 @@ export function ClientPortal() {
                       </details>
                     ) : null}
                     <label className="auth-label" htmlFor="industry">Industry <em className="required-mark">(required)</em></label><input className="auth-input" id="industry" maxLength={120} onChange={(event) => setIndustry(event.target.value)} placeholder="Example: Plumbing, dental office, restaurant group, retail, security company" value={industry} />
-                    <label className="auth-label" htmlFor="services">Services/products the website needs to explain <em className="required-mark">(required)</em></label><textarea id="services" maxLength={2000} onChange={(event) => setServices(event.target.value)} placeholder="List services, products, departments, offers, or categories that need to appear on the website." value={services} />
+                    <label className="auth-label" htmlFor="services">Services/products the website needs to explain <em className="required-mark">(required)</em></label><textarea id="services" maxLength={2000} onChange={(event) => setServices(event.target.value)} placeholder="List services, products, departments, offers, or categories that need to appear on the website." value={services} /><ServicesRead value={services} />
                     <label className="auth-label" htmlFor="brand-notes">What makes this business different? <em className="required-mark">(required)</em></label><textarea id="brand-notes" maxLength={2000} onChange={(event) => setBrandNotes(event.target.value)} placeholder="Tell us what makes the company better, more trusted, faster, safer, more premium, or different from competitors." value={brandNotes} />
-                    <label className="auth-label" htmlFor="locations">Locations or service areas</label><textarea id="locations" maxLength={2000} onChange={(event) => setLocations(event.target.value)} placeholder="Example: Sacramento CA, Roseville CA, Folsom CA, Elk Grove CA. For multi-location brands, list every location you want represented." value={locations} />
+                    <label className="auth-label" htmlFor="locations">Where you work: locations or service areas <em className="required-mark">(required, unless you are national or online)</em></label><textarea id="locations" maxLength={2000} onChange={(event) => setLocations(event.target.value)} placeholder="Example: Sacramento CA, Roseville CA, Folsom CA, Elk Grove CA. One per line is fine too. For multi-location brands, list every location you want represented." value={locations} />
                     <div className="setup-form-grid">
                       <label><span>Company size</span><select className="auth-input" onChange={(event) => setCompanyScale(event.target.value)} value={companyScale}><option>Local business</option><option>Regional company</option><option>National company</option><option>Enterprise / large organization</option></select></label>
                       <label><span>Location setup</span><select className="auth-input" onChange={(event) => setLocationType(event.target.value)} value={locationType}><option>Single location</option><option>Multiple locations</option><option>Service areas / no storefront</option><option>National / online</option></select></label>
                     </div>
                   </div>
                   <div className="setup-wizard-panel" data-testid="setup-panel-2" hidden={setupStep !== 2}>
-                    <label className="auth-label" htmlFor="business-phone">Business phone</label><input className="auth-input" id="business-phone" maxLength={40} onChange={(event) => setBusinessPhone(event.target.value)} placeholder="Example: (555) 123-4567" value={businessPhone} />
+                    <label className="auth-label" htmlFor="business-phone">Business phone <em className="required-mark">(required)</em></label><input className="auth-input" id="business-phone" maxLength={40} onChange={(event) => setBusinessPhone(event.target.value)} placeholder="Example: (555) 123-4567" value={businessPhone} />
                     <label className="auth-label" htmlFor="business-email">Business email</label><input className="auth-input" id="business-email" maxLength={200} onChange={(event) => setBusinessEmail(event.target.value)} placeholder="Example: contact@business.com" value={businessEmail} />
                     <label className="auth-label" htmlFor="business-address">Business address</label><input className="auth-input" id="business-address" maxLength={300} onChange={(event) => setBusinessAddress(event.target.value)} placeholder="Example: 123 Main St, Sacramento CA" value={businessAddress} />
                     <label className="auth-label" htmlFor="business-hours">Business hours</label><textarea id="business-hours" maxLength={2000} onChange={(event) => setBusinessHours(event.target.value)} placeholder="Example: Mon-Fri 8am-5pm, Saturday by appointment, Sunday closed." value={businessHours} />

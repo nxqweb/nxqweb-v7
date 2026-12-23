@@ -1,6 +1,7 @@
 // Offline test (2026-12-22): privacy, terms, accessibility, "page not found" and the location pages wear the client's own look (supabase/functions/_shared/plain-pages.mjs, location-page.mjs, templates/*/pages.css and pages.js).
 // Runs the builder's own look decision next to lookFromPlan, dresses the REAL template pages, and includes planted-bug controls.
 import fs from "node:fs";
+import { realAnswer, realLines } from "../supabase/functions/_shared/blank-answers.mjs";
 import { stripTypeScriptTypes } from "node:module";
 import { dressPlainPage, keepOwnWords, lookFromPlan, PLAIN_PAGES, PLAIN_SHARED, plainPageBase64 } from "../supabase/functions/_shared/plain-pages.mjs";
 import { canonicalUrl, locationPage } from "../supabase/functions/_shared/location-page.mjs";
@@ -57,7 +58,7 @@ check("a site hidden from search hides these pages too", /name="robots" content=
 // ---- the builder and the location worker decide the same look ----
 const cut = (source, start) => { const from = source.indexOf(start); const to = source.indexOf("\n}\n", from); if (from < 0 || to < 0) throw new Error(`not found: ${start}`); return source.slice(from, to + 3); };
 const themes = builder.match(/^const supportedThemeKeys = .*$/m)[0];
-const tools = { getBusinessIndustryPreset, getPresetServiceDescription, defaultCopy, normalizeSiteOptions, resolveColourMode, reviewsConfigExtra, creatorLinksConfigExtra, pageCopyConfigExtra, designConfig };
+const tools = { getBusinessIndustryPreset, getPresetServiceDescription, defaultCopy, normalizeSiteOptions, resolveColourMode, reviewsConfigExtra, creatorLinksConfigExtra, pageCopyConfigExtra, designConfig, realAnswer, realLines };
 const buildSiteConfig = new Function(...Object.keys(tools), `${stripTypeScriptTypes([themes, ...["clean(", "clipText(", "record(", "textList(", "serviceDescription(", "buildSiteConfig("].map((name) => cut(builder, `function ${name}`))].join("\n"))}\nreturn buildSiteConfig;`)(...Object.values(tools));
 const checked = { status: "validated", deterministic_safety_merge: true, schema_version: "nxq-business-build-plan-v1" };
 const plans = [{}, { ai_enrichment: checked, design_strategy: { theme_key: "Ocean_Blue " } }, { ai_enrichment: { ...checked, status: "failed" }, design_strategy: { theme_key: "ocean_blue" } }, { ai_enrichment: { ...checked, deterministic_safety_merge: false }, design_strategy: { theme_key: "ocean_blue" } },

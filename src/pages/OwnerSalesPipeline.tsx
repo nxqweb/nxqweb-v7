@@ -65,17 +65,18 @@ export function OwnerSalesPipeline() {
   useEffect(() => { const template = outreachTemplate(selected, draftChannel, sequenceStep); setDraftSubject(template.subject); setDraftBody(template.body); }, [selected, draftChannel, sequenceStep]);
 
   async function call(name: string, args: Record<string, unknown>, success: string) {
-    if (!supabase) return; setBusy(true); setError(""); setNotice("");
+    if (!supabase) return false; setBusy(true); setError(""); setNotice("");
     const result = await supabase.rpc(name, args); setBusy(false);
-    if (result.error) { setError(result.error.message); return; }
-    setNotice(success); await load();
+    if (result.error) { setError(result.error.message); return false; }
+    setNotice(success); await load(); return true;
   }
   async function saveSettings() { await call("owner_update_sales_outreach_settings", { target_sender_display_name: senderName, target_sender_email: senderEmail, target_postal_address: postalAddress }, "Outbound identity saved. Email approval remains blocked until the sender email and postal address are complete."); }
   async function addProspect() {
-    await call("owner_create_sales_prospect", { target_business_name: businessName, target_niche_key: nicheKey, target_website_url: websiteUrl, target_city: city, target_state_region: stateRegion, target_contact_name: contactName, target_contact_email: contactEmail, target_contact_phone: contactPhone, target_source_url: sourceUrl, target_signals: signals, target_notes: researchNotes }, "Prospect scored and added.");
+    const saved = await call("owner_create_sales_prospect", { target_business_name: businessName, target_niche_key: nicheKey, target_website_url: websiteUrl, target_city: city, target_state_region: stateRegion, target_contact_name: contactName, target_contact_email: contactEmail, target_contact_phone: contactPhone, target_source_url: sourceUrl, target_signals: signals, target_notes: researchNotes }, "Prospect scored and added.");
+    if (!saved) return; // keep what was typed, so it can be fixed and sent again
     setBusinessName(""); setNicheKey("other"); setWebsiteUrl(""); setCity(""); setStateRegion(""); setContactName(""); setContactEmail(""); setContactPhone(""); setSourceUrl(""); setResearchNotes(""); setSignals({});
   }
-  async function recordPermission() { if (!selected) return; await call("owner_record_sales_permission", { target_prospect_id: selected.id, target_channel: permissionChannel, target_status: "allowed", target_basis: permissionBasis, target_evidence_note: permissionEvidence, target_evidence_source: sourceUrl || null }, `${permissionChannel.toUpperCase()} permission evidence recorded.`); setPermissionEvidence(""); }
+  async function recordPermission() { if (!selected) return; const saved = await call("owner_record_sales_permission", { target_prospect_id: selected.id, target_channel: permissionChannel, target_status: "allowed", target_basis: permissionBasis, target_evidence_note: permissionEvidence, target_evidence_source: sourceUrl || null }, `${permissionChannel.toUpperCase()} permission evidence recorded.`); if (saved) setPermissionEvidence(""); }
   async function createDraft() { if (!selected) return; await call("owner_create_sales_outreach_draft", { target_prospect_id: selected.id, target_channel: draftChannel, target_sequence_step: sequenceStep, target_subject: draftSubject, target_body: draftBody, target_scheduled_for: null }, "Draft created for owner review. Nothing was sent."); }
   async function decide(draft: Draft, decision: "approve" | "reject") { await call("owner_decide_sales_outreach_draft", { target_draft_id: draft.id, target_decision: decision, target_note: decisionNote }, decision === "approve" ? "Draft approved for a manual send. Nothing was sent automatically." : "Draft rejected."); }
   async function markSent(draft: Draft) { await call("owner_mark_sales_outreach_sent", { target_draft_id: draft.id, target_sent_at: new Date().toISOString() }, "Manual send recorded and the next follow-up date calculated."); }

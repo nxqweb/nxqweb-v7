@@ -8,7 +8,7 @@ const checks = [
   ['Current setup services bridge into build planning', worker.includes('Services / products') && worker.includes('legacyServices')],
   ['Current setup positioning bridges into goals', worker.includes('Brand difference / positioning')],
   ['Current setup style bridges into desired style', worker.includes('Style direction')],
-  ['Legacy client intake remains preferred when populated', worker.includes('legacyServices.length > 0') && worker.includes('clean(intake.goals) ||') && worker.includes('clean(intake.desired_style) ||')],
+  ['Legacy client intake remains preferred when populated', worker.includes('legacyServices.length > 0') && worker.includes('realLines(intake.goals) ||') && worker.includes('clean(intake.desired_style) ||')],
   ['Recovery targets only prepare_build_plan AI jobs', recovery.includes("j.job_type = 'prepare_build_plan'") && recovery.includes("j.execution_target = 'ai'")],
   ['Recovery is restricted to exact historical handoff error', recovery.includes("j.last_error = 'Approved intake is missing required Business build-plan content.'")],
   ['Recovery requires approved client and accepted setup approval', recovery.includes("c.status::text in ('approved', 'active')") && recovery.includes("ar.status::text = 'accepted'")],

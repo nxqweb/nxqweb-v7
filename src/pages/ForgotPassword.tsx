@@ -2,6 +2,7 @@ import { useState } from "react";
 import { ArrowLeft, MailCheck } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
 import { authBotCheck } from "../lib/botCheck";
+import { authReason } from "../lib/authMessages";
 
 export function ForgotPassword() {
   const [email, setEmail] = useState("");
@@ -36,7 +37,7 @@ export function ForgotPassword() {
     setIsSubmitting(false);
 
     if (error) {
-      setErrorMessage("We could not send a recovery link right now. Please try again.");
+      setErrorMessage(authReason(error, "We could not send a recovery link right now. Please try again."));
       return;
     }
 
