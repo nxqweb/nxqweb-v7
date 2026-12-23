@@ -4,7 +4,7 @@ const app = fs.readFileSync("src/App.tsx", "utf8");
 
 const checkoutRoute = 'if (path === "/store/checkout")';
 const requestRoute = 'if (path === "/store/request")';
-const storefrontMatcher = 'if (/^\\/store\\/[^/]+\\/?$/.test(path))';
+const storefrontMatcher = 'if (/^\\/store\\/[^/]+(\\/checkout)?\\/?$/.test(path))';
 
 const checkoutIndex = app.indexOf(checkoutRoute);
 const requestIndex = app.indexOf(requestRoute);

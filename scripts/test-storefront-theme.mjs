@@ -29,7 +29,7 @@ check("every main element on the public Booking request page uses the theme (cus
 check("no other page opts into the store theme", fs.readdirSync("src/pages").filter((f) => f.endsWith(".tsx") && !["PublicCommerceStorefront.tsx", "PublicShopperAccount.tsx", "PublicBooking.tsx"].includes(f)).every((f) => !fs.readFileSync(`src/pages/${f}`, "utf8").includes("store-theme")));
 
 // ---- layout
-check("products sit in an equal-card responsive grid", /store-product-grid/.test(store) && /grid-template-columns: repeat\(auto-fill, minmax\(230px, 1fr\)\)/.test(css));
+check("products sit in an equal-card responsive grid", /store-product-grid/.test(store) && /grid-template-columns: repeat\(auto-fill, minmax\(260px, 1fr\)\)/.test(css));
 const cardSource = fs.readFileSync("src/components/store/StoreProductCard.tsx", "utf8");
 check("a product without a photo gets a placeholder so cards line up", /store-product-photo-empty/.test(cardSource) && /store-product-photo-empty/.test(css) && /aspect-ratio: 4 \/ 3/.test(css));
 check("phones get one column and tighter padding", /@media \(max-width: 560px\)/.test(css) && /grid-template-columns: 1fr/.test(css));

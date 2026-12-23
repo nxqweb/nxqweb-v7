@@ -33,7 +33,7 @@ function placeOrder(args) {
   }
   for (const l of lines) l.v.x.reserved += l.qty;
   db.counter += 1;
-  const order = { id: `o${db.counter}`, order_number: `NXQ-JRN0000${db.counter}`, customer_name: args.customer_payload.name, customer_email: args.customer_payload.email, currency: "USD", total, grand_total: total, status: "pending", payment_status: "unpaid", fulfillment_status: "unfulfilled", tracking_number: "", fulfillment_note: "", placed_at: new Date().toISOString(), is_test: false,
+  const order = { id: `o${db.counter}`, order_number: `NXQ-JRN0000${db.counter}`, customer_name: args.customer_payload.name, customer_email: args.customer_payload.email, currency: "USD", total, grand_total: total, status: "pending", payment_status: "pending", fulfillment_status: "unfulfilled", tracking_number: "", fulfillment_note: "", placed_at: new Date().toISOString(), is_test: false,
     items: lines.map((l, i) => ({ id: `i${db.counter}${i}`, product_name: l.v.p.name, variant_title: l.v.x.title, sku: "", quantity: l.qty, unit_price: l.v.x.price, line_total: l.v.x.price * l.qty })), events: [] };
   db.orders.unshift(order);
   return { order_number: order.order_number, total, currency: "USD", venmo_url: "https://venmo.com/u/journey", payment_note: "Include your order number in the payment note." };
@@ -71,7 +71,8 @@ async function newPage(signedIn, width = 1100) {
   return { page, ctx };
 }
 async function fillDetails(page, name, email) {
-  await page.getByLabel(/^Name/).fill(name); await page.getByLabel(/^Email/).fill(email); await page.getByLabel(/^Shipping address/).fill("1 Main St, Testville");
+  await page.getByTestId("store-drawer").getByRole("button", { name: "Checkout" }).click();
+  await page.getByLabel("Full name").fill(name); await page.getByLabel("Email").fill(email); await page.getByLabel("Street address").fill("1 Main St"); await page.getByLabel("City").fill("Testville"); await page.getByLabel("ZIP code").fill("12345");
 }
 
 // ===== 1. shopper A orders 2 candles
@@ -79,11 +80,11 @@ let { page: shopper, ctx: shopperCtx } = await newPage(false);
 await shopper.goto(`${base}/store/jr`, { waitUntil: "networkidle" });
 ok("the store opens with both products and their stock", (await shopper.locator("[data-testid=store-product-card]").count()) === 2);
 const candle = shopper.locator("[data-testid=store-product-card]").first().getByRole("button", { name: "Add to cart" });
-await candle.click(); await candle.click();
+await candle.click(); await shopper.keyboard.press("Escape"); await candle.click();
 await fillDetails(shopper, "Alex Shopper", "alex@example.com");
 await shopper.getByRole("button", { name: /place order/i }).click();
 await shopper.locator("h2", { hasText: "NXQ-JRN00001" }).waitFor();
-ok("shopper A sees an order number, the total from the database ($36) and the payment steps", /\$36\.00/.test(await shopper.textContent("body")) && (await shopper.locator("[data-testid=store-next-steps] li").count()) === 3);
+ok("shopper A sees an order number, the total from the database ($36) and the payment steps", /\$36\.00/.test(await shopper.textContent("body")) && (await shopper.locator("[data-testid=store-next-steps] li").count()) === 4);
 ok("the database reserved exactly 2 candles and issued one order", db.products[0].variants[0].reserved === 2 && db.orders.length === 1 && db.orders[0].total === 36);
 if (process.env.SHOT) await shopper.screenshot({ path: `${process.env.SHOT}/journey-confirmation.png`, fullPage: false });
 await shopperCtx.close();
@@ -114,9 +115,10 @@ await ownerCtx.close();
 ({ page: shopper, ctx: shopperCtx } = await newPage(false));
 await shopper.goto(`${base}/store/jr`, { waitUntil: "networkidle" });
 const candle2 = shopper.locator("[data-testid=store-product-card]").first().getByRole("button", { name: "Add to cart" });
-for (let i = 0; i < 5; i += 1) await candle2.click();
+for (let i = 0; i < 5; i += 1) { await candle2.click(); if (i < 4) await shopper.keyboard.press("Escape"); }
 await shopper.waitForTimeout(200);
 ok("shopper B can only add the 3 candles that are left", (await shopper.locator(".store-cart-line", { hasText: "Vanilla" }).locator(".store-qty").innerText()).includes("3"));
+await shopper.keyboard.press("Escape");
 const soapCard = shopper.locator("[data-testid=store-product-card]").nth(1);
 await soapCard.getByRole("button", { name: "Add to cart" }).click();
 await fillDetails(shopper, "Blake Buyer", "blake@example.com");

@@ -47,7 +47,7 @@ const nav = fs.readFileSync("src/components/CommerceNav.tsx", "utf8");
 check("every Commerce menu link is a real route", [...nav.matchAll(/href: "([^"]+)"/g)].every((m) => exists(m[1])));
 
 // reserved store paths must stay ahead of the generic /store/<slug> matcher
-const order = ['path === "/store/checkout"', 'path === "/store/request"', "/^\\/store\\/[^/]+\\/?$/.test(path)"];
+const order = ['path === "/store/checkout"', 'path === "/store/request"', "/^\\/store\\/[^/]+(\\/checkout)?\\/?$/.test(path)"];
 check("reserved store routes are checked before the generic store matcher", order.every((s) => app.includes(s)) && app.indexOf(order[0]) < app.indexOf(order[2]) && app.indexOf(order[1]) < app.indexOf(order[2]));
 
 console.log(failures ? `\n${failures} check(s) failed.` : "\nAll link-integrity checks passed (offline).");

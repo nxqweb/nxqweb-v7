@@ -89,6 +89,8 @@ export function buildSessionRequest(key: string, input: SessionInput): StripeReq
     // Cards, and with them Apple Pay and Google Pay. No slow bank methods: an order is either paid or it is not.
     // The older name, payment_method_types, is refused since version 2026-09-30.
     "allowed_payment_method_types[0]": "card",
+    // Link stays off the page: Stripe adds its bank and Klarna choices through Link, and they can only be left out together with it (Stripe's Link pages, read 2026-12-23).
+    "wallet_options[link][display]": "never",
     client_reference_id: input.paymentId,
     customer_email: input.email,
     success_url: input.successUrl,

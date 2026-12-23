@@ -196,7 +196,7 @@ function AppRoutes() {
   // Keep reserved Commerce routes ahead of the generic /store/:slug matcher.
   if (path === "/store/checkout") return <PublicCommerceCheckout />;
   if (path === "/store/request") return <PublicCommerceRequest />;
-  if (/^\/store\/[^/]+\/?$/.test(path)) return <PublicCommerceStorefront />;
+  if (/^\/store\/[^/]+(\/checkout)?\/?$/.test(path)) return <PublicCommerceStorefront />;
   if (/^\/store\/[^/]+\/account\/?$/.test(path)) return <PublicShopperAccount />;
   if (/^\/book\/[^/]+\/?$/.test(path)) return <PublicBookingRoute />;
   if (path === "/plans") return <PublicPlans />;

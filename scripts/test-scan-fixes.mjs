@@ -13,7 +13,7 @@ const tour = read("src/components/ClientPortalTutorialOverlay.tsx");
 const rewards = read("src/pages/ClientRewards.tsx");
 const biz = read("src/pages/ClientBusinessDashboard.tsx");
 const locs = read("src/pages/ClientBusinessLocations.tsx");
-const store = read("src/pages/PublicCommerceStorefront.tsx");
+const store = read("src/pages/PublicCommerceStorefront.tsx") + read("src/components/store/StoreCheckout.tsx");
 const dialog = read("src/components/store/StoreProductDialog.tsx");
 const rawFiles = ["src/pages/ClientBusinessLocations.tsx", "src/components/ClientPlanManagement.tsx", "src/components/ClientWebsiteSecurity.tsx", "src/pages/ClientValueHistory.tsx"].map((p) => [p, read(p)]);
 const d09 = read("supabase/migrations/274_fix_duplicate_variant_oversell.sql");
@@ -31,7 +31,7 @@ const c = (live, orders, portal, tour, rewards, biz, locs, store, dialog, raw, d
   bizRedirect: /supabase\.auth\.getSession\(\)\s*;?\s*if \(!session\.data\.session\) \{ window\.location\.replace\("\/portal\/login"\)/.test(biz),
   billingConfirms: (locs.match(/window\.confirm\(/g) || []).length === 3,
   noRawErrors: raw.every(([, src]) => !/result\.error\.message|relatedError\.message|clientResult\.error\?\.message|overviewResult\.error\.message/.test(src.replace(/throw new Error\(overviewResult\.error\.message\)/, ""))) && !/Security overview could not be loaded: \$\{message\}/.test(raw[2][1]),
-  storeInputsLimited: /maxLength=\{160\}/.test(store) && /maxLength=\{80\}/.test(store) && /maxLength=\{2000\}/.test(store) && /maxLength=\{1000\}/.test(store),
+  storeInputsLimited: /maxLength=\{160\}/.test(store) && /maxLength=\{80\}/.test(store) && /maxLength=\{2000\}/.test(store) && /maxLength=\{addressLimits\[key\]\}/.test(store),
   storeErrorVisible: /const errorRef = useRef<HTMLDivElement>\(null\)/.test(store) && /errorRef\.current\?\.scrollIntoView/.test(store) && /role="alert" ref=\{errorRef\}/.test(store),
   dialogArrows: /closest\("input, select, textarea"\)\) return;/.test(dialog),
   d09: /seen_variants uuid\[\] := '\{\}'::uuid\[\]/.test(d09) && /if variant_uuid = any\(seen_variants\) then/.test(d09) && /seen_variants := seen_variants \|\| variant_uuid;/.test(d09) && /grant execute on function public\.create_public_direct_payment_order\(text,jsonb,jsonb\) to anon, authenticated;/.test(d09),

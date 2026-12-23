@@ -99,7 +99,7 @@ check("the account route cannot be swallowed by the generic store matcher", !/^\
 
 check("guest checkout is still allowed with no account", storefront.includes("if (!supabase || cart.length === 0) return;") && !/if \(!signedIn\)/.test(storefront));
 check("account lookup on the store page cannot break checkout (errors swallowed)", /async function loadAccountHelp\(\)[\s\S]*try \{[\s\S]*catch \{ \/\* guest checkout continues \*\/ \}/.test(storefront));
-check("details are saved to the account only for signed-in shoppers who opted in", storefront.includes("if (!signedIn || !saveToAccount) return;") && (storefront.match(/saveShopperProfile\(slug, /g) || []).length === 1 && storefront.includes("Save these details to my account for next time"));
+check("details are saved to the account only for signed-in shoppers who opted in", storefront.includes("if (!signedIn || !saveToAccount) return;") && (storefront.match(/saveShopperProfile\(slug, /g) || []).length === 1 && fs.readFileSync("src/components/store/StoreCheckout.tsx", "utf8").includes("Save these details to my account for next time"));
 check("the Sign in link appears only when the store has accounts on", storefront.includes("accountsEnabled ? <a className=\"icon-btn\" href={shopperAccountPath(slug)}>"));
 
 check("page sends the reset email through resetPasswordForEmail with the account-page redirect", account.includes("auth.resetPasswordForEmail(") && account.includes("resetRedirectUrl(window.location.origin, slug)"));
