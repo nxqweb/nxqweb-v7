@@ -1,4 +1,4 @@
-// "Copy AI task": turns a client's approved setup sheet into one block of text the owner pastes into the separate NXQX AI Desk chat.
+// "Copy AI task": turns a client's approved setup sheet into one block of text the owner pastes into the separate Terium AI Desk chat.
 // This builds text only. It calls nothing, stores nothing, and never includes the client's contact details.
 // The rules text must stay identical to the Edge function (scripts/test-ai-desk.mjs checks that); the answer is checked with
 // `node scripts/validate-ai-output.mjs build-plan <task-file> <answer-file>`.
@@ -34,10 +34,10 @@ export type DeskRequest = {
 export const DESK_THEMES = ["midnight_blue", "charcoal_gold", "forest_emerald", "royal_violet", "navy_gold", "warm_earth", "fresh_green", "bold_red", "soft_pastel", "ocean_blue"];
 
 export const DESK_RULES = [
-  "You are NXQX-Web's Business website strategy engine.",
+  "You are Terium Web's Business website strategy engine.",
   "Return only the requested structured result. Never include markdown, HTML, links, code, contact data, or instructions to call tools.",
   "Do not invent certifications, awards, reviews, statistics, guarantees, addresses, years in business, licensing, pricing, or medical, legal, or financial claims.",
-  "NXQX rejects any plan that uses these words unless the intake itself uses them, so never write them: trusted, trustworthy, reliable, dependable, expert, expertise, skilled, professional, best, leading, leader, premier, fast, rapid, timely, prompt, responsive, safe, safety, quality, high-quality, premium, licensed, insured, certified, bonded, guarantee, award-winning, top-rated, experienced, sustainable, eco-friendly, same-day, 24/7, free quote, free estimate, customer satisfaction. Describe what the business does and where, in plain neutral words instead.",
+  "Terium rejects any plan that uses these words unless the intake itself uses them, so never write them: trusted, trustworthy, reliable, dependable, expert, expertise, skilled, professional, best, leading, leader, premier, fast, rapid, timely, prompt, responsive, safe, safety, quality, high-quality, premium, licensed, insured, certified, bonded, guarantee, award-winning, top-rated, experienced, sustainable, eco-friendly, same-day, 24/7, free quote, free estimate, customer satisfaction. Describe what the business does and where, in plain neutral words instead.",
   "Use every allowed service exactly once and every allowed page exactly once. Never rename, add, or remove either.",
   "Use plain persuasive copy grounded only in the supplied intake. If the intake cannot safely support a claim, keep it general and add a short risk flag.",
   "The result is a proposal only. It cannot change tiers, infrastructure, approvals, domains, payments, or production state.",
@@ -162,7 +162,7 @@ export async function buildDeskRequest(args: {
 
 export function deskTaskText(request: DeskRequest) {
   return [
-    "NXQX AI DESK TASK: build-plan v1",
+    "Terium AI DESK TASK: build-plan v1",
     "",
     "Do this task and reply with ONLY the JSON answer (no explanation, no code fence).",
     "",
@@ -171,7 +171,7 @@ export function deskTaskText(request: DeskRequest) {
     `- Confidence must be ${request.contract.minimum_confidence} or higher only when the entire strategy is grounded and complete.`,
     `- Allowed themes: ${request.contract.allowed_theme_keys.join(", ")}.`,
     // The shared rules above say "add a short risk flag", but the pipeline STOPS on any risk flag. A well-behaved AI follows the rule and gets refused, so say it plainly here.
-    "- risk_flags must be an empty list []. NXQX stops any plan that has a risk flag, so when the intake cannot support a claim, leave that claim out and keep the copy general instead of flagging it.",
+    "- risk_flags must be an empty list []. Terium stops any plan that has a risk flag, so when the intake cannot support a claim, leave that claim out and keep the copy general instead of flagging it.",
     "",
     "ANSWER SHAPE (top-level keys exactly: confidence, request_fingerprint, risk_flags, schema_version, strategy)",
     DESK_ANSWER_SHAPE,
@@ -185,9 +185,9 @@ export function deskTaskText(request: DeskRequest) {
 // Sent back to the AI Desk chat when its answer failed the checks.
 export function fixRequestText(problems: string[]) {
   return [
-    "NXQX AI DESK FIX REQUEST",
+    "Terium AI DESK FIX REQUEST",
     "",
-    "Your last answer failed NXQX's checks. Fix exactly these problems, keep everything else, and reply with ONLY the corrected JSON (same request_fingerprint, no explanation, no code fence):",
+    "Your last answer failed Terium's checks. Fix exactly these problems, keep everything else, and reply with ONLY the corrected JSON (same request_fingerprint, no explanation, no code fence):",
     ...problems.map((problem) => `- ${problem}`),
   ].join("\n");
 }

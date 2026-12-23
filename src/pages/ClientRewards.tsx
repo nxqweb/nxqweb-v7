@@ -3,6 +3,7 @@ import { ArrowLeft, Copy, Gift, RefreshCcw, Share2, ShieldCheck } from "lucide-r
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
 import { creditEntryLabel, friendlyRewardsError, genericRewardsError, grantStatusSentence, money, referralStatusSentence, shareText, wholeDollars } from "../lib/rewardsCopy";
 import { OptionalSection } from "../components/OptionalSection";
+import { appConfig } from "../lib/appConfig";
 
 type Referral = { id: string; status: string; attributed_at: string; hold_until?: string | null };
 type Ledger = { id: string; entry_type: string; status: string; amount: number; remaining_amount: number; description: string; created_at: string };
@@ -65,7 +66,7 @@ export function ClientRewards() {
   async function shareLink() {
     const text = shareText(shareUrl);
     try {
-      if (typeof navigator.share === "function") await navigator.share({ title: "NXQX-Web", text, url: shareUrl });
+      if (typeof navigator.share === "function") await navigator.share({ title: "Terium Web", text, url: shareUrl });
       else await copyLink();
     } catch { /* the person closed the share sheet */ }
   }
@@ -73,7 +74,7 @@ export function ClientRewards() {
   return (
     <main className="nxq-page"><section className="portal-shell">
       <div className="panel-title panel-title-row">
-        <div className="panel-title"><Gift size={22} /><div><h1>Rewards</h1><p className="subtle">Invite a friend. When they join and pay, you both get a discount on your NXQX-Web bill.</p></div></div>
+        <div className="panel-title"><Gift size={22} /><div><h1>Rewards</h1><p className="subtle">Invite a friend. When they join and pay, you both get a discount on your Terium Web bill.</p></div></div>
         <div className="client-control-row"><a className="icon-btn" href="/client"><ArrowLeft size={16} /> Portal</a><button className="icon-btn" type="button" onClick={() => void load()} disabled={busy}><RefreshCcw size={16} /> Refresh</button></div>
       </div>
       {error ? <div className="auth-error" role="alert">{error}</div> : null}
@@ -113,7 +114,7 @@ export function ClientRewards() {
 
         <OptionalSection defaultOpen={false} title="Did a friend give you a code?" hint="Type it here if you did not use their link.">
           <div className="client-control-row">
-            <input className="auth-input" aria-label="Referral code" value={code} maxLength={20} onChange={(event) => setCode(event.target.value.toUpperCase())} placeholder="Example: NXQ1A2B3C4D5" />
+            <input className="auth-input" aria-label="Referral code" value={code} maxLength={20} onChange={(event) => setCode(event.target.value.toUpperCase())} placeholder={`Example: ${appConfig.companyName.replace(/[^A-Za-z]/g, "").slice(0, 3).toUpperCase() || "REF"}1A2B3C4D5`} />
             <button className="wide-btn" type="button" disabled={busy || code.length < 8 || !program.enabled} onClick={() => void call("nxq_claim_referral", { target_referral_code: code }, `Code added. You get ${friendDiscount} off your first bill.`)}>Apply code</button>
           </div>
           {!program.enabled ? <p className="subtle">Codes can be added once referrals open.</p> : null}
@@ -126,7 +127,7 @@ export function ClientRewards() {
         </section>
 
         <OptionalSection defaultOpen={Boolean(data.grant_award || data.grant_application)} title="Founding Business Grant" hint="A small group of early clients may be chosen for a managed website grant.">
-          <p className="subtle">Ten clients chosen by the owner among the first 10,000 paying clients. One basic website per business, up to {wholeDollars(program.grant_monthly_cost_cap, 50)} of NXQX cost a month. No cash value, and it does not cover domains, ads or outside fees.</p>
+          <p className="subtle">Ten clients chosen by the owner among the first 10,000 paying clients. One basic website per business, up to {wholeDollars(program.grant_monthly_cost_cap, 50)} of Terium cost a month. No cash value, and it does not cover domains, ads or outside fees.</p>
           {data.grant_award ? <div className="auth-success" role="status">{grantStatusSentence(data.grant_award.status)}</div>
             : data.grant_application ? <div className="status-summary">{grantStatusSentence(data.grant_application.status, data.grant_application.cohort_position)}</div>
             : program.grant_enrollment_open ? <>

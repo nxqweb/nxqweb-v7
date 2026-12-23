@@ -5,12 +5,12 @@ const tutorialKey = "nxq-client-portal-tutorial-v2-complete";
 
 const steps = [
   {
-    title: "Welcome to your NXQX-Web workspace",
+    title: "Welcome to your Terium Web workspace",
     body: "This portal is the home for your website, messages, files, billing, domain setup, and ongoing website health.",
   },
   {
     title: "Follow website progress here",
-    body: "Your Website Journey shows a truthful setup-to-launch timeline. It separates the exact actions we need from you from work NXQX is already handling.",
+    body: "Your Website Journey shows a truthful setup-to-launch timeline. It separates the exact actions we need from you from work Terium is already handling.",
   },
   {
     title: "Every page is one tap away",
@@ -22,11 +22,11 @@ const steps = [
   },
   {
     title: "Domain and account settings",
-    body: "Settings keeps your login, appearance, plan, and domain information together. Domain automation will show a clear action-required message only when your registrar needs something NXQX cannot do yet.",
+    body: "Settings keeps your login, appearance, plan, and domain information together. Domain automation will show a clear action-required message only when your registrar needs something Terium cannot do yet.",
   },
   {
-    title: "Your NXQX ID goes beyond NXQX-Web",
-    body: "Your NXQX ID is your shared identity across future NXQX products. Products that need stronger identity proof can ask you to add verification without creating a separate NXQX account.",
+    title: "Your Terium ID goes beyond Terium Web",
+    body: "Your Terium ID is your shared identity across future Terium products. Products that need stronger identity proof can ask you to add verification without creating a separate Terium account.",
   },
 ];
 

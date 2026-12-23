@@ -91,7 +91,7 @@ await page.getByRole("button", { name: "Check picture status" }).click(); await 
 ok("after the safety check the logo says it is ready and when it shows", /Ready\. It shows on your website the next time your site is updated/.test(await text(page, "site-brand-logo")));
 await page.evaluate(() => window.brandSim.hide("logo", true));
 await page.getByRole("button", { name: "Check picture status" }).click(); await page.waitForTimeout(250);
-ok("if the owner hides it, the client is told plainly and how to ask", /Hidden for now by your NXQX team/.test(await text(page, "site-brand-logo")) && /Message us/.test(await text(page, "site-brand-logo")));
+ok("if the owner hides it, the client is told plainly and how to ask", /Hidden for now by your Terium team/.test(await text(page, "site-brand-logo")) && /Message us/.test(await text(page, "site-brand-logo")));
 await page.evaluate(() => window.brandSim.hide("logo", false));
 
 // ---------- a big logo keeps its see-through areas while it is shrunk

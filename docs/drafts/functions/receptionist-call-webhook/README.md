@@ -1,6 +1,6 @@
 # Draft: AI receptionist call webhook (plan: `docs/AI_RECEPTIONIST_PLAN.md`)
 
-Finished, tested source that is NOT deployed and NOT in `supabase/functions`. It has never talked to a phone network or an AI provider. It is the NXQX side of the receptionist,
+Finished, tested source that is NOT deployed and NOT in `supabase/functions`. It has never talked to a phone network or an AI provider. It is the Terium side of the receptionist,
 built behind a provider-neutral adapter so the owner's provider choice (plan section 8) stays open. A PRETEND provider proves every rule offline.
 
 ## What it does

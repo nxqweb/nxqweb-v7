@@ -10,7 +10,7 @@ export function PublicInfoPage({ slug }: { slug: Slug }) {
   const page = infoPages[slug];
   useEffect(() => {
     const previous = document.title;
-    document.title = `${page.title} | NXQX-Web`;
+    document.title = `${page.title} | Terium Web`;
     return () => { document.title = previous; };
   }, [page.title]);
   return (
@@ -19,7 +19,7 @@ export function PublicInfoPage({ slug }: { slug: Slug }) {
         <div className="panel-title"><div><h1>{page.title}</h1><p className="subtle">{page.intro}</p></div></div>
         <a className="icon-btn" href="/"><ArrowLeft size={16} /> Home</a>
       </div>
-      {page.legal && !legalReviewComplete ? <div className="notice-card info-draft" role="note" data-testid="legal-draft-notice"><strong>Draft, pending legal review.</strong> This page is written in plain words from how NXQX-Web really works, but it has not yet been reviewed by a lawyer. Items in [square brackets] are still to be confirmed.</div> : null}
+      {page.legal && !legalReviewComplete ? <div className="notice-card info-draft" role="note" data-testid="legal-draft-notice"><strong>Draft, pending legal review.</strong> This page is written in plain words from how Terium Web really works, but it has not yet been reviewed by a lawyer. Items in [square brackets] are still to be confirmed.</div> : null}
       {page.sections.map((section) => (
         <section className="panel panel-wide" key={section.heading}>
           <h2>{section.heading}</h2>

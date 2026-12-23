@@ -4,9 +4,9 @@
 // The raw server sentence is never shown to the client.
 
 const reasons: Array<[RegExp, string]> = [
-  [/Upload denied by account, tier, or billing state/i, "Uploads are not switched on for your account yet. Your account needs to be approved with billing active. Please message NXQX and we will sort it out."],
-  [/Commerce storage requires a Commerce subscription/i, "Product photos are part of the Commerce plan, and this account is not on it yet. Please message NXQX."],
-  [/Upload denied by monthly storage limit/i, "You have used all the photo space in your plan this month. Remove a photo you no longer need, or message NXQX about more space."],
+  [/Upload denied by account, tier, or billing state/i, "Uploads are not switched on for your account yet. Your account needs to be approved with billing active. Please message Terium and we will sort it out."],
+  [/Commerce storage requires a Commerce subscription/i, "Product photos are part of the Commerce plan, and this account is not on it yet. Please message Terium."],
+  [/Upload denied by monthly storage limit/i, "You have used all the photo space in your plan this month. Remove a photo you no longer need, or message Terium about more space."],
   [/Upload size or type is invalid/i, "That photo was not accepted. Use a JPG, PNG, WEBP or GIF picture under 8 MB."],
   [/Authenticated client access required/i, "Please sign in again, then try the upload."],
 ];

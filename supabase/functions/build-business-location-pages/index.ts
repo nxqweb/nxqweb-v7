@@ -65,7 +65,7 @@ async function processJob(admin:Admin,job:Job){
   // The client's own look needs the shared page styles on this branch. A site that has not been rebuilt since they exist keeps the plain page.
   const styled=Boolean(await getFile(String(deployRes.data.github_owner),String(deployRes.data.github_repo),branch,"pages.css",token));
   const html=locationPage({businessName:String(clientRes.data.business_name||"Business"),location:locationRes.data as JsonRecord,services:(servicesRes.data||[]) as JsonRecord[],look:lookFromPlan(projectRes.data.build_plan),styled,siteUrl:deployRes.data.production_url});
-  const write=await putFile(String(deployRes.data.github_owner),String(deployRes.data.github_repo),branch,path,html,token,`NXQX: refresh location page ${String(locationRes.data.display_name)}`);
+  const write=await putFile(String(deployRes.data.github_owner),String(deployRes.data.github_repo),branch,path,html,token,`Terium: refresh location page ${String(locationRes.data.display_name)}`);
   const commitSha=String(write?.commit?.sha||"");
   const pageTitle=String(locationRes.data.seo_title||`${clientRes.data.business_name} in ${[locationRes.data.city,locationRes.data.state_region].filter(Boolean).join(", ")}`);
   const canonical=`/locations/${String(locationRes.data.seo_slug)}/`;

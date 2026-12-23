@@ -1,4 +1,4 @@
-// Fictional example creator for NXQX-Web sales. It contains no real identity, numbers, awards, sponsors, prices, reviews or availability.
+// Fictional example creator for Terium Web sales. It contains no real identity, numbers, awards, sponsors, prices, reviews or availability.
 // The links point at the front pages of well-known services only, to show what a links section looks like; they are not this creator's accounts.
 export const siteConfig = {
   schemaVersion: "nxq-business-v2",
@@ -23,7 +23,7 @@ export const siteConfig = {
     { title: "Meal Planning Guides", description: "A place for downloadable guides and a link to the shop." },
   ],
   trust: { heading: "A calm place to start", points: ["Clear programs", "Easy first step", "Links to classes and shop", "A simple way to ask questions"] },
-  about: { heading: "Made for people who want a plan", body: "This fictional demo shows how NXQX-Web can give a coach a clear home for programs, classes and booking, without inventing results, testimonials or numbers." },
+  about: { heading: "Made for people who want a plan", body: "This fictional demo shows how Terium Web can give a coach a clear home for programs, classes and booking, without inventing results, testimonials or numbers." },
   pageCopy: {
     homeServicesHeading: "What we offer",
     homeServicesIntro: "A few ways to work together. The Services page has the full list.",
@@ -42,7 +42,7 @@ export const siteConfig = {
       { label: "Follow along", url: "https://www.instagram.com/", kind: "Follow" },
     ],
   },
-  seo: { title: "Pulse and Pace Coaching | Example site", description: "Fictional NXQX-Web example for a fitness coach." },
+  seo: { title: "Pulse and Pace Coaching | Example site", description: "Fictional Terium Web example for a fitness coach." },
   leads: { enabled: false, endpoint: "", formKey: "" },
   analytics: { enabled: false, endpoint: "", ingestKey: "", consentRequired: true, consentVersion: "v1", clicks: true, scrollDepth: true, mouseTracking: false },
   demo: { fictional: true, salesUseOnly: true, liveLeadCapture: false, liveAnalytics: false },

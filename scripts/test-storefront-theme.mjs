@@ -1,4 +1,4 @@
-// Offline test: public store pages use a light, warm theme that is scoped to those pages only (no leak into the NXQX app), keeps
+// Offline test: public store pages use a light, warm theme that is scoped to those pages only (no leak into the Terium app), keeps
 // product cards aligned even without a photo, stays readable (WCAG contrast), and is mobile-ready.
 import fs from "node:fs";
 
@@ -34,7 +34,7 @@ check("products sit in an equal-card responsive grid", /store-product-grid/.test
 const cardSource = fs.readFileSync("src/components/store/StoreProductCard.tsx", "utf8");
 check("a product without a photo gets a placeholder so cards line up", /store-product-photo-empty/.test(cardSource) && /store-product-photo-empty/.test(css) && /aspect-ratio: 4 \/ 3/.test(css));
 check("phones get one column and tighter padding", /@media \(max-width: 560px\)/.test(css) && /grid-template-columns: 1fr/.test(css));
-check("the credit line is centered and quiet", /store-credit/.test(credit) && /\.store-theme \.store-credit/.test(css) && /Website by NXQX-Web/.test(credit));
+check("the credit line is centered and quiet", /store-credit/.test(credit) && /\.store-theme \.store-credit/.test(css) && /Website by Terium Web/.test(credit));
 
 // ---- contrast (WCAG): text colours against the surfaces they sit on
 const vars = Object.fromEntries([...css.matchAll(/--store-([a-z-]+):\s*(#[0-9a-fA-F]{6})/g)].map((m) => [m[1], m[2]]));

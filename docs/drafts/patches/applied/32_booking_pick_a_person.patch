@@ -104,7 +104,7 @@ index 3a2ab023..cfd29166 100644
  import { freeTimeWindows, keepFreeSlots } from "../lib/bookingFree";
 +import { chosenPersonKey, type PersonChoice } from "../lib/bookingPeopleRules";
  
- // The public "request an appointment" page (/book/<slug>). It sends a REQUEST: nothing is confirmed, paid or emailed by NXQX-Web. The business replies itself.
+ // The public "request an appointment" page (/book/<slug>). It sends a REQUEST: nothing is confirmed, paid or emailed by Terium Web. The business replies itself.
  export function PublicBooking({ slug, gateway }: { slug: string; gateway: PublicBookingGateway | null }) {
    const [page, setPage] = useState<BookingPage | null>(null);
    const [state, setState] = useState<"loading" | "ready" | "closed">("loading");

@@ -194,7 +194,7 @@ export function PortalSignup() {
         </a>
 
         <form className="lux-card premium-signup-card" onSubmit={handleSignup}>
-          <h1 className="sr-only">Create your NXQX-Web client account</h1>
+          <h1 className="sr-only">Create your Terium Web client account</h1>
           {referralCode ? <div className="notice-card success" data-testid="referral-note" role="note"><strong>You were invited by a friend.</strong> Your referral code <strong>{referralCode}</strong> is saved and will be applied to your new account if the referral program is open.</div> : null}
           <div className="lux-section-head">
             <span><Sparkles size={14} /> Project setup</span>
@@ -207,7 +207,7 @@ export function PortalSignup() {
           {unavailableFamily ? (
             <div className="notice-card">
               <strong>{unavailableFamily.name} is still in development.</strong>
-              <p>NXQX-Business is available now, so we switched you to a client-ready option.</p>
+              <p>Terium-Business is available now, so we switched you to a client-ready option.</p>
             </div>
           ) : null}
 
@@ -321,7 +321,7 @@ export function PortalSignup() {
           </section>
 
           <section className="premium-intake-box">
-            <h2>Create your NXQX client account.</h2>
+            <h2>Create your Terium client account.</h2>
             <p>Your selection and project details stay attached to the account so your workspace can continue with the right website and service context.</p>
 
             <div className="premium-form-grid">
@@ -343,7 +343,7 @@ export function PortalSignup() {
           <div className="notice-card">
             <strong>{selectedFamily.name} · {tier.name}</strong>
             <p>
-              Creating an account does not approve or launch the project. NXQX reviews the completed setup before managed build work can move forward.
+              Creating an account does not approve or launch the project. Terium reviews the completed setup before managed build work can move forward.
             </p>
           </div>
 

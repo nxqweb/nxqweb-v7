@@ -15,7 +15,7 @@ const known = [
 ];
 check("every refusal the server can give about the client's own account or file gets plain words", known.every((m) => typeof uploadDeniedMessage(m) === "string" && uploadDeniedMessage(m).length > 30));
 check("the plain words never repeat the server's sentence or database words", known.every((m) => { const t = uploadDeniedMessage(m); return !/denied by|P0001|raise|exception|tier,|storage requires/i.test(t); }));
-check("the account refusal says what to do (approved, billing active, message NXQX)", /approved with billing active/.test(uploadDeniedMessage(known[0])) && /message NXQX/i.test(uploadDeniedMessage(known[0])));
+check("the account refusal says what to do (approved, billing active, message Terium)", /approved with billing active/.test(uploadDeniedMessage(known[0])) && /message Terium/i.test(uploadDeniedMessage(known[0])));
 check("the file refusal says which pictures work", /JPG, PNG, WEBP or GIF/.test(uploadDeniedMessage(known[3])) && /8 MB/.test(uploadDeniedMessage(known[3])));
 check("an unknown, empty or odd reason returns nothing (the page keeps its generic message)", [undefined, null, "", "boom", 5, {}, "Upload path is outside this client workspace.", "Upload ticket could not be issued.", "Unsupported upload bucket."].every((v) => uploadDeniedMessage(v) === null));
 check("it matches the sentence even with other text around it, and ignores case", uploadDeniedMessage("ERROR: upload DENIED by account, tier, or billing state. (P0001)") !== null);

@@ -55,7 +55,7 @@ export function brandFromRow(raw: unknown): SiteBrand {
 
 // Plain words for where a saved picture is. A picture the owner hid is said so; otherwise the same scan wording as the photo list.
 export function pictureStatus(picture: Pick<BrandPicture, "scanStatus" | "released" | "ownerHidden">) {
-  if (picture.ownerHidden) return { text: "Hidden for now by your NXQX team. Message us if you think this is a mistake.", tone: "bad" as const };
+  if (picture.ownerHidden) return { text: "Hidden for now by your Terium team. Message us if you think this is a mistake.", tone: "bad" as const };
   const state = scanLabel(picture);
   if (state.tone === "ok") return { text: "Ready. It shows on your website the next time your site is updated.", tone: "ok" as const };
   return state;

@@ -584,7 +584,7 @@ export function ClientPortal() {
       // recipient_kind is filtered explicitly here, not left to RLS alone:
       // client_read_own_notifications only checks client_id ownership, so an
       // owner-facing row about this same client (e.g. a billing freeze
-      // review, worded for NXQX, not the client) would otherwise also match.
+      // review, worded for Terium, not the client) would otherwise also match.
       const notificationResult = await supabase
         .from("notification_deliveries")
         .select("id,subject,body,priority,created_at")
@@ -773,8 +773,8 @@ export function ClientPortal() {
     const previousMoreInfoRequest = getLatestMoreInfoRequest(client.notes);
     const isMoreInfoResubmission = Boolean(previousMoreInfoRequest);
 
-    if (!paymentConfirmed(client.billing_status)) return setErrorMessage("Your plan has to be active before you can request your website. NXQX confirms payment by hand for now. Paid already? Press the I have paid button above and a person will switch it on. Everything you typed here is kept.");
-    if (!standardPackage) return setErrorMessage("Your plan is arranged by hand, so this form cannot send it (it would change your plan by mistake). Ask the NXQX assistant below and send your question to the team, and we will set up your website with you.");
+    if (!paymentConfirmed(client.billing_status)) return setErrorMessage("Your plan has to be active before you can request your website. Terium confirms payment by hand for now. Paid already? Press the I have paid button above and a person will switch it on. Everything you typed here is kept.");
+    if (!standardPackage) return setErrorMessage("Your plan is arranged by hand, so this form cannot send it (it would change your plan by mistake). Ask the Terium assistant below and send your question to the team, and we will set up your website with you.");
     if (!cleanIndustry) return setErrorMessage("Enter the client's industry before submitting.");
     if (cleanIndustry.length < 2 || cleanIndustry.length > 120) return setErrorMessage("Industry must be between 2 and 120 characters, for example plumbing or tree service.");
     if (!cleanServices) return setErrorMessage("Enter the services/products this website needs to explain.");
@@ -948,7 +948,7 @@ export function ClientPortal() {
       return;
     }
     if (!standardPackage) {
-      setErrorMessage("Your plan is arranged by hand, so this form cannot send it (it would change your plan by mistake). Ask the NXQX assistant below and send your question to the team, and we will set up your website with you.");
+      setErrorMessage("Your plan is arranged by hand, so this form cannot send it (it would change your plan by mistake). Ask the Terium assistant below and send your question to the team, and we will set up your website with you.");
       return;
     }
 
@@ -1100,7 +1100,7 @@ export function ClientPortal() {
     <span className="client-control-row" data-testid="activation-request"><button className="icon-btn" type="button" disabled={!client || activationAsk === "sending" || activationAsk === "sent"} onClick={() => void askForActivation()}>{activationAsk === "sent" ? "Sent to the team" : activationAsk === "sending" ? "Sending..." : "I have paid: switch my plan on"}</button>{activationAsk === "sent" ? <small role="status">A person will check your payment and reply in your message history below.</small> : activationAsk === "failed" ? <small role="alert">That did not send. Nothing was sent. Please try again.</small> : null}</span>
   );
 
-  // Used by the assistant chat: only runs when the client presses "Send this to the NXQX team". Returns whether the message was sent.
+  // Used by the assistant chat: only runs when the client presses "Send this to the Terium team". Returns whether the message was sent.
   async function sendToTeam(text: string): Promise<boolean> {
     if (!supabase || !client) return false;
     try {
@@ -1196,7 +1196,7 @@ export function ClientPortal() {
       }
 
       setSelectedFile(null);
-      setUploadStatus({ tone: "success", text: "File uploaded securely. NXQX file security is scanning it before anyone can open it." });
+      setUploadStatus({ tone: "success", text: "File uploaded securely. Terium file security is scanning it before anyone can open it." });
       await loadClientPortalData();
     } catch {
       setUploadStatus({ tone: "error", text: "The file upload could not be completed. No client-facing file access was granted." });
@@ -1377,7 +1377,7 @@ export function ClientPortal() {
               <div className="panel-title"><Send size={20} /><h2>{flow.title}</h2></div>
               <ol className="request-steps">
                 <li className="done"><strong>1. Account</strong><span>Done. We kept everything you told us at signup.</span></li>
-                <li className={planActive ? "done" : ""}><strong>2. Plan</strong><span>{planActive ? "Active." : "Not active yet. NXQX confirms payment by hand for now. Paid already? Press the button and a person will switch it on."}</span>{!planActive ? activationButton : null}</li>
+                <li className={planActive ? "done" : ""}><strong>2. Plan</strong><span>{planActive ? "Active." : "Not active yet. Terium confirms payment by hand for now. Paid already? Press the button and a person will switch it on."}</span>{!planActive ? activationButton : null}</li>
                 <li><strong>3. {flow.title}</strong><span>{flow.requestStep}</span></li>
               </ol>
               {flow.setupHref
@@ -1544,7 +1544,7 @@ export function ClientPortal() {
                   <label className="domain-field"><span>DNS provider</span><input placeholder="Cloudflare, GoDaddy DNS, Namecheap DNS..." value={domainDnsProvider} onChange={(event) => setDomainDnsProvider(event.target.value)} /></label>
                   <label className="domain-field domain-field-wide"><span>Domain notes</span><textarea placeholder="Tell us if this domain already has email, a live website, or special DNS setup." value={domainNotes} onChange={(event) => setDomainNotes(event.target.value)} /></label>
                 </div>
-                <label className="domain-ownership-box"><input checked={domainOwnershipConfirmed} onChange={(event) => setDomainOwnershipConfirmed(event.target.checked)} type="checkbox" /><span>I confirm I purchased and own or control this domain. I keep ownership, renewal responsibility, and registrar access. NXQX-Web only provides DNS instructions, verifies the connection, and monitors SSL; NXQX-Web will never ask for my registrar password or take ownership of the domain.</span></label>
+                <label className="domain-ownership-box"><input checked={domainOwnershipConfirmed} onChange={(event) => setDomainOwnershipConfirmed(event.target.checked)} type="checkbox" /><span>I confirm I purchased and own or control this domain. I keep ownership, renewal responsibility, and registrar access. Terium Web only provides DNS instructions, verifies the connection, and monitors SSL; Terium Web will never ask for my registrar password or take ownership of the domain.</span></label>
                 <button className="wide-btn" disabled={isSubmittingDomain || !client} onClick={() => void submitDomainRequest()} type="button">{isSubmittingDomain ? "Submitting domain..." : "Submit domain request"}</button>
               </div>
             ) : (
@@ -1573,7 +1573,7 @@ export function ClientPortal() {
           <section className="panel panel-wide">
             <div className="panel-title panel-title-row"><div className="panel-title"><MessageCircle size={20} /><h2>Message history</h2></div><button className="icon-btn" disabled={isLoading || isUploadingFile || isSubmittingDomain || isSubmittingSetup} onClick={() => void loadClientPortalData()} type="button"><RefreshCcw size={16} /> Refresh</button></div>
             <div className="message-list" role="region" aria-label="Messages" tabIndex={0}>
-              {!messagesVerified ? <div className="empty-state">Message history could not be verified right now.</div> : messages.length === 0 ? <div className="empty-state">No messages yet. Questions you send to the NXQX team and their replies show up here.</div> : null}
+              {!messagesVerified ? <div className="empty-state">Message history could not be verified right now.</div> : messages.length === 0 ? <div className="empty-state">No messages yet. Questions you send to the Terium team and their replies show up here.</div> : null}
               {messagesVerified && messageHasMore && messages.length > 0 ? <button className="wide-btn" type="button" onClick={() => void loadOlderMessages()} disabled={isLoadingOlderMessages}>{isLoadingOlderMessages ? "Loading…" : "Load older messages"}</button> : null}
               {messagesVerified ? messages.map((message) => {
                 const senderLabel = message.sender_type === "client" ? "You" : "Support";

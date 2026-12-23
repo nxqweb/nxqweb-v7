@@ -150,7 +150,7 @@ function selectProvider(): ProviderSelection | null {
 function validateRequest(value: unknown): BuildPlanRequest {
   const root = record(value);
   if (root.task !== "enrich_business_build_plan_v1" || root.schema_version !== schemaVersion) {
-    throw new Error("Unsupported NXQX AI task or schema version.");
+    throw new Error("Unsupported Terium AI task or schema version.");
   }
   const requestFingerprint = text(root.request_fingerprint, "request_fingerprint", 64, 64).toLowerCase();
   if (!/^[a-f0-9]{64}$/.test(requestFingerprint)) throw new Error("request_fingerprint must be a SHA-256 hex digest.");
@@ -179,16 +179,16 @@ function validateRequest(value: unknown): BuildPlanRequest {
     throw new Error("AI contract allowlists do not match the sanitized intake.");
   }
   if (contractThemes.some((theme) => !allowedThemeKeys.has(theme))) {
-    throw new Error("AI contract requested a theme outside the NXQX allowlist.");
+    throw new Error("AI contract requested a theme outside the Terium allowlist.");
   }
   const minimumConfidence = Number(rawContract.minimum_confidence);
   if (!Number.isFinite(minimumConfidence) || minimumConfidence < 0.82 || minimumConfidence > 1) {
-    throw new Error("AI contract minimum confidence is outside NXQX safety limits.");
+    throw new Error("AI contract minimum confidence is outside Terium safety limits.");
   }
   if (rawContract.plain_text_only !== true || rawContract.no_links_or_markup !== true
     || rawContract.production_or_provider_actions_forbidden !== true
     || rawContract.legal_financial_medical_guarantees_forbidden !== true) {
-    throw new Error("AI contract is missing mandatory NXQX safety rules.");
+    throw new Error("AI contract is missing mandatory Terium safety rules.");
   }
 
   return {
@@ -254,10 +254,10 @@ function buildOutputSchema(request: BuildPlanRequest) {
 
 function instructions(request: BuildPlanRequest) {
   return [
-    "You are NXQX-Web's Business website strategy engine.",
+    "You are Terium Web's Business website strategy engine.",
     "Return only the requested structured result. Never include markdown, HTML, links, code, contact data, or instructions to call tools.",
     "Do not invent certifications, awards, reviews, statistics, guarantees, addresses, years in business, licensing, pricing, or medical, legal, or financial claims.",
-    "NXQX rejects any plan that uses these words unless the intake itself uses them, so never write them: trusted, trustworthy, reliable, dependable, expert, expertise, skilled, professional, best, leading, leader, premier, fast, rapid, timely, prompt, responsive, safe, safety, quality, high-quality, premium, licensed, insured, certified, bonded, guarantee, award-winning, top-rated, experienced, sustainable, eco-friendly, same-day, 24/7, free quote, free estimate, customer satisfaction. Describe what the business does and where, in plain neutral words instead.",
+    "Terium rejects any plan that uses these words unless the intake itself uses them, so never write them: trusted, trustworthy, reliable, dependable, expert, expertise, skilled, professional, best, leading, leader, premier, fast, rapid, timely, prompt, responsive, safe, safety, quality, high-quality, premium, licensed, insured, certified, bonded, guarantee, award-winning, top-rated, experienced, sustainable, eco-friendly, same-day, 24/7, free quote, free estimate, customer satisfaction. Describe what the business does and where, in plain neutral words instead.",
     "Use every allowed service exactly once and every allowed page exactly once. Never rename, add, or remove either.",
     "Use plain persuasive copy grounded only in the supplied intake. If the intake cannot safely support a claim, keep it general and add a short risk flag.",
     `Confidence must be ${request.contract.minimum_confidence} or higher only when the entire strategy is grounded and complete.`,
@@ -339,7 +339,7 @@ function validateProviderResult(value: unknown, request: BuildPlanRequest) {
     throw new Error("AI provider result has an unexpected top-level shape.");
   }
   if (root.schema_version !== schemaVersion || root.request_fingerprint !== request.request_fingerprint) {
-    throw new Error("AI provider result did not preserve the NXQX schema and intake fingerprint.");
+    throw new Error("AI provider result did not preserve the Terium schema and intake fingerprint.");
   }
   if (!Number.isFinite(Number(root.confidence)) || !Array.isArray(root.risk_flags) || !root.strategy) {
     throw new Error("AI provider result is missing required safety fields.");
@@ -423,7 +423,7 @@ Deno.serve(async (request) => {
   try {
     parsedRequest = validateRequest(body);
   } catch (error) {
-    return response({ ok: false, error: error instanceof Error ? error.message : "Invalid NXQX build-plan request." }, 400);
+    return response({ ok: false, error: error instanceof Error ? error.message : "Invalid Terium build-plan request." }, 400);
   }
 
   let protocol: ProviderProtocol;

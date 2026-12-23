@@ -3,7 +3,7 @@
 //
 // Safety rules, in order of importance:
 //  1. Money is only taken off draft, USD, subscription-cycle invoices of at least $10, and never below the $10 protected minimum (checked here AND in the database).
-//  2. An invoice that already has an NXQX credit line is skipped, so a repeat event can never add a second one.
+//  2. An invoice that already has an Terium credit line is skipped, so a repeat event can never add a second one.
 //  3. The credit is used up in the database FIRST (idempotent per invoice). If Stripe DEFINITELY refuses (a 4xx answer), the credit is handed back.
 //     If the answer is unknown (network error, 5xx, timeout) the credit is NOT handed back, because Stripe may have added the line: the owner must check.
 //  4. The Stripe secret key is only ever placed in the request header; it never appears in a result, log line or error message.
@@ -53,7 +53,7 @@ export function buildInvoiceItemRequest(secretKey: string, invoice: CreditableIn
     invoice: invoice.invoiceId,
     amount: String(-creditCents),
     currency: "usd",
-    description: "NXQX referral credit",
+    description: "Terium referral credit",
     [`metadata[${creditLineMarker}]`]: "true",
   }).toString();
   return {

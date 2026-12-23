@@ -34,15 +34,15 @@ check("the usage bar is honest at 0, 79, 80 and 100 percent and over, and says s
   && usageView({ minutesUsed: 80, monthlyMinuteCap: 100, callsThisMonth: 0 }).level === "warn" && usageView({ minutesUsed: 100, monthlyMinuteCap: 100, callsThisMonth: 0 }).level === "full"
   && usageView({ minutesUsed: 500, monthlyMinuteCap: 100, callsThisMonth: 0 }).percent === 100 && usageView({ minutesUsed: 5, monthlyMinuteCap: 0, callsThisMonth: 0 }).level === "unset");
 check("the status sentence says the truth in each state", /not been set up/.test(statusSentence(emptyReceptionistState.settings, emptyReceptionistState.usage))
-  && /waiting for your NXQX team/.test(statusSentence({ ...base, ownerAllowed: false }, { minutesUsed: 0, monthlyMinuteCap: 100, callsThisMonth: 0 }))
-  && /waiting for your NXQX team/.test(statusSentence({ ...base, monthlyMinuteCap: 0 }, { minutesUsed: 0, monthlyMinuteCap: 0, callsThisMonth: 0 }))
+  && /waiting for your Terium team/.test(statusSentence({ ...base, ownerAllowed: false }, { minutesUsed: 0, monthlyMinuteCap: 100, callsThisMonth: 0 }))
+  && /waiting for your Terium team/.test(statusSentence({ ...base, monthlyMinuteCap: 0 }, { minutesUsed: 0, monthlyMinuteCap: 0, callsThisMonth: 0 }))
   && /is off/.test(statusSentence({ ...base, enabled: false }, { minutesUsed: 0, monthlyMinuteCap: 100, callsThisMonth: 0 }))
   && /used all of this month/.test(statusSentence(base, { minutesUsed: 100, monthlyMinuteCap: 100, callsThisMonth: 3 }))
   && /is on/.test(statusSentence(base, { minutesUsed: 1, monthlyMinuteCap: 100, callsThisMonth: 1 })));
 check("a client can only turn it ON when the owner allowed it and set minutes", canTurnOn(base) && !canTurnOn({ ...base, ownerAllowed: false }) && !canTurnOn({ ...base, monthlyMinuteCap: 0 }) && !canTurnOn({ ...base, exists: false }));
 check("call outcomes and times read in plain words", outcomeLabel({ status: "finished", outcome: "lead_created" }) === "Took a message" && outcomeLabel({ status: "blocked", outcome: null }) === "Not answered"
   && outcomeLabel({ status: "unknown_end", outcome: null }) === "Ended unexpectedly" && outcomeLabel({ status: "active", outcome: null }) === "In progress" && formatDuration(95) === "1 min 35 sec" && formatDuration(null) === "");
-check("errors are friendly and never show internal text", friendlyReceptionistError("owner_has_not_allowed_it").includes("NXQX team") && !/relation|syntax|stack|rpc/i.test(friendlyReceptionistError(new Error("relation receptionist_calls does not exist"))));
+check("errors are friendly and never show internal text", friendlyReceptionistError("owner_has_not_allowed_it").includes("Terium team") && !/relation|syntax|stack|rpc/i.test(friendlyReceptionistError(new Error("relation receptionist_calls does not exist"))));
 
 // A call row from the database keeps NO caller number, digest or cost: only what the page shows.
 const call = parseCall({ id: "c1", started_at: "2026-12-11T10:00:00Z", status: "finished", outcome: "lead_created", duration_seconds: 62, billed_minutes: 2, summary: "Wants a quote.", lead_id: "l1", booking_request_id: null, caller_digest: "secret", cost_cents: 12 });

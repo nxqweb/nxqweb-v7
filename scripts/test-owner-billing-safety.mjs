@@ -30,8 +30,8 @@ check("on the owner portal, a client's billing status is only ever DISPLAYED or 
 check("only an owner can link a Stripe customer to a client, and QA-only clients can never be billed", /from public\.owner_users where auth_user_id = auth\.uid\(\)/.test(m261) && /QA-only clients are permanently non-billable/.test(m261));
 
 // ---- Stripe events can only touch clients the owner linked
-check("the webhook finds the client ONLY through the owner-controlled link table, never from the event payload", /from\("billing_provider_customer_links"\)\.select\("client_id,status"\)\.eq\("provider_key","stripe"\)\.eq\("provider_customer_id",providerCustomerId\)/.test(hook) && !/client_id\s*[:=]\s*(object|event)\./.test(hook) && /Stripe customer is not linked to an active NXQX client\./.test(hook));
-check("test and complimentary clients that are never linked can never receive any Stripe event", /if\(link\.error\|\|!link\.data\)throw new Error\("Stripe customer is not linked to an active NXQX client\."\)/.test(hook) && /if\(client\.data\.qa_only\)throw new Error\("Billing artifacts are forbidden for QA-only clients\."\)/.test(hook));
+check("the webhook finds the client ONLY through the owner-controlled link table, never from the event payload", /from\("billing_provider_customer_links"\)\.select\("client_id,status"\)\.eq\("provider_key","stripe"\)\.eq\("provider_customer_id",providerCustomerId\)/.test(hook) && !/client_id\s*[:=]\s*(object|event)\./.test(hook) && /Stripe customer is not linked to an active Terium client\./.test(hook));
+check("test and complimentary clients that are never linked can never receive any Stripe event", /if\(link\.error\|\|!link\.data\)throw new Error\("Stripe customer is not linked to an active Terium client\."\)/.test(hook) && /if\(client\.data\.qa_only\)throw new Error\("Billing artifacts are forbidden for QA-only clients\."\)/.test(hook));
 
 // ---- no event can freeze by itself
 const apply = sliceFn(m176, "apply_verified_billing_provider_event");

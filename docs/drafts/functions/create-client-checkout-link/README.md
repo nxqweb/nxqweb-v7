@@ -1,6 +1,6 @@
 # Draft: hosted checkout links (billing model A1)
 
-Owner decision 2026-11-26: **NXQX creates a hosted Stripe checkout link for a client.** This folder is finished, tested source that is NOT deployed and NOT in
+Owner decision 2026-11-26: **Terium creates a hosted Stripe checkout link for a client.** This folder is finished, tested source that is NOT deployed and NOT in
 `supabase/functions`. Nothing in it has talked to Stripe. It is built so that plug-in day is "add the test key, switch it on, prove it".
 
 ## What it does (one client, one plan, one subscription)
@@ -9,7 +9,7 @@ Owner decision 2026-11-26: **NXQX creates a hosted Stripe checkout link for a cl
 3. Database: **reserve** an attempt (refuses QA-only, denied, archived and dormant clients, prices under $10, and clients that already finished a checkout; a repeat request reuses the open attempt).
 4. Stripe: create ONE customer for the client (or reuse the linked one) and **link it in the database first**, because the webhook only accepts events from linked customers.
 5. Stripe: create a subscription Checkout Session (monthly, USD, no promo codes, link lasts about 23 hours). Only a Stripe-hosted `checkout.stripe.com` page is ever handed back.
-6. The owner sends the link to the client (by hand). The client pays on Stripe's page, so no card detail ever touches NXQX.
+6. The owner sends the link to the client (by hand). The client pays on Stripe's page, so no card detail ever touches Terium.
 7. Webhook: `checkout.session.completed` marks the attempt completed (patch below). Money events (`invoice.paid`, subscription events) keep using the existing, tested webhook paths.
 
 ## Files

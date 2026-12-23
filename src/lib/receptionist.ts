@@ -100,8 +100,8 @@ export function usageView(usage: ReceptionistUsage): UsageView {
 
 // One plain sentence for the top of the page.
 export function statusSentence(settings: ReceptionistSettings, usage: ReceptionistUsage): string {
-  if (!settings.exists) return "Your phone assistant has not been set up for your business yet. Your NXQX team sets it up with you.";
-  if (!settings.ownerAllowed || settings.monthlyMinuteCap <= 0) return "Your phone assistant is waiting for your NXQX team to switch it on for your business.";
+  if (!settings.exists) return "Your phone assistant has not been set up for your business yet. Your Terium team sets it up with you.";
+  if (!settings.ownerAllowed || settings.monthlyMinuteCap <= 0) return "Your phone assistant is waiting for your Terium team to switch it on for your business.";
   if (!settings.enabled) return "Your phone assistant is off. Callers get your normal phone service.";
   if (usage.monthlyMinuteCap > 0 && usage.minutesUsed >= usage.monthlyMinuteCap) return "Your phone assistant used all of this month's minutes. It has stopped answering until next month, or until your team adds minutes.";
   return "Your phone assistant is on. It says it is an AI, answers only from what you wrote down, and takes a message.";
@@ -111,7 +111,7 @@ export const canTurnOn = (settings: ReceptionistSettings) => settings.exists && 
 const REASONS: Record<string, string> = {
   not_set_up_by_owner: "Your phone assistant has not been set up for your business yet.",
   handoff_number_invalid: "That forwarding number does not look right. Use digits or start with + and your country code.",
-  owner_has_not_allowed_it: "Your NXQX team has not switched this on for your business yet, so it cannot be turned on from here.",
+  owner_has_not_allowed_it: "Your Terium team has not switched this on for your business yet, so it cannot be turned on from here.",
 };
 export function friendlyReceptionistError(failure: unknown): string {
   if (typeof failure === "string" && REASONS[failure]) return REASONS[failure];

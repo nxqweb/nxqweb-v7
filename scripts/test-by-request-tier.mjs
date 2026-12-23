@@ -1,4 +1,4 @@
-// Offline test: "NXQX Web Pro" is offered BY REQUEST (arranged by hand as an owner-approved Enterprise package) and can never be chosen, requested through the tier dropdown or charged.
+// Offline test: "Terium Web Pro" is offered BY REQUEST (arranged by hand as an owner-approved Enterprise package) and can never be chosen, requested through the tier dropdown or charged.
 // Owner decisions 2026-10-18: "C: sell it as an Enterprise package", "Pro v1 first, phone features later", "From $300/mo", "show it as available by request".
 import fs from "node:fs";
 import { byRequestTiers, productTiers } from "../src/lib/productCatalog.ts";
@@ -22,10 +22,10 @@ const rules = (cat, pl, su, mg, hm, tiersData, data) => ({
   v1OnlyWhatExists: data[0].availableNow.length === 3 && data[0].availableNow.join("|").includes("Everything in Intelligence") && data[0].availableNow.join("|").includes("Lead dashboard and monthly report") && data[0].availableNow.join("|").includes("Review link, QR code and printable review card") && !/AI receptionist|text-back|Google Business|Booking/i.test(data[0].availableNow.join(" ")),
   laterListComplete: ["AI receptionist", "fair-use cap", "Missed-call text-back", "Automatic review requests", "Google Business Profile", "Booking requests"].every((f) => data[0].comingLater.join(" | ").includes(f)),
   handArranged: /arranged by hand/.test(data[0].honestNote) && /confirm what is included and the price/.test(data[0].honestNote) && /By request/.test(data[0].badge),
-  noGrowthClash: data[0].name === "NXQX Web Pro" && tiersData.filter((t) => t.key === "growth").length === 1,
+  noGrowthClash: data[0].name === "Terium Web Pro" && tiersData.filter((t) => t.key === "growth").length === 1,
   pageSection: /id="by-request"/.test(pl) && /data-testid="by-request-now"/.test(pl) && /data-testid="by-request-later"/.test(pl) && /Coming later \(planned, not available yet\)/.test(pl),
   clientNote: /data-testid="by-request-note"/.test(mg) && /choose Enterprise, write/.test(mg) && /confirm what is included and the price before anything changes/.test(mg),
-  ownerHint: /e\.g\. 300 for NXQX Web Pro v1/.test(owner),
+  ownerHint: /e\.g\. 300 for Terium Web Pro v1/.test(owner),
   fourStillFour: /Four clear service levels/.test(pl),
   noDbOrBilling: !/rpc\(|supabase/.test(cat.slice(cat.indexOf("export type ByRequestTierDefinition"), cat.indexOf("export function getProductTier"))),
 });

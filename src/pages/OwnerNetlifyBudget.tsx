@@ -4,7 +4,7 @@ import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
 import { BUILDS_PER_APPROVE_RUN, MAX_BUILD_LIMIT, approveRunsLeft, budgetFromRpc, budgetProblem, buildsLeft, describeChange, type NetlifyBudget } from "../lib/netlifyBudget";
 
 // Owner screen for the Netlify build limit (migration 234): how many builds the guard has counted this cycle, and the limits. It calls two owner-only database functions that
-// already exist, so it needs no migration. It is NXQX's own safety counter, not the Netlify credit balance (read that on Netlify; its reporting can lag).
+// already exist, so it needs no migration. It is Terium's own safety counter, not the Netlify credit balance (read that on Netlify; its reporting can lag).
 const asNumber = (text: string) => (text.trim() === "" ? Number.NaN : Number(text));
 
 export function OwnerNetlifyBudget() {
@@ -64,7 +64,7 @@ export function OwnerNetlifyBudget() {
           <div>
             <p className="eyebrow">Owner</p>
             <h1>Netlify build limit</h1>
-            <p className="subtle">NXQX counts every site build against a limit each Netlify cycle, so a retry loop or a burst of test runs cannot spend your credits by accident. This is NXQX's own safety counter, not your Netlify credit balance: read that on Netlify (Team, then Usage and billing), and remember Netlify's numbers can lag by minutes.</p>
+            <p className="subtle">Terium counts every site build against a limit each Netlify cycle, so a retry loop or a burst of test runs cannot spend your credits by accident. This is Terium's own safety counter, not your Netlify credit balance: read that on Netlify (Team, then Usage and billing), and remember Netlify's numbers can lag by minutes.</p>
           </div>
           <div className="stat-card"><a className="wide-btn" href="/owner"><ArrowLeft size={16} /> Back to owner</a></div>
         </div>

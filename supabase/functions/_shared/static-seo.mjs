@@ -1,5 +1,5 @@
 // The REAL title, description, share tags, structured data and headline written into the saved page itself, not only by the browser (audit finding F3, docs/TIER_PROMISE_AUDIT_2026-12.md).
-// Before this, index.html shipped with the placeholder title "NXQX-Business Site", a generic description and "Your Business", and app.js filled in the real text after the page loaded. Search engines that
+// Before this, index.html shipped with the placeholder title "Terium-Business Site", a generic description and "Your Business", and app.js filled in the real text after the page loaded. Search engines that
 // run scripts get there eventually; link previews (chat apps, social networks), crawlers that do not run scripts, and the first paint all saw the placeholders.
 // Pure functions: no network, no environment, no logging. The builder uses them through the parked patch docs/drafts/function-patches/build-business-website.static-seo.patch; nothing calls this file yet.
 // Safety: every value is flattened to plain text, cut to size and HTML-escaped; the structured data is JSON with "<" escaped so it can never close its own tag; and every change needs its anchor text to
@@ -9,13 +9,13 @@ import { cleanHours, localBusinessData, localBusinessScript } from "./local-seo.
 
 // The placeholders in templates/business-v1/index.html (a test pins each one, so a template edit cannot silently turn this off).
 export const ANCHORS = Object.freeze({
-  title: "<title>NXQX-Business Site</title>",
-  description: '<meta name="description" content="Local business website managed by NXQX-Web." />',
+  title: "<title>Terium-Business Site</title>",
+  description: '<meta name="description" content="Local business website managed by Terium Web." />',
   brandName: '<span id="brand-name">Your Business</span>',
   footerName: '<strong id="footer-name">Your Business</strong>',
   eyebrow: '<p class="eyebrow" id="hero-eyebrow">Local business</p>',
   headline: '<h1 id="hero-headline">Clear services. <em>Simple next steps.</em></h1>',
-  subheadline: '<p class="hero-subheadline" id="hero-subheadline">A local business website managed by NXQX-Web, with clear information and an easy way to get in touch.</p>',
+  subheadline: '<p class="hero-subheadline" id="hero-subheadline">A local business website managed by Terium Web, with clear information and an easy way to get in touch.</p>',
   cardMain: '<div class="visual-card visual-card-main" id="hero-card-main"><span>01</span><strong>Clear services</strong><small>Plain, modern, easy-to-scan presentation.</small></div>',
   cardAlt: '<div class="visual-card visual-card-alt" id="hero-card-alt"><span>02</span><strong>Simple next steps</strong><small>Easy paths from interest to contact.</small></div>',
 });

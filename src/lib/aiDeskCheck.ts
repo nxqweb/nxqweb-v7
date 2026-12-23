@@ -94,7 +94,7 @@ export function validateDeskRequest(root: Loose): string[] {
   listRule("contract.allowed_theme_keys", contract.allowed_theme_keys, 1, DESK_THEMES.length, 80);
   const same = (a: Loose, b: Loose) => Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((x, i) => x === b[i]);
   if (!same(input.services, contract.allowed_services) || !same(input.approved_pages, contract.allowed_pages)) errors.push("The contract lists must match the input services and pages exactly.");
-  if (Array.isArray(contract.allowed_theme_keys) && contract.allowed_theme_keys.some((t) => !DESK_THEMES.includes(t))) errors.push("The contract asks for a theme outside the NXQX list.");
+  if (Array.isArray(contract.allowed_theme_keys) && contract.allowed_theme_keys.some((t) => !DESK_THEMES.includes(t))) errors.push("The contract asks for a theme outside the Terium list.");
   const conf = Number(contract.minimum_confidence);
   if (!Number.isFinite(conf) || conf < DESK_MINIMUM_CONFIDENCE || conf > 1) errors.push("minimum_confidence must be 0.82-1.");
   for (const flag of ["plain_text_only", "no_links_or_markup", "production_or_provider_actions_forbidden", "legal_financial_medical_guarantees_forbidden"]) {

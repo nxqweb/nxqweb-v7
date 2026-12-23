@@ -55,15 +55,15 @@ export function ClientCancelRequest() {
         <LogOut size={20} />
         <div>
           <h2>Cancel my plan</h2>
-          <p className="subtle">You can ask to cancel any time. This sends your request to the NXQX team. Nothing changes until the team replies in your messages and confirms with you.</p>
+          <p className="subtle">You can ask to cancel any time. This sends your request to the Terium team. Nothing changes until the team replies in your messages and confirms with you.</p>
         </div>
       </div>
       <div aria-live="polite">
-        {sent ? <p className="auth-success" ref={statusRef} role="status" tabIndex={-1}>Your request was sent. The NXQX team will reply in your messages. Your plan stays as it is until then.</p> : null}
+        {sent ? <p className="auth-success" ref={statusRef} role="status" tabIndex={-1}>Your request was sent. The Terium team will reply in your messages. Your plan stays as it is until then.</p> : null}
       </div>
       {sent ? null : earlierDate && !open ? (
         <>
-          <p className="subtle" data-testid="cancel-request-earlier">You sent a cancellation request on {earlierDate}. The NXQX team will reply in your messages. Your plan stays as it is until then.</p>
+          <p className="subtle" data-testid="cancel-request-earlier">You sent a cancellation request on {earlierDate}. The Terium team will reply in your messages. Your plan stays as it is until then.</p>
           <button className="icon-btn" data-testid="cancel-request-open" onClick={() => { setEarlier(""); setOpen(true); }} ref={openerRef} type="button">Send another request</button>
         </>
       ) : !open ? (

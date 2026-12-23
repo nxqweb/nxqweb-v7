@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-# NXQX generates per-client sitemap/location pages during deployment.
+# Terium generates per-client sitemap/location pages during deployment.

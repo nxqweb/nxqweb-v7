@@ -1,4 +1,4 @@
-// The provider-neutral door for the AI receptionist. A real phone or voice-AI vendor gets its own small adapter that implements this interface; the NXQX rules in
+// The provider-neutral door for the AI receptionist. A real phone or voice-AI vendor gets its own small adapter that implements this interface; the Terium rules in
 // core.ts never learn which vendor is behind it. The PRETEND provider below exists so the whole flow can be proven with no phone network, no account and no key.
 // Pure: no network, no environment, no logging.
 
@@ -21,7 +21,7 @@ export interface VoiceProvider {
   readonly key: string;
   // Must be checked BEFORE the body is parsed or trusted. Returns false for anything unsigned, tampered, too old or from the future.
   verify(raw: string, headers: Record<string, string>, secret: string, nowSeconds: number): Promise<boolean>;
-  // Turns the vendor's body into an NXQX event, or null for events we do not act on.
+  // Turns the vendor's body into an Terium event, or null for events we do not act on.
   parse(raw: string): CallEvent | null;
 }
 

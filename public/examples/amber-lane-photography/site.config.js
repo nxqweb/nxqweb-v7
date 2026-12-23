@@ -1,4 +1,4 @@
-// Fictional example creator for NXQX-Web sales. It contains no real identity, numbers, awards, sponsors, prices, reviews or availability.
+// Fictional example creator for Terium Web sales. It contains no real identity, numbers, awards, sponsors, prices, reviews or availability.
 // The links point at the front pages of well-known services only, to show what a links section looks like; they are not this creator's accounts.
 export const siteConfig = {
   schemaVersion: "nxq-business-v2",
@@ -23,7 +23,7 @@ export const siteConfig = {
     { title: "Brand Photos", description: "A request path for small brands that need photos for their own site." },
   ],
   trust: { heading: "A clear path from idea to booking", points: ["Session types explained", "Easy booking request", "Print shop link", "Simple questions welcome"] },
-  about: { heading: "Made for people who care about pictures", body: "This fictional demo shows how NXQX-Web can give a photographer a calm, elegant home for sessions, prints and booking, without inventing reviews, awards or prices." },
+  about: { heading: "Made for people who care about pictures", body: "This fictional demo shows how Terium Web can give a photographer a calm, elegant home for sessions, prints and booking, without inventing reviews, awards or prices." },
   pageCopy: {
     homeServicesHeading: "Sessions",
     homeServicesIntro: "A few of the ways to work together. The Services page has the full list.",
@@ -41,7 +41,7 @@ export const siteConfig = {
       { label: "Browse the print shop", url: "https://www.etsy.com/", kind: "Shop" },
     ],
   },
-  seo: { title: "Amber Lane Photography | Example site", description: "Fictional NXQX-Web example for a photographer." },
+  seo: { title: "Amber Lane Photography | Example site", description: "Fictional Terium Web example for a photographer." },
   leads: { enabled: false, endpoint: "", formKey: "" },
   analytics: { enabled: false, endpoint: "", ingestKey: "", consentRequired: true, consentVersion: "v1", clicks: true, scrollDepth: true, mouseTracking: false },
   demo: { fictional: true, salesUseOnly: true, liveLeadCapture: false, liveAnalytics: false },

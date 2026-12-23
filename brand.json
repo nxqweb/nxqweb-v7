@@ -1,7 +1,21 @@
 {
-  "company": "NXQX",
-  "product": "NXQX-Web",
-  "familyPrefix": "NXQX",
+  "company": "Terium",
+  "product": "Terium Web",
+  "familyPrefix": "Terium",
   "about": "The customer-facing brand. Change it ONLY with: node scripts/rename-brand.mjs --company \"New Name\" (dry run), then the same with --apply. See docs/BRAND_RENAME_RUNBOOK.md.",
-  "history": []
+  "history": [
+    {
+      "from": {
+        "company": "NXQX",
+        "product": "NXQX-Web",
+        "familyPrefix": "NXQX"
+      },
+      "to": {
+        "company": "Terium",
+        "product": "Terium Web",
+        "familyPrefix": "Terium"
+      },
+      "renamedAt": "2026-12-23"
+    }
+  ]
 }

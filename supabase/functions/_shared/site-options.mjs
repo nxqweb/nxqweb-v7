@@ -7,7 +7,7 @@ import { designFromReport, EMPTY_DESIGN, isMixerReport, LOGO_SPOTS, logoSpotFrom
 export const COLOUR_MODES = ["recommend", "dark", "light", "both"];
 
 const LABEL_TO_MODE = new Map([
-  ["nxqx recommends", "recommend"],
+  ["terium recommends", "recommend"],
   ["nxq recommends", "recommend"],
   ["dark", "dark"],
   ["light", "light"],

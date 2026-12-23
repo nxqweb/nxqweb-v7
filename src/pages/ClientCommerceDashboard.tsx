@@ -38,7 +38,7 @@ export function ClientCommerceDashboard() {
     setIntake(null);
 
     if (!isSupabaseConfigured || !supabase) {
-      setError("NXQX-Commerce is temporarily unavailable. Please try again later.");
+      setError("Terium-Commerce is temporarily unavailable. Please try again later.");
       setLoading(false);
       return;
     }
@@ -56,19 +56,19 @@ export function ClientCommerceDashboard() {
 
     const ensureResult = await supabase.rpc("ensure_my_commerce_onboarding");
     if (ensureResult.error) {
-      setError("NXQX-Commerce setup could not be verified right now. Please try again shortly.");
+      setError("Terium-Commerce setup could not be verified right now. Please try again shortly.");
       setLoading(false);
       return;
     }
 
     const ensureData = ensureResult.data as { provisioned?: boolean; reason?: string } | null;
     if (ensureData?.provisioned === false && ensureData.reason === "not_commerce") {
-      setError("This client account is not currently approved for NXQX-Commerce.");
+      setError("This client account is not currently approved for Terium-Commerce.");
       setLoading(false);
       return;
     }
     if (ensureData?.provisioned === false) {
-      setError("NXQX-Commerce is not ready for this account yet. No storefront changes were made.");
+      setError("Terium-Commerce is not ready for this account yet. No storefront changes were made.");
       setLoading(false);
       return;
     }
@@ -108,7 +108,7 @@ export function ClientCommerceDashboard() {
   return (
     <main className="nxq-page"><section className="portal-shell">
       <CommerceNav />
-      <div className="panel-title panel-title-row"><div className="panel-title"><ShoppingBag size={22} /><div><h1>NXQX-Commerce</h1><p className="subtle">Add products, photos and open your store. Your orders show up here too.</p></div></div><a className="icon-btn" href="/client"><ArrowLeft size={16} /> Back to portal</a></div>
+      <div className="panel-title panel-title-row"><div className="panel-title"><ShoppingBag size={22} /><div><h1>Terium-Commerce</h1><p className="subtle">Add products, photos and open your store. Your orders show up here too.</p></div></div><a className="icon-btn" href="/client"><ArrowLeft size={16} /> Back to portal</a></div>
       {error ? <div className="auth-error" role="alert">{error}</div> : null}
       {loading ? <div className="empty-state" role="status">Loading Commerce...</div> : null}
       {!loading && !error ? <>

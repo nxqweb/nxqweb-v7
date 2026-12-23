@@ -56,8 +56,8 @@ index e295781a..7652f236 100644
        staticSeoReport = { applied: page.seo.applied, skipped: page.seo.skipped }; // a part whose placeholder is missing is skipped and reported, never a failed build
      }
      await assertProviderMutationAllowed(admin, job);
--    await upsertRepoFile(configRes.data.github_owner, configRes.data.github_repo, sourceBranch, file, content, token, `NXQX Business v1: sync ${file}`);
-+    await upsertRepoFile(configRes.data.github_owner, configRes.data.github_repo, sourceBranch, file, content, token, `NXQX Business ${multiPage ? "v2" : "v1"}: sync ${file}`);
+-    await upsertRepoFile(configRes.data.github_owner, configRes.data.github_repo, sourceBranch, file, content, token, `Terium Business v1: sync ${file}`);
++    await upsertRepoFile(configRes.data.github_owner, configRes.data.github_repo, sourceBranch, file, content, token, `Terium Business ${multiPage ? "v2" : "v1"}: sync ${file}`);
    }
    const gallery = await publishGalleryPhotos(admin, job, configRes.data.github_owner, configRes.data.github_repo, sourceBranch, token);
    const brand = await publishBrandPictures(admin, job, configRes.data.github_owner, configRes.data.github_repo, sourceBranch, token);
@@ -65,7 +65,7 @@ index e295781a..7652f236 100644
 +  const withPages = <T extends JsonRecord>(config: T): T => (multiPage ? { ...config, schemaVersion: "nxq-business-v2", pages: pagesConfig(pageIds) } as T : config);
 +  const generatedConfig = `export const siteConfig = ${JSON.stringify(withPages(applyBrandConfig(buildSiteConfig(projectRes.data.build_plan as JsonRecord, runtimeConfig, { gallery: gallery.config }), brand.config)), null, 2)};\n`;
    await assertProviderMutationAllowed(admin, job);
-   await upsertRepoFile(configRes.data.github_owner, configRes.data.github_repo, sourceBranch, "site.config.js", encodeBase64(generatedConfig), token, "NXQX: generate client website config");
+   await upsertRepoFile(configRes.data.github_owner, configRes.data.github_repo, sourceBranch, "site.config.js", encodeBase64(generatedConfig), token, "Terium: generate client website config");
    const expectedPreviewCommitSha = await getBranchSha(configRes.data.github_owner, configRes.data.github_repo, sourceBranch, token);
    if (!expectedPreviewCommitSha) throw new Error("Generated preview branch commit could not be resolved.");
 -  await updateStep(admin, runId, "generate_website_draft", "completed", { blueprint: "business-v1", expected_preview_commit_sha: expectedPreviewCommitSha, gallery_photos: gallery.published, gallery_skipped: gallery.skipped, brand_pictures: brand.published, brand_skipped: brand.skipped });

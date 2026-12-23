@@ -1,4 +1,4 @@
-/* NXQX Neural Glass visual system.
+/* Terium Neural Glass visual system.
    Public-facing override only: replaces the nature/gold atmosphere with a neutral
    graphite technology canvas, animated metallic edges, and asymmetric system modules. */
 
@@ -30,7 +30,7 @@
   animation: none;
 }
 
-/* Original NXQX neural-lattice field. No imagery, no nature texture. */
+/* Original Terium neural-lattice field. No imagery, no nature texture. */
 .lux-home::before {
   content: "";
   position: fixed;
@@ -120,7 +120,7 @@
     conic-gradient(from var(--nxq-edge-angle), rgba(217,183,95,.28), rgba(255,255,255,.74), rgba(135,143,156,.16), rgba(217,183,95,.34)) border-box !important;
 }
 
-/* NXQX neural core mark: original pulsing circuit emblem built from CSS. */
+/* Terium neural core mark: original pulsing circuit emblem built from CSS. */
 .lux-logo {
   position: relative;
   width: 50px;

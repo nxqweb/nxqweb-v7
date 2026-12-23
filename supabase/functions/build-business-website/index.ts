@@ -54,7 +54,7 @@ async function assertProviderMutationAllowed(admin: MutationGuardRpcClient, job:
       target_scope_reference: scopeReference,
     } as never);
     if (allowed.error) throw new Error(`Automation kill-switch check failed for ${scopeType}: ${allowed.error.message}`);
-    if (allowed.data !== true) throw new Error(`Automation is paused by an NXQX ${scopeType} or global kill switch.`);
+    if (allowed.data !== true) throw new Error(`Automation is paused by an Terium ${scopeType} or global kill switch.`);
   }
 }
 
@@ -539,7 +539,7 @@ async function findBranchDeployState(siteId: string, branch: string, expectedCom
 
 function providerBillingBlockReason(message: string) {
   return /credit usage exceeded|operational credits|production deploys .* paused|account.*credit/i.test(message)
-    ? "EXTERNAL_PROVIDER_BILLING_BLOCKER: Netlify deployment capacity is paused by account credits. NXQX preserved the existing repository, safe branch, generated files, and exact commit and will retry after the provider account resumes."
+    ? "EXTERNAL_PROVIDER_BILLING_BLOCKER: Netlify deployment capacity is paused by account credits. Terium preserved the existing repository, safe branch, generated files, and exact commit and will retry after the provider account resumes."
     : "";
 }
 
@@ -550,8 +550,8 @@ function providerCapacityBlockReason(deploy: { state: string; createdAt: string;
   const ageMs = Date.now() - started;
   if (ageMs < 20 * 60 * 1000) return "";
   return deploy
-    ? `EXTERNAL_PROVIDER_CAPACITY_BLOCKER: Netlify preview deploy has remained ${deploy.state || "pending"} for more than 20 minutes. NXQX will keep the exact commit queued and retry automatically when provider capacity resumes.`
-    : "EXTERNAL_PROVIDER_CAPACITY_BLOCKER: Netlify has not created a preview deploy for the exact commit after 20 minutes. Provider builds may be paused by account credits or capacity. NXQX preserved the repository, safe branch, generated files, and exact commit and will retry automatically.";
+    ? `EXTERNAL_PROVIDER_CAPACITY_BLOCKER: Netlify preview deploy has remained ${deploy.state || "pending"} for more than 20 minutes. Terium will keep the exact commit queued and retry automatically when provider capacity resumes.`
+    : "EXTERNAL_PROVIDER_CAPACITY_BLOCKER: Netlify has not created a preview deploy for the exact commit after 20 minutes. Provider builds may be paused by account credits or capacity. Terium preserved the repository, safe branch, generated files, and exact commit and will retry automatically.";
 }
 
 async function findReadyBranchDeploy(siteId: string, branch: string, expectedCommitSha: string) {
@@ -602,14 +602,14 @@ async function publishGalleryPhotos(admin: AdminClient, job: AutomationJob, owne
     if (!kind || kind !== String(row.file_type).toLowerCase()) { notes.push({ file_id: row.file_id, reason: "the file is not the image type it claims" }); continue; }
     if (await sha256Hex(bytes) !== String(row.content_sha256).toLowerCase()) { notes.push({ file_id: row.file_id, reason: "the file changed after its safety check" }); continue; }
     const name = galleryFileName(published.length, kind);
-    await upsertRepoFile(owner, repo, branch, `gallery/${name}`, bytesToBase64(bytes), token, `NXQX Business v1: sync website photo ${name}`);
+    await upsertRepoFile(owner, repo, branch, `gallery/${name}`, bytesToBase64(bytes), token, `Terium Business v1: sync website photo ${name}`);
     published.push({ name, alt: String(row.alt_text || ""), caption: String(row.caption || "") });
   }
   // Remove gallery files this build did not write (removed, flagged or re-typed photos) so nothing stale stays public. A failure here fails the build on purpose.
   const existing = await listRepoDirectory(owner, repo, branch, "gallery", token);
   for (const stale of existing.filter((file) => staleGalleryFiles([file.name], published.map((item) => item.name)).length > 0)) {
     await assertProviderMutationAllowed(admin, job);
-    await deleteRepoFile(owner, repo, branch, `gallery/${stale.name}`, stale.sha, token, `NXQX Business v1: remove website photo ${stale.name}`);
+    await deleteRepoFile(owner, repo, branch, `gallery/${stale.name}`, stale.sha, token, `Terium Business v1: remove website photo ${stale.name}`);
   }
   return { config: buildGalleryConfig(published) as JsonRecord | null, published: published.length, skipped: notes };
 }
@@ -640,14 +640,14 @@ async function publishBrandPictures(admin: AdminClient, job: AutomationJob, owne
     if (!kind || kind !== String(row.file_type).toLowerCase()) { notes.push({ file_id: row.file_id, reason: "the file is not the image type it claims" }); continue; }
     if (await sha256Hex(bytes) !== String(row.content_sha256).toLowerCase()) { notes.push({ file_id: row.file_id, reason: "the file changed after its safety check" }); continue; }
     const name = brandFileName(role, kind);
-    await upsertRepoFile(owner, repo, branch, `brand/${name}`, bytesToBase64(bytes), token, `NXQX Business v1: sync website ${role} ${name}`);
+    await upsertRepoFile(owner, repo, branch, `brand/${name}`, bytesToBase64(bytes), token, `Terium Business v1: sync website ${role} ${name}`);
     published[role] = name;
   }
   // Remove brand files this build did not write (removed, hidden, flagged or re-typed pictures) so nothing stale stays public. A failure here fails the build on purpose.
   const existing = await listRepoDirectory(owner, repo, branch, "brand", token);
   for (const stale of existing.filter((file) => staleBrandFiles([file.name], Object.values(published)).length > 0)) {
     await assertProviderMutationAllowed(admin, job);
-    await deleteRepoFile(owner, repo, branch, `brand/${stale.name}`, stale.sha, token, `NXQX Business v1: remove website picture ${stale.name}`);
+    await deleteRepoFile(owner, repo, branch, `brand/${stale.name}`, stale.sha, token, `Terium Business v1: remove website picture ${stale.name}`);
   }
   return { config: buildBrandConfig({ published, settings }) as unknown as JsonRecord, published: Object.keys(published).length, skipped: notes };
 }
@@ -747,7 +747,7 @@ async function processBuild(admin: AdminClient, job: AutomationJob) {
       staticSeoReport = { applied: page.seo.applied, skipped: page.seo.skipped }; // a part whose placeholder is missing is skipped and reported, never a failed build
     }
     await assertProviderMutationAllowed(admin, job);
-    await upsertRepoFile(configRes.data.github_owner, configRes.data.github_repo, sourceBranch, file, content, token, `NXQX Business ${multiPage ? "v2" : "v1"}: sync ${file}`);
+    await upsertRepoFile(configRes.data.github_owner, configRes.data.github_repo, sourceBranch, file, content, token, `Terium Business ${multiPage ? "v2" : "v1"}: sync ${file}`);
   }
   // Privacy, terms, accessibility and "page not found" in the client's own look. Wording the client changed is kept, and a page we cannot read safely is left exactly as it is.
   const legalPages: Record<string, string> = {};
@@ -761,14 +761,14 @@ async function processBuild(admin: AdminClient, job: AutomationJob) {
       content = page.base64;
     }
     await assertProviderMutationAllowed(admin, job);
-    await upsertRepoFile(configRes.data.github_owner, configRes.data.github_repo, sourceBranch, file, content, token, `NXQX Business ${multiPage ? "v2" : "v1"}: sync ${file}`);
+    await upsertRepoFile(configRes.data.github_owner, configRes.data.github_repo, sourceBranch, file, content, token, `Terium Business ${multiPage ? "v2" : "v1"}: sync ${file}`);
   }
   const gallery = await publishGalleryPhotos(admin, job, configRes.data.github_owner, configRes.data.github_repo, sourceBranch, token);
   const brand = await publishBrandPictures(admin, job, configRes.data.github_owner, configRes.data.github_repo, sourceBranch, token);
   const withPages = <T extends JsonRecord>(config: T): T => (multiPage ? { ...config, schemaVersion: "nxq-business-v2", pages: pagesConfig(pageIds) } as T : config);
   const generatedConfig = `export const siteConfig = ${JSON.stringify(withPages(applyBrandConfig(buildSiteConfig(projectRes.data.build_plan as JsonRecord, runtimeConfig, { gallery: gallery.config }), brand.config)), null, 2)};\n`;
   await assertProviderMutationAllowed(admin, job);
-  await upsertRepoFile(configRes.data.github_owner, configRes.data.github_repo, sourceBranch, "site.config.js", encodeBase64(generatedConfig), token, "NXQX: generate client website config");
+  await upsertRepoFile(configRes.data.github_owner, configRes.data.github_repo, sourceBranch, "site.config.js", encodeBase64(generatedConfig), token, "Terium: generate client website config");
   const expectedPreviewCommitSha = await getBranchSha(configRes.data.github_owner, configRes.data.github_repo, sourceBranch, token);
   if (!expectedPreviewCommitSha) throw new Error("Generated preview branch commit could not be resolved.");
   await updateStep(admin, runId, "generate_website_draft", "completed", { blueprint: template, legal_pages: legalPages, ...(multiPage ? { pages: pageIds, page_reports: pageReports } : {}), expected_preview_commit_sha: expectedPreviewCommitSha, gallery_photos: gallery.published, gallery_skipped: gallery.skipped, brand_pictures: brand.published, brand_skipped: brand.skipped });

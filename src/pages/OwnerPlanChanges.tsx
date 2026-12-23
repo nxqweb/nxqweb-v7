@@ -176,7 +176,7 @@ export function OwnerPlanChanges() {
       return {
         ...row,
         clientName: clientMap.get(row.client_id)?.business_name || "Unknown client",
-        currentFamilyName: currentFamily?.name || "NXQX-Business",
+        currentFamilyName: currentFamily?.name || "Terium-Business",
         currentTierName: currentTier?.name || "Starter",
         requestedFamilyName: requestedFamily?.name || "Unknown family",
         requestedTierName: requestedTier?.name || "Unknown tier",
@@ -381,7 +381,7 @@ export function OwnerPlanChanges() {
                               className="auth-input"
                               inputMode="decimal"
                               min="1"
-                              placeholder="e.g. 300 for NXQX Web Pro v1"
+                              placeholder="e.g. 300 for Terium Web Pro v1"
                               type="number"
                               value={monthlyPrices[request.id] || ""}
                               onChange={(event) =>

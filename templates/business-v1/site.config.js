@@ -10,7 +10,7 @@ export const siteConfig = {
   brand: {
     eyebrow: "Local business",
     headline: "Clear services. Simple next steps.",
-    subheadline: "A local business website managed by NXQX-Web, with clear information and an easy way to get in touch.",
+    subheadline: "A local business website managed by Terium Web, with clear information and an easy way to get in touch.",
     primaryCta: "Request a Quote",
     secondaryCta: "View Services",
   },
@@ -25,7 +25,7 @@ export const siteConfig = {
   },
   about: {
     heading: "About the business",
-    body: "Use the approved NXQX-Web intake and build plan to tell the business story, explain what makes it different, and give customers a clear reason to reach out.",
+    body: "Use the approved Terium Web intake and build plan to tell the business story, explain what makes it different, and give customers a clear reason to reach out.",
   },
   seo: {
     title: "Your Business | Local Services",

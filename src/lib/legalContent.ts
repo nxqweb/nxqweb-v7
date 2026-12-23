@@ -22,7 +22,7 @@ export const serviceProviders = [
 export const privacyPage: InfoPage = {
   slug: "privacy",
   title: "Privacy Policy",
-  intro: "This page explains, in plain words, what NXQX-Web collects, why, who helps us handle it, and the choices you have.",
+  intro: "This page explains, in plain words, what Terium Web collects, why, who helps us handle it, and the choices you have.",
   legal: true,
   sections: [
     { heading: "The short version", bullets: [
@@ -39,7 +39,7 @@ export const privacyPage: InfoPage = {
       "Security information, such as a one-way scrambled version of an internet address, the type of browser, and sign-in events, so we can protect accounts.",
       "Billing records: which plan you are on and payment status. When billing is live, Stripe holds your payment details.",
     ] },
-    { heading: "What we do not collect", paragraphs: ["We do not ask for card numbers, bank numbers, Social Security numbers, government ID, or date of birth in the NXQX-Web portal. Please do not type passwords, card numbers or ID numbers into messages or form boxes."] },
+    { heading: "What we do not collect", paragraphs: ["We do not ask for card numbers, bank numbers, Social Security numbers, government ID, or date of birth in the Terium Web portal. Please do not type passwords, card numbers or ID numbers into messages or form boxes."] },
     { heading: "How we use it", bullets: [
       "To build, launch and look after your website.",
       "To answer your questions and send service messages about your project.",
@@ -50,15 +50,15 @@ export const privacyPage: InfoPage = {
     { heading: "Who helps us handle it", paragraphs: ["We use these service providers. They receive personal information only when the related feature is switched on, and only to do their job for us:"], bullets: serviceProviders },
     { heading: "Your customers' and visitors' data", paragraphs: ["If your website or online store collects information from your own customers or visitors (for example orders or contact forms), that information belongs to your business. We handle it for you so the site works. You are responsible for telling your own customers how you use it."] },
     { heading: "The Ask a question button on client websites", paragraphs: ["Some client websites have an Ask a question button that shows answers the business wrote. When a visitor types a question, it is checked against those answers. If no answer fits, the question may be saved for the business so it can add one. We do not save a question that looks like it holds personal details, such as an email address, a long number or a web link, and we do not save the visitor's IP address or identity. Please do not type personal or private information into it."] },
-    { heading: "Appointment requests and member lists", paragraphs: ["Some client websites let visitors ask for an appointment time. When you send a request, the name, email or phone number and note you type go to that business so it can reply. NXQX-Web does not confirm the appointment. The business decides, and the request stays until the business deletes it. Some online stores also keep a member list for their own customers (name, email, phone and renewal date). That list belongs to the store. Please do not type card numbers, passwords or private health details into a request or a note."] },
+    { heading: "Appointment requests and member lists", paragraphs: ["Some client websites let visitors ask for an appointment time. When you send a request, the name, email or phone number and note you type go to that business so it can reply. Terium Web does not confirm the appointment. The business decides, and the request stays until the business deletes it. Some online stores also keep a member list for their own customers (name, email, phone and renewal date). That list belongs to the store. Please do not type card numbers, passwords or private health details into a request or a note."] },
     { heading: "Your choices", bullets: [
       "Ask for a copy of your account data, or withdraw a consent, from the Security and privacy page in your client portal.",
       "Ask us to correct or delete information by emailing us. We will say what we can delete and what we must keep for legal or security reasons.",
       "Opt out of marketing email at any time using the link in any email, or by telling us.",
     ] },
     { heading: "How long we keep it", paragraphs: ["We keep information only as long as we need it for the service or the law. As a guide: portal messages about three years, and security and audit records up to about seven years. Some records may be kept longer if the law requires it."] },
-    { heading: "Cookies and analytics", paragraphs: ["The NXQX-Web site uses only what it needs to keep you signed in and the site working. Visitor analytics on client websites runs only with the visitor's consent."] },
-    { heading: "Children", paragraphs: ["NXQX-Web is for business owners aged 18 or older. We do not knowingly collect information from children."] },
+    { heading: "Cookies and analytics", paragraphs: ["The Terium Web site uses only what it needs to keep you signed in and the site working. Visitor analytics on client websites runs only with the visitor's consent."] },
+    { heading: "Children", paragraphs: ["Terium Web is for business owners aged 18 or older. We do not knowingly collect information from children."] },
     { heading: "Changes and contact", paragraphs: ["If we change what we collect, we will update this page. Questions or requests: email the address on our Contact page."] },
   ],
 };
@@ -66,10 +66,10 @@ export const privacyPage: InfoPage = {
 export const termsPage: InfoPage = {
   slug: "terms",
   title: "Terms of Service",
-  intro: "These terms describe the agreement between you and NXQX-Web when you use our managed website service.",
+  intro: "These terms describe the agreement between you and Terium Web when you use our managed website service.",
   legal: true,
   sections: [
-    { heading: "What the service is", paragraphs: ["NXQX-Web designs, builds, hosts and maintains premium websites for businesses, with a client portal for requests, files and messages. What you get depends on your plan."] },
+    { heading: "What the service is", paragraphs: ["Terium Web designs, builds, hosts and maintains premium websites for businesses, with a client portal for requests, files and messages. What you get depends on your plan."] },
     { heading: "Your account", bullets: [
       "You must be 18 or older and have the right to act for your business.",
       "Keep your password private. You are responsible for what happens under your account.",
@@ -86,10 +86,10 @@ export const termsPage: InfoPage = {
       "You keep ownership of your domain name. We only give you instructions. We never need your registrar password.",
     ] },
     { heading: "What we do not promise", paragraphs: ["We work hard on every site, but we cannot promise search rankings, visitors, leads or sales. Reports and analytics are summaries to help you decide, not guarantees."] },
-    { heading: "Answers you write for your website", paragraphs: ["If you turn on the Ask a question button, you write the questions and answers it shows. You are responsible for those answers being true, current and lawful, and you should not put medical, legal, financial or safety advice in them unless you are qualified to give it. The button only shows what you wrote, and it is not a person or a promise from NXQX-Web."] },
-    { heading: "Appointment requests and member lists", paragraphs: ["If you turn on appointment requests, they are only requests: nothing is confirmed, paid for or reminded by NXQX-Web, and you are responsible for answering them and for what you promise customers. If you keep a member list, you are responsible for the information in it, for telling your members how you use it, and for billing them yourself. NXQX-Web does not bill your members."] },
+    { heading: "Answers you write for your website", paragraphs: ["If you turn on the Ask a question button, you write the questions and answers it shows. You are responsible for those answers being true, current and lawful, and you should not put medical, legal, financial or safety advice in them unless you are qualified to give it. The button only shows what you wrote, and it is not a person or a promise from Terium Web."] },
+    { heading: "Appointment requests and member lists", paragraphs: ["If you turn on appointment requests, they are only requests: nothing is confirmed, paid for or reminded by Terium Web, and you are responsible for answering them and for what you promise customers. If you keep a member list, you are responsible for the information in it, for telling your members how you use it, and for billing them yourself. Terium Web does not bill your members."] },
     { heading: "AI tools", paragraphs: ["We may use AI tools to help draft website plans, text and replies. Important steps are reviewed by a person before they go live."] },
-    { heading: "Online stores", paragraphs: ["If you use NXQX-Web to run a store, you are the seller. You are responsible for your products, prices, orders, shipping, refunds, taxes and local laws. Payment links go to your own payment provider, and we do not hold your customers' payments."] },
+    { heading: "Online stores", paragraphs: ["If you use Terium Web to run a store, you are the seller. You are responsible for your products, prices, orders, shipping, refunds, taxes and local laws. Payment links go to your own payment provider, and we do not hold your customers' payments."] },
     { heading: "Acceptable use", paragraphs: ["Do not use the service for anything illegal, deceptive or harmful, to send spam, or to put other people's private information on your site without permission. We may remove content or pause a site that breaks these rules."] },
     { heading: "Cancelling", paragraphs: ["[To be confirmed with legal review: how to cancel, notice period, refunds, and what happens to your site and files after you cancel.]"] },
     { heading: "Limits and governing law", paragraphs: ["[To be confirmed with legal review: limits on liability, how disagreements are handled, and which state's law applies.]"] },
@@ -99,8 +99,8 @@ export const termsPage: InfoPage = {
 
 export const aboutPage: InfoPage = {
   slug: "about",
-  title: "About NXQX-Web",
-  intro: "NXQX-Web builds and looks after premium websites for businesses, and keeps them part of an active system after launch.",
+  title: "About Terium Web",
+  intro: "Terium Web builds and looks after premium websites for businesses, and keeps them part of an active system after launch.",
   legal: false,
   sections: [
     { heading: "What we do", paragraphs: ["We design a polished website for your business, launch it, and keep it healthy with updates, reports and improvements, all from one client portal."] },
@@ -110,9 +110,9 @@ export const aboutPage: InfoPage = {
       "We build, check and launch your website.",
       "After launch you can ask for changes, see reports and message us from your portal.",
     ] },
-    { heading: "Premium only", paragraphs: ["Every NXQX-Web site is built to look and work like a premium site."] },
+    { heading: "Premium only", paragraphs: ["Every Terium Web site is built to look and work like a premium site."] },
     { heading: "Plans", paragraphs: ["Starter, Growth, Intelligence and Enterprise plans add more help with visibility, leads and ongoing improvement. See the Plans page for what each one includes."] },
-    { heading: "What is open now", paragraphs: ["NXQX-Business is open now. Other systems, such as stores, booking, menus and more, are planned and open one at a time."] },
+    { heading: "What is open now", paragraphs: ["Terium-Business is open now. Other systems, such as stores, booking, menus and more, are planned and open one at a time."] },
   ],
 };
 

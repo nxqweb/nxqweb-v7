@@ -1,4 +1,4 @@
-// The NXQX rules for the AI receptionist (plan: docs/AI_RECEPTIONIST_PLAN.md). Pure decisions and two orchestration functions; the database, the platform cost
+// The Terium rules for the AI receptionist (plan: docs/AI_RECEPTIONIST_PLAN.md). Pure decisions and two orchestration functions; the database, the platform cost
 // cap and the voice provider are passed in, so everything runs in the offline test against pretend ones. No environment reads, no logging, no network here.
 //
 // Order when a call STARTS (cheapest and safest first; any "no" answers with a fixed message or a forward, and nothing is answered "just in case"):

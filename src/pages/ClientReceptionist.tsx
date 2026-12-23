@@ -6,7 +6,7 @@ import {
 } from "../lib/receptionist";
 
 // "My calls": the business sees what its phone assistant did, turns it on or off, and sets the number calls are passed to. It never places a call.
-// Only the NXQX owner can allow it and set the minutes; this page can always turn it OFF.
+// Only the Terium owner can allow it and set the minutes; this page can always turn it OFF.
 export function ClientReceptionist({ gateway }: { gateway: ReceptionistGateway | null }) {
   const [state, setState] = useState<ReceptionistState>(emptyReceptionistState);
   const [loaded, setLoaded] = useState(false);

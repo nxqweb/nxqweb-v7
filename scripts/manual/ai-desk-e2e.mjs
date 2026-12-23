@@ -24,9 +24,9 @@ await page.selectOption("#ai-desk-client", "c1");
 await page.waitForTimeout(200);
 await page.getByRole("button", { name: "Copy AI task" }).click();
 const copied = await page.evaluate(() => navigator.clipboard.readText());
-ok("Copy puts the full task on the clipboard", /NXQX AI DESK TASK/.test(copied) && /REQUEST_JSON_START/.test(copied) && /Soy candles/.test(copied));
+ok("Copy puts the full task on the clipboard", /Terium AI DESK TASK/.test(copied) && /REQUEST_JSON_START/.test(copied) && /Soy candles/.test(copied));
 ok("the copied task never contains contact details", !/555-0100/.test(copied));
-ok("a confirmation says where to paste it", /Paste it into your NXQX AI Desk chat/.test((await page.getByRole("status").last().textContent()) || ""));
+ok("a confirmation says where to paste it", /Paste it into your Terium AI Desk chat/.test((await page.getByRole("status").last().textContent()) || ""));
 const request = JSON.parse(copied.slice(copied.indexOf("REQUEST_JSON_START") + 18, copied.indexOf("REQUEST_JSON_END")));
 const good = {
   schema_version: request.schema_version, request_fingerprint: request.request_fingerprint, confidence: 0.9, risk_flags: [],
@@ -62,7 +62,7 @@ ok("a bad reply lists plain-word problems (fingerprint and unsupported claim)", 
 ok("no Good to go message while problems exist", (await page.getByText("Good to go").count()) === 0);
 await page.getByRole("button", { name: "Copy fix request" }).click();
 const fix = await page.evaluate(() => navigator.clipboard.readText());
-ok("Copy fix request puts the problems on the clipboard for the chat", /NXQX AI DESK FIX REQUEST/.test(fix) && /premium business claim/.test(fix) && /ONLY the corrected JSON/.test(fix));
+ok("Copy fix request puts the problems on the clipboard for the chat", /Terium AI DESK FIX REQUEST/.test(fix) && /premium business claim/.test(fix) && /ONLY the corrected JSON/.test(fix));
 await page.fill("#ai-desk-reply", "sorry I cannot do that");
 ok("garbage is rejected, not crashed on", /not valid JSON/.test((await page.getByRole("alert").textContent()) || ""));
 await page.selectOption("#ai-desk-client", "c2");

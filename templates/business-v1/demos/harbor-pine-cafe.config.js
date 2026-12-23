@@ -1,4 +1,4 @@
-// Fictional example business for NXQX-Web sales. It contains no real business identity, reviews, certifications, prices, guarantees or response times.
+// Fictional example business for Terium Web sales. It contains no real business identity, reviews, certifications, prices, guarantees or response times.
 export const siteConfig = {
   schemaVersion: "nxq-business-v1",
   business: { name: "Harbor & Pine Cafe", type: "Cafe and bakery", phone: "", email: "", serviceArea: "Your Neighborhood" },
@@ -18,8 +18,8 @@ export const siteConfig = {
     { title: "Gift Cards and Merchandise", description: "Space to explain gift options and anything sold at the counter." },
   ],
   trust: { heading: "A clear path from craving to counter", points: ["Menu that is easy to read", "Hours and address up front", "Phone-friendly layout", "Simple catering requests"] },
-  about: { heading: "Built for how people look for a cafe", body: "This fictional demo shows how NXQX-Web can present a menu, hours, location and group-order requests without inventing awards, reviews or claims. A real cafe site would use the owner's own menu, photos and details." },
-  seo: { title: "Harbor & Pine Cafe | Example site", description: "Fictional NXQX-Web example for a cafe and bakery.", keywords: ["cafe", "bakery", "coffee", "breakfast", "catering"] },
+  about: { heading: "Built for how people look for a cafe", body: "This fictional demo shows how Terium Web can present a menu, hours, location and group-order requests without inventing awards, reviews or claims. A real cafe site would use the owner's own menu, photos and details." },
+  seo: { title: "Harbor & Pine Cafe | Example site", description: "Fictional Terium Web example for a cafe and bakery.", keywords: ["cafe", "bakery", "coffee", "breakfast", "catering"] },
   leads: { enabled: false, endpoint: "", formKey: "" },
   analytics: { enabled: false, endpoint: "", ingestKey: "", consentRequired: true, consentVersion: "v1", clicks: true, scrollDepth: true, mouseTracking: false },
   demo: { fictional: true, salesUseOnly: true, liveLeadCapture: false, liveAnalytics: false },

@@ -1,4 +1,4 @@
-// Offline test: the NXQX AI receptionist rules (draft at docs/drafts/functions/receptionist-call-webhook, plan docs/AI_RECEPTIONIST_PLAN.md), 2026-12-02.
+// Offline test: the Terium AI receptionist rules (draft at docs/drafts/functions/receptionist-call-webhook, plan docs/AI_RECEPTIONIST_PLAN.md), 2026-12-02.
 // Everything runs against a PRETEND database, a PRETEND platform cost cap and a PRETEND voice provider: no phone network, no AI key, no account, no real money.
 // Proves: fail-closed start order, the AI disclosure comes first and cannot be removed, caller words never become instructions, minutes and cost are settled once,
 // forwarding only where right, floods and oversize bodies are refused, and the whole thing is still only a draft.
@@ -61,7 +61,7 @@ check("an old signature (replay) and one from the future are refused, one inside
   const old = await signPretendBody(SECRET, body, now - REPLAY_WINDOW_SECONDS - 1); const future = await signPretendBody(SECRET, body, now + REPLAY_WINDOW_SECONDS + 1); const edge = await signPretendBody(SECRET, body, now - REPLAY_WINDOW_SECONDS);
   return await pretendProvider.verify(body, headersOf(old), SECRET, now) === false && await pretendProvider.verify(body, headersOf(future), SECRET, now) === false && await pretendProvider.verify(body, headersOf(edge), SECRET, now) === true;
 })());
-check("a started event and an ended event are read into NXQX events", (() => {
+check("a started event and an ended event are read into Terium events", (() => {
   const s = pretendProvider.parse(body);
   const e = pretendProvider.parse(JSON.stringify({ type: "call_ended", call_id: "pc-1", duration_seconds: 61.9, cost_cents: 9, outcome: "lead_created", collected: { name: "Sam", number: "+15551234567", reason: "Fence" } }));
   return s?.type === "call_started" && s.dialedNumber === "+15550001111" && e?.type === "call_ended" && e.durationSeconds === 61 && e.costCents === 9 && e.collected.callerName === "Sam";

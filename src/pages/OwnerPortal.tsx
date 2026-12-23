@@ -895,7 +895,7 @@ function parseBuildPlanSections(buildPlan: Record<string, unknown>) {
           <OwnerOverviewGraph
             subtitle={ownerView === "aps" ? "One decision starts the normal autonomous workflow." : "Pick one client and text them directly."}
             summary={ownerSummaryLoaded ? ownerSummary : null}
-            title={ownerView === "aps" ? "NXQX approvals" : "NXQX client chat"}
+            title={ownerView === "aps" ? "Terium approvals" : "Terium client chat"}
           />
 
           <div className="stat-card">
@@ -1007,7 +1007,7 @@ function parseBuildPlanSections(buildPlan: Record<string, unknown>) {
             <div className="chat-feed">
 
               <div className="ai-bubble">
-                <strong>NXQX AI</strong>
+                <strong>Terium AI</strong>
                 <p>
                   {isLoading
                     ? "Loading approval queue from Supabase..."
@@ -1063,7 +1063,7 @@ function parseBuildPlanSections(buildPlan: Record<string, unknown>) {
                     ) : null}
                     {isSetupResubmission ? (
                       <p className="recommendation">
-                        Resubmission: This is an updated setup sheet after NXQX requested more information.
+                        Resubmission: This is an updated setup sheet after Terium requested more information.
                       </p>
                     ) : null}
                     <p>{approval.summary}</p>
@@ -1192,7 +1192,7 @@ function parseBuildPlanSections(buildPlan: Record<string, unknown>) {
                         onClick={() => {
                           const enteredReason = window.prompt(
                             `Why are you denying ${clientName}?`,
-                            "The project was not accepted. Please contact NXQX-Web support if you believe this decision was made in error."
+                            "The project was not accepted. Please contact Terium Web support if you believe this decision was made in error."
                           );
 
                           if (enteredReason === null) return;

@@ -25,7 +25,7 @@ const patch = added("src/components/StoreBackgroundRequestCard.tsx") + added("sr
 check("the card exists and is on the Live store page", /\+\+\+ b\/src\/components\/StoreBackgroundRequestCard\.tsx/.test(patch) && /\+\+\+ b\/src\/pages\/ClientCommerceLiveStore\.tsx/.test(patch) && /\+\s+<StoreBackgroundRequestCard \/>/.test(patch));
 check("the card calls only the two client functions of draft 11", /rpc\("get_my_background_status"\)/.test(patch) && /rpc\("request_my_store_background", payload\)/.test(patch) && !/rpc\("nxq_background/.test(patch) && !/rpc\("owner_/.test(patch));
 check("the card stays hidden unless the owner has the maker switched on, and only sends a valid form", /if \(!status \|\| !status\.enabled\) return null;/.test(patch) && /disabled=\{busy \|\| Boolean\(problem\) \|\| !status\.canRequest\}/.test(patch) && /if \(!supabase \|\| !payload \|\| busy\) return;/.test(patch));
-check("the client is told the picture is checked before it goes live", /checks it before it goes on your store/.test(patch) || /NXQX checks it before it goes on/.test(patch));
+check("the client is told the picture is checked before it goes live", /checks it before it goes on your store/.test(patch) || /Terium checks it before it goes on/.test(patch));
 check("no keys, environment values or outside addresses in the card", !/api[_-]?key|process\.env|import\.meta\.env|https?:\/\//i.test(patch.split("\n").filter((l) => l.startsWith("+")).join("\n").replace(/\/\/.*$/gm, "")));
 
 const draft = fs.readFileSync("supabase/migrations/299_store_background_generation.sql", "utf8");

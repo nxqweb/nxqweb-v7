@@ -10,7 +10,7 @@ const mutants = [
   ["an HVAC headline promises speed", "`${businessName}. Clear ${config.topic} help. Clear next steps.`", "`${businessName}. The fastest ${config.topic} help in town.`"],
   ["a service description claims a guarantee", `"Requests for slow or blocked drains, with space for where the problem is and what has already been tried."`, `"We guarantee every blocked drain is fixed the same day, with 20 years of experience."`],
   ["a service description is too short to be useful", `"furnace": "Furnace repair and replacement inquiries, organized around the type of furnace and what the property needs."`, `"furnace": "Furnaces."`],
-  ["a preset leaks the NXQX name into client copy", `heroSubheadline: config.subheadline,`, `heroSubheadline: config.subheadline + " Built by NXQX.",`],
+  ["a preset leaks the Terium name into client copy", `heroSubheadline: config.subheadline,`, `heroSubheadline: config.subheadline + " Built by Terium.",`],
   ["tree care no longer wins over landscaping", `  if (/\\b(tree|arbor|forestry)\\b/.test(normalized)) return treeServicesPreset;\n  if (/\\b(roof`, `  if (/\\b(roof`],
   ["a dental practice now gets a trade preset", `  if (/\\b(clean|cleaner|cleaners|cleaning|janitorial|maid)\\b/.test(normalized)) return cleaningPreset;`, `  if (/\\b(clean|cleaner|cleaners|cleaning|janitorial|maid|dental)\\b/.test(normalized)) return cleaningPreset;`],
   ["the roofing preset reuses the plumbing key", `key: "roofing_services_v1"`, `key: "plumbing_services_v1"`],

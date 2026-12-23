@@ -42,7 +42,7 @@ check("the owner form only appears when the profile loaded, the profile is fetch
 check("the form says it is public and optional", /shown publicly at the bottom of your store/.test(live) && /optional-tag">optional/.test(live));
 check("the public block builds links only through the safe helpers and opens social links safely", /href=\{mailtoHref\(shownProfile\.contactEmail\)\}/.test(store) && /href=\{telHref\(shownProfile\.contactPhone\)\}/.test(store) && /href=\{socialHref\(shownProfile\.socialUrl\)\} target="_blank" rel="noopener noreferrer"/.test(store) && !/dangerouslySetInnerHTML/.test(store));
 check("the page title and link preview use the shop's own words and are restored when leaving", /metaDescription\(about\)/.test(store) && /if \(created\) tag\?\.remove\(\); else if \(previous !== null\) tag\?\.setAttribute\("content", previous\)/.test(store));
-check("no NXQX wording was added to the public block", !/NXQ/.test(store.slice(store.indexOf('data-testid="store-about"'), store.indexOf("<StoreCredit />"))));
+check("no Terium wording was added to the public block", !/NXQ/.test(store.slice(store.indexOf('data-testid="store-about"'), store.indexOf("<StoreCredit />"))));
 
 console.log(failures ? `\n${failures} check(s) failed.` : "\nAll store-profile checks passed (offline).");
 process.exit(failures ? 1 : 0);

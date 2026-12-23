@@ -1,4 +1,4 @@
-// "Cancel my plan" from the client's billing page. It does NOT cancel anything by itself: it sends the NXQX team a labelled portal message (no new database
+// "Cancel my plan" from the client's billing page. It does NOT cancel anything by itself: it sends the Terium team a labelled portal message (no new database
 // table, same path as "Report a problem"), and the team confirms with the client. The page says so in plain words, so nobody thinks a click ended their plan.
 export const cancelReasonMax = 600;
 

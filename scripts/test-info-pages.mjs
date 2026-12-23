@@ -16,7 +16,7 @@ const allText = (p) => [p.title, p.intro, ...p.sections.flatMap((s) => [s.headin
 check("all four pages are real routes before the home page fallback", ["about", "contact", "privacy", "terms"].every((s) => new RegExp(`path === "/${s}"\\) return <PublicInfoPage slug="${s}" />;`).test(app)) && app.indexOf('path === "/privacy"') < app.indexOf("return <PublicHome />;"));
 check("the footer links point at exactly those four routes", footerLinks.map((l) => l.href).sort().join() === "/about,/contact,/privacy,/terms" && footerLinks.every((l) => app.includes(`path === "${l.href}"`)));
 check("the home and plans footers show the links", /<PublicFooterLinks \/>/.test(read("src/pages/PublicHome.tsx")) && /<PublicFooterLinks \/>/.test(read("src/pages/PublicPlans.tsx")));
-check("the page layout shows the footer links and the page title in the tab", /aria-label="Company and legal"/.test(page) && /document\.title = `\$\{page\.title\} \| NXQX-Web`/.test(page));
+check("the page layout shows the footer links and the page title in the tab", /aria-label="Company and legal"/.test(page) && /document\.title = `\$\{page\.title\} \| Terium Web`/.test(page));
 
 // ---- the draft notice
 check("until a lawyer signs off, the privacy and terms pages show a visible draft notice, and About and Contact do not", legalReviewComplete === false && privacyPage.legal && termsPage.legal && !aboutPage.legal && !contactPage.legal && /page\.legal && !legalReviewComplete \? <div className="notice-card info-draft" role="note" data-testid="legal-draft-notice">/.test(page) && /Draft, pending legal review/.test(page));
@@ -25,7 +25,7 @@ check("every unfinished item is marked in square brackets so it cannot be mistak
 // ---- honesty against the real system
 check("every service provider in the privacy inventory is named on the privacy page", ["Supabase", "Netlify", "GitHub", "Cloudflare", "Resend", "Stripe"].every((n) => inventory.includes(n) && allText(privacyPage).includes(n)) && /Scanii/.test(allText(privacyPage)) && /Cloudmersive/.test(allText(privacyPage)));
 check("the provider list on the page matches the shared list (no drift)", serviceProviders.every((p) => allText(privacyPage).includes(p)));
-check("the page says what is NOT collected, and that card numbers are never stored by NXQX", /do not ask for card numbers/i.test(allText(privacyPage)) && /never store your card number/i.test(allText(privacyPage)));
+check("the page says what is NOT collected, and that card numbers are never stored by Terium", /do not ask for card numbers/i.test(allText(privacyPage)) && /never store your card number/i.test(allText(privacyPage)));
 check("retention figures match the inventory (messages 1,095 days, security and audit 2,555 days)", /1,095 days/.test(inventory) && /2,555 days/.test(inventory) && /about three years/.test(allText(privacyPage)) && /about seven years/.test(allText(privacyPage)));
 check("it describes only data rights the system really offers (export and consent withdrawal in the portal)", /export/.test(inventory) && /consent withdrawal/.test(inventory) && /copy of your account data, or withdraw a consent/.test(allText(privacyPage)) && read("src/pages/ClientSecurityPrivacy.tsx").length > 0);
 check("analytics is described as consent-based and not recording typed text, matching the inventory", /consent/.test(inventory) && /with the visitor's consent/.test(allText(privacyPage)) && /does not record what visitors type/.test(allText(privacyPage)));

@@ -25,13 +25,13 @@ const rules = (html, config) => ({
   // the demos say what they do NOT invent ("without inventing reviews, ... or guarantees"); that disclaimer is not a claim, everything else is checked
   noInventedClaims: !forbidden.test(config.replace(/^\/\/.*$/gm, "").replace(/without inventing [^."]*/gi, "")),
   scriptsOnlyFromItself: [...html.matchAll(/<script[^>]*>/g)].every((m) => /src="\.\/[a-z-]+\.js"/.test(m[0])) && !/<script(?![^>]*src=)[^>]*>\s*\S/.test(html),
-  linksBackToNxqx: /href="\/examples">More examples<\/a><a href="\/plans">Plans<\/a>/.test(html) && /href="\/privacy">NXQX Privacy/.test(html) && /href="\/terms">NXQX Terms/.test(html),
+  linksBackToNxqx: /href="\/examples">More examples<\/a><a href="\/plans">Plans<\/a>/.test(html) && /href="\/privacy">Terium Privacy/.test(html) && /href="\/terms">Terium Terms/.test(html),
   themeApplied: /siteConfig\.design = \{ themeKey: "(midnight_blue|charcoal_gold|forest_emerald|royal_violet|navy_gold|warm_earth|fresh_green|bold_red|soft_pastel|ocean_blue)"(, styleKey: "(modern|signature)", scrollEffects: "(off|gentle)")? \};\s*$/.test(config),
 });
 for (const site of exampleSites) for (const page of pagesOf(site.slug)) {
   const { html, config } = perSite(site.slug, page);
   const r = rules(html, config);
-  check(`${site.slug}/${page}: labelled as a fictional example, hidden from search, sends no data, no contact details, no invented claims, own scripts only, links back to NXQX, theme applied`, Object.values(r).every(Boolean), Object.entries(r).filter(([, v]) => !v).map(([k]) => k).join(","));
+  check(`${site.slug}/${page}: labelled as a fictional example, hidden from search, sends no data, no contact details, no invented claims, own scripts only, links back to Terium, theme applied`, Object.values(r).every(Boolean), Object.entries(r).filter(([, v]) => !v).map(([k]) => k).join(","));
 }
 const probe = perSite("harbor-pine-cafe");
 check("PLANTED BUG caught: the banner is removed", rules(probe.html.replace(/<div class="demo-banner"[\s\S]*?<\/div>/, ""), probe.config).labelled === false);

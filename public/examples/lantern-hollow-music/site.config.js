@@ -1,4 +1,4 @@
-// Fictional example creator for NXQX-Web sales. It contains no real identity, numbers, awards, sponsors, prices, reviews or availability.
+// Fictional example creator for Terium Web sales. It contains no real identity, numbers, awards, sponsors, prices, reviews or availability.
 // The links point at the front pages of well-known services only, to show what a links section looks like; they are not this creator's accounts.
 export const siteConfig = {
   schemaVersion: "nxq-business-v2",
@@ -23,7 +23,7 @@ export const siteConfig = {
     { title: "Press and Booking", description: "A simple way for venues and press to reach out." },
   ],
   trust: { heading: "Everything fans and venues need", points: ["Listen links", "Show information", "Shop in one tap", "Easy booking contact"] },
-  about: { heading: "Made for people who love live music", body: "This fictional demo shows how NXQX-Web can give a band an elegant home for music, shows and merch, without inventing awards, numbers or tour dates." },
+  about: { heading: "Made for people who love live music", body: "This fictional demo shows how Terium Web can give a band an elegant home for music, shows and merch, without inventing awards, numbers or tour dates." },
   pageCopy: {
     homeServicesHeading: "Music and more",
     homeServicesIntro: "A few highlights. The Services page has the full list.",
@@ -42,7 +42,7 @@ export const siteConfig = {
       { label: "Follow the band", url: "https://www.instagram.com/", kind: "Follow" },
     ],
   },
-  seo: { title: "Lantern Hollow | Example site", description: "Fictional NXQX-Web example for a musician or band." },
+  seo: { title: "Lantern Hollow | Example site", description: "Fictional Terium Web example for a musician or band." },
   leads: { enabled: false, endpoint: "", formKey: "" },
   analytics: { enabled: false, endpoint: "", ingestKey: "", consentRequired: true, consentVersion: "v1", clicks: true, scrollDepth: true, mouseTracking: false },
   demo: { fictional: true, salesUseOnly: true, liveLeadCapture: false, liveAnalytics: false },

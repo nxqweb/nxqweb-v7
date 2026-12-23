@@ -27,8 +27,8 @@ check("the widget only talks to an https address and never reads answers as HTML
 
 const privacy = read("templates/business-v1/privacy.html");
 const legal = read("src/lib/legalContent.ts");
-check("the client-site privacy page and the NXQX privacy policy both explain saved unanswered questions", /Ask a question button/.test(privacy) && /may be saved/.test(privacy) && /The Ask a question button on client websites/.test(legal) && /do not save the visitor's IP address/.test(legal));
-check("the NXQX terms say the business is responsible for the answers it writes, and that the button is not a person or a promise", /Answers you write for your website/.test(legal) && /You are responsible for those answers/.test(legal) && /not a person or a promise from NXQX-Web/.test(legal));
+check("the client-site privacy page and the Terium privacy policy both explain saved unanswered questions", /Ask a question button/.test(privacy) && /may be saved/.test(privacy) && /The Ask a question button on client websites/.test(legal) && /do not save the visitor's IP address/.test(legal));
+check("the Terium terms say the business is responsible for the answers it writes, and that the button is not a person or a promise", /Answers you write for your website/.test(legal) && /You are responsible for those answers/.test(legal) && /not a person or a promise from Terium Web/.test(legal));
 
 if (failures) { console.log(`\n${failures} check(s) FAILED`); process.exit(1); }
 console.log("\nAll checks passed.");

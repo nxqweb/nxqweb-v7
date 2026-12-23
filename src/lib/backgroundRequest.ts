@@ -43,9 +43,9 @@ export function requestPayload(form: RequestForm): { mood_value: Mood; what_i_se
 const lines: Record<string, string> = {
   requested: "Your background request is in the queue.",
   generating: "Your background is being made right now.",
-  pending_approval: "Your background is made and waiting for NXQX to approve it. It goes live once approved.",
+  pending_approval: "Your background is made and waiting for Terium to approve it. It goes live once approved.",
   approved: "Your last background was approved and is on your store.",
-  rejected: "NXQX did not approve your last background. You can ask for another if you have tries left.",
+  rejected: "Terium did not approve your last background. You can ask for another if you have tries left.",
   failed: "The last try did not work. You can try again if you have tries left.",
 };
 export const statusLine = (status: string): string => lines[status] ?? "";
@@ -53,7 +53,7 @@ export const statusLine = (status: string): string => lines[status] ?? "";
 // The reply of the request function, in plain words. The server's own sentence is shown only for its known refusals.
 export function requestResultMessage(raw: unknown): { ok: boolean; message: string } {
   const r = raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
-  if (r.ok === true) return { ok: true, message: "Your request is in. It usually takes a few minutes, and NXQX checks it before it goes live." };
+  if (r.ok === true) return { ok: true, message: "Your request is in. It usually takes a few minutes, and Terium checks it before it goes live." };
   const reason = typeof r.reason === "string" ? r.reason : "";
   const known = [/switched off/i, /monthly limit/i, /used its background pictures/i, /Please wait \d+ second/i, /already have a background/i, /Create your store first/i];
   return { ok: false, message: known.some((rx) => rx.test(reason)) ? reason.slice(0, 200) : "We could not send your request this time. Please try again later." };

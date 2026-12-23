@@ -15,7 +15,10 @@ declare
     'save_my_commerce_website_content','submit_current_account_data_request','submit_current_client_website_setup','submit_domain_connection_request'];
 begin
   -- 1. today's names are unchanged
-  if public.brand_company_name() <> 'NXQX' or public.brand_product_name() <> 'NXQX-Web' then raise exception 'draft 38: the helpers must return today''s names'; end if;
+  if public.brand_company_name() <> 'Terium' or public.brand_product_name() <> 'Terium Web' then raise exception 'draft 38: the helpers must return today''s names'; end if;
+  if exists (select 1 from public.product_families where name like 'NXQ%') or exists (select 1 from public.nxq_products where product_name like 'NXQ%') then raise exception 'draft 38: a stored display name still uses the old brand'; end if;
+  if not exists (select 1 from public.product_families where slug = 'business' and name = 'Terium-Business') then raise exception 'draft 38: the Business family was not renamed'; end if;
+  if not exists (select 1 from public.nxq_products where product_slug = 'web' and product_name = 'Terium Web') then raise exception 'draft 38: the Web product was not renamed'; end if;
 
   -- 2. the helpers are not part of the public API
   if has_function_privilege('anon', 'public.brand_company_name()', 'execute') or has_function_privilege('authenticated', 'public.brand_product_name()', 'execute') then
@@ -71,6 +74,13 @@ begin
     get stacked diagnostics msg = message_text;
     if msg <> 'Bright Wave account not found.' then raise exception 'draft 38: unexpected error text: %', msg; end if;
   end;
+
+  -- new referral codes carry the company's first three letters
+  perform set_config('request.jwt.claim.sub', 'ffffffff-0000-0000-0000-0000000038a1', true);
+  perform set_config('request.jwt.claims', json_build_object('sub','ffffffff-0000-0000-0000-0000000038a1','role','authenticated')::text, true);
+  delete from public.nxq_referral_profiles where client_id = c;
+  r := public.nxq_ensure_referral_profile(c);
+  if r->>'referral_code' !~ '^BRI[0-9A-F]{9}$' then raise exception 'draft 38: referral code should start with BRI, got %', r->>'referral_code'; end if;
 end $$;
 
 select 'DRAFT_TEST_OK';

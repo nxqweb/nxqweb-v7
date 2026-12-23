@@ -69,7 +69,7 @@ export function summarizeReport(row: Pick<CycleReport, "health_summary" | "recom
   if (checks !== null) {
     sentences.push(checks === 0 ? "No website checks were needed this month." : `${checks} website check${checks === 1 ? " was" : "s were"} run this month.`);
     if (completed !== null && checks > 0) sentences.push(`${completed} finished without a problem.`);
-    if (attention !== null && attention > 0) sentences.push(`${attention} ${attention === 1 ? "needs" : "need"} attention. The NXQX team is looking at ${attention === 1 ? "it" : "them"}.`);
+    if (attention !== null && attention > 0) sentences.push(`${attention} ${attention === 1 ? "needs" : "need"} attention. The Terium team is looking at ${attention === 1 ? "it" : "them"}.`);
   }
   return { checks: checks ?? 0, completed: completed ?? 0, needAttention: attention ?? 0, sentences, recommendations };
 }

@@ -4,7 +4,7 @@ import { Flag, Send } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
 import { buildProblemReport, problemCategories, problemLimits } from "../lib/problemReport";
 
-// A small "Report a problem" button on every client page. It opens a short form; the report reaches the NXQX team as a labelled portal message.
+// A small "Report a problem" button on every client page. It opens a short form; the report reaches the Terium team as a labelled portal message.
 export function ReportProblem() {
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const openerRef = useRef<HTMLButtonElement | null>(null);
@@ -52,7 +52,7 @@ export function ReportProblem() {
         <form method="dialog" onSubmit={(event) => { event.preventDefault(); void submit(); }}>
           <h2 id="report-problem-title">Report a problem</h2>
           {sent ? <>
-            <p className="auth-success" role="status">Thank you! The NXQX team got your report and will reply in your messages.</p>
+            <p className="auth-success" role="status">Thank you! The Terium team got your report and will reply in your messages.</p>
             <button className="wide-btn" type="button" onClick={close}>Close</button>
           </> : <>
             <p className="subtle">Tell us what happened. The team sees which page you were on. Please do not type passwords or card numbers.</p>

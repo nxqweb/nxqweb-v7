@@ -33,7 +33,7 @@ check("the portal calls the setup RPC from exactly two places (full request and 
 const guardAt = [];
 for (let i = portal.indexOf("if (!standardPackage)"); i !== -1; i = portal.indexOf("if (!standardPackage)", i + 1)) guardAt.push(i);
 check("each RPC call has its own standardPackage guard before it (guard, call, guard, call)", rpcAt.length === 2 && guardAt.length === 2 && guardAt[0] < rpcAt[0] && rpcAt[0] < guardAt[1] && guardAt[1] < rpcAt[1]);
-check("the guard message points to the assistant's send-to-team button and never says \"Message support\" (the portal has no direct message box)", (portal.match(/Your plan is arranged by hand, so this form cannot send it/g) || []).length === 2 && (portal.match(/Ask the NXQX assistant below and send your question to the team/g) || []).length === 2 && !/Message support/.test(portal));
+check("the guard message points to the assistant's send-to-team button and never says \"Message support\" (the portal has no direct message box)", (portal.match(/Your plan is arranged by hand, so this form cannot send it/g) || []).length === 2 && (portal.match(/Ask the Terium assistant below and send your question to the team/g) || []).length === 2 && !/Message support/.test(portal));
 
 // Why the guard exists: the server rewrites the tier and price from the tier the form sends and refuses enterprise.
 check("migration 183 still rewrites tier and price from the submitted tier and refuses enterprise (so the guard is still needed)", /tier_key_value not in \('starter','growth','intelligence'\)/.test(migration183) && /monthly_price=tier_row\.monthly_price/.test(migration183));

@@ -9,7 +9,7 @@ import { chosenPersonKey, type PersonChoice } from "../lib/bookingPeopleRules";
 import type { BookingLook } from "../lib/bookingLook";
 import { bookingConfirmation, type BookingConfirmation } from "../lib/bookingConfirmation";
 
-// The public "request an appointment" page (/book/<slug>). It sends a REQUEST: nothing is confirmed, paid or emailed by NXQX-Web. The business replies itself.
+// The public "request an appointment" page (/book/<slug>). It sends a REQUEST: nothing is confirmed, paid or emailed by Terium Web. The business replies itself.
 export function PublicBooking({ slug, gateway }: { slug: string; gateway: PublicBookingGateway | null }) {
   const [page, setPage] = useState<BookingPage | null>(null);
   const [look, setLook] = useState<BookingLook | null>(null); // the client's own colors and layout; null = the standard page

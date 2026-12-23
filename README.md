@@ -1,6 +1,6 @@
-# NXQX-Web V11
+# Terium Web V11
 
-NXQX-Web is a multi-tenant website operations platform with shared owner/client authentication, Business website onboarding and automation, Commerce management, guarded provider orchestration, and tenant-derived portal read models.
+Terium Web is a multi-tenant website operations platform with shared owner/client authentication, Business website onboarding and automation, Commerce management, guarded provider orchestration, and tenant-derived portal read models.
 
 ## Product rules
 

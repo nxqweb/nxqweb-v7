@@ -12,14 +12,14 @@ export function ProductFamilySignupSelector() {
       <span className="px-kicker" data-px-reveal>Choose your website system</span>
       <h2 data-px-reveal>Start with the system that matches how your business actually works.</h2>
       <p className="px-sub" data-px-reveal>
-        NXQX-Business is available now. Upcoming systems stay visible so you can see what is next, while signup remains limited to client-ready experiences.
+        Terium-Business is available now. Upcoming systems stay visible so you can see what is next, while signup remains limited to client-ready experiences.
       </p>
 
       <div className="px-soon-bar" data-px-reveal role="note">
         <PhoneCall size={20} aria-hidden="true" />
-        <strong>NXQX AI Receptionist</strong>
+        <strong>Terium AI Receptionist</strong>
         <span className="px-soon-tag">Coming soon</span>
-        <span>An AI assistant that answers your business calls, takes messages and booking requests, and sends you a summary of every call. Use it with an NXQX website or on its own.</span>
+        <span>An AI assistant that answers your business calls, takes messages and booking requests, and sends you a summary of every call. Use it with an Terium website or on its own.</span>
       </div>
 
       <div className="px-grid4">
@@ -75,9 +75,9 @@ export function ProductFamilySignupSelector() {
               Coming soon <Clock3 size={13} />
             </span>
           </div>
-          <h3>NXQX-Receptionist</h3>
+          <h3>Terium-Receptionist</h3>
           <p>An AI assistant that answers your business calls, takes messages and booking requests, and sends you a summary of every call.</p>
-          <p>Keep your own phone number. It is always open about being an AI assistant, and it works with or without an NXQX website.</p>
+          <p>Keep your own phone number. It is always open about being an AI assistant, and it works with or without an Terium website.</p>
         </article>
       </div>
     </div>

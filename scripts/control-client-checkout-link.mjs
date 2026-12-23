@@ -27,7 +27,7 @@ const mutants = [
   ["the customer is not required to be linked before the link is handed out", `${fn}/core.ts`, `if (!linked) return fail("customer_link_failed", false);`, ``],
   ["a session that could not be recorded is handed out anyway", `${fn}/core.ts`, `if (!recorded) return fail("session_not_recorded", false);`, ``],
   ["the database is not asked first (reserve skipped for an invalid client id)", `${fn}/core.ts`, `if (!uuidPattern.test(input.clientId || "")) return { ok: false, reason: "client_id_invalid", retrySafe: false };`, ``],
-  ["a checkout NXQX did not create can mark a client as finished", `${fn}/checkout-completed.ts`, `if (String(metadata.nxq_client_id ?? "") !== clientId) return { ok: false, reason: "not_an_nxqx_checkout" };`, ``],
+  ["a checkout Terium did not create can mark a client as finished", `${fn}/checkout-completed.ts`, `if (String(metadata.nxq_client_id ?? "") !== clientId) return { ok: false, reason: "not_an_nxqx_checkout" };`, ``],
   ["an unpaid checkout counts as finished", `${fn}/checkout-completed.ts`, `if (object.payment_status !== "paid" && object.payment_status !== "no_payment_required")`, `if (false)`],
   ["the handler no longer needs the second off switch", `${fn}/index.ts`, ` || !on("NXQ_STRIPE_CHECKOUT_ENABLED")`, ``],
   ["the migration lets any signed-in user call the reserve function", "docs/drafts/migrations/13_stripe_checkout_links.sql", `revoke all on function public.nxq_checkout_reserve(uuid, uuid) from public, anon, authenticated;`, `grant execute on function public.nxq_checkout_reserve(uuid, uuid) to authenticated;`],

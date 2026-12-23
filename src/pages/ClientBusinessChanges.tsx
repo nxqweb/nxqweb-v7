@@ -139,7 +139,7 @@ export function ClientBusinessChanges() {
       return;
     }
 
-    setMessage("Change request submitted. NXQX will route it through the protected review, build, and preview path before any publish action.");
+    setMessage("Change request submitted. Terium will route it through the protected review, build, and preview path before any publish action.");
     setTitle("");
     setDescription("");
     setPhone("");
@@ -166,7 +166,7 @@ export function ClientBusinessChanges() {
     });
     setSending(false);
     if (result.error) { setError("Your redesign request could not be submitted. Nothing was queued or published; please try again."); return; }
-    setMessage("Redesign request submitted. NXQX will route it through the protected review, build, and preview path before anything is published.");
+    setMessage("Redesign request submitted. Terium will route it through the protected review, build, and preview path before anything is published.");
     setRdChange(""); setRdStyle(""); setRdPages(""); setRdExtra("");
     setRedesignOpen(false);
     await load();
@@ -180,7 +180,7 @@ export function ClientBusinessChanges() {
             <MessageSquarePlus size={22} />
             <div>
               <h1>Website changes</h1>
-              <p className="subtle">Request updates without emailing back and forth. NXQX routes changes through a protected build, review, and preview path.</p>
+              <p className="subtle">Request updates without emailing back and forth. Terium routes changes through a protected build, review, and preview path.</p>
             </div>
           </div>
           <a className="icon-btn" href="/client/business"><ArrowLeft size={16} /> Business</a>

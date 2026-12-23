@@ -19,6 +19,7 @@ check("database and secret names are never touched", r("nxq_authorize_storage_up
 check("every protected literal survives unchanged", PROTECTED_LITERALS.every((p) => r(`before ${p} after`) === `before ${p} after`));
 check("saved-report markers survive inside longer text", r(`notes: NXQ WEB WEBSITE SETUP REPORT\n${from.company} review`) === "notes: NXQ WEB WEBSITE SETUP REPORT\nLumen review");
 check("e-mail addresses and host names are never touched", r("NXQweb@protonmail.com nxqweb-v9-staging.netlify.app") === "NXQweb@protonmail.com nxqweb-v9-staging.netlify.app");
+check("a company word with a dash and a lowercase word is renamed (\"-managed\")", r(`your ${from.company}-managed website`) === "your Lumen-managed website" && r(`${from.company}-`) === `${from.company}-`);
 check("the lowercase label lookup follows the company word", r(`["${from.company.toLowerCase()} recommends", "recommend"]`) === `["lumen recommends", "recommend"]`);
 check("words that only contain the name are left alone", r(`${from.company}Y ${from.company}2 _${from.company}`) === `${from.company}Y ${from.company}2 _${from.company}`);
 check("a second run with the same names changes nothing (safe to repeat)", renameBrandText(r(`${from.product} ${from.company} ${from.familyPrefix}-Menu`), from, to).count === 0);

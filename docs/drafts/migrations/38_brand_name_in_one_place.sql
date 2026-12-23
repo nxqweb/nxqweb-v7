@@ -7,8 +7,9 @@
 -- After this draft: those messages call public.brand_company_name() / public.brand_product_name(). A rename is then one tiny
 -- migration that redefines those two functions (scripts/rename-brand.mjs prints it), plus the stored display names.
 --
--- What changes for customers right now: every "NXQ" in those messages becomes the current company word "NXQX" (owner decision
--- 2026-10-05: every customer-facing NXQ name becomes NXQX). "NXQX" and "NXQX-Web" stay exactly as they were.
+-- What changes for customers right now: the company is renamed to Terium (owner decision 2026-12-23). Every "NXQ"/"NXQX" in those
+-- messages becomes "Terium", "NXQX-Web" becomes "Terium Web", and the stored display names (product families, products, outreach
+-- sender) are renamed at the end of this file. The code side was renamed with scripts/rename-brand.mjs the same day.
 -- Bodies are the current definitions (pg_get_functiondef from a database built from every migration; matched staging line for
 -- line apart from Windows line endings) with ONLY the brand word changed, plus:
 --   * RAISE messages take the name as a % argument (RAISE needs a literal format string);
@@ -24,17 +25,39 @@ returns text
 language sql
 stable
 set search_path = ''
-as $brand$ select 'NXQX'::text $brand$;
+as $brand$ select 'Terium'::text $brand$;
 
 create or replace function public.brand_product_name()
 returns text
 language sql
 stable
 set search_path = ''
-as $brand$ select 'NXQX-Web'::text $brand$;
+as $brand$ select 'Terium Web'::text $brand$;
 
 comment on function public.brand_company_name() is 'Customer-facing company name used inside database messages. Renamed by one tiny migration (scripts/rename-brand.mjs prints it).';
 comment on function public.brand_product_name() is 'Customer-facing product name used inside database messages. Renamed together with brand_company_name().';
+
+-- Stored display names follow the rename (NXQX -> Terium). Prefix swap only; slugs, ids and table names do not change.
+update public.product_families set name = 'Terium-' || substr(name, 6) where left(name, 5) = 'NXQX-';
+update public.nxq_products set product_name = case when product_name = 'NXQX-Web' then 'Terium Web' else 'Terium-' || substr(product_name, 6) end where product_name = 'NXQX-Web' or left(product_name, 5) = 'NXQX-';
+update public.nxq_sales_outreach_settings set sender_display_name = replace(sender_display_name, 'NXQX-Web', 'Terium Web'), sender_business_name = replace(sender_business_name, 'NXQX-Web', 'Terium Web'), updated_at = now() where singleton = true;
+
+-- New referral codes start with the first three letters of the company name (Terium -> TER...) instead of NXQ. Existing codes keep
+-- working unchanged (claims match the stored code exactly). Body is migration 229's with only that line changed; grants are kept.
+create or replace function public.nxq_ensure_referral_profile(target_client_id uuid default null)
+returns jsonb language plpgsql security definer set search_path=public as $$
+declare c uuid; p public.nxq_referral_profiles%rowtype; candidate text;
+begin
+  c:=coalesce(target_client_id,public.current_client_id());
+  if c is null then raise exception 'Client workspace not found.'; end if;
+  if target_client_id is not null and target_client_id<>public.current_client_id() and not public.is_nxq_owner() and auth.role()<>'service_role' then raise exception 'Access denied.'; end if;
+  select * into p from public.nxq_referral_profiles where client_id=c;
+  if not found then
+    candidate:=coalesce(nullif(upper(left(regexp_replace(public.brand_company_name(),'[^A-Za-z]','','g'),3)),''),'REF')||upper(substr(replace(gen_random_uuid()::text,'-',''),1,9));
+    insert into public.nxq_referral_profiles(client_id,referral_code) values(c,candidate) returning * into p;
+  end if;
+  return jsonb_build_object('client_id',p.client_id,'referral_code',p.referral_code,'status',p.status);
+end; $$;
 
 -- Only server code needs them (the functions below run as their owner). Not callable through the public API.
 revoke all on function public.brand_company_name() from public, anon, authenticated;

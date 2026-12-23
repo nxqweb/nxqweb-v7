@@ -2,7 +2,7 @@
 // Pure: no network and no React. The same wording and limits live in supabase/functions/_shared/waitlist-input.mjs; scripts/test-waitlist.mjs fails if they drift apart.
 export const WAITLIST_CONSENT_VERSION = "draft-1";
 // DRAFT wording: needs a lawyer's read before the list goes public.
-export const WAITLIST_CONSENT_TEXT = "I agree that NXQX Web may email me when it is time to set up my site. I can ask to be removed at any time.";
+export const WAITLIST_CONSENT_TEXT = "I agree that Terium Web may email me when it is time to set up my site. I can ask to be removed at any time.";
 export const WAITLIST_OK_MESSAGE = "Thanks! You are on the waiting list. We will email you when it is time to set up your site.";
 export const WAITLIST_REMOVED_MESSAGE = "Done. You are no longer on the waiting list, and we will not email you about it.";
 export const WAITLIST_EMAIL_MAX = 254;

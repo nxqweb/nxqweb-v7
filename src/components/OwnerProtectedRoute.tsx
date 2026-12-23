@@ -53,7 +53,7 @@ export function OwnerProtectedRoute({ children }: OwnerProtectedRouteProps) {
       }
 
       if (!ownerResult.data) {
-        setErrorMessage("This account is logged in, but it is not approved as an NXQX owner.");
+        setErrorMessage("This account is logged in, but it is not approved as an Terium owner.");
         setIsOwner(false);
         setIsChecking(false);
         return;
@@ -75,7 +75,7 @@ export function OwnerProtectedRoute({ children }: OwnerProtectedRouteProps) {
               <ShieldCheck size={22} />
               <h1>Checking owner access</h1>
             </div>
-            <p className="subtle">Verifying your NXQX owner permissions...</p>
+            <p className="subtle">Verifying your Terium owner permissions...</p>
           </div>
         </section>
       </main>
@@ -95,7 +95,7 @@ export function OwnerProtectedRoute({ children }: OwnerProtectedRouteProps) {
             {errorMessage ? <div className="auth-error">{errorMessage}</div> : null}
 
             <p className="subtle">
-              This area is restricted to approved NXQX owner accounts only.
+              This area is restricted to approved Terium owner accounts only.
             </p>
 
             <button className="primary-btn auth-submit" onClick={handleLogout} type="button">

@@ -1,9 +1,9 @@
 import { useEffect } from "react";
-import emblem from "../assets/nxqx-emblem.webp";
+import emblem from "../assets/brand-emblem.webp";
 
 type Props = { variant: "home" | "app" };
 
-// Fixed NXQX emblem background: a quiet heartbeat pulse, a glow that breathes with it, and a gentle
+// Fixed Terium emblem background: a quiet heartbeat pulse, a glow that breathes with it, and a gentle
 // parallax. It never intercepts clicks (pointer-events: none) and is hidden from assistive tech.
 // "home" is the brighter marketing variant; "app" is dimmer so dense portal screens stay readable.
 export function PremiumBackdrop({ variant }: Props) {

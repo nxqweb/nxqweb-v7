@@ -1,4 +1,4 @@
-// Fictional example business for NXQX-Web sales. It contains no real business identity, reviews, certifications, prices, guarantees or response times.
+// Fictional example business for Terium Web sales. It contains no real business identity, reviews, certifications, prices, guarantees or response times.
 export const siteConfig = {
   schemaVersion: "nxq-business-v1",
   business: { name: "Studio Juniper Salon", type: "Hair salon", phone: "", email: "", serviceArea: "Your Neighborhood" },
@@ -18,8 +18,8 @@ export const siteConfig = {
     { title: "Gift Cards", description: "A place to explain gift options and how to buy them." },
   ],
   trust: { heading: "From idea to appointment request", points: ["Services listed clearly", "Appointment requests in one place", "Easy on a phone", "Questions welcome before booking"] },
-  about: { heading: "Built for how people choose a salon", body: "This fictional demo shows how NXQX-Web can present services and appointment requests without inventing reviews, awards or claims. A real salon site would use the owner's own services, team and photos." },
-  seo: { title: "Studio Juniper Salon | Example site", description: "Fictional NXQX-Web example for a hair salon.", keywords: ["hair salon", "haircut", "hair color", "appointment", "event hair"] },
+  about: { heading: "Built for how people choose a salon", body: "This fictional demo shows how Terium Web can present services and appointment requests without inventing reviews, awards or claims. A real salon site would use the owner's own services, team and photos." },
+  seo: { title: "Studio Juniper Salon | Example site", description: "Fictional Terium Web example for a hair salon.", keywords: ["hair salon", "haircut", "hair color", "appointment", "event hair"] },
   leads: { enabled: false, endpoint: "", formKey: "" },
   analytics: { enabled: false, endpoint: "", ingestKey: "", consentRequired: true, consentVersion: "v1", clicks: true, scrollDepth: true, mouseTracking: false },
   demo: { fictional: true, salesUseOnly: true, liveLeadCapture: false, liveAnalytics: false },

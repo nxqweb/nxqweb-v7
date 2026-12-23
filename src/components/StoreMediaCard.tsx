@@ -132,7 +132,7 @@ export function StoreMediaCard() {
         <div>
           <strong>{title[kind]}</strong>
           <p className="subtle">{help[kind]}</p>
-          {kind === "logo" && media.ownerLogo && !current.logo ? <p className="subtle">Your logo was set up by NXQX. Upload one here to replace it.</p> : null}
+          {kind === "logo" && media.ownerLogo && !current.logo ? <p className="subtle">Your logo was set up by Terium. Upload one here to replace it.</p> : null}
           {current[kind] ? <p><img src={current[kind] as string} alt="" style={{ maxWidth: "12rem", maxHeight: "7rem", objectFit: "contain", borderRadius: ".5rem" }} /></p> : null}
           <input type="file" accept="image/png,image/jpeg,image/webp" disabled={Boolean(busy)} onChange={(event) => { void choose(kind, event.target.files?.[0]); event.target.value = ""; }} aria-label={`Choose ${title[kind].toLowerCase()} picture`} />
           {item && note ? <div>

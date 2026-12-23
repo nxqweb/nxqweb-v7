@@ -48,7 +48,7 @@ const server = http.createServer((req, res) => {
 await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
 const base = `http://127.0.0.1:${server.address().port}`;
 const browser = await chromium.launch();
-const PLACEHOLDERS = ["NXQX-Business Site", "Your Business", "Clear services", "Simple next steps", "approved NXQX-Web intake", "Local business website managed by NXQX-Web"];
+const PLACEHOLDERS = ["Terium-Business Site", "Your Business", "Clear services", "Simple next steps", "approved Terium Web intake", "Local business website managed by Terium Web"];
 
 async function open({ js = true, page: html, cfg }) {
   currentPage = html; currentConfig = cfg;

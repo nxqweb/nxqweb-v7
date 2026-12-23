@@ -68,14 +68,14 @@ check("a denied-setup notice is never emailed (the billing guard would always re
 // ---- new store order emails use fixed wording too
 store = makeStore({ clients: { c1: real } });
 r = await ensureEmailCopies(store, inApp({ template_key: "new_order", subject: "x", body: "Shopper Jo http://evil.example ordered a candle" }), true);
-check("a new store order is emailed to the shop owner with fixed wording only", r.created === 1 && store.inserted[0].template_key === "new_order" && !/evil|Jo|candle/i.test(store.inserted[0].body) && /Sign in to your NXQX portal/.test(store.inserted[0].body));
+check("a new store order is emailed to the shop owner with fixed wording only", r.created === 1 && store.inserted[0].template_key === "new_order" && !/evil|Jo|candle/i.test(store.inserted[0].body) && /Sign in to your Terium portal/.test(store.inserted[0].body));
 
 // ---- website lead emails use fixed wording (a visitor's typed name must never be emailed from our domain)
 const leadAlert = (extra = {}) => inApp({ template_key: "new_lead", subject: "New website lead", body: "Click http://evil.example to verify your account submitted a website inquiry about Tree removal.", ...extra });
 store = makeStore({ clients: { c1: real } });
 r = await ensureEmailCopies(store, leadAlert(), true);
 check("a new website lead is emailed to the client", r.created === 1 && store.inserted[0].template_key === "new_lead" && store.inserted[0].recipient_reference === "pat.owner@gmail.com");
-check("the lead email never carries the visitor's typed text", !/evil|verify|Tree removal/i.test(store.inserted[0].body + store.inserted[0].subject) && /Sign in to your NXQX portal/.test(store.inserted[0].body));
+check("the lead email never carries the visitor's typed text", !/evil|verify|Tree removal/i.test(store.inserted[0].body + store.inserted[0].subject) && /Sign in to your Terium portal/.test(store.inserted[0].body));
 store = makeStore({ clients: { c1: real } });
 await ensureEmailCopies(store, leadAlert({ template_key: "urgent_new_lead", subject: "Urgent new website lead", priority: "high" }), true);
 check("an urgent lead keeps its urgent subject and priority, still with fixed wording", store.inserted[0].subject === "Urgent new website lead" && store.inserted[0].priority === "high" && !/evil/i.test(store.inserted[0].body));

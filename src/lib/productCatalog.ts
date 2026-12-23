@@ -45,7 +45,7 @@ export type ProductTierDefinition = {
 export const productFamilyCatalog: ProductFamilyDefinition[] = [
   {
     slug: "business",
-    name: "NXQX-Business",
+    name: "Terium-Business",
     description: "Premium managed websites for service businesses, contractors, local companies, and growing brands.",
     status: "available",
     eyebrow: "Available now",
@@ -82,7 +82,7 @@ export const productFamilyCatalog: ProductFamilyDefinition[] = [
   },
   {
     slug: "booking",
-    name: "NXQX-Booking",
+    name: "Terium-Booking",
     description: "Let customers request an appointment time online. You get each request in your portal and reply yourself. Reminders and confirmations are planned.",
     status: "planned",
     eyebrow: "Early access, request-only",
@@ -121,7 +121,7 @@ export const productFamilyCatalog: ProductFamilyDefinition[] = [
   },
   {
     slug: "commerce",
-    name: "NXQX-Commerce",
+    name: "Terium-Commerce",
     description: "Products, carts, checkout, orders, inventory, and customer accounts.",
     status: "planned",
     eyebrow: "Available by request",
@@ -158,7 +158,7 @@ export const productFamilyCatalog: ProductFamilyDefinition[] = [
   },
   {
     slug: "menu",
-    name: "NXQX-Menu",
+    name: "Terium-Menu",
     description: "Digital menus, specials, hours, locations, and ordering integrations.",
     status: "planned",
     // Audit A2 (2026-12-15): there are no menu screens yet, so the card must not say "Available by request". Same rule as the page-count fix: nothing is promised until it exists.
@@ -196,7 +196,7 @@ export const productFamilyCatalog: ProductFamilyDefinition[] = [
   },
   {
     slug: "property",
-    name: "NXQX-Property",
+    name: "Terium-Property",
     description: "Searchable listings, agents, inquiries, and inventory management.",
     status: "planned",
     eyebrow: "In development",
@@ -233,7 +233,7 @@ export const productFamilyCatalog: ProductFamilyDefinition[] = [
   },
   {
     slug: "multi-location",
-    name: "NXQX-Multi-Location",
+    name: "Terium-Multi-Location",
     description: "One premium website with location-specific pages, teams, contact details, and local SEO.",
     status: "planned",
     eyebrow: "Specialized system",
@@ -270,7 +270,7 @@ export const productFamilyCatalog: ProductFamilyDefinition[] = [
   },
   {
     slug: "membership",
-    name: "NXQX-Membership",
+    name: "Terium-Membership",
     description: "Member accounts, subscriptions, gated content, dashboards, and renewals.",
     status: "planned",
     eyebrow: "Specialized system",
@@ -308,7 +308,7 @@ export const productFamilyCatalog: ProductFamilyDefinition[] = [
   },
   {
     slug: "enterprise-systems",
-    name: "NXQX-Enterprise Systems",
+    name: "Terium-Enterprise Systems",
     description: "Advanced permissions, integrations, departments, and custom infrastructure.",
     status: "private",
     eyebrow: "Custom",
@@ -377,7 +377,7 @@ export const productTiers: ProductTierDefinition[] = [
       "Service-area details and local-business search markup",
       "Lead tracking, stronger calls to action, and page, click and scroll summaries",
       "Automatic monthly report once your site is live: health, visits, inquiries and plain suggestions",
-      "Content updates on request, handled by your NXQX team",
+      "Content updates on request, handled by your Terium team",
     ],
   },
   {
@@ -462,7 +462,7 @@ export type ByRequestTierDefinition = {
 export const byRequestTiers: ByRequestTierDefinition[] = [
   {
     key: "web-pro",
-    name: "NXQX Web Pro",
+    name: "Terium Web Pro",
     badge: "By request",
     priceLabel: "From $300/mo",
     priceNote: "Set with you per business. Not a checkout price.",

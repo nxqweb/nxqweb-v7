@@ -14,7 +14,7 @@ export function PublicWaitlistRemove() {
   const [done, setDone] = useState("");
   useEffect(() => {
     const previous = document.title;
-    document.title = "Leave the waiting list | NXQX-Web";
+    document.title = "Leave the waiting list | Terium Web";
     return () => { document.title = previous; };
   }, []);
 
@@ -31,7 +31,7 @@ export function PublicWaitlistRemove() {
   return (
     <main className="nxq-page"><section className="portal-shell info-page">
       <div className="panel-title panel-title-row">
-        <div className="panel-title"><div><h1>Leave the waiting list</h1><p className="subtle">If you no longer want to hear from NXQX Web, you can remove your email address here. It is erased, not just hidden.</p></div></div>
+        <div className="panel-title"><div><h1>Leave the waiting list</h1><p className="subtle">If you no longer want to hear from Terium Web, you can remove your email address here. It is erased, not just hidden.</p></div></div>
         <a className="icon-btn" href="/"><ArrowLeft size={16} /> Home</a>
       </div>
       {!waitlistGateway ? (

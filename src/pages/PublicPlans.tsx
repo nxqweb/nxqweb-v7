@@ -3,6 +3,7 @@ import { ProductFamilySignupSelector } from "../components/ProductFamilySignupSe
 import { byRequestTiers, productTiers } from "../lib/productCatalog";
 import { usePremiumRoot, usePointerSpotlight, useScrollReveal } from "../lib/premiumMotion";
 import { usePageWipe } from "../lib/usePageWipe";
+import { appConfig } from "../lib/appConfig";
 import { PublicFooterLinks } from "../components/PublicFooterLinks";
 
 export function PublicPlans() {
@@ -15,9 +16,9 @@ export function PublicPlans() {
     <main className="px">
       <header className="px-nav" aria-label="Primary">
         <a className="px-brand" href="/">
-          <span className="px-mark" aria-hidden="true">N</span>
+          <span className="px-mark" aria-hidden="true">{appConfig.companyName.slice(0, 1)}</span>
           <span className="px-brandtext">
-            <strong>NXQX</strong>{" "}
+            <strong>Terium</strong>{" "}
             <span>Web systems</span>
           </span>
         </a>
@@ -36,7 +37,7 @@ export function PublicPlans() {
 
       <section id="tiers">
         <div className="px-wrap">
-          <h1 className="sr-only">NXQX-Web service levels and plans</h1>
+          <h1 className="sr-only">Terium Web service levels and plans</h1>
           <span className="px-kicker" data-px-reveal>Service tiers</span>
           <h2 data-px-reveal>Four clear service levels, from a polished managed site to a custom growth system.</h2>
           <p className="px-sub" data-px-reveal>
@@ -101,14 +102,14 @@ export function PublicPlans() {
       <div className="px-wrap">
         <div className="px-cta-band" data-px-reveal>
           <Clock3 size={26} />
-          <h2>More NXQX-Web systems are on the way.</h2>
+          <h2>More Terium Web systems are on the way.</h2>
           <p className="px-sub">Planned families stay visible so you can see what is coming, but signup stays closed until each experience is ready for clients.</p>
           <p className="px-sub">
-            Coming next: NXQX-Booking, NXQX-Commerce, NXQX-Menu, NXQX-Property, NXQX-Multi-Location, NXQX-Membership, and NXQX-Enterprise.
+            Coming next: Terium-Booking, Terium-Commerce, Terium-Menu, Terium-Property, Terium-Multi-Location, Terium-Membership, and Terium-Enterprise.
           </p>
           <div className="px-btns">
             <a className="px-btn px-gold" data-px-wipe href="/portal/signup?family=business&tier=growth">
-              Start NXQX-Business <ArrowRight size={16} />
+              Start Terium-Business <ArrowRight size={16} />
             </a>
           </div>
         </div>
@@ -116,7 +117,7 @@ export function PublicPlans() {
 
       <footer>
         <div className="px-wrap px-foot">
-          <span>NXQX · NXQX-Web</span>
+          <span>Terium · Terium Web</span>
           <span>Premium managed website systems</span>
           <PublicFooterLinks />
         </div>

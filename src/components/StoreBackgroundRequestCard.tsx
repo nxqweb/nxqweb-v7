@@ -35,7 +35,7 @@ export function StoreBackgroundRequestCard() {
   if (!status || !status.enabled) return null;
   const latest = statusLine(status.latestStatus);
   return <section className="panel panel-wide" data-testid="store-background-request">
-    <div className="panel-title"><Sparkles size={20} /><div><h2>Make me a background</h2><p className="subtle">We can create a soft background picture for your store. Tell us the feel you want. NXQX checks it before it goes on your store.</p></div></div>
+    <div className="panel-title"><Sparkles size={20} /><div><h2>Make me a background</h2><p className="subtle">We can create a soft background picture for your store. Tell us the feel you want. Terium checks it before it goes on your store.</p></div></div>
     <p className="subtle">You have {status.remaining} of {status.allowance} tries left.</p>
     {latest ? <p className="subtle" data-testid="background-latest">{latest}</p> : null}
     {status.inProgress ? <p className="subtle">Please wait for this one to finish before asking for another.</p> : <>

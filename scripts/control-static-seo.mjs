@@ -24,7 +24,7 @@ const mutants = [
   ["accents, emoji and other scripts are damaged when the page is saved", helper, `const bytes = new TextEncoder().encode(text);`, `const bytes = Uint8Array.from(text, (c) => c.charCodeAt(0) & 255);`],
   ["the page's own script adds a second structured-data block", "templates/business-v1/app.js", `  if (present('script#nxq-ld')) return;\n`, ``],
   ["the page's own script adds a second set of share tags", "templates/business-v1/app.js", `  if (!present('meta[property="og:title"]')) addMeta('property', 'og:title', title);`, `  addMeta('property', 'og:title', title);`],
-  ["a template edit removes a placeholder (the guard must notice instead of silently skipping)", "templates/business-v1/index.html", `<title>NXQX-Business Site</title>`, `<title>Business Site</title>`],
+  ["a template edit removes a placeholder (the guard must notice instead of silently skipping)", "templates/business-v1/index.html", `<title>Terium-Business Site</title>`, `<title>Business Site</title>`],
   ["the patch applies the real text BEFORE the existing options step", patch, `+      const page = applyStaticSeoToBase64(applyStaticOptionsToBase64(fetched, pageOptions), staticFacts);`, `+      const page = applyStaticSeoToBase64(fetched, staticFacts); applyStaticOptionsToBase64(fetched, pageOptions);`],
   ["the patch can fail a build over the real text", patch, `+      content = page.base64;\n`, `+      content = page.base64; if (page.seo.skipped.length) throw new Error("x");\n`],
 ];

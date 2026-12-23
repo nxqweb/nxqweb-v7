@@ -1,4 +1,4 @@
-// Offline test: "NXQX creates a hosted Stripe checkout link for a client" (billing model A1), 2026-11-26. The code is a DRAFT at
+// Offline test: "Terium creates a hosted Stripe checkout link for a client" (billing model A1), 2026-11-26. The code is a DRAFT at
 // docs/drafts/functions/create-client-checkout-link. Everything here runs against a PRETEND database and a PRETEND Stripe (no network, no keys, no real money).
 // Proves: test keys by default, the amount only comes from the database, the customer is linked before checkout, only Stripe-hosted pages are handed out,
 // retries never duplicate a customer or a session, the secret key never leaks, and the whole thing is still only a draft.
@@ -95,9 +95,9 @@ await (async () => {
   check("the customer carries the client id and the business name", cust.get("metadata[nxq_client_id]") === CLIENT && cust.get("name") === "Light of the World" && cust.get("email") === "owner@example.test");
   check("the customer is linked in the database BEFORE the link is handed out", db.state.recorded.length === 1 && db.state.recorded[0].customerId === "cus_PretendOne123" && db.state.recorded[0].attemptId === ATTEMPT);
   check("the session is a monthly USD subscription for exactly the database amount", sess.get("mode") === "subscription" && sess.get("line_items[0][price_data][unit_amount]") === "5000" && sess.get("line_items[0][price_data][currency]") === "usd"
-    && sess.get("line_items[0][price_data][recurring][interval]") === "month" && sess.get("line_items[0][quantity]") === "1" && sess.get("line_items[0][price_data][product_data][name]") === "NXQX Business");
+    && sess.get("line_items[0][price_data][recurring][interval]") === "month" && sess.get("line_items[0][quantity]") === "1" && sess.get("line_items[0][price_data][product_data][name]") === "Terium Business");
   check("the session is tied to the client and the attempt, and promo codes are off", sess.get("client_reference_id") === CLIENT && sess.get("customer") === "cus_PretendOne123" && sess.get("metadata[nxq_client_id]") === CLIENT && sess.get("metadata[nxq_attempt_id]") === ATTEMPT && sess.get("subscription_data[metadata][nxq_client_id]") === CLIENT && sess.get("allow_promotion_codes") === "false");
-  check("the customer returns to NXQX on the allowed address only", sess.get("success_url") === "https://app.example-nxqx.test/client/billing?checkout=success" && sess.get("cancel_url") === "https://app.example-nxqx.test/client/billing?checkout=cancelled");
+  check("the customer returns to Terium on the allowed address only", sess.get("success_url") === "https://app.example-nxqx.test/client/billing?checkout=success" && sess.get("cancel_url") === "https://app.example-nxqx.test/client/billing?checkout=cancelled");
   check("the link expires in about 23 hours, inside Stripe's 24-hour limit", Number(sess.get("expires_at")) - 1_800_000_000 === 86_400 - 600);
   check("the idempotency keys are stable and tied to the client and the attempt", customerReq.headers["Idempotency-Key"] === `nxq-customer-${CLIENT}` && sessionReq.headers["Idempotency-Key"] === `nxq-checkout-${ATTEMPT}`);
   check("the secret key is only in the Authorization header, never in a body, URL or the result", stripe.log.requests.every((q) => q.headers.Authorization === `Bearer ${KEY}` && !q.body.includes(KEY) && !q.url.includes(KEY)) && noKey(r) && noKey(db.state));
@@ -193,7 +193,7 @@ check("no result of any kind, on any path, ever contains the secret key", await 
 
 // ---- the webhook side: "checkout finished"
 const done = (patch = {}) => ({ id: "cs_test_AbCd1234", mode: "subscription", payment_status: "paid", customer: "cus_PretendOne123", subscription: "sub_PretendSub1", client_reference_id: CLIENT, metadata: { nxq_client_id: CLIENT, nxq_attempt_id: ATTEMPT }, ...patch });
-check("a finished NXQX subscription checkout is read correctly", (() => { const r = readCheckoutCompleted(done()); return r.ok && r.value.sessionId === "cs_test_AbCd1234" && r.value.customerId === "cus_PretendOne123" && r.value.subscriptionId === "sub_PretendSub1" && r.value.clientId === CLIENT && r.value.attemptId === ATTEMPT; })());
+check("a finished Terium subscription checkout is read correctly", (() => { const r = readCheckoutCompleted(done()); return r.ok && r.value.sessionId === "cs_test_AbCd1234" && r.value.customerId === "cus_PretendOne123" && r.value.subscriptionId === "sub_PretendSub1" && r.value.clientId === CLIENT && r.value.attemptId === ATTEMPT; })());
 check("a $0 trial or full-coupon checkout ('no_payment_required') counts as finished", readCheckoutCompleted(done({ payment_status: "no_payment_required" })).ok === true);
 check("everything else is ignored: unpaid, one-off payment, no subscription, bad ids, someone else's checkout", [
   { payment_status: "unpaid" }, { mode: "payment" }, { subscription: null }, { subscription: "x" }, { customer: "x" }, { id: "x" }, { client_reference_id: "nope" }, { metadata: {} }, { metadata: undefined }, { metadata: { nxq_client_id: "44444444-4444-4444-8444-444444444444" } },

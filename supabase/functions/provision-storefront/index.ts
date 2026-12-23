@@ -294,7 +294,7 @@ async function ensureRepository(job: ProvisioningJob, businessName: string) {
       body: JSON.stringify({
         owner,
         name: repositoryName,
-        description: `${businessName} storefront managed by NXQX-Commerce`,
+        description: `${businessName} storefront managed by Terium-Commerce`,
         include_all_branches: false,
         private: true,
       }),

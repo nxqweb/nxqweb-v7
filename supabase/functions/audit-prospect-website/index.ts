@@ -44,7 +44,7 @@ Deno.serve(async (req) => {
     try {
       let page: Response | null = null;
       for (let redirects = 0; redirects <= 3; redirects++) {
-        page = await fetch(current, { redirect: "manual", signal: controller.signal, headers: { "User-Agent": "NXQWebsiteQualityAudit/1.0", Accept: "text/html" } });
+        page = await fetch(current, { redirect: "manual", signal: controller.signal, headers: { "User-Agent": "Terium-WebsiteQualityAudit/1.0", Accept: "text/html" } });
         if (page.status < 300 || page.status >= 400) break;
         const location = page.headers.get("location"); if (!location) break; current = validatedRedirectTarget(location, current, "Website redirect");
       }

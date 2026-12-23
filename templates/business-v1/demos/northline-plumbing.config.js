@@ -1,4 +1,4 @@
-// Fictional example business for NXQX-Web sales. It contains no real business identity, reviews, certifications, prices, guarantees or response times.
+// Fictional example business for Terium Web sales. It contains no real business identity, reviews, certifications, prices, guarantees or response times.
 export const siteConfig = {
   schemaVersion: "nxq-business-v1",
   business: { name: "Northline Plumbing and Heating", type: "Plumbing and heating", phone: "", email: "", serviceArea: "Your Local Service Area" },
@@ -18,8 +18,8 @@ export const siteConfig = {
     { title: "Urgent Requests", description: "A clearly marked path for urgent problems, without inventing availability or response times." },
   ],
   trust: { heading: "A clearer path from problem to help", points: ["Easy request form", "Urgent requests highlighted", "Service area explained", "Phone-friendly contact"] },
-  about: { heading: "Built for how customers search when something breaks", body: "This fictional demo shows how NXQX-Web can organize plumbing and heating services, service areas and urgent requests without inventing licenses, insurance, guarantees or response times. A real site would use the owner's own details." },
-  seo: { title: "Northline Plumbing and Heating | Example site", description: "Fictional NXQX-Web example for a plumbing and heating.", keywords: ["plumber", "plumbing", "water heater", "drain cleaning", "heating"] },
+  about: { heading: "Built for how customers search when something breaks", body: "This fictional demo shows how Terium Web can organize plumbing and heating services, service areas and urgent requests without inventing licenses, insurance, guarantees or response times. A real site would use the owner's own details." },
+  seo: { title: "Northline Plumbing and Heating | Example site", description: "Fictional Terium Web example for a plumbing and heating.", keywords: ["plumber", "plumbing", "water heater", "drain cleaning", "heating"] },
   leads: { enabled: false, endpoint: "", formKey: "" },
   analytics: { enabled: false, endpoint: "", ingestKey: "", consentRequired: true, consentVersion: "v1", clicks: true, scrollDepth: true, mouseTracking: false },
   demo: { fictional: true, salesUseOnly: true, liveLeadCapture: false, liveAnalytics: false },

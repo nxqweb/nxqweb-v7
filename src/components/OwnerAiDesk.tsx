@@ -98,7 +98,7 @@ export function OwnerAiDesk({ clients, selectedId, onSelect, gateway = null }: P
 
   async function copyTask() {
     if (!request) return;
-    setNote((await copyText(deskTaskText(request))) ? "AI task copied. Paste it into your NXQX AI Desk chat." : "Your browser blocked copying. Click the page once, then try again.");
+    setNote((await copyText(deskTaskText(request))) ? "AI task copied. Paste it into your Terium AI Desk chat." : "Your browser blocked copying. Click the page once, then try again.");
   }
 
   async function pasteReply() {
@@ -141,7 +141,7 @@ export function OwnerAiDesk({ clients, selectedId, onSelect, gateway = null }: P
   return (
     <section className="owner-ai-desk" aria-labelledby="owner-ai-desk-title">
       <h3 id="owner-ai-desk-title">AI Desk</h3>
-      <p className="subtle">Step 1: copy the task. Step 2: paste it into your NXQX AI Desk chat. Step 3: copy the chat's reply, then press Paste and check{gateway ? ", then Save." : "."}</p>
+      <p className="subtle">Step 1: copy the task. Step 2: paste it into your Terium AI Desk chat. Step 3: copy the chat's reply, then press Paste and check{gateway ? ", then Save." : "."}</p>
       {clients.length === 0 ? (
         <p className="subtle">No client has a signed setup sheet yet.</p>
       ) : (

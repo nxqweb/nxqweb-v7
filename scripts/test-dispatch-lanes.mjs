@@ -1,5 +1,5 @@
 // Offline test: every background worker is actually WOKEN by something (audit findings F4 and F9, docs/PRODUCTION_SCHEDULER_PLAN.md), 2026-12-03.
-// Background work in NXQX is done by Edge functions that claim queued jobs, but a function only runs when something calls it. The staging dispatcher (a GitHub Actions schedule) wakes a list
+// Background work in Terium is done by Edge functions that claim queued jobs, but a function only runs when something calls it. The staging dispatcher (a GitHub Actions schedule) wakes a list
 // of "lanes" every 5 minutes. A worker that is missing from that list silently never runs, and its queued jobs just sit there. This test reads the dispatcher and the function manifest and
 // demands that every worker-capable function is either a lane, or listed below WITH A REASON. A brand-new unscheduled worker turns it red.
 // Two such workers exist today (KNOWN_GAPS); the fix is a parked patch for the workflow file (a gated file type). When the lanes are added, move them out of KNOWN_GAPS.

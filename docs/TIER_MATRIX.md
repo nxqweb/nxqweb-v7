@@ -8,14 +8,14 @@ How to read it: **yes** means the plan has the feature in the database. **Checke
 
 | Product | Shown on the site as | Tiers in the database | Per-client gate |
 |---|---|---|---|
-| NXQX-Business | Available now (available) | 154 rows | the client's main plan |
-| NXQX-Booking | Early access, request-only (planned) | none | migration 312: only clients the owner gives Booking |
-| NXQX-Commerce | Available by request (planned) | 4 rows | the client's main plan |
-| NXQX-Menu | In development (planned) | none | none yet |
-| NXQX-Property | In development (planned) | none | none yet |
-| NXQX-Multi-Location | Specialized system (planned) | none | none yet |
-| NXQX-Membership | Specialized system (planned) | none | none yet |
-| NXQX-Enterprise Systems | Custom (private) | none | none yet |
+| Terium-Business | Available now (available) | 154 rows | the client's main plan |
+| Terium-Booking | Early access, request-only (planned) | none | migration 312: only clients the owner gives Booking |
+| Terium-Commerce | Available by request (planned) | 4 rows | the client's main plan |
+| Terium-Menu | In development (planned) | none | none yet |
+| Terium-Property | In development (planned) | none | none yet |
+| Terium-Multi-Location | Specialized system (planned) | none | none yet |
+| Terium-Membership | Specialized system (planned) | none | none yet |
+| Terium-Enterprise Systems | Custom (private) | none | none yet |
 
 ## 2. Business website plans
 
@@ -83,7 +83,7 @@ How to read it: **yes** means the plan has the feature in the database. **Checke
 ## 3. What the plans page promises (src/lib/productCatalog.ts)
 
 - **Starter:** Premium one-page website: services, about, photos and contact; Mobile-first responsive design; Hosting, SSL, and baseline maintenance; Basic SEO foundation; Lead/contact form; Monthly website health report once your site is live; Client portal and update requests.
-- **Growth:** Everything in Starter; Service-area details and local-business search markup; Lead tracking, stronger calls to action, and page, click and scroll summaries; Automatic monthly report once your site is live: health, visits, inquiries and plain suggestions; Content updates on request, handled by your NXQX team.
+- **Growth:** Everything in Starter; Service-area details and local-business search markup; Lead tracking, stronger calls to action, and page, click and scroll summaries; Automatic monthly report once your site is live: health, visits, inquiries and plain suggestions; Content updates on request, handled by your Terium team.
 - **Intelligence:** Everything in Growth; Consent-based click and scroll tracking, with heat-point data collected (a heat-map view is coming); Page, click and scroll summaries in your portal; Automatic monthly report once your site is live, with visits, inquiries and suggestions; Lead-source and funnel insights; New improvement suggestions each month.
 - **Enterprise:** Everything in Intelligence; Custom page and location scope; Advanced reporting and workflows; Multi-location and team requirements; Custom routing and permissions; Higher usage and support needs; Custom integrations when approved.
 

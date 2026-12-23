@@ -141,7 +141,7 @@ export function ClientPortalTopCards() {
 
       setSummaryError(
         failures.length > 0
-          ? `Some portal status could not be verified: ${failures.join(", ")}. NXQX is showing those areas as unavailable instead of guessing.`
+          ? `Some portal status could not be verified: ${failures.join(", ")}. Terium is showing those areas as unavailable instead of guessing.`
           : ""
       );
     }
@@ -169,25 +169,25 @@ export function ClientPortalTopCards() {
       stage_detail: denied
         ? (billing?.pipeline_stop_reason || "The project is stopped and no new infrastructure will be created.")
         : accepted
-          ? "NXQX is turning your approved setup into a protected build plan."
-          : "NXQX has your signed setup and the owner decision is the next step.",
+          ? "Terium is turning your approved setup into a protected build plan."
+          : "Terium has your signed setup and the owner decision is the next step.",
       progress_percent: denied ? 0 : Math.max(journey.progress_percent, 17),
       attention_required: false,
       next_action: denied
         ? journey.next_action
         : {
             owner: "nxq" as const,
-            title: accepted ? "NXQX is preparing your website plan" : "Waiting for NXQX review",
+            title: accepted ? "Terium is preparing your website plan" : "Waiting for Terium review",
             detail: accepted
-              ? "No action is required unless NXQX asks for a specific detail."
+              ? "No action is required unless Terium asks for a specific detail."
               : "Your information was received. You do not need to resubmit it.",
             href: accepted ? "/client/health" : "/client",
           },
       milestones: journey.milestones.map((milestone, index) => index === 0
-        ? { ...milestone, status: "complete" as const, detail: "Your signed website setup was received by NXQX." }
+        ? { ...milestone, status: "complete" as const, detail: "Your signed website setup was received by Terium." }
         : milestone),
       requirements: journey.requirements.map((requirement, index) => index === 0
-        ? { ...requirement, status: "complete" as const, detail: "Received by NXQX." }
+        ? { ...requirement, status: "complete" as const, detail: "Received by Terium." }
         : requirement),
     } satisfies ClientLaunchJourney;
   }, [billing, journey]);
@@ -203,7 +203,7 @@ export function ClientPortalTopCards() {
       tone: "warning",
       icon: <TriangleAlert size={20} />,
       title: "Billing status is unavailable",
-      body: "NXQX could not verify billing status right now. No billing state is being assumed from this screen.",
+      body: "Terium could not verify billing status right now. No billing state is being assumed from this screen.",
     };
 
     const status = billing.billing_status || "not_configured";
@@ -251,7 +251,7 @@ export function ClientPortalTopCards() {
       tone: "warning",
       icon: <TriangleAlert size={20} />,
       title: "Website health is unavailable",
-      body: "NXQX could not verify website health right now. This screen is not treating an unknown state as healthy.",
+      body: "Terium could not verify website health right now. This screen is not treating an unknown state as healthy.",
     };
 
     const state = health.health || "setting_up";
@@ -259,18 +259,18 @@ export function ClientPortalTopCards() {
       tone: "success",
       icon: <CheckCircle2 size={20} />,
       title: "Website health is good",
-      body: `NXQX is monitoring your site. ${health.open_alerts || 0} open alerts.`,
+      body: `Terium is monitoring your site. ${health.open_alerts || 0} open alerts.`,
     };
     if (state === "needs_attention") return {
       tone: "danger",
       icon: <TriangleAlert size={20} />,
-      title: "NXQX is handling a website issue",
-      body: "An automated check needs attention. NXQX will retry safe recovery and escalate only if needed.",
+      title: "Terium is handling a website issue",
+      body: "An automated check needs attention. Terium will retry safe recovery and escalate only if needed.",
     };
     if (state === "watching") return {
       tone: "warning",
       icon: <Activity size={20} />,
-      title: "NXQX is watching a website issue",
+      title: "Terium is watching a website issue",
       body: "Monitoring detected something worth watching, but the website remains under automated supervision.",
     };
     return {
@@ -287,7 +287,7 @@ export function ClientPortalTopCards() {
         owner: "nxq",
         tone: "info",
         title: "Checking your current website workflow",
-        detail: "NXQX is loading billing, website health, and journey status before showing any required action.",
+        detail: "Terium is loading billing, website health, and journey status before showing any required action.",
         href: "/client/journey",
         label: "View journey",
       }];
@@ -311,7 +311,7 @@ export function ClientPortalTopCards() {
         owner: "nxq",
         tone: "warning",
         title: "Billing status could not be verified",
-        detail: "NXQX is not assuming a billing state from missing data. Open billing details for the dedicated status view.",
+        detail: "Terium is not assuming a billing state from missing data. Open billing details for the dedicated status view.",
         href: "/client/billing",
         label: "Billing details",
       });
@@ -345,7 +345,7 @@ export function ClientPortalTopCards() {
         owner: "nxq",
         tone: "warning",
         title: "Journey status could not be verified",
-        detail: "NXQX could not load the launch journey on this summary screen, so no next action is being guessed.",
+        detail: "Terium could not load the launch journey on this summary screen, so no next action is being guessed.",
         href: "/client/journey",
         label: "Journey details",
       });
@@ -366,7 +366,7 @@ export function ClientPortalTopCards() {
         owner: "nxq",
         tone: "warning",
         title: "Website health could not be verified",
-        detail: "NXQX is not presenting an unknown website-health state as healthy.",
+        detail: "Terium is not presenting an unknown website-health state as healthy.",
         href: "/client/health",
         label: "Health details",
       });
@@ -376,8 +376,8 @@ export function ClientPortalTopCards() {
         tone: health.health === "needs_attention" ? "danger" : "warning",
         title: health.health === "needs_attention" ? "Website issue under recovery" : "Website issue under observation",
         detail: health.health === "needs_attention"
-          ? "NXQX is already handling the issue through the protected recovery path."
-          : "NXQX is monitoring the issue and will escalate only if it becomes actionable.",
+          ? "Terium is already handling the issue through the protected recovery path."
+          : "Terium is monitoring the issue and will escalate only if it becomes actionable.",
         href: "/client/health",
         label: "Health details",
       });
@@ -388,7 +388,7 @@ export function ClientPortalTopCards() {
         owner: "nxq",
         tone: "success",
         title: "Nothing needs your attention",
-        detail: "NXQX is handling the current website workflow. We will surface a task here when you need to do something.",
+        detail: "Terium is handling the current website workflow. We will surface a task here when you need to do something.",
         href: "/client/journey",
         label: "View journey",
       });
@@ -418,12 +418,12 @@ export function ClientPortalTopCards() {
           nxqId={health?.nxq_id ?? null}
         />
       ) : null}
-      <section className="notice-card portal-action-center info" aria-label="NXQX-Web action center">
+      <section className="notice-card portal-action-center info" aria-label="Terium Web action center">
         <div className="portal-action-center-head">
           <div className="panel-title">
             <Sparkles size={21} />
             <div>
-              <span className="journey-kicker">NXQX-Web action center</span>
+              <span className="journey-kicker">Terium Web action center</span>
               <strong>
                 {clientActionCount > 0
                   ? `${clientActionCount} item${clientActionCount === 1 ? " needs" : "s need"} your attention`
@@ -431,7 +431,7 @@ export function ClientPortalTopCards() {
                     ? "Some website status is unavailable"
                     : "Your website workflow is on track"}
               </strong>
-              <p>Important client tasks rise to the top. Everything marked NXQX is being handled for you.</p>
+              <p>Important client tasks rise to the top. Everything marked Terium is being handled for you.</p>
             </div>
           </div>
           <a className="icon-btn" href="/client/journey">Full journey <ArrowRight size={15} /></a>
@@ -448,7 +448,7 @@ export function ClientPortalTopCards() {
                   : action.tone === "success" ? <CheckCircle2 size={18} /> : <Route size={18} />}
               </div>
               <div className="portal-action-copy">
-                <span>{action.owner === "client" ? "Your action" : "NXQX handling"}</span>
+                <span>{action.owner === "client" ? "Your action" : "Terium handling"}</span>
                 <strong>{action.title}</strong>
                 <p>{action.detail}</p>
               </div>
@@ -465,7 +465,7 @@ export function ClientPortalTopCards() {
             <Ban size={20} />
             <div>
               <strong>Website setup was not approved</strong>
-              <p>{billing?.pipeline_stop_reason || "Your NXQX-Web setup request was denied and automation has been stopped."}</p>
+              <p>{billing?.pipeline_stop_reason || "Your Terium Web setup request was denied and automation has been stopped."}</p>
               <p className="subtle">No new website infrastructure or automation will continue. For questions, contact {appConfig.supportEmail}.</p>
             </div>
           </div>
@@ -478,7 +478,7 @@ export function ClientPortalTopCards() {
               <div>
                 <strong>{healthState.title}</strong>
                 <p>{healthState.body}</p>
-                {health?.nxq_id ? <p className="subtle">NXQX ID: {health.nxq_id}</p> : null}
+                {health?.nxq_id ? <p className="subtle">Terium ID: {health.nxq_id}</p> : null}
               </div>
             </div>
             <a className="icon-btn" href="/client/health">Website health</a>

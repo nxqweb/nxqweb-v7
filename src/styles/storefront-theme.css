@@ -1,5 +1,5 @@
 /* Public store pages (/store/<slug> and /store/<slug>/account) get a light, warm, natural look so a client's shop does not look
-   like the dark NXQX product. Everything is scoped to .store-theme, so no other page changes. */
+   like the dark Terium product. Everything is scoped to .store-theme, so no other page changes. */
 body:has(.store-theme:not([data-preview])),
 html.px-has-bg body:has(.store-theme:not([data-preview])) {
   background: #faf6ef !important;
@@ -380,7 +380,7 @@ html:has(.store-theme) { scroll-behavior: smooth; }
 @media (max-width: 560px) { .store-theme[data-showcase] .store-product-grid { grid-template-columns: 1fr; } }
 .store-theme .portal-shell::before { display: none; } /* a decorative glow that sticks out 24px per side made a nearly full-width page scroll sideways */
 
-/* Showcase: the store's logo is a FIXED background behind the whole page (like the NXQX home page). The page scrolls over it; the glass cards float on top. */
+/* Showcase: the store's logo is a FIXED background behind the whole page (like the Terium home page). The page scrolls over it; the glass cards float on top. */
 .store-theme .store-bg-logo { display: none; }
 .store-theme[data-showcase] .store-bg-logo { display: flex; position: fixed; inset: 0; z-index: 0; align-items: center; justify-content: center; pointer-events: none; overflow: hidden; }
 /* paying needs a calm page: the big logo behind the glass is only for the shop */

@@ -71,7 +71,8 @@ export function renameBrandText(input, from, to) {
   //    then the bare company word. Only the exact current casing is touched; lowercase code names (nxq-page, nxq_*) never match.
   if (from.product) apply(new RegExp(`${before}${escapeRegExp(from.product)}(?![A-Za-z0-9_])`, "g"), to.product);
   if (from.familyPrefix) apply(new RegExp(`${before}(?<!-)${escapeRegExp(from.familyPrefix)}-(?=[A-Z])`, "g"), `${to.familyPrefix}-`);
-  if (from.company) apply(new RegExp(`${before}(?<!-)${escapeRegExp(from.company)}(?![A-Za-z0-9_-])`, "g"), to.company);
+  // "<company>-managed" style words (dash, then a lowercase word) are customer text too; a dash before a capital is a family name (rule above), a bare dash is left alone.
+  if (from.company) apply(new RegExp(`${before}(?<!-)${escapeRegExp(from.company)}(?![A-Za-z0-9_]|-(?![a-z]))`, "g"), to.company);
   // 3. The lowercase form used in a label lookup ("nxqx recommends" in supabase/functions/_shared/site-options.mjs) follows the company word.
   if (from.company) apply(new RegExp(`(?<![A-Za-z0-9_.@/-])${escapeRegExp(from.company.toLowerCase())}(?= recommends)`, "g"), to.company.toLowerCase());
   // 4. Put the protected literals back.

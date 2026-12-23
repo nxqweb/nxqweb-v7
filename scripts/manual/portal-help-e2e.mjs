@@ -45,10 +45,10 @@ ok("Enter sends and the answer explains SEO in plain words", (await page.locator
 ok("nothing was sent to the team by just asking", sent.length === 0);
 await page.getByLabel("Your question").fill("I want a refund");
 await page.getByRole("button", { name: "Ask" }).click();
-await page.getByRole("button", { name: "Send this to the NXQX team" }).click();
+await page.getByRole("button", { name: "Send this to the Terium team" }).click();
 await page.waitForTimeout(400);
 ok("pressing the button sends one labelled message to the team", sent.length === 1 && sent[0] === "[Assistant question] I want a refund", JSON.stringify(sent));
-ok("the chat confirms and the button shows Sent", (await page.locator(".assistant-log").innerText()).includes("I sent that to the NXQX team") && (await page.getByRole("button", { name: "Sent to the team" }).count()) === 1);
+ok("the chat confirms and the button shows Sent", (await page.locator(".assistant-log").innerText()).includes("I sent that to the Terium team") && (await page.getByRole("button", { name: "Sent to the team" }).count()) === 1);
 // report a problem
 await page.goto(base + "/client?code=SECRET123#access_token=abc", { waitUntil: "networkidle" });
 await page.getByTestId("report-problem-open").click();

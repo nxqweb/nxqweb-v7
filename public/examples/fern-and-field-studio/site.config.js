@@ -1,4 +1,4 @@
-// Fictional example creator for NXQX-Web sales (elegant style, gentle scroll reveal, links section). It contains no real identity, numbers, awards, sponsors, prices or availability.
+// Fictional example creator for Terium Web sales (elegant style, gentle scroll reveal, links section). It contains no real identity, numbers, awards, sponsors, prices or availability.
 // The links point at the front pages of well-known services only, to show what a links section looks like; they are not this studio's accounts.
 export const siteConfig = {
   schemaVersion: "nxq-business-v2",
@@ -24,7 +24,7 @@ export const siteConfig = {
     { title: "Bookings", description: "A booking link for calls, talks and workshops, without inventing availability." },
   ],
   trust: { heading: "Everything fans and partners need, in one place", points: ["Watch and listen links", "Shop in one tap", "Easy booking", "A simple way to collaborate"] },
-  about: { heading: "Made for people who like to press play", body: "This fictional demo shows how NXQX-Web can give a creator a calm, elegant home for videos, podcasts, shop links and booking, without inventing numbers, awards or sponsors." },
+  about: { heading: "Made for people who like to press play", body: "This fictional demo shows how Terium Web can give a creator a calm, elegant home for videos, podcasts, shop links and booking, without inventing numbers, awards or sponsors." },
   // Creator wording for the headings that otherwise use the template's default words.
   pageCopy: {
     homeServicesHeading: "What we make",
@@ -44,7 +44,7 @@ export const siteConfig = {
       { label: "Follow along", url: "https://www.instagram.com/", kind: "Follow" },
     ],
   },
-  seo: { title: "Fern and Field Studio | Example site", description: "Fictional NXQX-Web example for a video and podcast creator." },
+  seo: { title: "Fern and Field Studio | Example site", description: "Fictional Terium Web example for a video and podcast creator." },
   leads: { enabled: false, endpoint: "", formKey: "" },
   analytics: { enabled: false, endpoint: "", ingestKey: "", consentRequired: true, consentVersion: "v1", clicks: true, scrollDepth: true, mouseTracking: false },
   demo: { fictional: true, salesUseOnly: true, liveLeadCapture: false, liveAnalytics: false },

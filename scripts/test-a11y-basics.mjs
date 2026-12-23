@@ -28,7 +28,7 @@ check("no link or button carries a status, alert, log or region role", wrongRole
 
 const css = fs.readFileSync("src/styles/final-frontend-polish.css", "utf8");
 check("a screen-reader-only text class exists", /\.sr-only \{[^}]*clip: rect\(0, 0, 0, 0\);[^}]*\}/.test(css));
-check("the plans page and the signup page have a page heading", /<h1 className="sr-only">NXQX-Web service levels and plans<\/h1>/.test(fs.readFileSync("src/pages/PublicPlans.tsx", "utf8")) && /<h1 className="sr-only">Create your NXQX-Web client account<\/h1>/.test(fs.readFileSync("src/pages/PortalSignup.tsx", "utf8")));
+check("the plans page and the signup page have a page heading", /<h1 className="sr-only">Terium Web service levels and plans<\/h1>/.test(fs.readFileSync("src/pages/PublicPlans.tsx", "utf8")) && /<h1 className="sr-only">Create your Terium Web client account<\/h1>/.test(fs.readFileSync("src/pages/PortalSignup.tsx", "utf8")));
 const home = fs.readFileSync("src/pages/PublicHome.tsx", "utf8");
 check("the decorative home groups with labels are marked as images", /className="px-dotsrow" role="img" aria-label=/.test(home) && /className="px-devs" data-px-reveal role="img" aria-label=/.test(home));
 check("every page component that renders a page has exactly one top-level heading source (sanity: client Commerce pages each have an h1)", fs.readdirSync("src/pages").filter((f) => /^ClientCommerce.*\.tsx$/.test(f)).every((f) => /<h1\b/.test(fs.readFileSync(`src/pages/${f}`, "utf8"))));

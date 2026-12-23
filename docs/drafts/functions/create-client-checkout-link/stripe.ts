@@ -1,11 +1,11 @@
-// Stripe request builders and response readers for "NXQX creates a hosted checkout link" (billing model A1). Pure: no network, no environment, no logging.
+// Stripe request builders and response readers for "Terium creates a hosted checkout link" (billing model A1). Pure: no network, no environment, no logging.
 // Everything that touches money or a redirect is checked here, so the same rules hold in the real function and in the offline test against a pretend Stripe.
 //
 // Safety rules:
 //  1. A TEST key is the default. A live key is refused unless the caller says live mode is allowed (NXQ_STRIPE_LIVE_MODE_ENABLED), and the mode of every answer
 //     from Stripe must match the mode of the key.
 //  2. The amount is whole US cents between the $10 protected minimum and a sane ceiling. It always comes from the database, never from the caller.
-//  3. The customer comes back to NXQX only on addresses we allow (https, exact host), never on an address the caller typed.
+//  3. The customer comes back to Terium only on addresses we allow (https, exact host), never on an address the caller typed.
 //  4. The page we hand to the client must be a Stripe-hosted checkout page (https, host checkout.stripe.com). Anything else is thrown away.
 //  5. The secret key only ever goes into the Authorization header. It never appears in a body, URL, result or error text.
 
@@ -96,7 +96,7 @@ export function buildCheckoutSessionRequest(secretKey: string, input: SessionInp
     "line_items[0][price_data][currency]": "usd",
     "line_items[0][price_data][unit_amount]": String(input.amountCents),
     "line_items[0][price_data][recurring][interval]": "month",
-    "line_items[0][price_data][product_data][name]": `NXQX ${plan}`,
+    "line_items[0][price_data][product_data][name]": `Terium ${plan}`,
     success_url: input.successUrl,
     cancel_url: input.cancelUrl,
     "metadata[nxq_client_id]": input.clientId,

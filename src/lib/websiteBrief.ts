@@ -1,4 +1,4 @@
-// The "Request your website" brief for NXQX-Business: the pieces that are pure logic (so they can be tested without a browser).
+// The "Request your website" brief for Terium-Business: the pieces that are pure logic (so they can be tested without a browser).
 // Fill-out-once rules: whatever the client typed at signup is reused, what they type in the brief is kept as a draft on this device
 // until it is submitted, and the website look options are written into the same signed setup report the owner already reviews.
 
@@ -7,7 +7,7 @@ import { DESIGN_REPORT_LABELS, isMixerReport, LOGO_SPOT_CHOICES, normalizeDesign
 export type ColourMode = "recommend" | "dark" | "light" | "both";
 
 export const colourModeOptions: { value: ColourMode; label: string; hint: string }[] = [
-  { value: "recommend", label: "NXQX recommends", hint: "We match your color theme: light for soft pastel and warm earth, dark for the rest." },
+  { value: "recommend", label: "Terium recommends", hint: "We match your color theme: light for soft pastel and warm earth, dark for the rest." },
   { value: "dark", label: "Dark", hint: "A dark look." },
   { value: "light", label: "Light", hint: "A light look." },
   { value: "both", label: "Both (visitors can switch)", hint: "Visitors get a button to switch between light and dark." },
@@ -21,7 +21,7 @@ export function normalizeColourMode(value: unknown): ColourMode {
 
 export function colourModeLabel(value: unknown) {
   const mode = normalizeColourMode(value);
-  return colourModeOptions.find((option) => option.value === mode)?.label ?? "NXQX recommends";
+  return colourModeOptions.find((option) => option.value === mode)?.label ?? "Terium recommends";
 }
 
 // Reads a saved report value (for example "Both (visitors can switch)") back into the option.
@@ -33,7 +33,7 @@ export function colourModeFromLabel(label: unknown): ColourMode {
 // Color theme and background: two easy taps instead of a blank box. They sit beside the light/dark choice and are written into the same report.
 export type ColourTheme = "recommend" | "classic_navy" | "warm_earth" | "fresh_green" | "bold_red" | "soft_pastel" | "ocean_blue";
 export const colourThemeOptions: { value: ColourTheme; label: string; swatches: string[] }[] = [
-  { value: "recommend", label: "NXQX picks for me", swatches: [] },
+  { value: "recommend", label: "Terium picks for me", swatches: [] },
   { value: "classic_navy", label: "Classic navy and gold", swatches: ["#1d2f4f", "#c9a24a", "#fdf9f6"] },
   { value: "warm_earth", label: "Warm earth", swatches: ["#8a5a3c", "#d9b99b", "#faf6ef"] },
   { value: "fresh_green", label: "Fresh green", swatches: ["#2f6f4f", "#9bd3a8", "#f4faf5"] },
@@ -43,7 +43,7 @@ export const colourThemeOptions: { value: ColourTheme; label: string; swatches: 
 ];
 export type BackgroundStyle = "recommend" | "clean_white" | "soft_cream" | "dark" | "gradient" | "photo";
 export const backgroundOptions: { value: BackgroundStyle; label: string; hint: string }[] = [
-  { value: "recommend", label: "NXQX picks for me", hint: "We choose what suits your business." },
+  { value: "recommend", label: "Terium picks for me", hint: "We choose what suits your business." },
   { value: "clean_white", label: "Clean white", hint: "Bright and simple." },
   { value: "soft_cream", label: "Soft cream", hint: "Warm and gentle." },
   { value: "dark", label: "Dark", hint: "Rich and bold." },
@@ -82,8 +82,8 @@ const themeValues = colourThemeOptions.map((o) => o.value as string);
 const backgroundValues = backgroundOptions.map((o) => o.value as string);
 export function normalizeColourTheme(value: unknown): ColourTheme { return typeof value === "string" && themeValues.includes(value) ? (value as ColourTheme) : "recommend"; }
 export function normalizeBackground(value: unknown): BackgroundStyle { return typeof value === "string" && backgroundValues.includes(value) ? (value as BackgroundStyle) : "recommend"; }
-const themeLabel = (v: unknown) => colourThemeOptions.find((o) => o.value === normalizeColourTheme(v))?.label ?? "NXQX picks for me";
-const backgroundLabel = (v: unknown) => backgroundOptions.find((o) => o.value === normalizeBackground(v))?.label ?? "NXQX picks for me";
+const themeLabel = (v: unknown) => colourThemeOptions.find((o) => o.value === normalizeColourTheme(v))?.label ?? "Terium picks for me";
+const backgroundLabel = (v: unknown) => backgroundOptions.find((o) => o.value === normalizeBackground(v))?.label ?? "Terium picks for me";
 const themeFromLabel = (label: unknown): ColourTheme => colourThemeOptions.find((o) => o.label.toLowerCase() === String(label ?? "").trim().toLowerCase())?.value ?? "recommend";
 const backgroundFromLabel = (label: unknown): BackgroundStyle => backgroundOptions.find((o) => o.label.toLowerCase() === String(label ?? "").trim().toLowerCase())?.value ?? "recommend";
 export const COLOUR_NOTES_MAX = 160;
@@ -180,7 +180,7 @@ export function signupAnswerLines(answers: SignupAnswers) {
   return rows.filter(([, value]) => value).map(([label, value]) => `${label}: ${value}`);
 }
 
-// Payment is confirmed by NXQX by hand for now (Stripe is not switched on): the billing flag the owner sets.
+// Payment is confirmed by Terium by hand for now (Stripe is not switched on): the billing flag the owner sets.
 export function paymentConfirmed(billingStatus: unknown) {
   return typeof billingStatus === "string" && ["active", "past_due"].includes(billingStatus.trim().toLowerCase());
 }
@@ -273,7 +273,7 @@ export type RedesignInput = { whatToChange: string; styleDirection: string; page
 export function redesignDescription(input: RedesignInput) {
   const part = (label: string, value: string, max: number) => (value.trim() ? `${label}: ${safeReportText(value.trim()).slice(0, max)}` : "");
   const changed = input.options.colourMode !== defaultBriefOptions.colourMode || input.options.seo !== defaultBriefOptions.seo || input.options.smoothScroll !== defaultBriefOptions.smoothScroll || (input.options.colourTheme ?? "recommend") !== defaultBriefOptions.colourTheme || (input.options.background ?? "recommend") !== defaultBriefOptions.background || normalizeLogoSpot(input.options.logoSpot) !== "mix" || normalizeSiteStyle(input.options.siteStyle) !== "modern" || normalizeScrollEffects(input.options.scrollEffects) !== "off" || cleanColourNotes(input.options.colourNotes) !== "";
-  // Look options are only listed when the client actually changed them: "NXQX recommends / SEO yes / smooth yes" is just the default, not a request.
+  // Look options are only listed when the client actually changed them: "Terium recommends / SEO yes / smooth yes" is just the default, not a request.
   return [
     part("What to change", input.whatToChange, 1500),
     part("New style direction", input.styleDirection, 1200),

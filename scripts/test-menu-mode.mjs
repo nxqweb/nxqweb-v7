@@ -1,4 +1,4 @@
-// Offline test: NXQX-Menu v1 ("menu" order mode). A menu shows items with prices and descriptions, never a cart, stock or sold-out labels, and tells the
+// Offline test: Terium-Menu v1 ("menu" order mode). A menu shows items with prices and descriptions, never a cart, stock or sold-out labels, and tells the
 // customer how to order. It only appears when the database supports it, and an unusable setup falls back to normal online ordering.
 import fs from "node:fs";
 import { orderModeFromRow } from "../src/lib/emailOrder.ts";

@@ -47,7 +47,7 @@ export function scanLabel(photo: Pick<SitePhoto, "scanStatus" | "released">) {
   const status = photo.scanStatus.toLowerCase();
   if (status === "clean" && photo.released) return { text: "Ready", tone: "ok" as const };
   if (status === "infected" || status === "suspicious") return { text: "Could not be used (the safety check flagged it)", tone: "bad" as const };
-  if (status === "error" || status === "skipped") return { text: "Could not be checked yet. NXQX will look at it.", tone: "bad" as const };
+  if (status === "error" || status === "skipped") return { text: "Could not be checked yet. Terium will look at it.", tone: "bad" as const };
   return { text: "Being checked for safety. Photos show on your website only after this finishes.", tone: "wait" as const };
 }
 

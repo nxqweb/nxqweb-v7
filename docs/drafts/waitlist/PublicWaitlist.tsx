@@ -15,7 +15,7 @@ export function PublicWaitlist() {
   const [done, setDone] = useState("");
   useEffect(() => {
     const previous = document.title;
-    document.title = "Join the waiting list | NXQX-Web";
+    document.title = "Join the waiting list | Terium Web";
     return () => { document.title = previous; };
   }, []);
 
@@ -36,7 +36,7 @@ export function PublicWaitlist() {
   return (
     <main className="nxq-page"><section className="portal-shell info-page">
       <div className="panel-title panel-title-row">
-        <div className="panel-title"><div><h1>Join the waiting list</h1><p className="subtle">NXQX Web builds and looks after websites for small businesses. Leave your email and we will write to you when it is time to set up your site.</p></div></div>
+        <div className="panel-title"><div><h1>Join the waiting list</h1><p className="subtle">Terium Web builds and looks after websites for small businesses. Leave your email and we will write to you when it is time to set up your site.</p></div></div>
         <a className="icon-btn" href="/"><ArrowLeft size={16} /> Home</a>
       </div>
       {!waitlistGateway ? (

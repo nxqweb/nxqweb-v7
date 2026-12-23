@@ -110,7 +110,7 @@ const shot = async (page, name) => { if (process.env.SHOT) { fs.mkdirSync(proces
 {
   const { page, context, problems } = await open(baseConfig(), { files: {} });
   const s = await state(page);
-  ok("no logo: the letter mark is the business's own first letter (not 'N' for NXQX)", s.markVisible && s.mark === "O" && s.aboutMark === "O");
+  ok("no logo: the letter mark is the business's own first letter (not 'N' for Terium)", s.markVisible && s.mark === "O" && s.aboutMark === "O");
   ok("no logo: no logo plates are shown and the hero has no logo class", !s.headerPlate && !s.heroPlate && !s.hasLogoClass);
   ok("the hero cards show the business's own first two services, shortened, not filler", s.cards[0][1] === "Tree removal" && s.cards[0][2].endsWith("…") && s.cards[0][2].length <= 91 && s.cards[1][1] === "Pruning" && s.cards[1][2] === "Trimming and shaping trees." && !JSON.stringify(s.cards).includes("Clear services"));
   ok("no background chosen: no background layer, the default look is untouched", s.bg === "" && !s.bgLayer);

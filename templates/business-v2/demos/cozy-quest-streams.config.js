@@ -1,4 +1,4 @@
-// Fictional example creator for NXQX-Web sales. It contains no real identity, numbers, awards, sponsors, prices, reviews or availability.
+// Fictional example creator for Terium Web sales. It contains no real identity, numbers, awards, sponsors, prices, reviews or availability.
 // The links point at the front pages of well-known services only, to show what a links section looks like; they are not this creator's accounts.
 export const siteConfig = {
   schemaVersion: "nxq-business-v2",
@@ -23,7 +23,7 @@ export const siteConfig = {
     { title: "Collaborations", description: "A simple way for other creators and brands to reach out." },
   ],
   trust: { heading: "Everything viewers need", points: ["Watch link", "Community link", "Support links", "Easy collaboration contact"] },
-  about: { heading: "Made for people who like good company", body: "This fictional demo shows how NXQX-Web can give a streamer a friendly home for the stream, the community and support links, without inventing follower counts or sponsors." },
+  about: { heading: "Made for people who like good company", body: "This fictional demo shows how Terium Web can give a streamer a friendly home for the stream, the community and support links, without inventing follower counts or sponsors." },
   pageCopy: {
     homeServicesHeading: "What we do",
     homeServicesIntro: "A few highlights. The Services page has the full list.",
@@ -42,7 +42,7 @@ export const siteConfig = {
       { label: "Watch the videos", url: "https://www.youtube.com/", kind: "Watch" },
     ],
   },
-  seo: { title: "Cozy Quest Streams | Example site", description: "Fictional NXQX-Web example for a streamer." },
+  seo: { title: "Cozy Quest Streams | Example site", description: "Fictional Terium Web example for a streamer." },
   leads: { enabled: false, endpoint: "", formKey: "" },
   analytics: { enabled: false, endpoint: "", ingestKey: "", consentRequired: true, consentVersion: "v1", clicks: true, scrollDepth: true, mouseTracking: false },
   demo: { fictional: true, salesUseOnly: true, liveLeadCapture: false, liveAnalytics: false },

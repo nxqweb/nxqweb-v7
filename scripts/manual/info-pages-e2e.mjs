@@ -12,7 +12,7 @@ for (const width of [390, 1280]) {
   const page = await ctx.newPage();
   const errors = []; page.on("pageerror", (e) => errors.push(String(e))); page.on("console", (m) => { if (m.type() === "error") errors.push(m.text().slice(0, 100)); });
   await page.route("**/rest/v1/**", (r) => r.fulfill({ status: 200, contentType: "application/json", body: "[]", headers: { "access-control-allow-origin": "*" } }));
-  for (const [path, h1, draft] of [["/privacy", "Privacy Policy", true], ["/terms", "Terms of Service", true], ["/about", "About NXQX-Web", false], ["/contact", "Contact", false]]) {
+  for (const [path, h1, draft] of [["/privacy", "Privacy Policy", true], ["/terms", "Terms of Service", true], ["/about", "About Terium Web", false], ["/contact", "Contact", false]]) {
     await page.goto(base + path, { waitUntil: "networkidle" });
     ok(`${width} ${path} shows its own page, not the home page`, (await page.locator("h1").first().innerText()).trim() === h1);
     ok(`${width} ${path} tab title is set`, (await page.title()).startsWith(h1));

@@ -21,10 +21,10 @@ index 5e5587e..91ae97b 100644
      if(!eventId||!providerCustomerId)throw new Error("Stripe event identity is incomplete.");
 @@ -130,6 +131,17 @@ Deno.serve(async(req)=>{
      const client=await admin.from("clients").select("id,qa_only").eq("id",link.data.client_id).single();
-     if(client.error||!client.data)throw new Error("Linked NXQX client was not found.");
+     if(client.error||!client.data)throw new Error("Linked Terium client was not found.");
      if(client.data.qa_only)throw new Error("Billing artifacts are forbidden for QA-only clients.");
-+    // A client finished the hosted checkout NXQX created for them. This only RECORDS that fact (money events keep using the paths below). The checkout must belong
-+    // to the customer and client that the event was matched to above, so a checkout from some other Stripe product can never touch an NXQX client.
++    // A client finished the hosted checkout Terium created for them. This only RECORDS that fact (money events keep using the paths below). The checkout must belong
++    // to the customer and client that the event was matched to above, so a checkout from some other Stripe product can never touch an Terium client.
 +    if(eventType==="checkout.session.completed"){
 +      const done=readCheckoutCompleted(object);
 +      if(!done.ok)return response({ok:true,ignored:true,reason:done.reason},202);

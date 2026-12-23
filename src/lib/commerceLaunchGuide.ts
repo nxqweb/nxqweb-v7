@@ -1,4 +1,4 @@
-// Replayable first-launch guide for NXQX-Commerce clients. Steps follow the order that was proven end to end
+// Replayable first-launch guide for Terium-Commerce clients. Steps follow the order that was proven end to end
 // (setup -> product -> photos -> live store -> open store -> test order -> confirm payment -> add more products). Progress lives in this
 // browser only; it is a convenience, never a source of truth about the store.
 
@@ -15,7 +15,7 @@ export type LaunchGuideStep = {
 export const launchGuideSteps: LaunchGuideStep[] = [
   {
     id: "setup",
-    title: "Tell NXQX about your store",
+    title: "Tell Terium about your store",
     summary: "A short form so we know what you sell. Saving it never publishes anything.",
     doThis: [
       "Type your store name, roughly how many products you have, and what you sell.",
@@ -23,7 +23,7 @@ export const launchGuideSteps: LaunchGuideStep[] = [
       "Tick Shipping if you ship orders, and type your payment provider (Stripe, PayPal, or Venmo).",
       "Scroll to the bottom and press Save draft.",
     ],
-    watchOut: "Everything else on the form is optional. Press Save draft, not Submit, until you are ready for NXQX to review it.",
+    watchOut: "Everything else on the form is optional. Press Save draft, not Submit, until you are ready for Terium to review it.",
     href: "/client/commerce/setup",
     action: "Open setup",
   },
@@ -56,7 +56,7 @@ export const launchGuideSteps: LaunchGuideStep[] = [
   {
     id: "live",
     title: "Connect your payment link and show the store",
-    summary: "Customers pay you directly. NXQX never holds your money.",
+    summary: "Customers pay you directly. Terium never holds your money.",
     doThis: [
       "Set the Store name exactly as customers should see it. It is separate from the setup form name.",
       "Paste your public payment link into the Stripe Payment Link box (it starts with https://buy.stripe.com/).",

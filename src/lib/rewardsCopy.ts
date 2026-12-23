@@ -42,7 +42,7 @@ export const wholeDollars = (value: unknown, fallback: number): string => `$${(N
 
 export function shareText(link: string, businessHint = ""): string {
   const who = businessHint.trim() ? ` for ${businessHint.trim()}` : "";
-  return `I use NXQX-Web${who}. Sign up with my link and you get a discount on your first invoice: ${link}`;
+  return `I use Terium Web${who}. Sign up with my link and you get a discount on your first invoice: ${link}`;
 }
 
 export function grantStatusSentence(status: string | undefined, position?: number): string {

@@ -1,5 +1,5 @@
 // Owner-side helpers for the Netlify build limit screen (migration 234). The database enforces every rule (owner_update_netlify_budget_settings); the same checks run here only so the
-// page can say what is wrong before saving. This is NXQX's own safety counter, not the Netlify credit balance: that is read on Netlify, and Netlify's reporting can lag.
+// page can say what is wrong before saving. This is Terium's own safety counter, not the Netlify credit balance: that is read on Netlify, and Netlify's reporting can lag.
 export const MAX_BUILD_LIMIT = 100;
 
 export type NetlifyBudget = {

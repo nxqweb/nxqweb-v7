@@ -217,7 +217,7 @@ function App() {
     <>
       {variant ? <PremiumBackdrop variant={variant} /> : null}
       {/^\/client(\/|$)/.test(window.location.pathname) ? <PortalBar area="client" /> : null}
-      <div id="main-content" tabIndex={-1}><AppErrorBoundary><Suspense fallback={<main className="nxq-page"><div className="empty-state" role="status">Loading NXQX…</div></main>}><AppRoutes /></Suspense></AppErrorBoundary><QuickLinksFooter /></div>
+      <div id="main-content" tabIndex={-1}><AppErrorBoundary><Suspense fallback={<main className="nxq-page"><div className="empty-state" role="status">Loading Terium…</div></main>}><AppRoutes /></Suspense></AppErrorBoundary><QuickLinksFooter /></div>
       {window.location.pathname.startsWith("/client") ? <><ReportProblem /><ReferralClaimer /></> : null}
       {window.location.pathname.startsWith("/client/commerce") ? <GuideMe /> : null}
     </>

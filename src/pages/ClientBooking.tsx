@@ -111,14 +111,14 @@ export function ClientBooking({ gateway }: { gateway: OwnerBookingGateway | null
   // Declining or cancelling a confirmed request also cancels its appointment and frees the time (migration 311, applied on staging), so ask first and reload the appointment list afterwards.
   function updateRequest(row: BookingRequestRow, status: BookingRequestStatus) {
     const frees = Boolean(appointmentsApi && appointmentForRequest(appointments, row.id)) && (status === "declined" || status === "cancelled");
-    if (frees && !window.confirm(`${status === "declined" ? "Decline" : "Cancel"} ${row.contactName}'s request? Their confirmed appointment is cancelled too and the time becomes free again. NXQX-Web does not message them, so tell them yourself.`)) return;
+    if (frees && !window.confirm(`${status === "declined" ? "Decline" : "Cancel"} ${row.contactName}'s request? Their confirmed appointment is cancelled too and the time becomes free again. Terium Web does not message them, so tell them yourself.`)) return;
     void run(`req-${row.id}`, async () => { await gateway!.updateRequest(row.id, status, notes[row.id] ?? row.ownerNote); await loadRequests(filter); if (frees) await loadAppointments(); adopt(await gateway!.load()); }, frees ? `Marked as ${bookingStatusLabel[status].toLowerCase()}. The appointment is cancelled and the time is free again.` : `Marked as ${bookingStatusLabel[status].toLowerCase()}.`);
   }
   // Confirming blocks that time for everyone else and cannot overlap another confirmed appointment (the database refuses it). It does not message the customer: tell them yourself.
   function confirmRequest(row: BookingRequestRow) {
     if (!appointmentsApi) return;
     const when = Number.isNaN(Date.parse(row.requestedStartAt)) ? "that time" : formatSlot(Date.parse(row.requestedStartAt), row.timezone || setup.timezone, true);
-    if (!window.confirm(`Confirm ${row.contactName} for ${when}? That time will be blocked on your calendar. NXQX-Web does not message them, so tell them yourself.`)) return;
+    if (!window.confirm(`Confirm ${row.contactName} for ${when}? That time will be blocked on your calendar. Terium Web does not message them, so tell them yourself.`)) return;
     void run(`req-${row.id}`, async () => {
       await appointmentsApi.confirmRequest(row.id);
       await loadAppointments(); await loadRequests(filter);
@@ -126,7 +126,7 @@ export function ClientBooking({ gateway }: { gateway: OwnerBookingGateway | null
   }
   function cancelAppointment(appointment: AppointmentRow, who: string) {
     if (!appointmentsApi) return;
-    if (!window.confirm(`Cancel the confirmed appointment for ${who}? The time becomes free again. NXQX-Web does not message them, so tell them yourself.`)) return;
+    if (!window.confirm(`Cancel the confirmed appointment for ${who}? The time becomes free again. Terium Web does not message them, so tell them yourself.`)) return;
     void run(`appt-${appointment.id}`, async () => {
       await appointmentsApi.cancelAppointment(appointment.id);
       await loadAppointments();
@@ -240,7 +240,7 @@ export function ClientBooking({ gateway }: { gateway: OwnerBookingGateway | null
             </article>
           ))}
           {requests.length >= 200 ? <p className="subtle" data-testid="booking-requests-capped">Showing the newest 200 requests. Delete old ones to see earlier ones.</p> : null}
-          <p className="subtle">{appointmentsApi ? "Reply to each person yourself by email or phone. Confirming a time only blocks it on your calendar. NXQX-Web does not message customers, send reminders or take payments." : "Reply to each person yourself by email or phone. NXQX-Web does not confirm appointments, send reminders or take payments."}</p>
+          <p className="subtle">{appointmentsApi ? "Reply to each person yourself by email or phone. Confirming a time only blocks it on your calendar. Terium Web does not message customers, send reminders or take payments." : "Reply to each person yourself by email or phone. Terium Web does not confirm appointments, send reminders or take payments."}</p>
         </section>
 
         <section className="panel panel-wide" data-testid="booking-page-settings">

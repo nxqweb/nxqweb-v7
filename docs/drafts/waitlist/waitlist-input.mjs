@@ -22,7 +22,7 @@ export const WAITLIST_LIMITS = Object.freeze({
 // Bump the version whenever the consent sentence changes, so each row records exactly which wording the person saw.
 // DRAFT wording: not legal advice, needs a lawyer's read before the list goes public (the owner has parked the legal review).
 export const WAITLIST_CONSENT_VERSION = "draft-1";
-export const WAITLIST_CONSENT_TEXT = "I agree that NXQX Web may email me when it is time to set up my site. I can ask to be removed at any time.";
+export const WAITLIST_CONSENT_TEXT = "I agree that Terium Web may email me when it is time to set up my site. I can ask to be removed at any time.";
 export const WAITLIST_OK_MESSAGE = "Thanks! You are on the waiting list. We will email you when it is time to set up your site.";
 // True whether or not the link matched anyone, so the answer never reveals who was on the list.
 export const WAITLIST_REMOVED_MESSAGE = "Done. You are no longer on the waiting list, and we will not email you about it.";
