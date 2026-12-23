@@ -13,7 +13,8 @@ import { bookingConfirmation, type BookingConfirmation } from "../lib/bookingCon
 export function PublicBooking({ slug, gateway }: { slug: string; gateway: PublicBookingGateway | null }) {
   const [page, setPage] = useState<BookingPage | null>(null);
   const [look, setLook] = useState<BookingLook | null>(null); // the client's own colors and layout; null = the standard page
-  const [state, setState] = useState<"loading" | "ready" | "closed">("loading");
+  const [state, setState] = useState<"loading" | "ready" | "closed" | "failed">("loading");
+  const [loadTry, setLoadTry] = useState(0); // bumped by "Try again"
   const [serviceKey, setServiceKey] = useState("");
   const [people, setPeople] = useState<PersonChoice[]>([]);
   const [picked, setPicked] = useState(""); // "" = anyone
@@ -47,10 +48,10 @@ export function PublicBooking({ slug, gateway }: { slug: string; gateway: Public
         // the people list is optional: if it cannot be read the page works exactly as before ("anyone")
         void gateway.people?.(slug).then((list) => { if (alive) setPeople(list); }, () => undefined);
         setServiceKey(loaded.services.length === 1 ? loaded.services[0].serviceKey : ""); setState("ready");
-      } catch { if (alive) setState("closed"); }
+      } catch { if (alive) setState("failed"); } // a bad connection is not a closed page
     })();
     return () => { alive = false; };
-  }, [gateway, slug]);
+  }, [gateway, slug, loadTry]);
 
   const staffKey = chosenPersonKey(picked, people);
   const service = page?.services.find((s) => s.serviceKey === serviceKey) ?? null;
@@ -112,6 +113,7 @@ export function PublicBooking({ slug, gateway }: { slug: string; gateway: Public
   function another() { keyRef.current = newIdempotencyKey(); setNowMs(Date.now()); setDone(null); setCheckNow(null); setCopied(false); setStartIso(""); setDayKey(""); setForm({ name: "", email: "", phone: "", notes: "", website: "" }); setErrors({}); setError(""); }
 
   if (state === "loading") return <main className="nxq-page store-theme"><section className="portal-shell"><h1>Appointment requests</h1><div className="empty-state" role="status">Loading...</div></section></main>;
+  if (state === "failed") return <main className="nxq-page store-theme"><section className="portal-shell"><h1>Appointment requests</h1><div className="empty-state" role="alert" data-testid="booking-load-failed"><p>This page did not load. It may just be the connection.</p><button className="wide-btn" type="button" onClick={() => setLoadTry((n) => n + 1)}>Try again</button></div></section></main>;
   if (state === "closed" || !page) return <main className="nxq-page store-theme"><section className="portal-shell"><h1>Appointment requests</h1><div className="empty-state" role="status" data-testid="booking-closed">This booking page is not open right now. If someone sent you this link, please contact them another way.</div></section></main>;
 
   const zoneName = page.timezone.replace(/_/g, " ");

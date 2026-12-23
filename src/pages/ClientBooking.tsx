@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, CalendarCheck, Copy, ExternalLink, Trash2 } from "lucide-react";
 import { appConfig } from "../lib/appConfig";
 import { serviceKeyFromName, timeZoneChoices, weekdayDisplayOrder, weekdayNames } from "../lib/bookingForm";
-import { defaultDay, draftToHours, hoursProblem, hoursToDraft, type DayDraft } from "../lib/bookingHours";
+import { defaultDay, draftToHours, hoursProblem, hoursToDraft, splitForBreak, type DayDraft } from "../lib/bookingHours";
+import { noticeMinutes, noticeParts, noticeUnits, type NoticeUnit } from "../lib/bookingNotice";
 import { formatSlot, isValidTimeZone, type HoursPeriod } from "../lib/bookingTime";
 import { BookingLookCard } from "../components/BookingLookCard";
 import { BookingParallelSlots } from "../components/BookingParallelSlots";
@@ -23,8 +24,11 @@ export function ClientBooking({ gateway }: { gateway: OwnerBookingGateway | null
   const [copied, setCopied] = useState(false);
   const copiedTimer = useRef<number | undefined>(undefined);
   const [zone, setZone] = useState("America/Los_Angeles");
-  const [page, setPage] = useState({ displayName: "", intro: "", publicSlug: "", timezone: "America/Los_Angeles", lead: "120", advance: "90", policy: "" });
+  const [page, setPage] = useState({ displayName: "", intro: "", publicSlug: "", timezone: "America/Los_Angeles", lead: "2", leadUnit: "hours" as NoticeUnit, advance: "90", policy: "" });
   const [service, setService] = useState({ name: "", minutes: "60" });
+  const [editing, setEditing] = useState<{ key: string; name: string; minutes: string } | null>(null);
+  // Who asked for what, kept for every request seen on this page, so an appointment keeps its name when the list below is filtered.
+  const [people, setPeople] = useState<Record<string, { who: string; service: string; staff: string }>>({});
   const [days, setDays] = useState<DayDraft[]>(() => Array.from({ length: 7 }, () => ({ ...defaultDay })));
   const [extras, setExtras] = useState<HoursPeriod[]>([]);
   const [notes, setNotes] = useState<Record<string, string>>({});
@@ -34,14 +38,14 @@ export function ClientBooking({ gateway }: { gateway: OwnerBookingGateway | null
   // so something typed in one section is never wiped by saving or clicking in another.
   const adopt = useCallback((next: BookingSetup, refresh: { settings?: boolean; hours?: boolean } = {}) => {
     setSetup(next);
-    if (refresh.settings) setPage({ displayName: next.displayName, intro: next.intro, publicSlug: next.publicSlug, timezone: next.timezone, lead: String(next.minimumLeadMinutes), advance: String(next.maximumAdvanceDays), policy: next.cancellationPolicy });
+    if (refresh.settings) setPage({ displayName: next.displayName, intro: next.intro, publicSlug: next.publicSlug, timezone: next.timezone, lead: noticeParts(next.minimumLeadMinutes).amount, leadUnit: noticeParts(next.minimumLeadMinutes).unit, advance: String(next.maximumAdvanceDays), policy: next.cancellationPolicy });
     if (refresh.hours) { const draft = hoursToDraft(next.hours); setDays(draft.days); setExtras(draft.extras); }
   }, []);
   const requestSeq = useRef(0);
   const loadRequests = useCallback(async (status: BookingRequestStatus | "") => {
     if (!gateway) return;
     const mine = ++requestSeq.current; // a slower, older answer must never replace a newer one
-    try { const rows = await gateway.listRequests(status); if (mine === requestSeq.current) setRequests(rows); }
+    try { const rows = await gateway.listRequests(status); setPeople((seen) => ({ ...seen, ...Object.fromEntries(rows.map((r) => [r.id, { who: r.contactName, service: r.serviceName, staff: r.staffName ?? "" }])) })); if (mine === requestSeq.current) setRequests(rows); }
     catch { if (mine === requestSeq.current) setError("Your requests could not be loaded right now. Please try again shortly."); }
   }, [gateway]);
   const appointmentsApi = gateway?.appointments;
@@ -79,8 +83,8 @@ export function ClientBooking({ gateway }: { gateway: OwnerBookingGateway | null
   }
 
   function saveSettings() {
-    const lead = Number(page.lead); const advance = Number(page.advance);
-    if (!Number.isInteger(lead) || lead < 0 || lead > 43200) { setError("Notice time must be a whole number of minutes between 0 and 43200 (30 days)."); return; }
+    const lead = noticeMinutes(page.lead, page.leadUnit); const advance = Number(page.advance);
+    if (lead === null) { setError("Minimum notice must be between 0 and 30 days."); return; }
     if (!Number.isInteger(advance) || advance < 1 || advance > 365) { setError("How far ahead people can ask must be between 1 and 365 days."); return; }
     if (!isValidTimeZone(page.timezone)) { setError("Choose a valid time zone."); return; }
     if (setup.displayName && !page.displayName.trim()) { setError("Your page needs a name. Type one before saving."); return; }
@@ -93,12 +97,32 @@ export function ClientBooking({ gateway }: { gateway: OwnerBookingGateway | null
     if (!Number.isInteger(minutes) || minutes < 5 || minutes > 480) { setError("A service must last between 5 minutes and 8 hours."); return; }
     void run("service", async () => { adopt(await gateway!.saveService({ serviceKey: serviceKeyFromName(service.name, setup.services.map((s) => s.serviceKey)), name: service.name.trim(), durationMinutes: minutes, active: true })); setService({ name: "", minutes: "60" }); }, "Service added.");
   }
+  function saveServiceEdit() {
+    if (!editing) return;
+    const found = setup.services.find((s) => s.serviceKey === editing.key); const minutes = Number(editing.minutes);
+    if (!found) { setEditing(null); return; }
+    if (editing.name.trim().length < 2) { setError("Give the service a name (at least 2 characters)."); return; }
+    if (!Number.isInteger(minutes) || minutes < 5 || minutes > 480) { setError("A service must last between 5 minutes and 8 hours."); return; }
+    void run("service", async () => { adopt(await gateway!.saveService({ serviceKey: editing.key, name: editing.name.trim(), durationMinutes: minutes, active: found.active })); setEditing(null); }, "Service saved. Requests you already have keep their time.");
+  }
+  function addBreak(weekday: number) {
+    const split = splitForBreak(days[weekday]);
+    if (!split) { setError(`${weekdayNames[weekday]} is too short for a break.`); return; }
+    setDays((c) => c.map((d, i) => (i === weekday ? split.first : d)));
+    setExtras((c) => [...c, { weekday, ...split.second }]);
+  }
+  // Taking the break out joins the day again: it stays open until the last closing time.
+  function removeBreak(weekday: number, index: number) {
+    const gone = extras[index]; if (!gone) return;
+    setDays((c) => c.map((d, i) => (i === weekday && gone.end > d.end ? { ...d, end: gone.end } : d)));
+    setExtras((c) => c.filter((_, i) => i !== index));
+  }
   function toggleService(key: string, active: boolean) {
     const found = setup.services.find((s) => s.serviceKey === key); if (!found) return;
     void run("service", async () => adopt(await gateway!.saveService({ serviceKey: key, name: found.name, durationMinutes: found.durationMinutes, active })), active ? "Service shown on your page." : "Service hidden from your page.");
   }
   function saveHours() {
-    const problem = hoursProblem(days);
+    const problem = hoursProblem(days, extras);
     if (problem) { setError(problem); return; }
     void run("hours", async () => {
       const wasOn = setup.publicEnabled;
@@ -122,11 +146,12 @@ export function ClientBooking({ gateway }: { gateway: OwnerBookingGateway | null
     void run(`req-${row.id}`, async () => {
       await appointmentsApi.confirmRequest(row.id);
       await loadAppointments(); await loadRequests(filter);
+      adopt(await gateway!.load());
     }, "Confirmed. That time is now blocked. Tell the customer.", friendlyAppointmentError);
   }
   function cancelAppointment(appointment: AppointmentRow, who: string) {
     if (!appointmentsApi) return;
-    if (!window.confirm(`Cancel the confirmed appointment for ${who}? The time becomes free again. Terium Web does not message them, so tell them yourself.`)) return;
+    if (!window.confirm(`Cancel the confirmed appointment for ${who} on ${formatSlot(appointment.startsAtMs, setup.timezone, true)}? The time becomes free again. Terium Web does not message them, so tell them yourself.`)) return;
     void run(`appt-${appointment.id}`, async () => {
       await appointmentsApi.cancelAppointment(appointment.id);
       await loadAppointments();
@@ -134,7 +159,7 @@ export function ClientBooking({ gateway }: { gateway: OwnerBookingGateway | null
   }
   function removeRequest(row: BookingRequestRow) {
     if (!window.confirm(`Delete this request from ${row.contactName}? Their name and contact details will be erased. This cannot be undone.`)) return;
-    void run(`req-${row.id}`, async () => { await gateway!.deleteRequest(row.id); await loadRequests(filter); adopt(await gateway!.load()); }, "Request deleted.");
+    void run(`req-${row.id}`, async () => { await gateway!.deleteRequest(row.id); setPeople((seen) => Object.fromEntries(Object.entries(seen).filter(([id]) => id !== row.id))); await loadRequests(filter); adopt(await gateway!.load()); }, "Request deleted.");
   }
 
   const ready = setup.hasWorkspace;
@@ -199,11 +224,11 @@ export function ClientBooking({ gateway }: { gateway: OwnerBookingGateway | null
                 <h3>{group.label}</h3>
                 <ul className="assistant-list">
                   {group.rows.map((appointment) => {
-                    const request = requests.find((r) => r.id === appointment.requestId);
-                    const who = request?.contactName || "this customer";
+                    const known = people[appointment.requestId ?? ""];
+                    const who = known?.who || "a customer whose request is not in your list";
                     return (
                       <li className="settings-card" data-testid="booking-appointment" key={appointment.id}>
-                        <strong>{formatSlot(appointment.startsAtMs, setup.timezone).replace(/^[A-Za-z]+, [A-Za-z]+ \d+, /, "")}</strong> to {formatSlot(appointment.endsAtMs, setup.timezone).replace(/^[A-Za-z]+, [A-Za-z]+ \d+, /, "")} · {who}{request?.serviceName ? ` · ${request.serviceName}` : ""}
+                        <strong>{formatSlot(appointment.startsAtMs, setup.timezone).replace(/^[A-Za-z]+, [A-Za-z]+ \d+, /, "")}</strong> to {formatSlot(appointment.endsAtMs, setup.timezone).replace(/^[A-Za-z]+, [A-Za-z]+ \d+, /, "")} · {who}{known?.service ? ` · ${known.service}` : ""}{known?.staff ? ` · with ${known.staff}` : ""}
                         <div><button aria-label={`Cancel the appointment for ${who}`} className="icon-btn" type="button" disabled={Boolean(busy)} onClick={() => cancelAppointment(appointment, who)}>Cancel appointment</button></div>
                       </li>
                     );
@@ -222,8 +247,8 @@ export function ClientBooking({ gateway }: { gateway: OwnerBookingGateway | null
           </select>
           {requests.length === 0 ? <div className="empty-state">No requests yet. When someone asks for a time, it shows up here.</div> : requests.map((row) => (
             <article className="owner-message-card booking-request" key={row.id} data-testid="booking-request">
-              <strong>{row.contactName}</strong> <span className="status-summary">{bookingStatusLabel[row.status] ?? row.status}</span>
-              <div>{row.serviceName || "Service removed"} · {Number.isNaN(Date.parse(row.requestedStartAt)) ? "" : formatSlot(Date.parse(row.requestedStartAt), row.timezone || setup.timezone, true)}</div>
+              <strong>{row.contactName}</strong> <span className="status-summary">{appointmentsApi && appointmentForRequest(appointments, row.id) ? "Confirmed" : bookingStatusLabel[row.status] ?? row.status}</span>
+              <div>{row.serviceName || "Service removed"} · {Number.isNaN(Date.parse(row.requestedStartAt)) ? "" : formatSlot(Date.parse(row.requestedStartAt), row.timezone || setup.timezone, true)}{row.staffName ? <> · asked for <strong data-testid="booking-request-person">{row.staffName}</strong></> : null}</div>
               <div className="subtle">{row.contactEmail ? <a href={`mailto:${row.contactEmail}`}>{row.contactEmail}</a> : null}{row.contactEmail && row.contactPhone ? " · " : ""}{row.contactPhone ? <a href={`tel:${row.contactPhone.replace(/[^0-9+]/g, "")}`}>{row.contactPhone}</a> : null}</div>
               {row.notes ? <p className="subtle">“{row.notes}”</p> : null}
               <label className="auth-label" htmlFor={`note-${row.id}`}><span>Your note (only you see this)</span></label>
@@ -256,8 +281,11 @@ export function ClientBooking({ gateway }: { gateway: OwnerBookingGateway | null
           <select id="bk-zone" className="auth-input" value={page.timezone} onChange={(e) => setPage((c) => ({ ...c, timezone: e.target.value }))}>
             {(timeZoneChoices.some((z) => z.value === page.timezone) ? timeZoneChoices : [{ value: page.timezone, label: page.timezone }, ...timeZoneChoices]).map((z) => <option key={z.value} value={z.value}>{z.label}</option>)}
           </select>
-          <label className="auth-label" htmlFor="bk-lead"><span>Minimum notice (minutes)</span></label>
-          <input id="bk-lead" className="auth-input" inputMode="numeric" value={page.lead} onChange={(e) => setPage((c) => ({ ...c, lead: e.target.value }))} />
+          <label className="auth-label" htmlFor="bk-lead"><span>Minimum notice before an appointment</span></label>
+          <div className="booking-hours-row">
+            <input id="bk-lead" className="auth-input" inputMode="decimal" value={page.lead} onChange={(e) => setPage((c) => ({ ...c, lead: e.target.value }))} />
+            <select aria-label="Minimum notice unit" className="auth-input" value={page.leadUnit} onChange={(e) => setPage((c) => ({ ...c, leadUnit: e.target.value as NoticeUnit }))}>{noticeUnits.map((u) => <option key={u.value} value={u.value}>{u.value}</option>)}</select>
+          </div>
           <label className="auth-label" htmlFor="bk-adv"><span>How far ahead people can ask (days)</span></label>
           <input id="bk-adv" className="auth-input" inputMode="numeric" value={page.advance} onChange={(e) => setPage((c) => ({ ...c, advance: e.target.value }))} />
           <label className="auth-label" htmlFor="bk-policy"><span>Cancellation note (optional, shown to customers)</span></label>
@@ -271,7 +299,16 @@ export function ClientBooking({ gateway }: { gateway: OwnerBookingGateway | null
           <h2>Services</h2>
           {setup.services.length === 0 ? <div className="empty-state">No services yet. Add the first one below.</div> : setup.services.map((s) => (
             <div className="owner-message-card" key={s.serviceKey}><strong>{s.name}</strong> · {s.durationMinutes} min {s.active ? null : <span className="status-summary">hidden</span>}
-              <div><button className="icon-btn" type="button" disabled={Boolean(busy)} onClick={() => toggleService(s.serviceKey, !s.active)}>{s.active ? "Hide from page" : "Show on page"}</button></div></div>
+              {editing?.key === s.serviceKey ? <div data-testid="booking-service-edit">
+                <label className="auth-label" htmlFor={`svc-edit-name-${s.serviceKey}`}><span>Service name</span></label>
+                <input id={`svc-edit-name-${s.serviceKey}`} className="auth-input" maxLength={120} value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })} />
+                <label className="auth-label" htmlFor={`svc-edit-min-${s.serviceKey}`}><span>How long it takes (minutes)</span></label>
+                <input id={`svc-edit-min-${s.serviceKey}`} className="auth-input" inputMode="numeric" value={editing.minutes} onChange={(e) => setEditing({ ...editing, minutes: e.target.value })} />
+                <div className="review-actions"><button className="wide-btn" type="button" disabled={Boolean(busy)} onClick={saveServiceEdit}>{busy === "service" ? "Saving..." : "Save service"}</button><button className="icon-btn" type="button" onClick={() => setEditing(null)}>Never mind</button></div>
+              </div> : <div className="review-actions">
+                <button aria-label={`Edit ${s.name}`} className="icon-btn" type="button" disabled={Boolean(busy)} onClick={() => setEditing({ key: s.serviceKey, name: s.name, minutes: String(s.durationMinutes) })}>Edit</button>
+                <button className="icon-btn" type="button" disabled={Boolean(busy)} onClick={() => toggleService(s.serviceKey, !s.active)}>{s.active ? "Hide from page" : "Show on page"}</button>
+              </div>}</div>
           ))}
           <label className="auth-label" htmlFor="svc-name"><span>New service name</span></label>
           <input id="svc-name" className="auth-input" maxLength={120} placeholder="Haircut" value={service.name} onChange={(e) => setService((c) => ({ ...c, name: e.target.value }))} />
@@ -290,10 +327,17 @@ export function ClientBooking({ gateway }: { gateway: OwnerBookingGateway | null
                 <input className="auth-input" type="time" step={300} aria-label={`${weekdayNames[weekday]} opens`} value={days[weekday].start} onChange={(e) => setDays((c) => c.map((d, i) => (i === weekday ? { ...d, start: e.target.value } : d)))} />
                 <span aria-hidden="true">to</span>
                 <input className="auth-input" type="time" step={300} aria-label={`${weekdayNames[weekday]} closes`} value={days[weekday].end} onChange={(e) => setDays((c) => c.map((d, i) => (i === weekday ? { ...d, end: e.target.value } : d)))} />
+                {extras.map((extra, index) => (extra.weekday === weekday ? <span className="booking-hours-row" data-testid="booking-break" key={`break-${index}`}>
+                  <span>and</span>
+                  <input className="auth-input" type="time" step={300} aria-label={`${weekdayNames[weekday]} opens again after the break`} value={extra.start} onChange={(e) => setExtras((c) => c.map((x, i) => (i === index ? { ...x, start: e.target.value } : x)))} />
+                  <span aria-hidden="true">to</span>
+                  <input className="auth-input" type="time" step={300} aria-label={`${weekdayNames[weekday]} closes after the break`} value={extra.end} onChange={(e) => setExtras((c) => c.map((x, i) => (i === index ? { ...x, end: e.target.value } : x)))} />
+                  <button aria-label={`Take out the ${weekdayNames[weekday]} break`} className="icon-btn" type="button" onClick={() => removeBreak(weekday, index)}>No break</button>
+                </span> : null))}
+                {extras.some((x) => x.weekday === weekday) ? null : <button aria-label={`Add a break on ${weekdayNames[weekday]}`} className="icon-btn" type="button" onClick={() => addBreak(weekday)}>Add a break</button>}
               </> : <span className="subtle">Closed</span>}
             </div>
           ))}
-          {extras.length > 0 ? <p className="subtle">Some days have a second opening period (such as after a lunch break). It is kept when you save.</p> : null}
           <button className="wide-btn" type="button" disabled={Boolean(busy)} onClick={saveHours}>{busy === "hours" ? "Saving..." : "Save opening hours"}</button>
         </section>
       </> : null}

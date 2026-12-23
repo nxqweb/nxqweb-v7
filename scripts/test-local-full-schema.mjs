@@ -18,6 +18,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { collectRpcCallSites } from "./lib/rpc-call-sites.mjs";
+import { isWaitingForDraft } from "./lib/waiting-for-draft.mjs";
 
 const root = process.cwd();
 const osUser = process.env.NXQ_LOCAL_PG_OS_USER || "";
@@ -219,6 +220,7 @@ if (setupComplete) {
     checked += 1;
     const overloads = byName.get(site.name);
     const where = `${site.file} -> ${site.name}`;
+    if (!overloads && isWaitingForDraft(site)) { skipped += 1; continue; } // its draft's own sidecar test covers it
     if (!overloads) { problems.push(`${where}: function does not exist in the database`); continue; }
     if (site.keys === null) { skipped += 1; continue; }
     const usable = overloads.filter((o) => site.keys.every((k) => o.names.includes(k)) && o.required.every((r) => site.keys.includes(r)));

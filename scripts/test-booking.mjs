@@ -88,7 +88,7 @@ const time2 = read("src/lib/bookingTime.ts");
 const pageChecks = (o, p, t) => ({
   keepsUnsavedEdits: /refresh: \{ settings\?: boolean; hours\?: boolean \} = \{\}/.test(o) && /if \(refresh\.settings\) setPage\(/.test(o) && /if \(refresh\.hours\)/.test(o) && /adopt\(await gateway!\.saveService\(\{ serviceKey: key, name: found\.name, durationMinutes: found\.durationMinutes, active \}\)\)/.test(o) && /\{ settings: true \}\), "Saved\."/.test(o),
   newestRequestsWin: /const mine = \+\+requestSeq\.current;/.test(o) && /if \(mine === requestSeq\.current\) setRequests\(rows\)/.test(o),
-  hoursOnGrid: /step=\{300\} aria-label=\{`\$\{weekdayNames\[weekday\]\} opens`\}/.test(o) && /hoursProblem\(days\)/.test(o),
+  hoursOnGrid: /step=\{300\} aria-label=\{`\$\{weekdayNames\[weekday\]\} opens`\}/.test(o) && /hoursProblem\(days, extras\)/.test(o),
   saysWhenPageTurnsOff: /Your booking page was turned off because it needs opening hours/.test(o) && /data-testid="booking-no-active-service"/.test(o),
   showsYear: /formatSlot\(Date\.parse\(row\.requestedStartAt\), row\.timezone \|\| setup\.timezone, true\)/.test(o),
   freshNow: /setNowMs\(Date\.now\(\)\)/.test(p) && (p.match(/setNowMs\(Date\.now\(\)\)/g) || []).length >= 4,
