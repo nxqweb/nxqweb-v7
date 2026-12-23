@@ -73,11 +73,13 @@ check("the light rests when the page has scrolled on, the tab is hidden, the dev
 check("every wire lies inside the picture, and every pulse reaches its end before the next one starts", circuitWires.length === 28 && circuitWires.every((w) => w.total / pulseSpeed < w.every && w.points.every(([x, y]) => x >= 0 && x <= circuitSize.width && y >= 0 && y <= circuitSize.height)), circuitWires.filter((w) => w.total / pulseSpeed >= w.every).map((w) => `${w.points[0]} ${(w.total / pulseSpeed).toFixed(1)}s of ${w.every}s`).join(", "));
 const toLogo = circuitWires.filter((w) => w.toFrame).map((w) => w.points.at(-1));
 check("the wires that light up the logo really end at the frame around it", toLogo.length >= 16 && toLogo.every(([x, y]) => Math.hypot(x - 767, y - 417) < 250), toLogo.filter(([x, y]) => Math.hypot(x - 767, y - 417) >= 250).join(" / "));
-check("the logo is its own layer on the artwork, so a new logo does not need a new picture", /<div className="px-stage-logo"><BrandLogo metal="platinum" \/><\/div>/.test(backdropCode) && fs.statSync("src/assets/circuit.webp").size < 80000);
+check("the logo is its own layer on the artwork, so a new logo does not need a new picture", /<div className="px-stage-logo"><BrandLogo version="platinum" \/><\/div>/.test(backdropCode) && fs.statSync("src/assets/circuit.webp").size < 80000);
+
+check("home: the logo stands free, the opening pane starts below its frame", /\.px-hero \{ padding-block: calc\(var\(--logo-top\) \+ \.234 \* var\(--logo-w\) \+ \d+px - 74px\)/.test(glassCss) && /\.px-stage \{ top: calc\(var\(--logo-top\) - \.1543 \* var\(--logo-w\)\); width: var\(--logo-w\)/.test(glassCss));
 
 // The company's mark is one shape everywhere.
-const markShape = "M30 22H170V108L100 182L30 108ZM54 52H146L136 74H64ZM88 80H112L100 152Z";
-check("the logo in the bars and the tab icon are the same shape, and every bar uses it", read("src/components/BrandLogo.tsx").includes(markShape) && read("public/favicon.svg").includes(markShape) && ["src/pages/PublicHome.tsx", "src/pages/PublicPlans.tsx", "src/pages/PublicExamples.tsx", "src/components/PortalBar.tsx"].every((f) => read(f).includes("<BrandLogo />")));
+const markShapes = ["M40 69L71 69L77 75L77 153L40 110ZM160 69L129 69L123 75L123 153L160 110Z", "M40 30L160 30L160 64L126 64L118 72L118 159L100 180L82 159L82 72L74 64L40 64Z"];
+check("the logo in the bars and the tab icon are the same shape, and every bar uses it", markShapes.every((shape) => read("src/components/BrandLogo.tsx").includes(shape) && read("public/favicon.svg").includes(shape)) && ["src/pages/PublicHome.tsx", "src/pages/PublicPlans.tsx", "src/pages/PublicExamples.tsx", "src/components/PortalBar.tsx"].every((f) => read(f).includes("<BrandLogo />")));
 check("phones get a real app icon", read("index.html").includes('rel="apple-touch-icon" href="/app-icon.png"') && fs.statSync("public/app-icon.png").size < 60000);
 
 // Getting around.

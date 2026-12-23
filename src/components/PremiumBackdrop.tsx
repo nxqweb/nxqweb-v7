@@ -24,7 +24,7 @@ export function PremiumBackdrop() {
       if (!run && stop) { stop(); stop = null; }
     };
     const onScroll = () => {
-      const now = window.scrollY > window.innerHeight * 0.45;
+      const now = window.scrollY > window.innerHeight * 0.3;
       if (now === past) return;
       past = now;
       root.classList.toggle("px-past", past);
@@ -56,7 +56,7 @@ export function PremiumBackdrop() {
     <div className="px-bg" aria-hidden="true" ref={holder}>
       <div className="px-stage" ref={stage}>
         <img alt="" className="px-circuit" src={circuit} />
-        <div className="px-stage-logo"><BrandLogo metal="platinum" /></div>
+        <div className="px-stage-logo"><BrandLogo version="platinum" /></div>
       </div>
       <canvas className="px-pulse" ref={canvas} />
     </div>
