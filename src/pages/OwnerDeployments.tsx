@@ -346,7 +346,7 @@ export function OwnerDeployments() {
           </div>
 
           <div className="message-filter-row">
-            <select
+            <select aria-label="Client project"
               className="message-filter-select"
               value={selectedProjectId}
               onChange={(event) => loadProjectIntoForm(event.target.value)}
@@ -393,7 +393,7 @@ export function OwnerDeployments() {
 
         <section className="panel">
           <div className="message-filter-row">
-            <select className="message-filter-select" value={selectedClientId} onChange={(event) => setSelectedClientId(event.target.value)}>
+            <select aria-label="Show one client" className="message-filter-select" value={selectedClientId} onChange={(event) => setSelectedClientId(event.target.value)}>
               <option value="">All clients</option>
               {clients.map((client) => (
                 <option key={client.id} value={client.id}>{client.business_name}</option>

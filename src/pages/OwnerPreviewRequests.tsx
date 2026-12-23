@@ -547,7 +547,7 @@ export function OwnerPreviewRequests() {
               <ShieldCheck size={20} />
               <h2>Preview approval queue</h2>
             </div>
-            <select
+            <select aria-label="Show one client"
               className="message-filter-select"
               value={selectedClientId}
               onChange={(event) => setSelectedClientId(event.target.value)}

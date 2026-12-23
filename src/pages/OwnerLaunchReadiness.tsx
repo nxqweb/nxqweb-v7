@@ -222,7 +222,7 @@ export function OwnerLaunchReadiness() {
             <a className="icon-btn" href="/owner/providers">Open provider health</a>
           </div>
 
-          <div className="owner-message-list" data-provider-setup-groups>
+          <div className="owner-message-list" data-provider-setup-groups role="region" aria-label="Provider checklist" tabIndex={0}>
             {providerSetupGroups.map((group, index) => (
               <article className="owner-message-card" key={group.id}>
                 <div className="panel-title panel-title-row">

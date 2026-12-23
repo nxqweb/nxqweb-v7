@@ -7,6 +7,7 @@ button, input, select, textarea { font: inherit; letter-spacing: inherit; }
 :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible { outline: 3px solid var(--tint); outline-offset: 2px; }
 #main-content:focus { outline: none; }
 .nxq-skip-link { position: fixed; top: 8px; left: 8px; z-index: 200; padding: 12px 18px; border-radius: 999px; background: var(--tint); color: var(--on-tint); font-weight: 600; text-decoration: none; transform: translateY(-200%); }
+.nxq-skip-link:not(:focus) { opacity: 0; }
 .nxq-skip-link:focus { transform: none; }
 a { color: var(--link); text-decoration: none; }
 a:hover { text-decoration: underline; text-underline-offset: 3px; }
@@ -260,6 +261,8 @@ label > .field-hint { margin-top: -4px; }
 .client-portal-top-cards > div { display: grid; gap: 16px; margin: 0; }
 .client-portal-top-cards .panel, .client-portal-top-cards > div > * { margin: 0; }
 .client-portal-top-cards :is(.notice-card, .journey-summary-card):not(.panel .notice-card) { background: var(--card); color: var(--ink); box-shadow: var(--shadow); border-radius: var(--radius-l); padding: 20px 24px; }
+.client-portal-top-cards .portal-action-center > .notice-card { margin: 14px 0 0; padding: 12px 16px; background: var(--card-2); box-shadow: none; }
+.client-portal-top-cards .portal-action-center > .notice-card.warning { background: var(--orange-soft); color: var(--orange-ink); }
 .client-portal-top-cards .notice-card > svg, .client-portal-top-cards .panel-title-row svg { flex: none; }
 .client-portal-top-cards .success > svg:first-child { color: var(--green-ink); }
 .client-portal-top-cards .warning > svg:first-child { color: var(--orange-ink); }
@@ -437,13 +440,13 @@ dialog::backdrop { background: rgba(0, 0, 0, .35); -webkit-backdrop-filter: blur
 :root[data-ui="agency"] .setup-wizard-step.done { border-top-color: var(--green); }
 :root[data-ui="agency"] .setup-wizard-step { border-radius: 0; }
 :root[data-ui="agency"] .site-preview-stage { background: var(--card-2); }
-:root[data-ui="agency"] .setup-wizard .portal-shell label:not([class]):has(> :is(select, textarea, input:not([type="checkbox"], [type="radio"]))), .portal-shell label.field { display: grid; align-content: start; gap: 8px; color: var(--ink); font-size: .93rem; font-weight: 600; }
-.portal-shell label:not([class]) > span:first-child { margin-bottom: 0; }
-.portal-shell label > :is(input, select, textarea):not([type="checkbox"], [type="radio"], [type="color"]) { width: 100%; }
-.portal-shell label.field + label.field, .portal-shell .button-row + label.field { margin-top: 14px; }
-.owner-reply-box > label:not(:first-child) { margin-top: 14px; }
-.owner-reply-box > :is(input, select):not([type="checkbox"], [type="radio"]) { width: 100%; }
-.required-mark { color: var(--ink-2); }
+:root[data-ui="agency"] body .setup-wizard .required-mark { color: var(--ink-2); }
+:root[data-ui="agency"] .answer-chip { border: 0; background: var(--fill); color: var(--ink); }
+:root[data-ui="agency"] .answer-chip.active { background: var(--tint); color: var(--on-tint); font-weight: 600; }
+:root[data-ui="agency"] .setup-wizard-heading { scroll-margin-top: 84px; }
+:root[data-ui="agency"] .booking-look-actions .icon-btn[aria-pressed="true"] { border-color: var(--tint); }
+:root[data-ui="agency"] body .nxq-stripe-message { border-left-color: var(--tint); border-radius: var(--radius-s); }
+@media (min-width: 1000px) { :root[data-ui="agency"] .setup-wizard-preview { top: 84px; } }
 :root[data-ui="agency"] body :is(.nxq-trend, .nxq-funnel, .nxq-range) { --trend-ink: var(--tint); --trend-surface: var(--card); --trend-grid: var(--line); }
 :root[data-ui="agency"] .nxq-range button { min-height: 44px; border: 0; background: var(--fill); font-weight: 600; }
 :root[data-ui="agency"] .nxq-range button[aria-pressed="true"] { background: var(--tint); color: var(--on-tint); }

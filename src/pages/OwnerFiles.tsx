@@ -152,7 +152,7 @@ export function OwnerFiles() {
       </div>
       {errorMessage ? <div className="auth-error" role="alert">{errorMessage}</div> : null}
       {actionMessage ? <div className="auth-success">{actionMessage}</div> : null}
-      <section className="panel"><div className="message-filter-row"><select className="message-filter-select" value={selectedClientId} onChange={(event) => { setSelectedClientId(event.target.value); setErrorMessage(""); setActionMessage(""); }}><option value="">All clients</option>{clients.map((client) => <option key={client.id} value={client.id}>{client.business_name}</option>)}</select></div>
+      <section className="panel"><div className="message-filter-row"><select aria-label="Show one client" className="message-filter-select" value={selectedClientId} onChange={(event) => { setSelectedClientId(event.target.value); setErrorMessage(""); setActionMessage(""); }}><option value="">All clients</option>{clients.map((client) => <option key={client.id} value={client.id}>{client.business_name}</option>)}</select></div>
         {isLoading ? <div className="empty-state">Loading client files...</div> : null}
         {!isLoading && visibleFiles.length === 0 ? <div className="empty-state">No uploaded client files found.</div> : null}
         <div className="owner-message-list">{visibleFiles.map((file) => {
