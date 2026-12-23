@@ -1,69 +1,64 @@
-import { useEffect } from "react";
-import emblem from "../assets/brand-emblem.webp";
+import { useEffect, useRef } from "react";
+import circuit from "../assets/circuit.webp";
+import { runCircuitPulse } from "../lib/circuitPulse";
+import { BrandLogo } from "./BrandLogo";
 
-type Props = { variant: "home" | "app" };
+// The circuit artwork behind every agency page, with the logo in its middle and light running along the wires into it. It never intercepts clicks (pointer-events: none) and is hidden from assistive tech.
+// The logo is a separate layer on top of the picture, so a new logo only has to change in BrandLogo.tsx (and the two icon files). Look: styles/agency/glass.css.
+export function PremiumBackdrop() {
+  const holder = useRef<HTMLDivElement>(null);
+  const stage = useRef<HTMLDivElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
 
-// Fixed circuit artwork with the Terium logo in it, and a gentle parallax. How it looks is up to the page's style set (agency/glass.css, premium-v2.css). It never intercepts clicks (pointer-events: none) and is hidden from assistive tech.
-// "home" is the brighter marketing variant; "app" is dimmer so dense portal screens stay readable.
-export function PremiumBackdrop({ variant }: Props) {
   useEffect(() => {
     const root = document.documentElement;
-    // The page body paints its own background over a negative-z layer, so let it through while mounted.
-    root.classList.add("px-has-bg");
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    let frame = 0;
-    const scroll = () => {
-      frame = 0;
-      const max = document.documentElement.scrollHeight - window.innerHeight;
-      const amount = max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0;
-      root.style.setProperty("--px-p", amount.toFixed(4));
-      root.classList.toggle("px-past", window.scrollY > window.innerHeight * 0.45);
+    const lessMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let stop: (() => void) | null = null;
+    let past = false;
+    let tooSlow = false;
+
+    // The light runs only while the artwork is really in view: near the top of the page, tab in front, motion welcome.
+    const decide = () => {
+      const run = !past && !tooSlow && !document.hidden && !lessMotion.matches;
+      if (run && !stop && canvas.current && stage.current) stop = runCircuitPulse(canvas.current, stage.current, () => document.body.dataset.nxqTheme === "light", () => { tooSlow = true; decide(); });
+      if (!run && stop) { stop(); stop = null; }
     };
-    const onScroll = () => { if (!frame) frame = window.requestAnimationFrame(scroll); };
+    const onScroll = () => {
+      const now = window.scrollY > window.innerHeight * 0.45;
+      if (now === past) return;
+      past = now;
+      root.classList.toggle("px-past", past);
+      decide();
+    };
     const onPointer = (event: PointerEvent) => {
-      root.style.setProperty("--px-px", ((event.clientX / window.innerWidth - 0.5) * 2).toFixed(3));
-      root.style.setProperty("--px-py", ((event.clientY / window.innerHeight - 0.5) * 2).toFixed(3));
+      if (past || !holder.current) return;
+      holder.current.style.setProperty("--px-px", ((event.clientX / window.innerWidth - 0.5) * 2).toFixed(3));
+      holder.current.style.setProperty("--px-py", ((event.clientY / window.innerHeight - 0.5) * 2).toFixed(3));
     };
-    const spotlight = (event: PointerEvent) => {
-      const target = (event.target as HTMLElement | null)?.closest<HTMLElement>(
-        ".panel, .stat-card, .approval-card, .settings-card, .auth-card"
-      );
-      if (!target) return;
-      const rect = target.getBoundingClientRect();
-      target.style.setProperty("--px-mx", `${event.clientX - rect.left}px`);
-      target.style.setProperty("--px-my", `${event.clientY - rect.top}px`);
-    };
-    const finePointer = !reduced && window.matchMedia("(pointer: fine)").matches;
-    scroll();
+    onScroll();
+    decide();
     window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onScroll);
-    if (finePointer) {
-      window.addEventListener("pointermove", onPointer, { passive: true });
-      if (variant === "app") document.addEventListener("pointermove", spotlight, { passive: true });
-    }
+    document.addEventListener("visibilitychange", decide);
+    lessMotion.addEventListener("change", decide);
+    const finePointer = !lessMotion.matches && window.matchMedia("(pointer: fine)").matches;
+    if (finePointer) window.addEventListener("pointermove", onPointer, { passive: true });
     return () => {
-      root.classList.remove("px-has-bg", "px-past");
+      stop?.();
+      root.classList.remove("px-past");
       window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", onScroll);
+      document.removeEventListener("visibilitychange", decide);
+      lessMotion.removeEventListener("change", decide);
       window.removeEventListener("pointermove", onPointer);
-      document.removeEventListener("pointermove", spotlight);
-      if (frame) window.cancelAnimationFrame(frame);
-      ["--px-p", "--px-px", "--px-py"].forEach((name) => root.style.removeProperty(name));
     };
-  }, [variant]);
+  }, []);
 
   return (
-    <>
-      <div className={`px-bg px-bg-${variant}`} aria-hidden="true">
-        <div className="px-logo" style={{ backgroundImage: `url(${emblem})` }}><i /></div>
-        <div className="px-glow" />
-        <div className="px-ripple" />
-        <div className="px-shine" />
-        <div className="px-scrim" />
-        <div className="px-grain" />
+    <div className="px-bg" aria-hidden="true" ref={holder}>
+      <div className="px-stage" ref={stage}>
+        <img alt="" className="px-circuit" src={circuit} />
+        <div className="px-stage-logo"><BrandLogo metal="platinum" /></div>
       </div>
-      <div className="px-progress" aria-hidden="true" />
-      <div className="px-wipe" aria-hidden="true" />
-    </>
+      <canvas className="px-pulse" ref={canvas} />
+    </div>
   );
 }

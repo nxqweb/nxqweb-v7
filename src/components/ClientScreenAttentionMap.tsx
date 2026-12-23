@@ -20,9 +20,11 @@ export function ClientScreenAttentionMap({ gateway }: { gateway: ScreenAttention
 
   const shell = (body: React.ReactNode) => (
     <main className="nxq-page"><section className="portal-shell" aria-labelledby="attention-title">
-      <p><a href="/client">Back to my portal</a></p>
-      <h1 id="attention-title">{attentionCopy.title}</h1>
-      {body}
+      <div className="portal-head">
+        <h1 id="attention-title">{attentionCopy.title}</h1>
+        <a className="icon-btn" href="/client">Back to my portal</a>
+      </div>
+      {body ? <div className="panel">{body}</div> : null}
     </section></main>
   );
 

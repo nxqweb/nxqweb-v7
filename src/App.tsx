@@ -5,7 +5,7 @@ import { GuideMe } from "./components/GuideMe";
 import { QuickLinksFooter } from "./components/QuickLinks";
 import { ReferralClaimer } from "./components/ReferralClaimer";
 import { PortalBar } from "./components/PortalBar";
-import { onGlass } from "./lib/theme";
+import { glassKind } from "./lib/theme";
 import { PremiumBackdrop } from "./components/PremiumBackdrop";
 import { ClientPortalTopCards } from "./components/ClientPortalTopCards";
 import { normalizePath } from "./lib/pageMeta";
@@ -206,18 +206,16 @@ function AppRoutes() {
   return <NotFound />;
 }
 
-// The circuit backdrop stands behind the public pages, sign-in and booking pages. The portal and owner pages are plain, and storefronts have their own look.
-function backdropVariant(path: string): "home" | "app" | null {
-  if (path.startsWith("/store")) return null;
-  if (path.startsWith("/book/")) return "app";
-  return onGlass(path) ? "home" : null;
+// The circuit backdrop stands behind every agency page. Stores and booking pages show the client's own look instead.
+function hasBackdrop(path: string): boolean {
+  if (path.startsWith("/store")) return false;
+  return glassKind(path) !== null;
 }
 
 function App() {
-  const variant = backdropVariant(window.location.pathname);
   return (
     <>
-      {variant ? <PremiumBackdrop variant={variant} /> : null}
+      {hasBackdrop(window.location.pathname) ? <PremiumBackdrop /> : null}
       {/^\/client(\/|$)/.test(window.location.pathname) ? <PortalBar area="client" /> : null}
       <div id="main-content" tabIndex={-1}><AppErrorBoundary><Suspense fallback={<main className="nxq-page"><div className="empty-state" role="status">Loading Terium…</div></main>}><AppRoutes /></Suspense></AppErrorBoundary><QuickLinksFooter /></div>
       {window.location.pathname.startsWith("/client") ? <><ReportProblem /><ReferralClaimer /></> : null}
