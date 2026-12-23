@@ -1,5 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
+import { safeReturnPage } from "../src/lib/returnPage.ts";
+import { WAITING_FOR_DRAFT } from "./lib/waiting-for-draft.mjs"; // each of these is checked against its draft by validate-contract-rpc-call-arguments.mjs
 
 const read = (file) => fs.readFileSync(file, "utf8");
 const initial = read("supabase/migrations/001_nxqweb_v7_initial_schema.sql");
@@ -45,7 +47,7 @@ const migrationSource = fs.readdirSync("supabase/migrations")
   .filter((file) => file.endsWith(".sql"))
   .map((file) => read(path.join("supabase/migrations", file)))
   .join("\n");
-const unmatchedRpcs = [...calls.keys()].filter((name) => {
+const unmatchedRpcs = [...calls.keys()].filter((name) => !Object.values(WAITING_FOR_DRAFT).flat().includes(name)).filter((name) => {
   const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   return !new RegExp(`\\bfunction\\s+(?:public\\.)?${escaped}\\s*\\(`, "i").test(migrationSource);
 });
@@ -57,7 +59,9 @@ const checks = [
   ["Shared portal and protected owner route request only captured owner columns", [portalLogin, ownerRoute].every((source) => source.includes('.from("owner_users")') && source.includes('.select("id")'))],
   ["Owner access checks never depend on an uncaptured role column", [portalLogin, ownerRoute].every((source) => !source.includes('.select("id, role")'))],
   ["Legacy owner login always redirects into the one shared portal login", app.includes('path === "/owner/login"') && app.includes('window.location.replace("/portal/login")') && !app.includes('import("./pages/OwnerLogin")')],
-  ["Shared login routes owners and clients to their protected portals", portalLogin.includes('window.location.href = "/owner"') && portalLogin.includes('window.location.href = "/client"')],
+  ["Shared login routes owners and clients to their protected portals", portalLogin.includes('window.location.href = takeReturnPage("owner")') && portalLogin.includes('window.location.href = takeReturnPage("client")')
+    // back to the page they came from, but never outside their own portal
+    && ["owner", "client"].every((area) => [undefined, "/", "//evil.example", "https://evil.example", "/portal/login", `/${area}x`, area === "owner" ? "/client/files" : "/owner/files"].every((page) => safeReturnPage(page, area) === `/${area}`) && safeReturnPage(`/${area}/files`, area) === `/${area}/files`)],
   ["Public root has no legacy fixed-width light template shell", baseStyles.includes("#030712") && !baseStyles.includes("width: 1126px") && !baseStyles.includes("--bg: #fff")],
   ["Netlify preview drawer cannot cover the NXQ staging interface", baseStyles.includes("[data-netlify-deploy-id][data-netlify-site-id]") && baseStyles.includes("display: none !important")],
   ["Homepage premium cards avoid mask compositing artifacts", !publicCardBorder.includes("-webkit-mask") && !publicCardBorder.includes("mask-composite")],
