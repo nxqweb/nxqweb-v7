@@ -2,16 +2,16 @@ import { useEffect, useState } from "react";
 import { ArrowLeft, Bell, FileText, Globe2, KeyRound, Mail, Moon, Save, ShieldCheck, Sun } from "lucide-react";
 import { ClientPlanManagement } from "../components/ClientPlanManagement";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
+import { chooseTheme, currentTheme, type Theme } from "../lib/theme";
 import { authBotCheck } from "../lib/botCheck";
 
 type ClientDomainRow = { id: string; domain_name: string; status: string; };
 
 export function ClientSettings() {
   const [email, setEmail] = useState(""); const [newEmail, setNewEmail] = useState(""); const [newPassword, setNewPassword] = useState(""); const [confirmPassword, setConfirmPassword] = useState(""); const [currentPassword, setCurrentPassword] = useState(""); const [emailCurrentPassword, setEmailCurrentPassword] = useState(""); const [domains, setDomains] = useState<ClientDomainRow[]>([]);
-  const [theme, setTheme] = useState<"dark" | "light">(() => { const saved = window.localStorage.getItem("nxq-theme"); return saved === "light" ? "light" : "dark"; });
+  const [theme, setTheme] = useState<Theme>(currentTheme);
   const [loading, setLoading] = useState(true); const [savingEmail, setSavingEmail] = useState(false); const [savingPassword, setSavingPassword] = useState(false); const [message, setMessage] = useState(""); const [error, setError] = useState("");
 
-  useEffect(() => { document.body.dataset.nxqTheme = theme; window.localStorage.setItem("nxq-theme", theme); }, [theme]);
   useEffect(() => { void loadSettings(); }, []);
 
   async function loadSettings() {
@@ -68,7 +68,7 @@ export function ClientSettings() {
       {error ? <div className="auth-error" role="alert">{error}</div> : null}{message ? <div className="auth-success" role="status">{message}</div> : null}{loading ? <div className="empty-state" role="status">Loading settings...</div> : null}
       {!loading ? <div className="owner-detail-grid">
         <ClientPlanManagement />
-        <section className="panel panel-wide"><div className="panel-title">{theme === "dark" ? <Moon size={20}/> : <Sun size={20}/>}<div><h2>Appearance</h2><p className="subtle">Choose the portal theme saved on this device.</p></div></div><button className="wide-btn" type="button" onClick={() => setTheme(current => current === "dark" ? "light" : "dark")}>{theme === "dark" ? <Sun size={16}/> : <Moon size={16}/>} Switch to {theme === "dark" ? "light" : "dark"} mode</button></section>
+        <section className="panel panel-wide"><div className="panel-title">{theme === "dark" ? <Moon size={20}/> : <Sun size={20}/>}<div><h2>Appearance</h2><p className="subtle">Choose the portal theme saved on this device.</p></div></div><button className="wide-btn" type="button" onClick={() => { const next = theme === "dark" ? "light" : "dark"; chooseTheme(next); setTheme(next); }}>{theme === "dark" ? <Sun size={16}/> : <Moon size={16}/>} Switch to {theme === "dark" ? "light" : "dark"} mode</button></section>
 
         <section className="panel panel-wide"><div className="panel-title"><ShieldCheck size={20}/><div><h2>NXQX account & workspace controls</h2><p className="subtle">Dedicated pages keep sensitive controls separate from the main portal.</p></div></div><div className="client-control-row"><a className="icon-btn" href="/client/security-privacy"><ShieldCheck size={16}/> Security & privacy</a><a className="icon-btn" href="/client/notifications"><Bell size={16}/> Notifications</a><a className="icon-btn" href="/client/files"><FileText size={16}/> Files</a><a className="icon-btn" href="/client/domain"><Globe2 size={16}/> Domain</a></div></section>
 

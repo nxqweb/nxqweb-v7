@@ -35,8 +35,8 @@ function UsageBar({ used, limit }: { used: number; limit: number }) {
         height: "10px",
         borderRadius: "999px",
         overflow: "hidden",
-        border: "1px solid rgba(255, 221, 87, 0.35)",
-        background: "rgba(255, 255, 255, 0.06)",
+        border: 0,
+        background: "var(--fill)",
         margin: "0.9rem 0",
       }}
     >
@@ -46,7 +46,7 @@ function UsageBar({ used, limit }: { used: number; limit: number }) {
           minWidth: value > 0 ? "8px" : 0,
           height: "100%",
           borderRadius: "inherit",
-          background: "linear-gradient(90deg, #57e6ff, #ffdd57)",
+          background: "var(--tint)",
           transition: "width 180ms ease",
         }}
       />
@@ -101,7 +101,7 @@ export function ClientCommerceUsage() {
         <div className="panel-title" style={{ alignItems: "flex-start" }}>
           <Gauge size={22} />
           <div>
-            <h1 style={{ fontSize: "clamp(3rem, 7vw, 5.75rem)", lineHeight: 0.94, marginBottom: "0.75rem" }}>
+            <h1>
               Commerce usage
             </h1>
             <p className="subtle">See verified monthly product and product-image usage for your Commerce workspace.</p>

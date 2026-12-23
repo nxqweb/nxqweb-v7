@@ -1,21 +1,10 @@
 import { lazy, Suspense } from "react";
-import "./styles/nxq.css";
-import "./styles/public-premium.css";
-import "./styles/public-premium-wave.css";
-import "./styles/portal-premium.css";
-import "./styles/owner-command-center.css";
-import "./styles/portal-polish.css";
-import "./styles/final-frontend-polish.css";
-import "./styles/deployments.css";
-import "./styles/plan-forms.css";
-import "./styles/nxqx-neural-glass.css";
-import "./styles/premium-v2.css";
-import "./styles/storefront-theme.css";
 import { AppErrorBoundary } from "./components/AppErrorBoundary";
 import { ReportProblem } from "./components/ReportProblem";
 import { GuideMe } from "./components/GuideMe";
 import { QuickLinksFooter } from "./components/QuickLinks";
 import { ReferralClaimer } from "./components/ReferralClaimer";
+import { PortalBar } from "./components/PortalBar";
 import { PremiumBackdrop } from "./components/PremiumBackdrop";
 import { ClientPortalTopCards } from "./components/ClientPortalTopCards";
 import { normalizePath } from "./lib/pageMeta";
@@ -216,10 +205,10 @@ function AppRoutes() {
   return <NotFound />;
 }
 
-// The emblem backdrop sits behind every page except public storefronts, which keep their own look.
+// Only booking pages keep the emblem backdrop from the older look. The agency's own pages are plain, and storefronts have their own look.
 function backdropVariant(path: string): "home" | "app" | null {
   if (path.startsWith("/store")) return null;
-  return path === "/" || path === "/plans" || path === "/examples" ? "home" : "app";
+  return path.startsWith("/book/") ? "app" : null;
 }
 
 function App() {
@@ -227,6 +216,7 @@ function App() {
   return (
     <>
       {variant ? <PremiumBackdrop variant={variant} /> : null}
+      {/^\/client(\/|$)/.test(window.location.pathname) ? <PortalBar area="client" /> : null}
       <div id="main-content" tabIndex={-1}><AppErrorBoundary><Suspense fallback={<main className="nxq-page"><div className="empty-state" role="status">Loading NXQX…</div></main>}><AppRoutes /></Suspense></AppErrorBoundary><QuickLinksFooter /></div>
       {window.location.pathname.startsWith("/client") ? <><ReportProblem /><ReferralClaimer /></> : null}
       {window.location.pathname.startsWith("/client/commerce") ? <GuideMe /> : null}

@@ -9,6 +9,7 @@ import {
   ShoppingBag,
   Users,
 } from "lucide-react";
+import { chooseTheme, currentTheme, type Theme } from "../lib/theme";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
 import { OwnerOverviewGraph } from "../components/OwnerOverviewGraph";
 import { OwnerProblemReports } from "../components/OwnerProblemReports";
@@ -310,12 +311,7 @@ export function OwnerPortal() {
   const [selectedMessageClientId, setSelectedMessageClientId] = useState("");
   const [ownerReplyText, setOwnerReplyText] = useState("");
   const [ownerView, setOwnerView] = useState<"aps" | "chat">("aps");
-  const [nxqTheme, setNxqTheme] = useState<"dark" | "light">(() => {
-    const savedTheme = window.localStorage.getItem("nxq-theme");
-    const theme = savedTheme === "light" ? "light" : "dark";
-    document.body.dataset.nxqTheme = theme;
-    return theme;
-  });
+  const [nxqTheme, setNxqTheme] = useState<Theme>(currentTheme);
   const [isLoading, setIsLoading] = useState(true);
   const [actionMessage, setActionMessage] = useState("");
   const [deskClientId, setDeskClientId] = useState("");
@@ -323,8 +319,7 @@ export function OwnerPortal() {
 
   function toggleNxqTheme() {
     const nextTheme = nxqTheme === "dark" ? "light" : "dark";
-    document.body.dataset.nxqTheme = nextTheme;
-    window.localStorage.setItem("nxq-theme", nextTheme);
+    chooseTheme(nextTheme);
     setNxqTheme(nextTheme);
   }
 

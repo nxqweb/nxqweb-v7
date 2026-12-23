@@ -143,7 +143,7 @@ export function ClientCommercePreview() {
         </button>
 
         <div style={{ display: "grid", gap: "0.55rem" }}>
-          <span className="subtle" style={{ fontSize: "0.78rem", fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase" }}>
+          <span className="subtle" style={{ fontSize: "0.85rem", fontWeight: 600 }}>
             {product.category_name || "Uncategorized"}
           </span>
           <h3 style={{ margin: 0 }}>{product.name}</h3>

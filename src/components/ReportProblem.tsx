@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Flag, Send } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
 import { buildProblemReport, problemCategories, problemLimits } from "../lib/problemReport";
@@ -7,6 +8,7 @@ import { buildProblemReport, problemCategories, problemLimits } from "../lib/pro
 export function ReportProblem() {
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const openerRef = useRef<HTMLButtonElement | null>(null);
+  const [bar, setBar] = useState<HTMLElement | null>(null); // the top bar holds the button, so it never covers the page
   const [open, setOpen] = useState(false);
   const [category, setCategory] = useState("broken");
   const [text, setText] = useState("");
@@ -14,6 +16,7 @@ export function ReportProblem() {
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
 
+  useEffect(() => { setBar(document.getElementById("portal-bar-actions")); }, []);
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
@@ -44,7 +47,7 @@ export function ReportProblem() {
 
   return (
     <>
-      <button ref={openerRef} className="report-problem-btn icon-btn" type="button" aria-label="Report a problem" onClick={begin} data-testid="report-problem-open"><Flag size={15} aria-hidden="true" /> <span className="report-problem-label">Report a problem</span></button>
+      {bar ? createPortal(<button ref={openerRef} className="report-problem-btn icon-btn" type="button" aria-label="Report a problem" onClick={begin} data-testid="report-problem-open"><Flag size={15} aria-hidden="true" /> <span className="report-problem-label">Report a problem</span></button>, bar) : null}
       {open ? <dialog ref={dialogRef} className="report-problem-dialog" aria-labelledby="report-problem-title" onClose={() => { setOpen(false); openerRef.current?.focus(); }}>
         <form method="dialog" onSubmit={(event) => { event.preventDefault(); void submit(); }}>
           <h2 id="report-problem-title">Report a problem</h2>

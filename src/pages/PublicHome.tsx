@@ -90,8 +90,8 @@ export function PublicHome() {
           </span>
         </a>
         <nav className="px-links" aria-label="Main navigation">
-          <a href="#systems">Systems</a>
           <a href="#workspace">Workspace</a>
+          <a href="#systems">Systems</a>
           <a href="#families">Families</a>
           <a href="#pricing">Pricing</a>
           <a href="#process">Process</a>
@@ -130,6 +130,17 @@ export function PublicHome() {
       </div>
 
       <TrustedBy />
+
+      <section id="workspace">
+        <div className="px-wrap">
+          <span className="px-kicker" data-px-reveal>Your client portal</span>
+          <h2 data-px-reveal>See your website working, as it happens.</h2>
+          <p className="px-sub" data-px-reveal>
+            Health, leads, update requests, and the next improvement cycle in one calm workspace. The preview below shows the Growth plan view with example data.
+          </p>
+          <PortalPreviewDemo />
+        </div>
+      </section>
 
       <section className="px-sec-glass" id="systems">
         <div className="px-wrap">
@@ -180,18 +191,7 @@ export function PublicHome() {
         </div>
       </section>
 
-      <section id="workspace">
-        <div className="px-wrap">
-          <span className="px-kicker" data-px-reveal>Your client portal</span>
-          <h2 data-px-reveal>See your website working, as it happens.</h2>
-          <p className="px-sub" data-px-reveal>
-            Health, leads, update requests, and the next improvement cycle in one calm workspace. The preview below shows the Growth plan view with example data.
-          </p>
-          <PortalPreviewDemo />
-        </div>
-      </section>
-
-      <section className="px-sec-glass" id="devices">
+      <section id="devices">
         <div className="px-wrap">
           <span className="px-kicker" data-px-reveal>Built to feel premium everywhere</span>
           <h2 data-px-reveal>Desktop, tablet, phone. Always on brand.</h2>
@@ -220,13 +220,13 @@ export function PublicHome() {
         </div>
       </section>
 
-      <section id="families">
+      <section className="px-sec-glass" id="families">
         <div className="px-wrap">
           <ProductFamilySignupSelector />
         </div>
       </section>
 
-      <section className="px-sec-glass" id="pricing">
+      <section id="pricing">
         <div className="px-wrap">
           <span className="px-kicker" data-px-reveal>Pricing</span>
           <h2 data-px-reveal>Pick where you want your business to go.</h2>
@@ -306,7 +306,7 @@ export function PublicHome() {
 
       <SecurityBand />
 
-      <section className="px-sec-glass">
+      <section>
         <div className="px-wrap">
           <span className="px-kicker" data-px-reveal>Why managed beats DIY</span>
           <h2 data-px-reveal>Your time should go into the business, not babysitting a website builder.</h2>
@@ -337,7 +337,7 @@ export function PublicHome() {
         </div>
       </section>
 
-      <section id="faq">
+      <section className="px-sec-glass" id="faq">
         <div className="px-wrap">
           <span className="px-kicker" data-px-reveal>Questions</span>
           <h2 data-px-reveal>Good to know before you start.</h2>

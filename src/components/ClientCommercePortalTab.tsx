@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { ClipboardList, LayoutDashboard, PackagePlus, ShoppingBag } from "lucide-react";
+import { rememberStore } from "../lib/portalStoreTab";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
 
 type CommerceAccess = {
@@ -22,7 +23,9 @@ export function ClientCommercePortalTab() {
       const result = await supabase.rpc("get_my_commerce_access");
       if (!active || result.error) return;
 
-      setAccess((result.data as CommerceAccess) || null);
+      const next = (result.data as CommerceAccess) || null;
+      setAccess(next);
+      rememberStore(Boolean(next?.allowed));
     }
 
     void loadAccess();

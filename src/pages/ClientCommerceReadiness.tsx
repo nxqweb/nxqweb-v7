@@ -175,7 +175,7 @@ export function ClientCommerceReadiness() {
           <div className="panel-title" style={{ minWidth: 0 }}>
             <ShieldCheck size={24} />
             <div>
-              <h1 style={{ lineHeight: 0.95 }}>Commerce launch readiness</h1>
+              <h1>Commerce launch readiness</h1>
               <p className="subtle">
                 Finish shipping, pickup, tax preparation, store policies, and customer-support details before live payments are connected.
               </p>

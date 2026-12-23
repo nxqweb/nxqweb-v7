@@ -1,0 +1,32 @@
+// Every owner page, in plain words, for the "More" sheet. Plain data (no React) so a test can check each address against the real routes in App.tsx.
+export type OwnerLink = { href: string; label: string; hint: string };
+
+export const ownerLinks: OwnerLink[] = [
+  { href: "/owner", label: "Home", hint: "Approvals, messages and clients" },
+  { href: "/owner/sales", label: "Sales", hint: "Leads and where each one stands" },
+  { href: "/owner/billing", label: "Billing", hint: "Payments, grace periods and pauses" },
+  { href: "/owner/plan-changes", label: "Plan changes", hint: "Clients asking for another plan" },
+  { href: "/owner/client-lifecycle", label: "Pause and cancel", hint: "Pause, cancel or give a free first month" },
+  { href: "/owner/client-products", label: "Client products", hint: "What each client has switched on" },
+  { href: "/owner/files", label: "Client files", hint: "Everything clients uploaded" },
+  { href: "/owner/preview-requests", label: "Preview requests", hint: "Previews waiting to be made" },
+  { href: "/owner/production-launches", label: "Launches", hint: "Websites ready to go live" },
+  { href: "/owner/production-status", label: "Live websites", hint: "What is live right now" },
+  { href: "/owner/deployments", label: "Builds", hint: "Builds and website connections" },
+  { href: "/owner/commerce", label: "Stores", hint: "All store work in one place" },
+  { href: "/owner/commerce-reviews", label: "Store reviews", hint: "Stores waiting for your OK" },
+  { href: "/owner/commerce-builds", label: "Store builds", hint: "Stores being built" },
+  { href: "/owner/storefront-provisioning", label: "Store setup jobs", hint: "Automatic store setup" },
+  { href: "/owner/commerce-usage", label: "Store usage", hint: "Products and photos used per plan" },
+  { href: "/owner/store-look", label: "Store look", hint: "Logo and colors of a store" },
+  { href: "/owner/backgrounds", label: "Backgrounds", hint: "Store background pictures" },
+  { href: "/owner/growth", label: "Growth", hint: "Outreach and growth controls" },
+  { href: "/owner/outreach-card", label: "Outreach card", hint: "A card to hand to a business" },
+  { href: "/owner/receptionist", label: "AI receptionist", hint: "Phone assistant settings" },
+  { href: "/owner/exceptions", label: "Problems", hint: "What automation could not finish" },
+  { href: "/owner/automation-health", label: "Automation health", hint: "Background jobs" },
+  { href: "/owner/providers", label: "Outside services", hint: "Services we depend on" },
+  { href: "/owner/launch-readiness", label: "Launch readiness", hint: "What is left before launch" },
+  { href: "/owner/netlify-budget", label: "Build limit", hint: "Website builds left" },
+  { href: "/owner/product-families", label: "Website kinds", hint: "Which products are ready" },
+];

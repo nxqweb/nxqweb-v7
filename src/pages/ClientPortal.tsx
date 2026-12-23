@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { ClientWebsiteSecurity } from "../components/ClientWebsiteSecurity";
 import { PortalFindBar } from "../components/PortalFindBar";
+import { chooseTheme, currentTheme, type Theme } from "../lib/theme";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
 import { signupPrefillForSetup } from "../lib/signupPrefill";
 import {
@@ -272,17 +273,11 @@ function getSetupReportValue(fields: Map<string, string>, label: string) {
 }
 
 export function ClientPortal() {
-  const [nxqTheme, setNxqTheme] = useState<"dark" | "light">(() => {
-    const savedTheme = window.localStorage.getItem("nxq-theme");
-    const theme = savedTheme === "light" ? "light" : "dark";
-    document.body.dataset.nxqTheme = theme;
-    return theme;
-  });
+  const [nxqTheme, setNxqTheme] = useState<Theme>(currentTheme);
 
   function toggleNxqTheme() {
     const nextTheme = nxqTheme === "dark" ? "light" : "dark";
-    document.body.dataset.nxqTheme = nextTheme;
-    window.localStorage.setItem("nxq-theme", nextTheme);
+    chooseTheme(nextTheme);
     setNxqTheme(nextTheme);
   }
 
@@ -1569,7 +1564,7 @@ export function ClientPortal() {
             <p className="subtle">Upload logos, business photos, reviews, service images, and content for your website.</p>
             <div className="upload-box"><ImagePlus size={30} /><input className="auth-input" type="file" aria-label="Choose a file to upload" onChange={(event) => setSelectedFile(event.target.files?.[0] || null)} /><span>{selectedFile ? `Ready to upload: ${selectedFile.name}` : "Choose a logo, photo, review, screenshot, or content file."}</span><button className="wide-btn" disabled={isUploadingFile || !selectedFile || !client} onClick={() => void uploadClientFile()} type="button">{isUploadingFile ? "Uploading file..." : "Upload file"}</button></div>
             {uploadStatus ? <div className={`notice-card ${uploadStatus.tone}`} role={uploadStatus.tone === "error" ? "alert" : "status"}>{uploadStatus.text}</div> : null}
-            <div className="message-list">
+            <div className="message-list" role="region" aria-label="Your files" tabIndex={0}>
               {!filesVerified ? <div className="empty-state">File history could not be verified right now.</div> : uploadedFiles.length === 0 ? <div className="empty-state">No files uploaded yet.</div> : null}
               {filesVerified ? uploadedFiles.map((file) => <article className="message-card" key={file.id}><div className="message-card-top"><strong>{file.file_name}</strong><span>{new Date(file.uploaded_at).toLocaleString([], { dateStyle: "short", timeStyle: "short" })}</span></div><p>Status: {formatStatus(file.status)}</p><small>{file.expires_at ? `Expires ${new Date(file.expires_at).toLocaleDateString([], { dateStyle: "medium" })}` : "No automatic expiration"}</small></article>) : null}
             </div>
@@ -1577,7 +1572,7 @@ export function ClientPortal() {
 
           <section className="panel panel-wide">
             <div className="panel-title panel-title-row"><div className="panel-title"><MessageCircle size={20} /><h2>Message history</h2></div><button className="icon-btn" disabled={isLoading || isUploadingFile || isSubmittingDomain || isSubmittingSetup} onClick={() => void loadClientPortalData()} type="button"><RefreshCcw size={16} /> Refresh</button></div>
-            <div className="message-list">
+            <div className="message-list" role="region" aria-label="Messages" tabIndex={0}>
               {!messagesVerified ? <div className="empty-state">Message history could not be verified right now.</div> : messages.length === 0 ? <div className="empty-state">No messages yet. Questions you send to the NXQX team and their replies show up here.</div> : null}
               {messagesVerified && messageHasMore && messages.length > 0 ? <button className="wide-btn" type="button" onClick={() => void loadOlderMessages()} disabled={isLoadingOlderMessages}>{isLoadingOlderMessages ? "Loading…" : "Load older messages"}</button> : null}
               {messagesVerified ? messages.map((message) => {

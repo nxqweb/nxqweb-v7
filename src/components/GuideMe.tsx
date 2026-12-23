@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Compass } from "lucide-react";
 import { bubblePlace, findTour, parseProgress, serializeProgress, tours } from "../lib/portalTours";
 import type { Box, TourProgress } from "../lib/portalTours";
@@ -30,10 +31,13 @@ export function GuideMe() {
   const [progress, setProgress] = useState<TourProgress | null>(readProgress);
   const [menuOpen, setMenuOpen] = useState(false);
   const [offerWelcome, setOfferWelcome] = useState(() => !wasWelcomed() && !readProgress());
+  const [bar, setBar] = useState<HTMLElement | null>(null); // the top bar holds the button, so it never covers the page
   const [box, setBox] = useState<Box | null>(null);
   const [place, setPlace] = useState<{ top: number; left: number } | null>(null);
   const bubbleRef = useRef<HTMLDivElement | null>(null);
   const buttonRef = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => { setBar(document.getElementById("portal-bar-actions")); }, []);
 
   const tour = progress ? findTour(progress.tourId) : null;
   const step = tour && progress ? tour.steps[progress.step] : null;
@@ -92,7 +96,7 @@ export function GuideMe() {
 
   return (
     <>
-      <div className="guide-wrap">
+      {bar ? createPortal(<div className="guide-wrap">
         <button ref={buttonRef} aria-expanded={menuOpen} aria-haspopup="true" className="guide-btn" data-testid="guide-me-open" data-tour="guide-button" type="button" onClick={() => { setOfferWelcome(false); markWelcomed(); setMenuOpen((open) => !open); }}>
           <Compass size={18} aria-hidden="true" /> Guide me
         </button>
@@ -108,7 +112,7 @@ export function GuideMe() {
             <button type="button" onClick={declineWelcome}>Not now</button>
           </div>
         </div> : null}
-      </div>
+      </div>, bar) : null}
 
       {step && tour && progress ? <>
         {box && onRightPage
