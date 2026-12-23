@@ -23,6 +23,7 @@ There are two style sets, and `src/main.tsx` loads only one per page:
 | `structure.css` | Spacing and grids only; it sits in a cascade layer, so any rule in the files below wins |
 | `portal.css` | Sign-in, client portal, owner pages, the top bar and the phone tab bar |
 | `public.css` | Home, plans, examples (`px-` classes) |
+| `glass.css` | The front door: backdrop and glass panels |
 | `pieces.css` | Small drawn examples, print rules, the packing slip |
 
 | Role | Token |
@@ -35,7 +36,9 @@ There are two style sets, and `src/main.tsx` loads only one per page:
 | Good, careful, problem | `--green-*`, `--orange-*`, `--red-*` (`-soft` behind, `-ink` for the words) |
 | Corners | `--radius-s` 10, `--radius-m` 14, `--radius-l` 20, `--radius-xl` 28 |
 
-- Blue means "you can press this". Gold stays only in the brand mark.
+- In the portal and on owner pages blue means "you can press this" and gold stays in the logo.
+- **The front door** (public pages and sign-in) has the circuit artwork with the platinum logo at the back, in silver with no gold tint, and clear glass panels with round corners on top. Always dark, main button white, gold only in the logo (owner request, 2026-12-23). Rules: `glass.css`. `frontDoorLook` in `src/lib/theme.ts` switches it back to the plain pages. The artwork is strong only behind the home page's opening; behind plain text it is soft.
+- **Logo:** `src/components/BrandLogo.tsx` (gold shield with a cut-out T). On light pages it sits on a dark tile, because pale gold disappears on white. Same shape in `public/favicon.svg`, `public/app-icon.png` and `src/assets/brand-emblem.webp`: change all four together.
 - Colored icon tiles mark a card or a list row; the color carries no meaning.
 - Light or dark follows the device until the person picks one (`src/lib/theme.ts`).
 - Lettering: the device's own system font on Apple devices, Inter (open license, served from this site) everywhere else. Headings and text share it.

@@ -21,7 +21,7 @@ const clientSite = new RegExp(main.match(/const clientSite = \/(.+)\/\.test/)?.[
 check("stores and booking pages load their own styles, every other page the agency's, and never both", /clientSite \? import\('\.\/styles\/storeStyles'\) : import\('\.\/styles\/agencyStyles'\)/.test(main) && !/import "\.\/styles\//.test(app));
 check("the split is by address: /store/x, /store/x/checkout and /book/x are client sites; the agency's pages are not", ["/store/x", "/store/x/checkout", "/store/checkout", "/book/x"].every((p) => clientSite.test(p)) && ["/", "/plans", "/portal/login", "/client", "/client/commerce", "/owner/store-look", "/owner/commerce"].every((p) => !clientSite.test(p)));
 check("a style file that cannot load still leaves a working page", /styles\.then\(start, start\)/.test(main));
-check("every agency style file listed exists, and none is left out", files.length === 5 && fs.readdirSync("src/styles/agency").filter((f) => f.endsWith(".css")).every((f) => files.includes(`agency/${f}`)));
+check("every agency style file listed exists, and none is left out", files.length === 6 && fs.readdirSync("src/styles/agency").filter((f) => f.endsWith(".css")).every((f) => files.includes(`agency/${f}`)));
 
 // Nothing is fetched from another company, and the font's license travels with it.
 const remote = [...all.matchAll(/url\(["']?([^"')]+)/g)].map((m) => m[1]).filter((u) => !u.startsWith("data:") && !u.startsWith("../"));
@@ -48,6 +48,23 @@ function weakPairs(t) {
 check("light: text, links, buttons, messages and field edges are readable on every surface", weakPairs(light).length === 0, weakPairs(light).join(", "));
 check("dark: the same", weakPairs(dark).length === 0, weakPairs(dark).join(", "));
 check("PLANTED BUG caught: a pale gray for second text fails", weakPairs({ ...light, "ink-2": "#a0a0a5" }).length > 0);
+
+// The front door: silver circuit backdrop and glass panels. Panels are see-through, so they are measured over the page black and over the artwork at the strength used behind plain text.
+const glassCss = read("src/styles/agency/glass.css");
+const glassRules = glassCss.slice(glassCss.indexOf(':root[data-ui="agency"] body[data-nxq-glass] {'));
+const glassTokens = { ...dark, ...Object.fromEntries([...glassRules.slice(0, glassRules.indexOf("\n}")).matchAll(/--([\w-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()])) };
+const onArt = (behind) => { const card = over(glassTokens.card, behind); return { ...glassTokens, bg: behind, card, "card-2": over(glassTokens["card-2"], card) }; };
+check("glass: words, links, buttons and messages are readable on black and over the softened artwork", ["#0a0b0e", "#43454a"].every((b) => weakPairs(onArt(b)).length === 0), ["#0a0b0e", "#43454a"].flatMap((b) => weakPairs(onArt(b))).join(", "));
+const themeCode = read("src/lib/theme.ts");
+const notGlass = new RegExp(themeCode.match(/!\/(.+)\/\.test\(path\)/)?.[1] ?? "");
+check("the backdrop is for public pages and sign-in; the portal, owner pages, stores and booking pages never get it", ["/", "/plans", "/portal/login", "/portal/signup", "/privacy"].every((p) => !notGlass.test(p)) && ["/client", "/client/settings", "/owner", "/store/x", "/book/x"].every((p) => notGlass.test(p)) && /return onGlass\(path\) \? "home" : null/.test(app));
+check("one word switches back to the plain pages", /const frontDoorLook = "(?:glass|plain)" as "glass" \| "plain";/.test(themeCode) && glassCss.split("\n").filter((l) => /^body/.test(l)).every((l) => /data-nxq-glass|px-bg/.test(l)));
+check("the backdrop holds still for less motion, panels turn solid for less transparency, and the backdrop never catches a tap", /prefers-reduced-motion: reduce\) \{[^\n]*\.px-bg \.px-logo \{ transform: none/.test(glassCss) && /prefers-reduced-transparency: reduce/.test(glassCss) && /\.px-bg \{[^}]*pointer-events: none/.test(glassCss));
+
+// The company's mark is one shape everywhere.
+const markShape = "M30 22H170V108L100 182L30 108ZM54 52H146L136 74H64ZM88 80H112L100 152Z";
+check("the logo in the bars and the tab icon are the same shape, and every bar uses it", read("src/components/BrandLogo.tsx").includes(markShape) && read("public/favicon.svg").includes(markShape) && ["src/pages/PublicHome.tsx", "src/pages/PublicPlans.tsx", "src/pages/PublicExamples.tsx", "src/components/PortalBar.tsx"].every((f) => read(f).includes("<BrandLogo />")));
+check("phones get a real app icon", read("index.html").includes('rel="apple-touch-icon" href="/app-icon.png"') && fs.statSync("public/app-icon.png").size < 60000);
 
 // Getting around.
 const routed = (href) => app.includes(`path === "${href}"`);
