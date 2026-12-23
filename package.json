@@ -55,6 +55,7 @@
     "test:reviews": "node scripts/test-reviews.mjs",
     "test:product-talk": "node scripts/test-product-talk.mjs",
     "test:talk-sorter": "node scripts/test-talk-sorter.mjs",
+    "test:product-talks": "node scripts/test-product-talks.mjs",
     "test:review-asks": "node scripts/test-review-asks.mjs",
     "test:google-page": "node scripts/test-google-page.mjs",
     "test:google-business": "node scripts/test-google-business.mjs",
