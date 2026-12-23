@@ -1,4 +1,4 @@
--- Sidecar test for draft 48 (stopped card payments, bounced refunds, closed disputes, the older test checkout). Rolled-back transaction. Must end by selecting DRAFT_TEST_OK.
+-- Regression test for migration 328 (promoted from draft 48; stopped card payments, bounced refunds, closed disputes, the older test checkout). Rolled-back transaction. Must end by selecting DRAFT_TEST_OK.
 begin;
 select set_config('request.jwt.claim.role', 'service_role', true);
 

@@ -21,7 +21,7 @@ export function realDeps(admin: Admin): Deps {
     if (result.error) throw new Error("database call failed");
     return result.data as unknown;
   };
-  // Two database functions arrive with a later migration (draft 48). Until it is applied these messages change nothing, as before, instead of failing.
+  // Two database functions arrive with migration 328. Until it is applied these messages change nothing, as before, instead of failing.
   const callIfThere = async (name: string, args: Record<string, unknown>) => {
     const result = await admin.rpc(name, args);
     if (result.error?.code === "PGRST202") return { ok: true };

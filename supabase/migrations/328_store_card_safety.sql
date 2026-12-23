@@ -1,5 +1,6 @@
--- Draft 48 (2026-12-23, bug list numbers 1, 7 and 33): what happens when Stripe stops a store's cards, when a refund bounces, and when a card dispute ends.
--- NOT APPLIED. Needs the owner's yes. Apply it BEFORE deploying the matching store-card-* functions (they call the two new functions below).
+-- 328 (store card safety): promoted from draft 48 on 2026-12-23 (owner said yes in chat). NOT applied until the guarded staging run.
+-- What happens when Stripe stops a store's cards, when a refund bounces, and when a card dispute ends.
+-- Apply it BEFORE deploying the matching store-card-* functions (they call the two new functions below).
 --
 -- What changes:
 --  * store_card_account_status: the client gets a message in the portal when cards stop working on a store that was taking them. A disconnected account stays
