@@ -3,8 +3,7 @@ import emblem from "../assets/brand-emblem.webp";
 
 type Props = { variant: "home" | "app" };
 
-// Fixed Terium emblem background: a quiet heartbeat pulse, a glow that breathes with it, and a gentle
-// parallax. It never intercepts clicks (pointer-events: none) and is hidden from assistive tech.
+// Fixed circuit artwork with the Terium logo in it, and a gentle parallax. How it looks is up to the page's style set (agency/glass.css, premium-v2.css). It never intercepts clicks (pointer-events: none) and is hidden from assistive tech.
 // "home" is the brighter marketing variant; "app" is dimmer so dense portal screens stay readable.
 export function PremiumBackdrop({ variant }: Props) {
   useEffect(() => {
@@ -18,6 +17,7 @@ export function PremiumBackdrop({ variant }: Props) {
       const max = document.documentElement.scrollHeight - window.innerHeight;
       const amount = max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0;
       root.style.setProperty("--px-p", amount.toFixed(4));
+      root.classList.toggle("px-past", window.scrollY > window.innerHeight * 0.45);
     };
     const onScroll = () => { if (!frame) frame = window.requestAnimationFrame(scroll); };
     const onPointer = (event: PointerEvent) => {
@@ -42,7 +42,7 @@ export function PremiumBackdrop({ variant }: Props) {
       if (variant === "app") document.addEventListener("pointermove", spotlight, { passive: true });
     }
     return () => {
-      root.classList.remove("px-has-bg");
+      root.classList.remove("px-has-bg", "px-past");
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onScroll);
       window.removeEventListener("pointermove", onPointer);

@@ -5,6 +5,7 @@ import { GuideMe } from "./components/GuideMe";
 import { QuickLinksFooter } from "./components/QuickLinks";
 import { ReferralClaimer } from "./components/ReferralClaimer";
 import { PortalBar } from "./components/PortalBar";
+import { onGlass } from "./lib/theme";
 import { PremiumBackdrop } from "./components/PremiumBackdrop";
 import { ClientPortalTopCards } from "./components/ClientPortalTopCards";
 import { normalizePath } from "./lib/pageMeta";
@@ -205,10 +206,11 @@ function AppRoutes() {
   return <NotFound />;
 }
 
-// Only booking pages keep the emblem backdrop from the older look. The agency's own pages are plain, and storefronts have their own look.
+// The circuit backdrop stands behind the public pages, sign-in and booking pages. The portal and owner pages are plain, and storefronts have their own look.
 function backdropVariant(path: string): "home" | "app" | null {
   if (path.startsWith("/store")) return null;
-  return path.startsWith("/book/") ? "app" : null;
+  if (path.startsWith("/book/")) return "app";
+  return onGlass(path) ? "home" : null;
 }
 
 function App() {

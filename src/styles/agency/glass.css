@@ -1,0 +1,85 @@
+/* Agency pages, part 6: the front door (public pages and sign-in). The circuit artwork with the logo stands at the back in silver; clear glass panels with round corners lie on top (owner request, 2026-12-23).
+   Switched on by body[data-nxq-glass] (src/lib/theme.ts). It only changes tokens and surfaces; the layout stays in public.css and portal.css. The main button is white here; gold is only in the logo. */
+
+:root[data-ui="agency"]:has(> body[data-nxq-glass]) { background: #0a0b0e; }
+:root[data-ui="agency"] body[data-nxq-glass] {
+  --bg: transparent;
+  --bg-plain: transparent;
+  --card: rgba(38, 41, 48, .5);
+  --card-2: rgba(255, 255, 255, .06);
+  --fill: rgba(255, 255, 255, .12);
+  --fill-strong: rgba(255, 255, 255, .16);
+  --line: rgba(255, 255, 255, .15);
+  --field-line: rgba(255, 255, 255, .46);
+  --ink: #f7f8fa;
+  --ink-2: #dcdfe4;
+  --ink-3: #bdc1c9;
+  --tint: #f5f6f8;
+  --tint-press: #d9dce2;
+  --on-tint: #111317;
+  --link: #ffffff;
+  --tint-soft: rgba(255, 255, 255, .16);
+  --indigo: #f5f6f8;
+  --green-ink: #7fe79b;
+  --orange-ink: #ffc56b;
+  --red-ink: #ffaaa3;
+  --bar: rgba(22, 24, 29, .78);
+  --glass-edge: inset 0 1px 0 rgba(255, 255, 255, .34), inset 0 0 0 1px rgba(255, 255, 255, .11), inset 0 -12px 28px -18px rgba(255, 255, 255, .14);
+  --shadow: var(--glass-edge), 0 16px 44px rgba(0, 0, 0, .32);
+  --shadow-up: var(--glass-edge), 0 28px 80px rgba(0, 0, 0, .46);
+  background: none;
+}
+
+/* ---------- the backdrop ---------- */
+.px-bg { position: fixed; inset: 0; z-index: -1; overflow: hidden; background: radial-gradient(ellipse at 50% 40%, #1b1e24, #0a0b0e 72%); pointer-events: none; }
+/* How strong the artwork is: full behind the home page's opening, softer where plain text runs straight across it or once the page has scrolled on. */
+.px-bg { --art: .26; }
+:root:not(.px-past) body:has(.px-hero) .px-bg { --art: .85; }
+:root:not(.px-past) body:has(.auth-card) .px-bg { --art: .5; }
+.px-bg .px-logo { position: absolute; inset: -3%; background: center / cover no-repeat; mix-blend-mode: screen; opacity: var(--art); transition: opacity .6s ease; transform: translate3d(calc(var(--px-px, 0) * 10px), calc(var(--px-py, 0) * 8px), 0); -webkit-mask-image: linear-gradient(#000 66%, transparent 78%); mask-image: linear-gradient(#000 66%, transparent 78%); }
+.px-bg :is(.px-logo i, .px-glow, .px-ripple, .px-shine, .px-scrim, .px-grain), .px-progress, .px-wipe { display: none; }
+
+/* ---------- glass ---------- */
+body[data-nxq-glass] :is(.px-card, .px-tier, .px-portal, .auth-card, .panel, .px-cta-band, .px-soon-bar, .px-hero .px-center) {
+  background: linear-gradient(150deg, rgba(255, 255, 255, .13), rgba(255, 255, 255, .02) 42%, rgba(255, 255, 255, .06)), var(--card);
+  border: 0; box-shadow: var(--shadow);
+  -webkit-backdrop-filter: blur(16px) saturate(1.2); backdrop-filter: blur(16px) saturate(1.2);
+}
+body[data-nxq-glass] :is(.px-card, .px-tier, .panel) { border-radius: 30px; }
+body[data-nxq-glass] :is(.px-portal, .auth-card, .px-cta-band) { border-radius: 38px; }
+body[data-nxq-glass] .px .px-fam.px-live-fam { background: var(--tint); }
+body[data-nxq-glass] .px-tier.px-featured { box-shadow: 0 0 0 2px var(--tint), var(--shadow-up); }
+body[data-nxq-glass] .px-sec-glass { background: none; }
+body[data-nxq-glass] .px-side { background: rgba(255, 255, 255, .05); }
+body[data-nxq-glass] .px-tab.px-on { background: var(--fill-strong); }
+body[data-nxq-glass] .px-card > svg { background: var(--fill); color: var(--ink); }
+body[data-nxq-glass] .px-cta-band .px-kicker { color: var(--ink-2); }
+body[data-nxq-glass] .px footer { background: rgba(10, 11, 14, .5); }
+body[data-nxq-glass] .px-kicker { color: var(--ink-2); }
+body[data-nxq-glass] .px h1 em { color: inherit; }
+/* Icon tiles are little panes too: a white tile would swallow its white icon. */
+body[data-nxq-glass] :is(.panel-title > svg, .lux-section-head > svg) { background: var(--fill-strong); color: var(--ink); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3); }
+body[data-nxq-glass] .portal-auth-shell > .badge { padding: 8px 18px; border-radius: 999px; background: rgba(22, 24, 29, .8); box-shadow: var(--glass-edge); }
+body[data-nxq-glass] .px-mark { background: none; }
+body[data-nxq-glass] .px-brand .px-mark svg { height: 30px; }
+
+/* The opening: one big clear pane, so the logo behind it stays recognizable. */
+body[data-nxq-glass] .px-hero { display: grid; align-content: center; min-height: min(calc(100vh - 74px), 960px); padding-block: 40px; }
+body[data-nxq-glass] .px-hero .px-center { width: min(1020px, 100% - 48px); padding: clamp(32px, 4.4vw, 60px) clamp(20px, 4vw, 64px); border-radius: 48px; --card: rgba(22, 24, 29, .5); -webkit-backdrop-filter: blur(5px) saturate(1.2); backdrop-filter: blur(5px) saturate(1.2); }
+body[data-nxq-glass] .px-hero h1 { font-size: clamp(2.5rem, 1.4rem + 4.4vw, 4.9rem); }
+
+@media (min-width: 1100px) { body[data-nxq-glass] .px-nav { top: 12px; width: 1168px; margin: 12px auto 0; padding: 0 8px 0 22px; border: 0; border-radius: 999px; box-shadow: var(--glass-edge), 0 12px 36px rgba(0, 0, 0, .3); } }
+/* Phones: only the few big panes blur what is behind them, so scrolling stays smooth. */
+@media (max-width: 680px) {
+  :root:not(.px-past) body:has(.px-hero) .px-bg { --art: .62; }
+  body[data-nxq-glass] .px-hero .px-center { width: calc(100% - 24px); border-radius: 36px; }
+  body[data-nxq-glass] :is(.px-card, .px-tier, .px-portal, .panel) { --card: rgba(38, 41, 48, .8); border-radius: 26px; -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+/* People who ask their device for less see-through get solid panels. */
+@media (prefers-reduced-transparency: reduce) { :root[data-ui="agency"] body[data-nxq-glass] { --card: #23262c; --bar: #191b20; } body[data-nxq-glass] .px-hero .px-center { --card: #191b20; } }
+@media (prefers-reduced-motion: reduce) { .px-bg .px-logo { transform: none; transition: none; } }
+@media print {
+  .px-bg { display: none; }
+  :root[data-ui="agency"]:has(> body[data-nxq-glass]) { background: #fff; }
+  :root[data-ui="agency"] body[data-nxq-glass] { --card: #fff; --ink: #000; --ink-2: #333; --ink-3: #444; --link: #000; }
+}
