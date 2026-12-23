@@ -5,7 +5,7 @@
 :root[data-ui="agency"] body[data-nxq-glass] {
   --bg: transparent;
   --bg-plain: transparent;
-  --card: rgba(38, 41, 48, .5);
+  --card: rgba(34, 37, 44, .58);
   --card-2: rgba(255, 255, 255, .06);
   --fill: rgba(255, 255, 255, .12);
   --fill-strong: rgba(255, 255, 255, .16);

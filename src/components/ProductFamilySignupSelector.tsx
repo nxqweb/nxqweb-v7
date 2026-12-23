@@ -19,7 +19,7 @@ export function ProductFamilySignupSelector() {
         <PhoneCall size={20} aria-hidden="true" />
         <strong>Terium AI Receptionist</strong>
         <span className="px-soon-tag">Coming soon</span>
-        <span>An AI assistant that answers your business calls, takes messages and booking requests, and sends you a summary of every call. Use it with an Terium website or on its own.</span>
+        <span>An AI assistant that answers your business calls, takes messages and booking requests, and sends you a summary of every call. Use it with a Terium website or on its own.</span>
       </div>
 
       <div className="px-grid4">
