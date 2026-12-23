@@ -1,6 +1,6 @@
-# Draft: sort-spoken-products (the smart sorter for "talk to add products")
+# Setup guide: sort-spoken-products (the smart sorter for "talk to add products")
 
-Finished source that is NOT deployed and NOT in `supabase/functions`. Tested only against a pretend AI (`scripts/test-talk-sorter.mjs`); **never tried on the real one**.
+The source is in `supabase/functions/sort-spoken-products/` since 2026-12-23 (UTC), switched off; not deployed until the guarded run. Tested only against a pretend AI (`scripts/test-talk-sorter.mjs`); **never tried on the real one**.
 
 A signed-in client with an active shop product sends the words they said or typed. An AI sorts them into products. The browser then checks the answer against the words (`src/lib/talkSorter.ts`): a price or count the client never said is left empty and asked for. Nothing is saved, published or logged here.
 
@@ -18,9 +18,9 @@ Off by default: without `PRODUCT_SORTER_ENABLED=true` every request is answered 
 
 Set a monthly spending limit at the AI provider too. The platform's own cost limit and emergency stop (`nxq_platform_cost_settings`) also apply; they count whole cents, so each use is written down as 1 cent although it costs less.
 
-## Adopting (every step is gated)
+## Switching it on (every step is gated)
 1. DONE 2026-12-22 (UTC): migration 327, the monthly cap, is applied to staging (run #359).
-2. Copy this folder to `supabase/functions/sort-spoken-products/`, add `entry("sort-spoken-products", false, ...)` to `scripts/edge-function-manifest.mjs` and `[functions.sort-spoken-products]` with `verify_jwt = false` to `supabase/config.toml` (it checks the sign-in itself, like `store-card-account`), flip the "still only a draft" check in its test, run CI parity, deploy the functions.
+2. Deploy the functions (owner said yes on 2026-12-23 UTC, switched off). The sign-in is checked twice, at the door (`verify_jwt = true`) and in the function, like `store-card-account`.
 3. Set the settings, then try about ten real talks, also messy ones, and read the drafts next to the words.
 4. Set `smartSortOn` (and `talkToAddOn`, if it is still off) to true in `src/lib/talkToAdd.ts`, then a site deploy.
 

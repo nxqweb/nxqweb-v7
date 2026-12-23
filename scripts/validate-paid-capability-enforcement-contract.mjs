@@ -386,6 +386,7 @@ const directGuard = new Map([
   ["execute-production-netlify-build", "nxq_authorize_paid_capability"],
   ["ingest-business-lead", "nxq_authorize_paid_capability"],
   ["publish-production-netlify-deploy", "nxq_authorize_paid_capability"],
+  ["sort-spoken-products", "nxq_reserve_platform_usage"],
   ["verify-deployment-connection", "nxq_authorize_paid_capability"],
 ]);
 const claimedGuard = new Map([

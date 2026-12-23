@@ -3,8 +3,8 @@
 import { payloadFromTalk, type TalkedProduct } from "./productTalk.ts";
 
 export const talkToAddOn = false;
-// The smart (AI) sorter behind the same box, free for clients with a monthly cap (owner decision 2026-12-22). Migration 327 (the cap) is applied to staging. OFF until the draft function
-// docs/drafts/functions/sort-spoken-products is deployed and the AI key exists. While off, and whenever it cannot answer, the simple sorter does the work.
+// The smart (AI) sorter behind the same box, free for clients with a monthly cap (owner decision 2026-12-22). Migration 327 (the cap) is applied to staging. OFF until the function
+// sort-spoken-products is deployed and switched on and the AI key exists (docs/drafts/functions/sort-spoken-products/README.md). While off, and whenever it cannot answer, the simple sorter does the work.
 export const smartSortOn = false;
 
 export type TalkCategory = { id: string; name: string };

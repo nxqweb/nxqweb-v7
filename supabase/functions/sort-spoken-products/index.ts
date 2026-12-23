@@ -1,6 +1,6 @@
 // sort-spoken-products: a signed-in CLIENT with a shop sends the words they said or typed, an AI sorts them into product drafts. Nothing is saved here: the browser
 // checks the answer against the words (src/lib/talkSorter.ts), shows the drafts, and the client saves them. Capped per client per month. Switched OFF by default (503).
-// Draft, NOT in supabase/functions: see README.md in this folder ("Adopting"), every step is gated.
+// Settings and the order to switch it on: docs/drafts/functions/sort-spoken-products/README.md.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { ANTHROPIC_PROTOCOL, anthropicHeaders, anthropicOutput, anthropicPayload } from "../_shared/anthropic-messages.ts";
 import { requirePublicHttpsUrl } from "../_shared/outbound-security.ts";

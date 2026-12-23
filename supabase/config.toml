@@ -87,6 +87,8 @@ verify_jwt = false
 verify_jwt = true
 [functions.secure-owner-file-access]
 verify_jwt = true
+[functions.sort-spoken-products]
+verify_jwt = true
 [functions.store-card-account]
 verify_jwt = true
 [functions.store-card-checkout]
