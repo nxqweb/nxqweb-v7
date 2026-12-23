@@ -23,7 +23,7 @@ There are two style sets, and `src/main.tsx` loads only one per page:
 | `structure.css` | Spacing and grids only; it sits in a cascade layer, so any rule in the files below wins |
 | `portal.css` | Sign-in, client portal, owner pages, the top bar and the phone tab bar |
 | `public.css` | Home, plans, examples (`px-` classes) |
-| `glass.css` | The front door: backdrop and glass panels |
+| `glass.css` | The backdrop and the glass panels, on every page: dark, and the light version for the portal and owner pages |
 | `pieces.css` | Small drawn examples, print rules, the packing slip |
 
 | Role | Token |
@@ -36,18 +36,19 @@ There are two style sets, and `src/main.tsx` loads only one per page:
 | Good, careful, problem | `--green-*`, `--orange-*`, `--red-*` (`-soft` behind, `-ink` for the words) |
 | Corners | `--radius-s` 10, `--radius-m` 14, `--radius-l` 20, `--radius-xl` 28 |
 
-- In the portal and on owner pages blue means "you can press this" and gold stays in the logo.
-- **The front door** (public pages and sign-in) has the circuit artwork with the platinum logo at the back, in silver with no gold tint, and clear glass panels with round corners on top. Always dark, main button white, gold only in the logo (owner request, 2026-12-23). Rules: `glass.css`. `frontDoorLook` in `src/lib/theme.ts` switches it back to the plain pages. The artwork is strong only behind the home page's opening; behind plain text it is soft.
-- **Logo:** `src/components/BrandLogo.tsx` (gold shield with a cut-out T). On light pages it sits on a dark tile, because pale gold disappears on white. Same shape in `public/favicon.svg`, `public/app-icon.png` and `src/assets/brand-emblem.webp`: change all four together.
+- The main button is white on dark and black on light; gold stays in the small logo. (Blue, `--tint` in `tokens.css`, is only used when the glass is switched off.)
+- **Backdrop and glass** (owner request, 2026-12-23): every agency page stands on the silver circuit artwork, with the platinum logo in its middle and clear glass panels with round corners on top. Public pages and sign-in are always dark; the client portal and owner pages start dark and have a light version. The artwork is strong only behind the home page's opening; behind words it is soft. Words never sit straight on the artwork: give a page title, a message or a text row a pane. `agencyLook` in `src/lib/theme.ts` switches every page back to plain cards. Client stores and booking pages keep the client's own look.
+- **The light in the wires** runs along the traced wires into the logo (`src/lib/circuitPulse.ts`, drawn by `PremiumBackdrop.tsx`). It rests when the page has scrolled on, the tab is hidden, the device asks for less motion, or the device cannot keep up. A new picture needs new wire coordinates.
+- **Logo:** `src/components/BrandLogo.tsx` (gold shield with a cut-out T, and a platinum version for the backdrop). On light pages it sits on a dark tile, because pale gold disappears on white. Same shape in `public/favicon.svg` and `public/app-icon.png`: change all three together. The backdrop picks it up by itself.
 - Colored icon tiles mark a card or a list row; the color carries no meaning.
-- Light or dark follows the device until the person picks one (`src/lib/theme.ts`).
+- The portal and owner pages are dark until the person picks light (`src/lib/theme.ts`).
 - Lettering: the device's own system font on Apple devices, Inter (open license, served from this site) everywhere else. Headings and text share it.
 - `node scripts/test-agency-look.mjs` checks the contrast of every token pair, the bar, the page lists and that both style sets stay apart.
 
 ## 3. Layout and spacing
 
 - 8-point grid: spacing steps of 4, 8, 12, 16, 24, 32, 48, 64.
-- One primary action per screen (the `wide-btn` style, blue); secondary actions are `icon-btn` (gray). A button that opens something carries `aria-expanded` and turns gray by itself.
+- One primary action per screen (the `wide-btn` style); secondary actions are `icon-btn` (gray). A button that opens something carries `aria-expanded` and turns gray by itself.
 - Every signed-in page gets `PortalBar`: tabs along the top on a computer, a tab bar at the bottom on a phone, everything else under More. Helper buttons go into its `#portal-bar-actions` slot and never float over the page.
 - Readable line length: about 60 to 80 characters for body text.
 - Mobile first. Every screen must work at 360px wide; tap targets at least 44 by 44 px.

@@ -70,7 +70,7 @@ check("owner header graph uses the loaded owner summary and shows no invented ze
 check("page wipe only affects same-origin links and always falls back to navigation", wipe.includes("url.origin !== window.location.origin") && wipe.includes("window.location.assign(url.href)") && wipe.includes("event.metaKey"));
 check("wipe is used only on internal path links", [...home.matchAll(/data-px-wipe\s+href="([^"]+)"/g)].every((m) => m[1].startsWith("/")));
 check("backdrop never intercepts clicks and is hidden from assistive tech", /\.px-bg\{[^}]*pointer-events:none/.test(css) && backdrop.includes('aria-hidden="true"'));
-check("backdrop is not mounted for public storefronts", /path\.startsWith\("\/store"\)\) return null/.test(app));
+check("backdrop is not mounted for public storefronts", /path\.startsWith\("\/store"\)\) return false/.test(app));
 check("light theme hides the backdrop and the app skin is dark-theme only", css.includes('body[data-nxq-theme="light"] .px-bg') && !/body\[data-nxq-theme="light"\][^{]*\{[^}]*color/.test((css.split("App skin")[1] || "").split("Client \"at a glance\"")[0]));
 // Found 2026-12-15 at 320x640: the hero was not a positioned box, so the absolute "Scroll" cue pinned to the first screen and sat on the hero text on short phones.
 check("the Scroll cue is anchored to the hero (not the first screen) and the hero keeps room for it", /\.px-hero\{position:relative;/.test(css) && /\.px-cue\{position:absolute;bottom:26px;/.test(css) && /\.px-hero\{padding:40px 0 (\d+)px\}/.test(css) && Number(/\.px-hero\{padding:40px 0 (\d+)px\}/.exec(css)[1]) >= 100);

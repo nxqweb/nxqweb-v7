@@ -35,7 +35,7 @@ Proven on 2026-12-15: a rehearsal rename to "Bright Wave" / "Bright Wave Studio"
 - **Netlify:** if `VITE_COMPANY_NAME`, `VITE_PRODUCT_NAME`, `VITE_APP_NAME` or `VITE_SUPPORT_EMAIL` are set in the site's environment, change them there (they override the code). Then one site deploy (gated, about 15 credits).
 - **Edge functions:** one `deploy_functions` run (gated) so e-mails, build commit messages and outreach use the new name.
 - **Client sites:** the template change reaches each client site on its next build; existing sites keep the old footer until rebuilt.
-- **Pictures:** the favicon and any logo picture with the old name are redrawn by hand (`public/favicon.svg`, `public/app-icon.png`, `public/icons.svg`, `src/components/BrandLogo.tsx`, `src/assets/brand-emblem.webp`).
+- **Pictures:** the favicon and any logo picture with the old name are redrawn by hand (`public/favicon.svg`, `public/app-icon.png`, `public/icons.svg`, `src/components/BrandLogo.tsx`).
 - **Support e-mail:** the address lives in ONE place, `src/lib/appConfig.ts` (`supportEmail`); the portal reads it from there.
 - **Domain, social handles, Stripe account name, voice account name:** owner-only, outside the code.
 

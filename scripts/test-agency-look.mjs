@@ -2,6 +2,8 @@
 // It stays separate from client stores and booking pages, readable in light and dark (WCAG AA), served only from this site, and every page stays reachable from the bar.
 import fs from "node:fs";
 import { ownerLinks } from "../src/lib/ownerLinks.ts";
+import { circuitSize, circuitWires, pulseSpeed } from "../src/lib/circuitPulse.ts";
+import { glassKind } from "../src/lib/theme.ts";
 
 let failures = 0;
 function check(name, ok, detail = "") { if (ok) console.log(`PASS  ${name}`); else { failures += 1; console.log(`FAIL  ${name}${detail ? ` - ${detail}` : ""}`); } }
@@ -49,17 +51,29 @@ check("light: text, links, buttons, messages and field edges are readable on eve
 check("dark: the same", weakPairs(dark).length === 0, weakPairs(dark).join(", "));
 check("PLANTED BUG caught: a pale gray for second text fails", weakPairs({ ...light, "ink-2": "#a0a0a5" }).length > 0);
 
-// The front door: silver circuit backdrop and glass panels. Panels are see-through, so they are measured over the page black and over the artwork at the strength used behind plain text.
+// Glass: the silver circuit backdrop and clear panels on every agency page. Panels are see-through, so they are measured over the page and over the artwork at the strength used behind plain text.
 const glassCss = read("src/styles/agency/glass.css");
-const glassRules = glassCss.slice(glassCss.indexOf(':root[data-ui="agency"] body[data-nxq-glass] {'));
-const glassTokens = { ...dark, ...Object.fromEntries([...glassRules.slice(0, glassRules.indexOf("\n}")).matchAll(/--([\w-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()])) };
-const onArt = (behind) => { const card = over(glassTokens.card, behind); return { ...glassTokens, bg: behind, card, "card-2": over(glassTokens["card-2"], card) }; };
-check("glass: words, links, buttons and messages are readable on black and over the softened artwork", ["#0a0b0e", "#43454a"].every((b) => weakPairs(onArt(b)).length === 0), ["#0a0b0e", "#43454a"].flatMap((b) => weakPairs(onArt(b))).join(", "));
+const glassBlock = (start) => { const rules = glassCss.slice(glassCss.indexOf(start)); return Object.fromEntries([...rules.slice(0, rules.indexOf("\n}")).matchAll(/--([\w-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()])); };
+const glassDark = { ...dark, ...glassBlock(':root[data-ui="agency"] body[data-nxq-glass] {') };
+const glassLight = { ...light, ...glassDark, ...Object.fromEntries(Object.entries(light).filter(([name]) => /-soft$/.test(name))), ...glassBlock(':root[data-ui="agency"] body[data-nxq-glass="work"][data-nxq-theme="light"] {') };
+const onArt = (t, behind) => { const card = over(t.card, behind); return { ...t, bg: behind, card, "card-2": over(t["card-2"], card) }; };
+const glassWeak = (t, grounds) => grounds.flatMap((g) => weakPairs(onArt(t, g)).map((w) => `${g}: ${w}`));
+check("glass, dark: words, links, buttons and messages are readable on black and over the softened artwork", glassWeak(glassDark, ["#0a0b0e", "#43454a"]).length === 0, glassWeak(glassDark, ["#0a0b0e", "#43454a"]).join(", "));
+check("glass, light version: the same", glassWeak(glassLight, ["#fbfcfd", "#e4e7ec"]).length === 0, glassWeak(glassLight, ["#fbfcfd", "#e4e7ec"]).join(", "));
 const themeCode = read("src/lib/theme.ts");
-const notGlass = new RegExp(themeCode.match(/!\/(.+)\/\.test\(path\)/)?.[1] ?? "");
-check("the backdrop is for public pages and sign-in; the portal, owner pages, stores and booking pages never get it", ["/", "/plans", "/portal/login", "/portal/signup", "/privacy"].every((p) => !notGlass.test(p)) && ["/client", "/client/settings", "/owner", "/store/x", "/book/x"].every((p) => notGlass.test(p)) && /return onGlass\(path\) \? "home" : null/.test(app));
-check("one word switches back to the plain pages", /const frontDoorLook = "(?:glass|plain)" as "glass" \| "plain";/.test(themeCode) && glassCss.split("\n").filter((l) => /^body/.test(l)).every((l) => /data-nxq-glass|px-bg/.test(l)));
-check("the backdrop holds still for less motion, panels turn solid for less transparency, and the backdrop never catches a tap", /prefers-reduced-motion: reduce\) \{[^\n]*\.px-bg \.px-logo \{ transform: none/.test(glassCss) && /prefers-reduced-transparency: reduce/.test(glassCss) && /\.px-bg \{[^}]*pointer-events: none/.test(glassCss));
+const switchedOn = /const agencyLook = "glass"/.test(themeCode);
+check("public pages and sign-in are the always-dark front door, the portal and owner pages the work look, and client stores and booking pages keep the client's own look", ["/", "/plans", "/portal/login", "/privacy", "/clients-we-love"].every((p) => glassKind(p) === (switchedOn ? "door" : null)) && ["/client", "/client/settings", "/owner", "/owner/billing"].every((p) => glassKind(p) === (switchedOn ? "work" : null)) && ["/store/x", "/store/x/checkout", "/book/x"].every((p) => glassKind(p) === null) && /return glassKind\(path\) !== null;/.test(app));
+check("one word switches every page back to plain cards", /const agencyLook = "(?:glass|plain)" as "glass" \| "plain";/.test(themeCode) && glassCss.split("\n").filter((l) => /^body/.test(l)).every((l) => /data-nxq-glass|px-bg/.test(l)));
+check("the backdrop holds still for less motion, panels turn solid for less transparency, and the backdrop never catches a tap", /prefers-reduced-motion: reduce\) \{[^\n]*\.px-stage \{ transform: translate\(-50%, -50%\)/.test(glassCss) && /prefers-reduced-transparency: reduce/.test(glassCss) && /\.px-bg \{[^}]*pointer-events: none/.test(glassCss));
+
+// The light along the wires.
+const backdropCode = read("src/components/PremiumBackdrop.tsx");
+const pulseCode = read("src/lib/circuitPulse.ts");
+check("the light rests when the page has scrolled on, the tab is hidden, the device asks for less motion or cannot keep up", backdropCode.includes("const run = !past && !tooSlow && !document.hidden && !lessMotion.matches;") && ['addEventListener("visibilitychange", decide)', 'lessMotion.addEventListener("change", decide)', "tooSlow = true"].every((part) => backdropCode.includes(part)) && /if \(now - last < 31\) return;/.test(pulseCode));
+check("every wire lies inside the picture, and every pulse reaches its end before the next one starts", circuitWires.length === 28 && circuitWires.every((w) => w.total / pulseSpeed < w.every && w.points.every(([x, y]) => x >= 0 && x <= circuitSize.width && y >= 0 && y <= circuitSize.height)), circuitWires.filter((w) => w.total / pulseSpeed >= w.every).map((w) => `${w.points[0]} ${(w.total / pulseSpeed).toFixed(1)}s of ${w.every}s`).join(", "));
+const toLogo = circuitWires.filter((w) => w.toFrame).map((w) => w.points.at(-1));
+check("the wires that light up the logo really end at the frame around it", toLogo.length >= 16 && toLogo.every(([x, y]) => Math.hypot(x - 767, y - 417) < 250), toLogo.filter(([x, y]) => Math.hypot(x - 767, y - 417) >= 250).join(" / "));
+check("the logo is its own layer on the artwork, so a new logo does not need a new picture", /<div className="px-stage-logo"><BrandLogo metal="platinum" \/><\/div>/.test(backdropCode) && fs.statSync("src/assets/circuit.webp").size < 80000);
 
 // The company's mark is one shape everywhere.
 const markShape = "M30 22H170V108L100 182L30 108ZM54 52H146L136 74H64ZM88 80H112L100 152Z";
