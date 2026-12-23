@@ -9,6 +9,7 @@
 .px-nav { position: sticky; top: 0; z-index: 40; display: flex; align-items: center; justify-content: space-between; min-height: 60px; padding: 0 max(24px, calc((100vw - 1120px) / 2)); background: var(--bar); border-bottom: 1px solid var(--line); -webkit-backdrop-filter: blur(20px) saturate(1.8); backdrop-filter: blur(20px) saturate(1.8); }
 .px-brand { display: flex; align-items: center; gap: 10px; min-height: 44px; color: var(--ink); }
 .px-mark { display: grid; place-items: center; flex: none; width: 30px; height: 30px; border-radius: 8px; background: linear-gradient(160deg, #2c2c2e, #111113); color: #f0d68a; font-size: .95rem; font-weight: 700; }
+.px-mark svg { height: 20px; }
 .px-brandtext { font-size: 1.05rem; font-weight: 650; letter-spacing: -.02em; }
 .px-brandtext span { color: var(--ink-2); font-weight: 500; }
 .px-links { display: flex; align-items: center; gap: 4px; }

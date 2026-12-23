@@ -492,6 +492,7 @@ dialog::backdrop { background: rgba(0, 0, 0, .35); -webkit-backdrop-filter: blur
 .portal-bar-inner { position: relative; display: flex; align-items: center; gap: 16px; width: min(1168px, 100%); min-height: 60px; margin: 0 auto; padding: 0 24px; }
 .portal-bar-brand { display: flex; align-items: center; gap: 10px; min-height: 44px; color: var(--ink); font-weight: 650; letter-spacing: -.02em; }
 .portal-bar-brand:hover { text-decoration: none; }
+.brand-mark svg { height: 20px; }
 .brand-mark { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; background: linear-gradient(160deg, #2c2c2e, #111113); color: #f0d68a; font-size: .95rem; font-weight: 700; }
 .portal-tabs { display: flex; gap: 2px; margin-inline: auto; }
 .portal-tab { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 6px 14px; border: 0; border-radius: 999px; background: none; color: var(--ink-2); font-size: .95rem; font-weight: 500; cursor: pointer; }

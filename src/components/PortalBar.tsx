@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { BrandLogo } from "./BrandLogo";
 import { BarChart3, Ellipsis, Globe, House, Activity, Settings, ShoppingBag, Target, X, type LucideIcon } from "lucide-react";
 import { commerceQuickLinks, portalQuickLinks } from "../lib/quickLinks";
 import { ownerLinks } from "../lib/ownerLinks";
@@ -49,7 +50,7 @@ export function PortalBar({ area }: { area: "client" | "owner" }) {
   return (
     <header className="portal-bar">
       <div className="portal-bar-inner">
-        <a className="portal-bar-brand" href={area === "owner" ? "/owner" : "/client"}><span aria-hidden="true" className="brand-mark">{appConfig.companyName.slice(0, 1)}</span>{appConfig.companyName}</a>
+        <a className="portal-bar-brand" href={area === "owner" ? "/owner" : "/client"}><span aria-hidden="true" className="brand-mark"><BrandLogo /></span>{appConfig.companyName}</a>
         <nav aria-label={area === "owner" ? "Owner pages" : "Portal pages"} className="portal-tabs">
           {tabs.map(({ href, label, icon: Icon }) => <a aria-current={here === href ? "page" : undefined} className="portal-tab" href={href} key={href}><Icon aria-hidden="true" />{label}</a>)}
           <button aria-haspopup="dialog" className="portal-tab" data-testid="portal-more-open" onClick={() => setOpen(true)} type="button"><Ellipsis aria-hidden="true" />More</button>

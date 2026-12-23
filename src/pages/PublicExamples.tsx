@@ -1,8 +1,8 @@
 import { ArrowLeft, ArrowRight } from "lucide-react";
+import { BrandLogo } from "../components/BrandLogo";
 import { exampleSites } from "../lib/exampleSites";
 import { usePremiumRoot, usePointerSpotlight, useScrollReveal } from "../lib/premiumMotion";
 import { usePageWipe } from "../lib/usePageWipe";
-import { appConfig } from "../lib/appConfig";
 import { PublicFooterLinks } from "../components/PublicFooterLinks";
 
 const groups = [
@@ -21,7 +21,7 @@ export function PublicExamples() {
     <main className="px">
       <header className="px-nav" aria-label="Primary">
         <a className="px-brand" href="/">
-          <span className="px-mark" aria-hidden="true">{appConfig.companyName.slice(0, 1)}</span>
+          <span className="px-mark" aria-hidden="true"><BrandLogo /></span>
           <span className="px-brandtext"><strong>Terium</strong>{" "}<span>Web systems</span></span>
         </a>
         <nav className="px-links" aria-label="Main navigation">
