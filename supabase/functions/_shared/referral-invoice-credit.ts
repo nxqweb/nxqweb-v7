@@ -7,6 +7,8 @@
 //  3. The credit is used up in the database FIRST (idempotent per invoice). If Stripe DEFINITELY refuses (a 4xx answer), the credit is handed back.
 //     If the answer is unknown (network error, 5xx, timeout) the credit is NOT handed back, because Stripe may have added the line: the owner must check.
 //  4. The Stripe secret key is only ever placed in the request header; it never appears in a result, log line or error message.
+import { STRIPE_VERSION } from "./store-card/stripe.ts";
+
 export type StripeInvoiceObject = Record<string, unknown>;
 
 export type CreditableInvoice = { invoiceId: string; customerId: string; subtotalCents: number; subtotalDollars: number };
@@ -62,6 +64,7 @@ export function buildInvoiceItemRequest(secretKey: string, invoice: CreditableIn
     headers: {
       Authorization: `Bearer ${secretKey}`,
       "Content-Type": "application/x-www-form-urlencoded",
+      "Stripe-Version": STRIPE_VERSION,
       // Same invoice and same amount always gives the same key, so a repeated call cannot add a second line.
       "Idempotency-Key": `nxq-referral-credit-${invoice.invoiceId}-${creditCents}`,
     },

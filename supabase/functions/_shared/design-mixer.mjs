@@ -91,12 +91,14 @@ export function designFromReport(read) {
 }
 
 // ---- auto-mix: what the client skipped, chosen from the kind of business and its name. The same business always gets the same mix, so a rebuild never changes the look by itself. ----
+// Whole words only, so "Lawn care" is not a law firm and "Carpet cleaning" is not a pet shop. A star means any ending ("clean*" is also "cleaning"); a plain word may end in "s".
+const trade = (words) => new RegExp(`(?<![\\p{L}])(?:${words.split(" ").map((word) => (word.endsWith("*") ? `${word.slice(0, -1)}\\p{L}*` : `${word}s?`)).join("|").replaceAll("_", " ")})(?![\\p{L}])`, "iu");
 const TRADES = [
-  [/salon|spa\b|beauty|nail|lash|brow|wedding|florist|flower|boutique|massage|yoga|photograph|jewel|interior/i, { fonts: ["classic", "crafted", "friendly"], corners: ["soft", "round"], opening: ["centered", "split", "block"] }],
-  [/restaurant|cafe|coffee|bakery|food|cater|bar\b|brew|pizza|kitchen/i, { fonts: ["crafted", "friendly", "strong", "classic"], corners: ["sharp", "soft", "round"], opening: ["type", "block", "centered", "split"] }],
-  [/law|attorney|legal|dental|dentist|doctor|medical|clinic|account|tax\b|financ|insur|consult|real estate|realt/i, { fonts: ["classic", "crisp", "crafted"], corners: ["sharp", "soft"], opening: ["split", "centered", "block"] }],
-  [/kid|child|daycare|pet|dog|groom|vet\b|tutor|toy|party/i, { fonts: ["friendly", "crafted", "crisp"], corners: ["round", "soft"], opening: ["block", "centered", "split"] }],
-  [/tree|plumb|roof|electric|hvac|heating|construct|landscap|lawn|clean|paint|contract|auto|mechanic|tow|weld|fence|concrete|security|moving|repair|handyman/i, { fonts: ["strong", "crisp", "sharp"], corners: ["sharp", "soft"], opening: ["block", "split", "type"] }],
+  [trade("salon spa beaut* nail lash* eyelash* brow eyebrow* wedding florist* flower* boutique massage* yoga photograph* jewel* interior*"), { fonts: ["classic", "crafted", "friendly"], corners: ["soft", "round"], opening: ["centered", "split", "block"] }],
+  [trade("restaurant cafe coffee* baker* food* cater* bar brew* pizza* kitchen*"), { fonts: ["crafted", "friendly", "strong", "classic"], corners: ["sharp", "soft", "round"], opening: ["type", "block", "centered", "split"] }],
+  [trade("law lawyer attorney legal* paralegal* dental dentist* doctor medical clinic* account* tax taxes financ* insur* consult* real_estate realt*"), { fonts: ["classic", "crisp", "crafted"], corners: ["sharp", "soft"], opening: ["split", "centered", "block"] }],
+  [trade("kid child* daycare pet dog* groom* vet veterinar* tutor* toy party parties"), { fonts: ["friendly", "crafted", "crisp"], corners: ["round", "soft"], opening: ["block", "centered", "split"] }],
+  [trade("tree plumb* roof* electric* hvac heating construct* landscap* lawn clean* paint* contract* auto* mechanic* tow towing weld* fence fencing concrete* security moving mover repair* handyman*"), { fonts: ["strong", "crisp", "sharp"], corners: ["sharp", "soft"], opening: ["block", "split", "type"] }],
 ];
 const ANY_TRADE = { fonts: ["crisp", "classic", "friendly", "strong", "crafted", "sharp"], corners: ["sharp", "soft", "round"], opening: ["split", "centered", "block", "type"] };
 // "photo" is never picked for someone: it needs a picture of theirs to look right.

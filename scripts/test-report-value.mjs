@@ -25,7 +25,8 @@ function fakeDb(tables, { failOn } = {}) {
     from: (table) => ({
       select: (columns, options = {}) => {
         asked.push({ table, columns });
-        let rows = [...(tables[table] || [])];
+        const paths = columns.split(",").filter((c) => c.includes(":")).map((c) => { const [name, path] = c.split(":"); return [name, path.split(/->>?/)]; }); // "refunded:metadata->card_payment->>refunded"
+        let rows = (tables[table] || []).map((r) => ({ ...r, ...Object.fromEntries(paths.map(([name, steps]) => { const value = steps.reduce((at, step) => at?.[step], r); return [name, value == null ? null : String(value)]; })) }));
         const q = {
           eq: (c, v) => { rows = rows.filter((r) => pick(r, c) === v); return q; },
           in: (c, v) => { rows = rows.filter((r) => v.includes(pick(r, c))); return q; },
@@ -65,7 +66,7 @@ const tables = () => ({
   ],
   commerce_orders: [
     order(), order({ grand_total: "20.20" }), order({ is_test: true }), order({ payment_status: "pending", paid_at: null }), order({ payment_status: "refunded" }),
-    order({ payment_status: "partially_refunded" }), order({ storefront_id: "s2" }), order({ paid_at: OCT, grand_total: "5" }), order({ paid_at: DEC }),
+    order({ payment_status: "partially_refunded" }), order({ payment_status: "partially_refunded", grand_total: "24.00", metadata: { card_payment: { refunded: 5.1 } } }), order({ storefront_id: "s2" }), order({ paid_at: OCT, grand_total: "5" }), order({ paid_at: DEC }),
   ],
   client_leads: [{ ...mine, status: "won", converted_at: NOV }, { ...mine, status: "new", converted_at: null }, { ...mine, status: "won", converted_at: OCT }, { ...other, status: "won", converted_at: NOV }],
   website_analytics_events: [
@@ -79,10 +80,10 @@ const db = fakeDb(tables());
 const v = await readReportValue(db, input);
 check("answered calls only: no missed, blocked, other-client or other-month calls", same(v.calls, { answered: 2, prev_answered: 1 }), JSON.stringify(v.calls));
 check("bookings leave out declined and cancelled requests, other projects, other clients and other months", same(v.bookings, { requested: 3, prev_requested: 1, confirmed: 1, waiting: 1 }), JSON.stringify(v.bookings));
-check("sales count only this store's real, fully paid orders in the month, to the cent", same(v.sales, { orders: 2, prev_orders: 1, totals: [{ currency: "USD", cents: 3030 }], prev_totals: [{ currency: "USD", cents: 500 }] }), JSON.stringify(v.sales));
+check("sales count this store's real paid orders in the month, to the cent, minus a stored part refund; one without its amount stays out", same(v.sales, { orders: 3, prev_orders: 1, totals: [{ currency: "USD", cents: 4920 }], prev_totals: [{ currency: "USD", cents: 500 }] }), JSON.stringify(v.sales));
 check("won customers are counted by the day they were won", same(v.won, { count: 1, prev: 1 }), JSON.stringify(v.won));
 check("only taps on phone links are counted, next to the number saved last month", same(v.call_taps, { count: 1, prev: 4 }), JSON.stringify(v.call_taps));
-check("only counts and order totals are read, never customer details", db.asked.every(({ columns }) => ["id", "id,grand_total,currency_code"].includes(columns)), JSON.stringify(db.asked));
+check("only counts and order totals are read, never customer details", db.asked.every(({ columns }) => ["id", "id,grand_total,currency_code,payment_status,refunded:metadata->card_payment->>refunded"].includes(columns)), JSON.stringify(db.asked));
 
 const bare = await readReportValue(fakeDb({}), { ...input, tracking: false });
 check("a product the client does not use is null, not zero", bare.calls === null && bare.bookings === null && bare.sales === null && bare.call_taps === null && bare.won.count === 0);
@@ -101,8 +102,8 @@ check("last month's saved tap count is read safely", savedCallTaps({ value: { ca
 const perf = (extra = {}) => ({ generated_from_real_data: true, tracking: true, page_views: 120, prev_page_views: 90, leads: 3, prev_leads: 3, urgent_leads: 1, value: v, ...extra });
 const tile = (view, key) => view.tiles.find((t) => t.key === key);
 const full = buildValueView(perf(), "November 2026");
-check("sales lead the headline, with the real amount", full.headline === "Your website brought in $30.30 in November 2026.", full.headline);
-check("tiles show each number with the month before", tile(full, "sales").value === "$30.30" && tile(full, "sales").change === "Up from $5.00 the month before" && tile(full, "bookings").value === "3" && tile(full, "bookings").change === "Up from 1 the month before" && tile(full, "calls").value === "2" && tile(full, "inquiries").change === "Same as the month before" && tile(full, "views").change === "Up from 90 the month before");
+check("sales lead the headline, with the real amount", full.headline === "Your website brought in $49.20 in November 2026.", full.headline);
+check("tiles show each number with the month before", tile(full, "sales").value === "$49.20" && tile(full, "sales").change === "Up from $5.00 the month before" && tile(full, "bookings").value === "3" && tile(full, "bookings").change === "Up from 1 the month before" && tile(full, "calls").value === "2" && tile(full, "inquiries").change === "Same as the month before" && tile(full, "views").change === "Up from 90 the month before");
 check("down is said plainly too", tile(buildValueView(perf({ page_views: 50 }), "x"), "views").change === "Down from 90 the month before");
 check("a missing earlier month gets no comparison", tile(buildValueView(perf({ prev_page_views: null, prev_leads: null }), "x"), "views").change === null);
 const headlineOf = (value, extra = {}) => buildValueView(perf({ value, ...extra }), "May 2026").headline;

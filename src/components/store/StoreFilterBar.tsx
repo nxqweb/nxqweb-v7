@@ -13,6 +13,10 @@ export function StoreFilterBar({ products, filters, results, currency, viewOnly,
   const choices = filterChoices(products);
   const set = (change: Partial<StoreFilters>) => onChange({ ...filters, ...change });
   const wholeMoney = (value: number) => formatMoney(value, currency).replace(/[.,]00(?=\D*$)/, "");
+  const mainCategories = choices.categories.filter((category) => !category.top);
+  const chosen = choices.categories.find((category) => category.slug === filters.category);
+  const chosenMain = chosen ? chosen.top || chosen.slug : "";
+  const subCategories = chosenMain ? choices.categories.filter((category) => category.top === chosenMain) : [];
   const active = activeFilterCount(filters);
   const inStockChoice = choices.inStock && !viewOnly; // a menu has no stock
   const hasFilters = choices.ranges.length > 0 || choices.onSale || inStockChoice;
@@ -34,7 +38,10 @@ export function StoreFilterBar({ products, filters, results, currency, viewOnly,
 
       {choices.categories.length > 1 ? <div className="store-chips store-category-chips" role="group" aria-label="Categories">
         <button type="button" className="store-chip" aria-pressed={!filters.category} onClick={() => set({ category: "" })}>All</button>
-        {choices.categories.map((category) => <button type="button" className="store-chip" key={category.slug} aria-pressed={filters.category === category.slug} onClick={() => set({ category: filters.category === category.slug ? "" : category.slug })}>{category.name} <small>{category.count}</small></button>)}
+        {mainCategories.map((category) => <button type="button" className="store-chip" key={category.slug} aria-pressed={chosenMain === category.slug} onClick={() => set({ category: filters.category === category.slug ? "" : category.slug })}>{category.name} <small>{category.count}</small></button>)}
+      </div> : null}
+      {subCategories.length > 0 ? <div className="store-chips store-category-chips" role="group" aria-label={`Inside ${mainCategories.find((category) => category.slug === chosenMain)?.name ?? "this category"}`} data-testid="store-subcategories">
+        {subCategories.map((category) => <button type="button" className="store-chip" key={category.slug} aria-pressed={filters.category === category.slug} onClick={() => set({ category: filters.category === category.slug ? chosenMain : category.slug })}>{category.name} <small>{category.count}</small></button>)}
       </div> : null}
 
       {hasFilters ? <div className="store-chips store-filter-panel" id="store-filter-panel" data-open={open ? "true" : undefined} role="group" aria-label="Filters">

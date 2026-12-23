@@ -2,10 +2,10 @@ diff --git a/supabase/functions/ingest-stripe-webhook/index.ts b/supabase/functi
 index 5e5587e..91ae97b 100644
 --- a/supabase/functions/ingest-stripe-webhook/index.ts
 +++ b/supabase/functions/ingest-stripe-webhook/index.ts
-@@ -2,6 +2,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
- import type { DynamicDatabase } from "../_shared/dynamic-database.ts";
+@@ -3,6 +3,7 @@ import type { DynamicDatabase } from "../_shared/dynamic-database.ts";
  import { applyReferralCreditToDraftInvoice } from "../_shared/referral-invoice-credit.ts";
  import type { CreditDeps, StripeInvoiceObject } from "../_shared/referral-invoice-credit.ts";
+ import { STRIPE_VERSION } from "../_shared/store-card/stripe.ts"; // the same pinned version as store payments, so a change in the Stripe dashboard changes nothing here
 +import { readCheckoutCompleted } from "../_shared/checkout-completed.ts";
  
  const jsonHeaders={"Content-Type":"application/json"};

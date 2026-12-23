@@ -5,7 +5,7 @@ import { maxQuery, searchStore, type StoreRequest } from "./storeSearch.ts";
 
 export type StoreSort = "featured" | "price-low" | "price-high" | "savings" | "name" | "newest";
 export type StoreFilters = { query: string; category: string; price: string; inStock: boolean; onSale: boolean; sort: StoreSort };
-export type StoreCategory = { slug: string; name: string; count: number };
+export type StoreCategory = { slug: string; name: string; count: number; top: string }; // top: the main category it belongs to ("" = it is one itself)
 export type PriceRange = { key: string; min: number; max: number | null };
 
 export const noFilters: StoreFilters = { query: "", category: "", price: "", inStock: false, onSale: false, sort: "featured" };
@@ -16,17 +16,23 @@ export const sortLabels: Record<StoreSort, string> = {
   featured: "Featured", "price-low": "Price: low to high", "price-high": "Price: high to low", savings: "Biggest savings", name: "Name: A to Z", newest: "Newest",
 };
 
-// ---------- categories: only what the products themselves carry (the owner's visible categories), in the owner's order
+// ---------- categories: only what the products themselves carry (the owner's visible categories), in the owner's order. A main category counts and shows the
+// products of everything under it. `parents` arrives with draft migration 51; without it every category is a main one.
+const categoryPath = (product: StoreProduct) => [product.category, ...(product.category?.parents ?? [])].filter((item): item is NonNullable<typeof item> => Boolean(item?.slug && item.name)); // nearest first
+export const inCategory = (product: StoreProduct, slug: string): boolean => categoryPath(product).some((item) => item.slug === slug);
 export function storeCategories(products: StoreProduct[]): StoreCategory[] {
   const found = new Map<string, StoreCategory & { order: number }>();
   for (const product of products) {
-    const category = product.category;
-    if (!category?.slug || !category.name) continue;
-    const known = found.get(category.slug);
-    if (known) known.count += 1;
-    else found.set(category.slug, { slug: category.slug, name: category.name, count: 1, order: Number(category.sort_order) || 0 });
+    if (!product.category?.slug || !product.category.name) continue;
+    const path = categoryPath(product);
+    const top = path[path.length - 1].slug;
+    for (const item of path) {
+      const known = found.get(item.slug);
+      if (known) known.count += 1;
+      else found.set(item.slug, { slug: item.slug, name: item.name, count: 1, top: item.slug === top ? "" : top, order: Number(item.sort_order) || 0 });
+    }
   }
-  return [...found.values()].sort((a, b) => a.order - b.order || a.name.localeCompare(b.name)).map(({ slug, name, count }) => ({ slug, name, count }));
+  return [...found.values()].sort((a, b) => a.order - b.order || a.name.localeCompare(b.name)).map(({ slug, name, count, top }) => ({ slug, name, count, top }));
 }
 
 // ---------- price ranges that fit this store: up to four round-number steps, each holding at least one product
@@ -69,7 +75,7 @@ const added = (product: StoreProduct): number => { const at = Date.parse(product
 export type StoreResults = { exact: StoreProduct[]; close: StoreProduct[]; request: StoreRequest; relaxed: boolean };
 export function findProducts(products: StoreProduct[], filters: StoreFilters): StoreResults {
   const range = parseRange(filters.price);
-  const keep = (product: StoreProduct) => (!filters.category || product.category?.slug === filters.category)
+  const keep = (product: StoreProduct) => (!filters.category || inCategory(product, filters.category))
     && (!range || inRange(priceSummary(product).from, range))
     && (!filters.inStock || productInStock(product))
     && (!filters.onSale || saleInfo(product).onSale);
@@ -91,7 +97,7 @@ function sortProducts(list: StoreProduct[], sort: StoreSort): StoreProduct[] {
 // What the search understood besides words, in plain text: "from $10 up to $30, on sale".
 export function requestLabel(request: StoreRequest, money: (value: number) => string): string {
   const price = request.min !== null && request.max !== null ? `${money(request.min)} to ${money(request.max)}` : request.max !== null ? `up to ${money(request.max)}` : request.min !== null ? `${money(request.min)} and up` : "";
-  return [price, request.onSale ? "on sale" : "", request.inStock ? "in stock" : ""].filter(Boolean).join(", ");
+  return [price, request.onSale ? "on sale" : "", request.inStock ? "in stock" : "", request.without.length ? `without ${request.without.join(" or ")}` : ""].filter(Boolean).join(", ");
 }
 
 // Only choices that would do something are offered: no "On sale" in a store with no sale, no "In stock only" when nothing is sold out.

@@ -35,6 +35,11 @@ const tile = (v, key) => v.tiles.find((t) => t.key === key)?.value;
 const with_ = (extra) => view(shieldFromOverview(overview(extra)));
 check("one stop reads as one", /stopped 1 junk send\./.test(with_({ totals: { passed: 0, trap: 1, too_many: 0, failed_check: 0 } }).headline));
 check("no stops is said plainly", /nothing needed stopping/.test(with_({ totals: { passed: 0, trap: 0, too_many: 0, failed_check: 0 }, stopped: [] }).headline));
+{
+  const quiet = { totals: { passed: 3, trap: 0, too_many: 0, failed_check: 0 }, stopped: [] };
+  const all = buildShieldView(shieldFromOverview(overview(quiet)), now, (iso) => iso, true);
+  check("only the contact form is claimed while the form checker is off, all forms once it is on", /on your contact form\.$/.test(with_(quiet).headline) && with_(quiet).tiles.filter((t) => /contact form/i.test(t.hint)).length === 2 && /nothing needed stopping\.$/.test(all.headline) && all.tiles.every((t) => !/contact form/i.test(t.hint)));
+}
 check("a site that is down beats everything else", with_({ latest: { uptime_check: { ok: false, at: ago(0) } }, open_alerts: 2 }).tone === "problem" && /did not answer/.test(with_({ latest: { uptime_check: { ok: false, at: ago(0) } } }).headline));
 check("one failing check is named", /needs a look: secure lock/.test(with_({ latest: { uptime_check: { ok: true, at: ago(1) }, ssl_check: { ok: false, at: ago(1) } } }).headline));
 check("an open alert is never hidden behind a good headline", with_({ open_alerts: 1 }).tone === "problem");

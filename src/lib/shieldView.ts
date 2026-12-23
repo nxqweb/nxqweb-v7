@@ -104,7 +104,8 @@ const checkNames: Array<[string, string, string]> = [
 ];
 const staleAfterMs = 3 * 60 * 60 * 1000;
 
-export function buildShieldView(data: ShieldData, nowMs: number, when: (iso: string) => string): ShieldView {
+export function buildShieldView(data: ShieldData, nowMs: number, when: (iso: string) => string, allForms = false): ShieldView {
+  const forms = allForms ? "forms" : "contact form"; // allForms: the form checker (src/lib/formGuard.ts) is on, so booking, order and request pages are counted too
   const { totals, uptime, latest } = data;
   const live = data.watching && Boolean(data.url);
   const up = latest.uptime_check;
@@ -127,8 +128,8 @@ export function buildShieldView(data: ShieldData, nowMs: number, when: (iso: str
 
   const tiles: ShieldTile[] = [];
   if (totals) {
-    tiles.push({ key: "stopped", label: "Stopped", value: number(totals.stopped), hint: "Bot and junk sends stopped on your forms in the last 30 days." });
-    tiles.push({ key: "checked", label: "Let through", value: number(totals.passed), hint: "Form sends that passed our checks in the last 30 days." });
+    tiles.push({ key: "stopped", label: "Stopped", value: number(totals.stopped), hint: `Bot and junk sends stopped on your ${forms} in the last 30 days.` });
+    tiles.push({ key: "checked", label: "Let through", value: number(totals.passed), hint: allForms ? "Form sends that passed our checks in the last 30 days." : "Contact form sends that passed our checks in the last 30 days." });
   }
   const checks = uptime ? uptime.passed + uptime.failed : 0;
   if (uptime && checks > 0) {
@@ -151,11 +152,11 @@ export function buildShieldView(data: ShieldData, nowMs: number, when: (iso: str
   if (live && up && !up.ok) return { ...base, tone: "problem", headline: "Your website did not answer our last check.", detail: `Last checked ${when(up.at)}. We keep trying on our own and look into it if it does not come back.` };
   if (live && failing) return { ...base, tone: "problem", headline: `One check needs a look: ${failing.label.toLowerCase()}.`, detail: "Your website is still open to visitors. The list below shows what we found." };
   if (data.openAlerts > 0) return { ...base, tone: "problem", headline: "We are looking into something on your website.", detail: "You don't need to do anything. We will message you if we need you." };
-  if (!live) return { ...base, tone: "waiting", headline: "Shield starts watching when your website goes live.", detail: totals && totals.stopped > 0 ? `Your forms are already covered: ${number(totals.stopped)} junk ${totals.stopped === 1 ? "send was" : "sends were"} stopped in the last 30 days.` : "Until then there is no website to check." };
+  if (!live) return { ...base, tone: "waiting", headline: "Shield starts watching when your website goes live.", detail: totals && totals.stopped > 0 ? `Your ${forms} ${allForms ? "are" : "is"} already covered: ${number(totals.stopped)} junk ${totals.stopped === 1 ? "send was" : "sends were"} stopped in the last 30 days.` : "Until then there is no website to check." };
   if (!up) return { ...base, tone: "waiting", headline: "We are getting ready to watch your website.", detail: "The first check has not finished yet." };
   if (nowMs - Date.parse(up.at) > staleAfterMs) return { ...base, tone: "waiting", headline: "Our checks are running late.", detail: `Your website was up when we last looked, ${when(up.at)}.` };
   if (!totals) return { ...base, tone: "good", headline: "Your website is up.", detail: `Last checked ${when(up.at)}.` };
   return totals.stopped > 0
     ? { ...base, tone: "good", headline: `Your website is up, and we stopped ${number(totals.stopped)} junk ${totals.stopped === 1 ? "send" : "sends"}.`, detail: `In the last 30 days. Website last checked ${when(up.at)}.` }
-    : { ...base, tone: "good", headline: "Your website is up, and nothing needed stopping.", detail: `In the last 30 days. Website last checked ${when(up.at)}.` };
+    : { ...base, tone: "good", headline: allForms ? "Your website is up, and nothing needed stopping." : "Your website is up, and nothing needed stopping on your contact form.", detail: `In the last 30 days. Website last checked ${when(up.at)}.` };
 }

@@ -142,5 +142,10 @@ check("an oversized body is refused (413) from its declared length before it is 
 check("PLANTED BUG caught: the secret's name leaks again", hardening(hookSrc.replace("verifyStripeSignature(raw,signature,webhookSecret)", 'verifyStripeSignature(raw,signature,secret("STRIPE_WEBHOOK_SECRET"))')).genericMissingSecret === false);
 check("PLANTED BUG caught: the size guard is removed", hardening(hookSrc.replace('req.headers.get("content-length")', 'req.headers.get("x-none")')).sizeBeforeRead === false);
 
+const pinned = (text) => (text.match(/https:\/\/api\.stripe\.com\//g) || []).length === (text.match(/"Stripe-Version":\s?STRIPE_VERSION/g) || []).length;
+const creditCode = fs.readFileSync("supabase/functions/_shared/referral-invoice-credit.ts", "utf8");
+check("every billing call to Stripe names the version it was built for", pinned(hookSrc) && pinned(creditCode) && !pinned(hookSrc.replace(',"Stripe-Version":STRIPE_VERSION', "")));
+check("an event for a customer that was never linked fails for one day and is then acknowledged", /!link\.error&&!link\.data&&Date\.now\(\)\/1000-createdSeconds>86400\)\{[\s\S]{0,260}reason:"customer_not_linked"\},202\)/.test(hookSrc));
+
 console.log(failures ? `\n${failures} check(s) failed.` : "\nAll referral-invoice-credit checks passed (offline).");
 process.exit(failures ? 1 : 0);

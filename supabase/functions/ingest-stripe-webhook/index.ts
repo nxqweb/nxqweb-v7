@@ -2,6 +2,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import type { DynamicDatabase } from "../_shared/dynamic-database.ts";
 import { applyReferralCreditToDraftInvoice } from "../_shared/referral-invoice-credit.ts";
 import type { CreditDeps, StripeInvoiceObject } from "../_shared/referral-invoice-credit.ts";
+import { STRIPE_VERSION } from "../_shared/store-card/stripe.ts"; // the same pinned version as store payments, so a change in the Stripe dashboard changes nothing here
 
 const jsonHeaders={"Content-Type":"application/json"};
 const encoder=new TextEncoder();
@@ -40,7 +41,7 @@ async function creditNewInvoice(admin:ReturnType<typeof createClient<DynamicData
       const controller=new AbortController();
       const timer=setTimeout(()=>controller.abort(),15000);
       try{
-        const result=await fetch(`https://api.stripe.com/v1/invoices/${invoiceId}`,{headers:{Authorization:`Bearer ${stripeKey}`},signal:controller.signal});
+        const result=await fetch(`https://api.stripe.com/v1/invoices/${invoiceId}`,{headers:{Authorization:`Bearer ${stripeKey}`,"Stripe-Version":STRIPE_VERSION},signal:controller.signal});
         if(!result.ok){await result.body?.cancel();throw new Error(`Stripe invoice lookup failed (${result.status}).`);}
         return await result.json() as StripeInvoiceObject;
       }finally{clearTimeout(timer);}
@@ -80,7 +81,7 @@ async function customerFromCharge(charge:unknown):Promise<string>{
   const controller=new AbortController();
   const timer=setTimeout(()=>controller.abort(),10000);
   try{
-    const result=await fetch(`https://api.stripe.com/v1/charges/${chargeId}`,{headers:{Authorization:`Bearer ${key}`},signal:controller.signal});
+    const result=await fetch(`https://api.stripe.com/v1/charges/${chargeId}`,{headers:{Authorization:`Bearer ${key}`,"Stripe-Version":STRIPE_VERSION},signal:controller.signal});
     if(!result.ok){await result.body?.cancel();throw new Error(`Stripe charge lookup failed (${result.status}).`);}
     const body=await result.json() as {customer?:unknown};
     return typeof body.customer==="string"?body.customer:"";
@@ -126,6 +127,11 @@ Deno.serve(async(req)=>{
 
     const admin=createClient(secret("SUPABASE_URL"),secret("SUPABASE_SERVICE_ROLE_KEY"),{auth:{persistSession:false}});
     const link=await admin.from("billing_provider_customer_links").select("client_id,status").eq("provider_key","stripe").eq("provider_customer_id",providerCustomerId).eq("status","active").maybeSingle();
+    // A customer that was never linked (not one of ours) is refused for a day, so linking it late still works, and then acknowledged: endless failures would make Stripe switch this endpoint off.
+    if(!link.error&&!link.data&&Date.now()/1000-createdSeconds>86400){
+      await admin.from("activity_logs").insert({actor_type:"system",action:"stripe_event_customer_not_linked",details:{stripe_event_type:eventType,provider_event_id:eventId}});
+      return response({ok:true,ignored:true,reason:"customer_not_linked"},202);
+    }
     if(link.error||!link.data)throw new Error("Stripe customer is not linked to an active Terium client.");
     const client=await admin.from("clients").select("id,qa_only").eq("id",link.data.client_id).single();
     if(client.error||!client.data)throw new Error("Linked Terium client was not found.");

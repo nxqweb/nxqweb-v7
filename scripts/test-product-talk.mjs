@@ -86,9 +86,15 @@ listen({ android: true }); const phone = Pretend.made[0].continuous; listen({});
 check("support: none without the browser part, blocked when the page may not use the microphone", dictationSupport({}).state === "none" && dictationSupport({ webkitSpeechRecognition: Pretend, document: { featurePolicy: { allowsFeature: () => false } } }).state === "blocked" && dictationSupport({ webkitSpeechRecognition: Pretend, isSecureContext: true, document: {} }).state === "ready");
 check("spoken words join the box with one space", addSpoken("a mug", " for five ") === "a mug for five" && addSpoken("a mug\n", "next") === "a mug\nnext" && addSpoken("", "x") === "x");
 
+// ---- prices that need a second look
+const first = (text) => productsFromTalk(text).products[0];
+check("\"three for ten dollars\" is flagged, because it is not the price of one", first("Lemon soap, three for ten dollars").offerPrice === true && first("Lemon soap is 5 dollars each or three for ten dollars").price === 5 && !first("Lemon soap is 5 dollars each or three for ten dollars").offerPrice);
+check("a sale price is the price, and the higher one becomes the old price", ["Wool scarf costs 60 but on sale for 40", "Wool scarf. It's 60 dollars but it's on sale for 40 dollars", "Wool scarf was 60 dollars, sale price is 40"].every((text) => { const p = first(text); return p.price === 40 && p.compareAt === 60 && !p.severalPrices; }));
+
 // ---- wiring and promises
 const page = read("src/pages/ClientCommerceProducts.tsx"); const box = read("src/components/ProductTalkBox.tsx"); const libs = read("src/lib/productTalk.ts") + read("src/lib/dictation.ts") + read("src/lib/talkToAdd.ts");
 check("switched off until the owner says so, and the page only shows it behind the switch", talkToAddOn === false && /talkToAddOn && supabase \?/.test(page) && /talkGateway \? <ProductTalkBox/.test(page));
+check("making the drafts again asks first when the client typed changes, and an offer price is asked about", /open\.some\(\(card\) => card\.edited\) && !window\.confirm/.test(box) && /product\.offerPrice && product\.price !== null/.test(box));
 check("no outside service and no recording anywhere", !/fetch\(|https?:\/\/|MediaRecorder|getUserMedia/.test(libs + box));
 check("nothing here can publish: it only calls the four known functions", [...libs.matchAll(/rpc\("([a-z_]+)"/g)].map((m) => m[1]).sort().join() === "assign_my_commerce_product_category,get_my_commerce_categories,save_my_commerce_category,save_my_commerce_product");
 check("the screen says where the sound goes and that drafts are private", /We never receive or keep the sound/.test(box) && /such as Google or Apple/.test(box) && /private drafts/.test(box));

@@ -60,6 +60,16 @@ check("2,000 products answer while typing", (performance.now() - started) / 3 < 
 check("word helpers", stem("candles") === "candle" && stem("berries") === "berry" && stem("dresses") === "dress" && stem("glass") === "glass" && typoDistance("candel", "candle") === 1 && typoDistance("abc", "xyzabc") === 3);
 check("the word lists hold plain single words", similarWords.known.every((word) => /^[a-z]+$/.test(word)));
 
+// ---- the ways people really ask
+check("\"gift under 30\" shows things under 30 as close matches, also with the price in words", ["gift under 30", "gift under thirty dollars", "present under 30"].every((q) => { const f = find(q); return f.exact === "" && !f.relaxed && has(f.close, "vanilla", "oat", "clay") && !has(f.close, "night"); }));
+check("\"show me everything\" and its cousins show the whole store", ["show me everything", "Everything please!", "what do you have", "all your products", "show all products"].every((q) => find(q).exact.split(",").length === shop.length));
+check("prices in words are read, and number words inside a name are left alone", asks("under twenty dollars", null, 20) && asks("under twenty-five", null, 25) && asks("between ten and thirty dollars", 10, 30) && asks("over a hundred and fifty", 150, null) && asks("dinner for two", null, null) && readRequest("dinner for two").words.includes("two") && asks("under five ten", null, null));
+const choices = (id, name, titles) => ({ ...item(id, name, "Clothes", 40), variants: titles.map((title, i) => ({ id: `${id}${i}`, title, price: 40, available_quantity: 3, inventory_policy: "deny" })) });
+const wear = [choices("black", "Black hoodie", ["Default"]), choices("both", "Zip hoodie", ["Black / S", "Gray / S"]), choices("only", "Plain hoodie", ["Black / S", "Black / M"]), choices("sock", "No show socks", ["Default"])];
+const wearing = (query) => findProducts(wear, { ...noFilters, query }).exact.map((p) => p.id).join(",");
+check("\"hoodie no black\" leaves out what only comes in black, and keeps what also comes in gray", ["hoodie no black", "hoodie not black", "hoodie without black", "hoodie but not in black"].every((q) => wearing(q) === "both"));
+check("\"no show socks\" is still a name, and the wish is said back to the shopper", wearing("no show socks") === "sock" && requestLabel(readRequest("hoodie no black"), money) === "without black");
+
 // ---- the page
 const code = ["src/lib/storeSearch.ts", "src/lib/storeSearchWords.ts", "src/lib/useSpeechToText.ts", "src/components/store/StoreSearchBox.tsx"].map(read).join("\n");
 check("a search costs nothing: no server call, no AI, no outside address", !/fetch\(|supabase|https?:\/\/|\.rpc\(|invoke\(/i.test(code));

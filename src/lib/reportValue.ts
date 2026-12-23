@@ -72,7 +72,7 @@ export function buildValueView(performanceSummary: unknown, monthLabel: string, 
   if (orders !== null) {
     tiles.push({
       key: "sales", label: "Sales", value: totals.length ? moneyText(totals) : "None yet", change: moneyChange(totals, moneyList(sales.prev_totals)),
-      hint: `${plural(orders, "order", "orders")} you marked as paid. Refunded orders are left out.`,
+      hint: `${plural(orders, "order", "orders")} paid. Money you gave back is not counted.`,
     });
   }
 

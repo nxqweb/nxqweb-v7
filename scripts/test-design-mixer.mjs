@@ -95,6 +95,14 @@ const themeVars = (/:root\[data-theme="bold_red"\] \{([^}]*)\}/.exec(base)?.[1].
 check("an own color sets everything a theme sets, so nothing of the old theme shines through", themeVars.length > 15 && themeVars.every((v) => v in brandPalette("#1f7a4d").dark && v in brandPalette("#1f7a4d").light), themeVars.filter((v) => !(v in brandPalette("#1f7a4d").dark)).join());
 check("the palette is plain color values with no way out of the style block", !/[<>"'\\]|url|import/.test(brandPaletteCss("#1f7a4d").replace(/"light"/g, "")) && brandPaletteCss("nonsense") === "");
 
+// ---- the kind of business is read in whole words
+{
+  const openings = (type) => new Set(Array.from({ length: 60 }, (_, i) => finishDesign({ design: {}, mixer: true, logo_spot: "header" }, { businessName: `Shop ${i}`, businessType: type }).design.fonts));
+  const like = (a, b) => [...openings(a)].sort().join() === [...openings(b)].sort().join();
+  check("lawn care and carpet cleaning are trades, not a law firm or a pet shop", ["Lawn care", "Carpet cleaning", "Tree service", "Plumbers", "Auto repair", "House painting"].every((type) => like(type, "Roofing")) && !like("Lawn care", "Law firm") && !like("Carpet cleaning", "Pet shop"));
+  check("the usual words still find their kind", ["Lawyer", "Paralegal services", "Dentists", "Real estate", "Accounting", "Taxes"].every((type) => like(type, "Law firm")) && ["Dog grooming", "Pets", "Childcare", "Veterinary clinic for pets"].slice(0, 3).every((type) => like(type, "Pet shop")) && ["Bakery", "Catering", "Coffee shop", "Bar"].every((type) => like(type, "Restaurant")) && ["Nails", "Eyelash studio", "Photography"].every((type) => like(type, "Hair salon")));
+}
+
 // ---- the saved page
 const options = mix("Rivera", "Plumbing", full, { logoSpot: "bar_center" });
 const pageOptions = normalizeSiteOptions(options);

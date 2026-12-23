@@ -9,6 +9,8 @@
 //  4. The page we hand to the client must be a Stripe-hosted checkout page (https, host checkout.stripe.com). Anything else is thrown away.
 //  5. The secret key only ever goes into the Authorization header. It never appears in a body, URL, result or error text.
 
+const STRIPE_VERSION = "2026-12-16.endive"; // keep equal to supabase/functions/_shared/store-card/stripe.ts
+
 export type KeyMode = "test" | "live";
 export type StripeRequest = { url: string; method: "POST"; headers: Record<string, string>; body: string };
 
@@ -52,6 +54,7 @@ function post(secretKey: string, path: string, params: URLSearchParams, idempote
     headers: {
       Authorization: `Bearer ${secretKey}`,
       "Content-Type": "application/x-www-form-urlencoded",
+      "Stripe-Version": STRIPE_VERSION,
       "Idempotency-Key": idempotencyKey,
     },
     body: params.toString(),

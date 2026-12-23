@@ -6,7 +6,7 @@ import { kindsOf, similarWords } from "./storeSearchWords.ts";
 
 export const maxQuery = 120; // long enough for a spoken sentence
 export const maxClose = 12;
-export type StoreRequest = { words: string[]; min: number | null; max: number | null; onSale: boolean; inStock: boolean; cheapFirst: boolean };
+export type StoreRequest = { words: string[]; min: number | null; max: number | null; onSale: boolean; inStock: boolean; cheapFirst: boolean; browse: boolean; without: string[] };
 export type StoreMatches = { exact: StoreProduct[]; close: StoreProduct[]; request: StoreRequest; relaxed: boolean };
 
 // Lower case, accents removed, so "creme" finds "Crème".
@@ -16,7 +16,7 @@ const wordsOf = (value: string): string[] => fold(value).match(/[\p{L}\p{M}\p{N}
 // ---------- reading the sentence
 const fillers = new Set(("i im id ill am is are was be we our us you u your me my the a an this that these those it its to of for with and or in on at from by as so if "
   + "looking look find search searching need needs want wants wanna get buy shop show give tell please can could would should do does have has got any some something anything someone "
-  + "under over below above less more than like kind sort type thing things stuff maybe really very nice good great best perfect where what which who there here hi hey hello "
+  + "under over below above less more than like kind sort type thing things stuff maybe really very nice good great best perfect where what which who there here hi hey hello all every everything "
   + "un una el la los las de del para con por y o en que algo quiero busco necesito").split(" "));
 
 const amount = "(?:([$\u20ac\u00a3])\\s*)?(\\d{1,3}(?:,\\d{3})+|\\d{1,7})(\\.\\d{1,2})?\\s*(dollars?|bucks?|usd|euros?|eur|cad)?";
@@ -29,9 +29,39 @@ const atMost = pattern("(?:under|below|less than|cheaper than|lower than|up to|a
 const atLeast = pattern("(?:over|above|more than|at least|starting at)");
 const near = pattern("(?:around|about|for)?");
 
+// Prices said in words, only where a price belongs ("under twenty five", "thirty dollars"), so "Dinner for Two" stays a name.
+const units = "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split(" ");
+const tens = "twenty thirty forty fifty sixty seventy eighty ninety".split(" ");
+const said = `(?:an?\\s+hundred|${[...units].reverse().concat(tens, "hundred", "thousand").join("|")})(?:(?:[\\s-]+and)?[\\s-]+(?:${[...units].reverse().concat(tens, "hundred", "thousand").join("|")})\\b){0,6}`;
+function sayNumber(words: string): string {
+  let total = 0; let current = 0; let last = Infinity;
+  for (const word of words.split(/[\s-]+/)) {
+    if (word === "hundred") { current = (current || 1) * 100; last = 100; continue; }
+    if (word === "thousand") { total += (current || 1) * 1000; current = 0; last = Infinity; continue; }
+    const value = units.includes(word) ? units.indexOf(word) : tens.includes(word) ? (tens.indexOf(word) + 2) * 10 : -1;
+    if (value < 0) continue; // "a", "and"
+    if (last < 20 || (last < 100 && value > 9)) return words; // "five ten" is not one number
+    current += value; last = value;
+  }
+  return String(total + current);
+}
+const priceWords = "under|below|less than|cheaper than|lower than|up to|at most|no more than|not more than|max|maximum|over|above|more than|at least|starting at|between|from";
+const saidPrices: [RegExp, (...parts: string[]) => string][] = [
+  [new RegExp(`\\b(between|from)\\s+(${said})\\s+(and|to)\\s+(${said})\\b`, "gu"), (_, lead, low, joint, high) => `${lead} ${sayNumber(low)} ${joint} ${sayNumber(high)}`],
+  [new RegExp(`\\b(${priceWords})\\s+(${said})\\b`, "gu"), (_, lead, value) => `${lead} ${sayNumber(value)}`],
+  [new RegExp(`\\b(${said})(?=\\s+(?:dollars?|bucks?|euros?)\\b)`, "gu"), (_, value) => sayNumber(value)],
+];
+// "Show me everything", "what do you have", "all your products": the whole store, not a word to look for.
+const browsing = /^(?:(?:please|can|could|you|i|we|id|like|want|to|me|us|just|let|show|see|browse|view|list|look|at|give)\s+)*(?:everything(?: you (?:have|got|sell))?|all|(?:all\s+)?(?:of\s+)?(?:the|your)?\s*(?:products|items)|what (?:do )?you (?:have|got|sell))(?:\s+(?:please|here|in (?:the|your) (?:store|shop)))*$/;
+// "Hoodie no black", "cookies without nuts". A number after it is a name ("No 5"), not a wish.
+const unwanted = /(?:^|\s)(?:but\s+)?(?:no|not|without|except(?:\s+for)?|excluding)\s+(?:(?:any|the|a|an|in)\s+)?([\p{L}][\p{L}\p{M}]+)(?=[\s,.!?;]|$)/gu;
+// Words that say why, not what: when nothing in the store carries them, the rest of the sentence still counts.
+const looseWords = new Set(["gift", "present", "idea"]);
+
 export function readRequest(query: string): StoreRequest {
   let text = fold(query.slice(0, maxQuery));
-  const request: StoreRequest = { words: [], min: null, max: null, onSale: false, inStock: false, cheapFirst: false };
+  for (const [phrase, spoken] of saidPrices) text = text.replace(phrase, spoken as (...parts: string[]) => string);
+  const request: StoreRequest = { words: [], min: null, max: null, onSale: false, inStock: false, cheapFirst: false, browse: false, without: [] };
   const isMoney = (match: RegExpExecArray, sign: number, word: number) => Boolean(match[sign] || match[word]) || new RegExp(`^${goesOn}`, "u").test(text.slice(match.index + match[0].length));
   const cut = (match: RegExpExecArray) => { text = `${text.slice(0, match.index)} ${text.slice(match.index + match[0].length)}`; };
 
@@ -52,13 +82,17 @@ export function readRequest(query: string): StoreRequest {
   const say = (phrase: RegExp) => { const found = phrase.test(text); if (found) text = text.replace(phrase, " "); return found; };
   request.onSale = say(/\bon sale\b|\bdiscounted\b/);
   request.inStock = say(/\bin stock\b/);
-  request.cheapFirst = say(/\b(?:cheap|cheapest|cheaper|inexpensive|affordable)\b/);
+  request.cheapFirst = say(/\bnot (?:too|very|so|that) (?:expensive|pricey)\b|\b(?:cheap|cheapest|cheaper|inexpensive|affordable)\b/);
+
+  text = text.replace(unwanted, (whole, word: string) => { if (fillers.has(word) || looseWords.has(word)) return whole; request.without.push(word); return " "; });
+  request.browse = browsing.test(text.replace(/[^\p{L}\p{N}]+/gu, " ").trim());
+  if (request.browse) return request;
 
   const all = wordsOf(text);
   const useful = all.filter((word) => !fillers.has(word));
   // A search made only of small words ("The One") is still a search, unless the sentence already said something else ("anything under $20").
-  const said = request.min !== null || request.max !== null || request.onSale || request.inStock || request.cheapFirst;
-  request.words = [...new Set(useful.length || said ? useful : all)];
+  const more = request.min !== null || request.max !== null || request.onSale || request.inStock || request.cheapFirst || request.without.length > 0;
+  request.words = [...new Set(useful.length || more ? useful : all)];
   return request;
 }
 
@@ -124,6 +158,7 @@ function indexOf(products: StoreProduct[]): Index {
     };
     read(product.name, 5, true);
     read(product.category?.name, 3.5, true);
+    for (const parent of product.category?.parents || []) read(parent.name, 2.5, true);
     for (const variant of product.variants || []) if (variant.title !== "Default") read(variant.title, 3);
     read(product.short_description, 2);
     read(product.description, 1);
@@ -164,7 +199,32 @@ function hitsFor(typed: string, index: Index): Map<string, Hit> {
 
 // ---------- the search
 export function searchStore(products: StoreProduct[], query: string, keep: (product: StoreProduct) => boolean = () => true): StoreMatches {
-  const request = readRequest(query);
+  let request = readRequest(query);
+  // "No show socks" in a store that sells them is a name, not a wish: then the sentence is read again with that word kept.
+  const names = request.without.length ? indexOf(products).items.map((item) => item.name) : [];
+  const named = request.without.filter((word) => names.some((name) => name.includes(` no ${word} `) || name.includes(` not ${word} `) || name.includes(` without ${word} `)));
+  if (named.length) request = { ...request, without: request.without.filter((word) => !named.includes(word)), words: [...request.words, ...named] };
+
+  const first = lookFor(products, query, request, keep);
+  if (!first.relaxed && first.exact.length + first.close.length > 0) return first;
+  const words = request.words.filter((word) => !looseWords.has(stem(word)));
+  if (words.length === request.words.length) return first;
+  const second = lookFor(products, query, { ...request, words, browse: words.length === 0 }, keep); // "gift under 30": anything under 30, called close
+  const close = [...second.exact, ...second.close].slice(0, maxClose);
+  return second.relaxed || close.length === 0 ? first : { exact: [], close, request, relaxed: false };
+}
+
+// A product is left out when its name says the unwanted word, or when every choice it comes in does. A black and a gray hoodie on one page stays.
+function isUnwanted(product: StoreProduct, without: string[]): boolean {
+  if (!without.length) return false;
+  const roots = new Set(without.map(stem));
+  const says = (text: string) => wordsOf(text).some((word) => roots.has(stem(word)));
+  const variants = product.variants || [];
+  return says(product.name) || says(product.category?.name || "") || (variants.length > 0 && variants.every((variant) => says(variant.title)));
+}
+
+function lookFor(products: StoreProduct[], query: string, request: StoreRequest, wanted: (product: StoreProduct) => boolean): StoreMatches {
+  const keep = (product: StoreProduct) => wanted(product) && !isUnwanted(product, request.without);
   const price = (product: StoreProduct) => priceSummary(product).from;
   const fits = (product: StoreProduct) => (request.min === null || price(product) >= request.min) && (request.max === null || price(product) <= request.max)
     && (!request.onSale || saleInfo(product).onSale) && (!request.inStock || productInStock(product));
@@ -173,7 +233,7 @@ export function searchStore(products: StoreProduct[], query: string, keep: (prod
 
   type Found = { product: StoreProduct; score: number; exact: boolean; share: number };
   let found: Found[];
-  const asked = limited || request.cheapFirst || !query.trim();
+  const asked = limited || request.cheapFirst || request.browse || request.without.length > 0 || !query.trim();
   if (words.length === 0) found = !asked ? [] : products.filter(keep).map((product) => ({ product, score: 0, exact: true, share: 1 }));
   else {
     const index = indexOf(products);

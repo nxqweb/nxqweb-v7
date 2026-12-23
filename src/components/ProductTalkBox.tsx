@@ -9,7 +9,7 @@ import "../styles/product-talk.css";
 // One big box: say or type everything about one or many products, check the drafts, save, add photos.
 // Nothing reaches the shop from here: every product is saved as a new private draft.
 
-type Card = { key: number; product: TalkedProduct; savedId: string; note: string; error: string };
+type Card = { key: number; product: TalkedProduct; savedId: string; note: string; error: string; edited?: boolean };
 type Props = { gateway: TalkGateway; existingNames: string[]; renderPhotos: (productId: string) => ReactNode; onSaved?: () => void; smartSorter?: SmartSorter | null };
 
 const keptWords = "nxq-talk-products";
@@ -67,6 +67,7 @@ export function ProductTalkBox({ gateway, existingNames, renderPhotos, onSaved, 
 
   async function makeDrafts() {
     if (sorting) return;
+    if (open.some((card) => card.edited) && !window.confirm("Make the drafts again from your words? The changes you typed into the drafts below will be lost. Saved products stay.")) return;
     let result = productsFromTalk(text);
     if (!result.products.length) { setProblem("Say or type something about your product first."); return; }
     setProblem("");
@@ -84,13 +85,13 @@ export function ProductTalkBox({ gateway, existingNames, renderPhotos, onSaved, 
     window.setTimeout(() => reviewTitle.current?.focus(), 0);
   }
 
-  const change = (key: number, patch: Partial<TalkedProduct>) => setCards((current) => current.map((card) => (card.key === key ? { ...card, error: "", product: { ...card.product, ...patch } } : card)));
+  const change = (key: number, patch: Partial<TalkedProduct>) => setCards((current) => current.map((card) => (card.key === key ? { ...card, error: "", edited: true, product: { ...card.product, ...patch } } : card)));
   const remove = (key: number) => setCards((current) => current.filter((card) => card.key !== key));
   function joinWithAbove(key: number) {
     setCards((current) => {
       const at = current.findIndex((card) => card.key === key);
       if (at < 1 || current[at - 1].savedId) return current;
-      return current.flatMap((card, index) => (index === at - 1 ? [{ ...card, product: joinProducts(card.product, current[at].product) }] : index === at ? [] : [card]));
+      return current.flatMap((card, index) => (index === at - 1 ? [{ ...card, edited: true, product: joinProducts(card.product, current[at].product) }] : index === at ? [] : [card]));
     });
   }
 
@@ -162,11 +163,12 @@ export function ProductTalkBox({ gateway, existingNames, renderPhotos, onSaved, 
               <article className="product-talk-card" key={key} data-testid="talk-draft" aria-label={product.name || "Product without a name"}>
                 <div className="product-talk-main">
                   <label htmlFor={id("name")}><span>Name</span><input id={id("name")} className="auth-input" maxLength={120} disabled={saving} value={product.name} onChange={(event) => change(key, { name: event.target.value })} /></label>
-                  <label htmlFor={id("price")}><span>Price in dollars</span><input id={id("price")} className="auth-input" type="number" inputMode="decimal" min="0" step="0.01" disabled={saving} value={product.price ?? ""} onChange={(event) => change(key, { price: amount(event.target.value), severalPrices: false })} /></label>
+                  <label htmlFor={id("price")}><span>Price in dollars</span><input id={id("price")} className="auth-input" type="number" inputMode="decimal" min="0" step="0.01" disabled={saving} value={product.price ?? ""} onChange={(event) => change(key, { price: amount(event.target.value), severalPrices: false, offerPrice: false })} /></label>
                   {product.options.length ? null : <label htmlFor={id("count")}><span>How many you have</span><input id={id("count")} className="auth-input" type="number" inputMode="numeric" min="0" step="1" disabled={saving} value={product.quantity ?? ""} onChange={(event) => change(key, { quantity: count(event.target.value) })} /></label>}
                 </div>
                 {missing.length ? <p className="product-talk-ask" role="status">Still needs {missing.join(" and ")} before it can be saved.</p> : null}
-                {product.severalPrices ? <p className="product-talk-ask">We heard more than one price. Is ${product.price?.toFixed(2)} the right one?</p> : null}
+                {product.severalPrices ? <p className="product-talk-ask">We heard more than one price. Is ${product.price?.toFixed(2)} the right one? If these are several products, say "product one" and "product two", or start each one on a new line.</p> : null}
+                {product.offerPrice && product.price !== null ? <p className="product-talk-ask" data-testid="talk-offer-price">You said a price for several together. Type the price of one, or keep ${product.price.toFixed(2)} if you only sell them as a set.</p> : null}
                 {countIsMissing(product) && product.productType === "physical" ? <p className="product-talk-ask">We did not hear how many you have. Left empty, it shows as sold out.</p> : null}
                 {repeated ? <p className="product-talk-ask">You already have a product with this name. Saving makes a second one.</p> : null}
 
@@ -217,7 +219,7 @@ export function ProductTalkBox({ gateway, existingNames, renderPhotos, onSaved, 
 
           {open.length ? (
             <div className="product-talk-actions">
-              <button className="icon-btn" type="button" disabled={saving} onClick={() => setCards((current) => [...current, { key: nextKey.current++, product: { ...emptyTalkedProduct }, savedId: "", note: "", error: "" }])}><Plus size={15} /> Add an empty draft</button>
+              <button className="icon-btn" type="button" disabled={saving} onClick={() => setCards((current) => [...current, { key: nextKey.current++, product: { ...emptyTalkedProduct }, savedId: "", note: "", error: "", edited: true }])}><Plus size={15} /> Add an empty draft</button>
               <button className="wide-btn" type="button" disabled={saving || !ready.length} onClick={() => void saveAll()}><Save size={16} /> {saving ? "Saving..." : ready.length === open.length ? `Save ${open.length === 1 ? "this draft" : `all ${open.length} drafts`}` : `Save the ${ready.length} that ${ready.length === 1 ? "is" : "are"} ready`}</button>
             </div>
           ) : null}

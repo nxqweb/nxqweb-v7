@@ -18,7 +18,7 @@ import { StoreThankYou, type Bought } from "../components/store/StoreThankYou";
 import { checkoutPath, checkoutProblems, composeAddress, emptyAddress, firstName, keptDetailsKey, listWays, problemOrder, restoreDetails, serializeDetails, viewFromPath, type AddressParts, type CheckoutProblem, type CheckoutProblems, type StoreView } from "../lib/storeCheckout";
 import { cardModeFrom } from "../lib/storeCard";
 import { useStoreCard } from "../lib/useStoreCard";
-import { findProducts, filtersFromSearch, filtersToSearch, minProductsForFilters, noFilters, productsPerPage, relatedProducts, requestLabel, type StoreFilters } from "../lib/storeFilters";
+import { activeFilterCount, findProducts, filtersFromSearch, filtersToSearch, minProductsForFilters, noFilters, productsPerPage, relatedProducts, requestLabel, type StoreFilters } from "../lib/storeFilters";
 import { mailtoHref, metaDescription, profileFromRow, profileHasContent, socialHref, telHref, type StoreProfile } from "../lib/storeProfile";
 import { dedupeProfile, emptyWebsite, websiteFromRow, websiteHasInfo, websiteHasTop, type StoreWebsite } from "../lib/storeWebsiteContent";
 import { StoreAnnouncement, StoreInfo, StoreMessageAndVerse } from "../components/StoreWebsiteSections";
@@ -495,7 +495,7 @@ export function PublicCommerceStorefront() {
 
   const currency = data.store.currency;
   // Search, categories, filters and sorting work on the products already on the page (no server call, nothing is stored).
-  const filterBar = data.products.length >= minProductsForFilters;
+  const filterBar = data.products.length >= minProductsForFilters || (data.products.length > 0 && activeFilterCount(filters) > 0); // a shared link with a filter in it can always be cleared
   const results = findProducts(data.products, filterBar || branding?.logo ? filters : noFilters);
   const visibleProducts = results.exact;
   const closeProducts = pages * productsPerPage >= visibleProducts.length ? results.close : []; // guesses come after everything that really matches

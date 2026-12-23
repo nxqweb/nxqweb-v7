@@ -35,7 +35,15 @@ check("sorting works and equal prices keep the store's order", by({ sort: "price
 check("sorting never reorders the store's own list", ids(shop) === "ball,rope,bed,big-bed,bowl,mat");
 
 // ---- which choices appear
-check("categories come from the products, in the owner's order, with counts; products without one are fine", JSON.stringify(storeCategories(shop)) === JSON.stringify([{ slug: "beds", name: "Beds", count: 2 }, { slug: "toys", name: "Toys", count: 2 }]));
+check("categories come from the products, in the owner's order, with counts; products without one are fine", JSON.stringify(storeCategories(shop)) === JSON.stringify([{ slug: "beds", name: "Beds", count: 2, top: "" }, { slug: "toys", name: "Toys", count: 2, top: "" }]));
+{ // subcategories: a main category holds the products of everything under it
+  const under = (product, ...parents) => ({ ...product, category: { ...product.category, parents: parents.map((slug) => ({ slug, name: slug.toUpperCase(), sort_order: 0 })) } });
+  const nested = shop.map((p) => (p.category?.slug === "toys" ? under(p, "play", "home") : p.category?.slug === "beds" ? under(p, "home") : p));
+  const found = (slug) => findProducts(nested, { ...noFilters, category: slug }).exact.length;
+  check("a main category counts and shows everything under it, at any depth, and a subcategory only its own", found("home") === 4 && found("play") === 2 && found("beds") === 2 && storeCategories(nested).filter((c) => !c.top).map((c) => `${c.slug}${c.count}`).join() === "home4" && storeCategories(nested).filter((c) => c.top === "home").length === 3);
+  const bar = fs.readFileSync(new URL("../src/components/store/StoreFilterBar.tsx", import.meta.url), "utf8"); const page = fs.readFileSync(new URL("../src/pages/PublicCommerceStorefront.tsx", import.meta.url), "utf8");
+  check("the store shows main categories first and what is inside the chosen one, and a shared filter can always be cleared", /data-testid="store-subcategories"/.test(bar) && /data\.products\.length > 0 && activeFilterCount\(filters\) > 0/.test(page));
+}
 const plain = Array.from({ length: 6 }, (_, i) => product(`p${i}`, `P${i}`, 10));
 const none = filterChoices(plain);
 check("a store with one price, no sale, nothing sold out and no categories is offered none of those filters", none.ranges.length === 0 && !none.onSale && !none.inStock && none.categories.length === 0 && !none.sorts.includes("savings") && !none.sorts.includes("newest"));

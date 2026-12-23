@@ -2,8 +2,9 @@
 // Counts and order totals only: no names, phone numbers, emails, order numbers or call summaries are ever read here.
 // Honesty rules:
 //  - A product the client does not use is null ("not part of your plan"), never 0.
-//  - Sales are orders the business itself confirmed as paid. Test orders, unpaid, refunded and part-refunded orders are left out (the refunded part of a
-//    part-refund is not stored, so counting it would overstate the month).
+//  - Sales are orders paid by card or confirmed as paid by the business. Test orders, unpaid and refunded orders are left out. A
+//    part-refunded order counts minus the refund when the refunded amount is stored (card orders); without that amount it is left out, so the month is
+//    never overstated.
 //  - Any failed read throws, so the worker can say "could not be read" instead of reporting zero.
 //  - The numbers overlap on purpose (a phone call can also become a booking), so nothing here adds different kinds together.
 // No network of its own: the database client is passed in, so the Edge function and the Node tests run the same code.
@@ -47,8 +48,10 @@ export function sumOrders(rows: unknown): MoneyTotal[] {
   for (const row of rowsOf(rows)) {
     const amount = Number(row?.grand_total);
     const currency = typeof row?.currency_code === "string" ? row.currency_code.trim().toUpperCase() : "";
-    if (!Number.isFinite(amount) || amount <= 0 || !/^[A-Z]{3}$/.test(currency)) continue;
-    byCurrency.set(currency, (byCurrency.get(currency) ?? 0) + Math.round(amount * 100));
+    const refunded = row?.payment_status === "partially_refunded" ? Number(row.refunded) : 0;
+    if (!Number.isFinite(refunded) || refunded < 0) continue;
+    if (!Number.isFinite(amount) || amount <= refunded || !/^[A-Z]{3}$/.test(currency)) continue;
+    byCurrency.set(currency, (byCurrency.get(currency) ?? 0) + Math.round(amount * 100) - Math.round(refunded * 100));
   }
   return [...byCurrency].map(([currency, cents]) => ({ currency, cents })).sort((a, b) => b.cents - a.cents || a.currency.localeCompare(b.currency));
 }
@@ -62,15 +65,15 @@ export function savedCallTaps(performanceSummary: unknown): number | null {
 async function paidOrders(db: ValueDb, storefrontIds: string[], from: Date, to: Date) {
   const rows: Record<string, unknown>[] = [];
   for (let page = 0; page < MAX_PAGES; page += 1) {
-    const result = must(await db.from("commerce_orders").select("id,grand_total,currency_code")
+    const result = must(await db.from("commerce_orders").select("id,grand_total,currency_code,payment_status,refunded:metadata->card_payment->>refunded")
       .in("storefront_id", storefrontIds)
-      .eq("payment_status", "paid")
+      .in("payment_status", ["paid", "partially_refunded"])
       .eq("is_test", false)
       .gte("paid_at", from.toISOString()).lt("paid_at", to.toISOString())
       .order("id", { ascending: true })
       .range(page * PAGE, page * PAGE + PAGE - 1), "paid orders");
     const batch = rowsOf(result.data);
-    rows.push(...batch);
+    rows.push(...batch.filter((row) => row.payment_status === "paid" || Number(row.refunded) > 0)); // a part refund without its amount cannot be counted honestly
     if (batch.length < PAGE) return rows;
   }
   throw new Error("Monthly report could not read paid orders: more orders than one report can add up.");

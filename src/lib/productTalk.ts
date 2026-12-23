@@ -16,6 +16,7 @@ export type TalkedProduct = {
   facts: TalkedFact[];
   options: TalkedOption[];
   severalPrices: boolean; // more than one price was said and it is not clear which one counts
+  offerPrice?: boolean; // the only price said was for several together ("three for ten dollars"), so the client is asked if that is the price of one
 };
 export type TalkResult = { products: TalkedProduct[]; leftover: string; tooMany: boolean };
 
@@ -136,7 +137,7 @@ function settleOnce(text: string): string {
 // ---------------------------------------------------------------- prices
 // What the client paid or spent is their own business: never the price, and never in the description either.
 export const ownCost = "(?:costs? (?:me|us)|(?:i|we)(?:'ve)? (?:spent|spend|paid|pay))";
-type Price = Span & { value: number; was: boolean; bundle: boolean; keep: boolean; labels: string[]; labelStart: number };
+type Price = Span & { value: number; was: boolean; sale: boolean; bundle: boolean; keep: boolean; labels: string[]; labelStart: number };
 const size = `(?:extra[\\s-]?(?:small|large)|x[\\s-]?(?:small|large)|small|medium|large|x{1,3}l|(?:${digits}|${words})[\\s-]?(?:oz|ounces?|ml|lbs?|pounds?|inch(?:es)?|gallons?|liters?|grams?|packs?|count))`;
 const notMoney = "(?!\\s*(?:%|percent|oz\\b|ounces?|ml\\b|lbs?\\b|pounds?|inch|feet|ft\\b|hours?|hrs?\\b|minutes?|days?|weeks?|people|persons?|grams?|gallons?|liters?|packs?\\b|of (?:them|these|those)|in stock|left\\b|available))";
 const holder = "(?:packs?|pairs?|jars?|box(?:es)?|bottles?|bars?|sets?|bags?|tins?|cans?|rolls?|copies|sheets?)";
@@ -148,6 +149,7 @@ function findPrices(text: string): Price[] {
     if (/(?:shipping|delivery|deposit|tax)(?:\s+(?:is|costs?|for|of|fee|will be))*\s*:?\s*$/i.test(before) || /^\s*(?:(?:for|in|of)\s+)?(?:shipping|delivery|deposit|tax)\b/i.test(text.slice(end, end + 30))) return;
     const was = /(?:\bwas|\bwere|used to be|used to (?:cost|sell for)|originally|normally|usually|regular(?:ly)?(?: price)?|compare at|instead of|(?:down|reduced|dropped) from|retails?(?: price)?(?: for| at)?)(?:\s+(?:it's|it is|it was|they're|is))?\s*:?\s*$/i.test(before);
     if (new RegExp(`${ownCost}(?:\\s+(?:about|around|like))?\\s*$`, "i").test(before) || /^\s*to make\b/i.test(text.slice(end, end + 12))) return;
+    const sale = /\b(?:on sale(?:\s+(?:now|right now|today))?\s+(?:for|at)|sale price(?:\s+(?:is|of))?|(?:marked down|reduced|dropped) to)(?:\s+(?:just|only))?\s*:?\s*$/i.test(before);
     // "From sixty to a hundred and fifty dollars" is not one price: it stays in the description and the price is asked for.
     const lowered = /\b(?:down|reduced|dropped)\s+from\b/i.test(before);
     if (!lowered && (new RegExp(`\\b(?:from|between)\\s+\\$?(?:${num})\\s*(?:dollars?|bucks?)?\\s*(?:to|and|-)\\s+$`, "i").test(before) || (/\b(?:from|between)\s+$/i.test(before) && new RegExp(`^\\s*(?:to|and|-)\\s*\\$?(?:${num})`, "i").test(text.slice(end, end + 40))))) return;
@@ -161,7 +163,7 @@ function findPrices(text: string): Price[] {
     const after = text.slice(end, end + 30);
     const keep = /^\s*(?:an?|per|\/)\s*(?:hour|day|night|week|month|session|person|visit|class|lesson)\b/i.test(after);
     const tail = after.match(new RegExp(`^(?:\\s+(?:each|apiece|a piece|(?:a|per) (?:piece|loaf|dozen|bunch|${holder})(?!\\w)|too|as well|plus tax))+`, "i"))?.[0].length ?? 0;
-    prices.push({ start: bundle ? start : start - lead, end: bundle ? end : end + tail, keep, value: Math.round(value * 100) / 100, was, bundle, labels: all(`(?<![\\w])${size}(?![\\w])`, label).map((m) => m[0].toLowerCase()), labelStart: ahead?.index !== undefined ? start - before.length + ahead.index : start });
+    prices.push({ start: bundle ? start : start - lead, end: bundle ? end : end + tail, keep, value: Math.round(value * 100) / 100, was, sale, bundle, labels: all(`(?<![\\w])${size}(?![\\w])`, label).map((m) => m[0].toLowerCase()), labelStart: ahead?.index !== undefined ? start - before.length + ahead.index : start });
   };
   for (const m of all(`\\$\\s?(${digits})`, text)) add(m.index, m.index + m[0].length, readNumber(m[1], true));
   for (const m of all(`(${num})\\s*(?:dollars?|bucks?|usd)\\b(?:\\s*(?:and\\s+)?(${num})\\s*cents?\\b)?`, text)) {
@@ -170,7 +172,7 @@ function findPrices(text: string): Price[] {
     add(m.index, m.index + m[0].length, whole === null || cents === null || cents > 99 ? null : whole + cents / 100);
   }
   for (const m of all(`(${num})\\s*cents?\\b`, text)) { const cents = readNumber(m[1]); add(m.index, m.index + m[0].length, cents === null ? null : cents / 100); }
-  for (const m of all(`(\\b(?:price(?:d)?(?:\\s+(?:is|at|of|it at|will be|should be))*|costs?|sells? (?:it |them )?for|selling (?:it |them )?for|going for|used to be|regularly|originally|now (?:it's |only |just )?|it's now)\\s*[:=]?\\s*)(${num})${notMoney}`, text)) add(m.index + m[1].length, m.index + m[0].length, readMoney(m[2]));
+  for (const m of all(`(\\b(?:price(?:d)?(?:\\s+(?:is|at|of|it at|will be|should be))*|costs?|sells? (?:it |them )?for|selling (?:it |them )?for|going for|used to be|regularly|originally|now (?:it's |only |just )?|it's now|on sale (?:now )?(?:for|at) (?:just |only )?|sale price (?:is )?|(?:marked down|reduced) to )\\s*[:=]?\\s*)(${num})${notMoney}`, text)) add(m.index + m[1].length, m.index + m[0].length, readMoney(m[2]));
   for (const m of all(`(\\bwas\\s+)(${num})(?=\\s*(?:,|but|and|so)?\\s*now\\b)`, text)) add(m.index + m[1].length, m.index + m[0].length, readMoney(m[2]));
   for (const m of all(`((?<![\\w])${size}(?:\\s+(?:ones?|${holder}))?(?:\\s+(?:is|are)|'s)\\s+)(${num})(?=\\s*(?:$|[.,;!?\\n]|(?:and|but)\\s|(?:i|we)\\b))`, text)) add(m.index + m[1].length, m.index + m[0].length, readMoney(m[2]));
   // "Hot pickle jar six seventy five": two numbers in a row that only make sense as dollars and cents. "From nineteen ninety five" is a year.
@@ -321,6 +323,9 @@ const filler = new Set("were marked reduced all alright that one's those bunch p
 function readProduct(raw: string): TalkedProduct {
   const text = settle(raw);
   const prices = findPrices(text);
+  // "Costs 60 but on sale for 40": 40 is the price and 60 is the old one. Prices of a size or an offer are left alone.
+  const saleAt = prices.find((price) => price.sale && !price.was && !price.bundle && !price.labels.length);
+  if (saleAt) for (const price of prices) if (price.value > saleAt.value && !price.bundle && !price.labels.length) price.was = true;
   const quantity = findQuantity(text, prices);
   const category = findCategory(text);
   const choices = findChoices(text);
@@ -374,6 +379,7 @@ function readProduct(raw: string): TalkedProduct {
     facts: facts.slice(0, limits.facts),
     options: options.slice(0, limits.options),
     severalPrices: !perSize && new Set(now.map((item) => item.value)).size > 1,
+    ...(!perSize && now[0]?.bundle ? { offerPrice: true } : {}),
   };
 }
 

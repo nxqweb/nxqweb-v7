@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { ArrowLeft, Clock, ListChecks, RefreshCcw, ShieldAlert, ShieldBan, ShieldCheck } from "lucide-react";
+import { formGuardOn } from "../lib/formGuard";
 import { loadShield, shieldTime } from "../lib/shieldGateway";
 import { buildShieldView, type ShieldTone, type ShieldView } from "../lib/shieldView";
 import "../styles/report-value.css";
@@ -17,7 +18,7 @@ export function ClientShield() {
     const result = await loadShield();
     if (result.state === "signed_out") { window.location.replace("/portal/login"); return; }
     setFailed(result.state === "failed");
-    if (result.state === "ready") setView(buildShieldView(result.data, Date.now(), shieldTime));
+    if (result.state === "ready") setView(buildShieldView(result.data, Date.now(), shieldTime, formGuardOn));
     setLoading(false);
   }, []);
   useEffect(() => { void load(); }, [load]);
@@ -45,7 +46,7 @@ export function ClientShield() {
             </section>
 
             <section className="panel panel-wide" data-testid="shield-log">
-              <div className="panel-title"><ShieldBan size={20} aria-hidden /><div><h2>What we stopped</h2><p className="subtle">Bot and junk sends on your forms, newest first.</p></div></div>
+              <div className="panel-title"><ShieldBan size={20} aria-hidden /><div><h2>What we stopped</h2><p className="subtle">{formGuardOn ? "Bot and junk sends on your forms, newest first." : "Bot and junk sends on your contact form, newest first. Booking, order and request pages have limits of their own, which are not counted here yet."}</p></div></div>
               {!view.countsOn ? <div className="empty-state">This list is not switched on for your account yet.</div>
                 : view.log.length === 0 ? <div className="empty-state">Nothing needed stopping in the last 30 days.</div>
                   : <ul className="nxq-shield-list">{view.log.map((row) => <li key={row.key}><div><strong>{row.form}</strong><span>{row.reason}</span></div><div className="nxq-shield-side"><strong>{row.tries}</strong><span>{row.at}</span></div></li>)}</ul>}
