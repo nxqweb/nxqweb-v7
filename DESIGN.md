@@ -4,33 +4,48 @@ Every screen, every helper agent and every new component follows this file. It d
 
 ## 1. Feeling
 
-Premium, calm, quick. Think "Apple-level clarity" in a dark graphite and gold room: one clear thing to do on each screen, generous space, no clutter, nothing shouting. Inspiration may come from the big design systems (Apple first), but we never copy another company's logo, icons, product names or exact screens.
+Calm, clear, quick (owner decision, 2026-12-23: the whole agency site moves to an Apple-like look). One clear thing to do on each screen, generous space, no clutter, nothing shouting. We take the feel only: never another company's logo, icons, product names, fonts we have no license for, or exact screens.
 
 Three principles (adapted from Apple's Human Interface Guidelines):
 - **Clarity:** text is easy to read at every size, icons are obvious, the main action is unmistakable.
 - **Deference:** the content (the client's business, their numbers, their customers) is the hero; chrome and decoration step back.
-- **Depth:** layers (glass panels, soft shadows, gentle motion) show where you are and what sits on top of what.
+- **Depth:** a gray page, white cards on it, and a frosted bar on top show what sits on what.
 
-## 2. Tokens we already have (use these, do not invent new ones)
+## 2. Tokens and files
 
-From `src/styles/nxq.css` and `src/styles/nxqx-neural-glass.css`:
+There are two style sets, and `src/main.tsx` loads only one per page:
+- `src/styles/agencyStyles.ts`: the public site, sign-in, the client portal and the owner pages. Edit files in `src/styles/agency/`.
+- `src/styles/storeStyles.ts`: client stores (`/store/...`) and booking pages (`/book/...`), with their own themes.
 
-| Role | Token | Notes |
-|---|---|---|
-| Base background | `--nxq-graphite` | Near-black graphite |
-| Main text | `--nxq-text` | Light on dark; theme-switched values exist |
-| Secondary text | `--nxq-muted`, `--nxq-soft` | For hints and captions only |
-| Accent | `--nxq-gold`, `--lux-gold`, `--nxq-champagne` | Sparingly: one accent per area, never for body text |
-| Highlights | `--nxq-platinum`, `--nxq-diamond` | Fine lines and focus states |
-| Glass panels | `--nxq-glass-bg`, `--nxq-glass-bg-strong`, `--nxq-glass-border`, `--nxq-panel` | Panels sit on the background as layers |
-| Card corners | `--nxq-card-radius` (28px) | Smaller controls use proportionally smaller radii |
+| File in `src/styles/agency/` | Holds |
+|---|---|
+| `tokens.css` | Every color, corner and shadow, for light and dark |
+| `structure.css` | Spacing and grids only; it sits in a cascade layer, so any rule in the files below wins |
+| `portal.css` | Sign-in, client portal, owner pages, the top bar and the phone tab bar |
+| `public.css` | Home, plans, examples (`px-` classes) |
+| `pieces.css` | Small drawn examples, print rules, the packing slip |
 
-Headings use the serif already in the CSS (`--px-serif`, Cormorant Garamond with Georgia fallback); body and controls use the system sans stack.
+| Role | Token |
+|---|---|
+| Page, card, card inside a card | `--bg` (or `--bg-plain`), `--card`, `--card-2` |
+| Main text, second text, hint | `--ink`, `--ink-2`, `--ink-3` |
+| Main button, link | `--tint` with `--on-tint`, `--link` |
+| Quiet button or track | `--fill`, `--fill-strong` |
+| Lines, field edges | `--line`, `--field-line` |
+| Good, careful, problem | `--green-*`, `--orange-*`, `--red-*` (`-soft` behind, `-ink` for the words) |
+| Corners | `--radius-s` 10, `--radius-m` 14, `--radius-l` 20, `--radius-xl` 28 |
+
+- Blue means "you can press this". Gold stays only in the brand mark.
+- Colored icon tiles mark a card or a list row; the color carries no meaning.
+- Light or dark follows the device until the person picks one (`src/lib/theme.ts`).
+- Lettering: the device's own system font on Apple devices, Inter (open license, served from this site) everywhere else. Headings and text share it.
+- `node scripts/test-agency-look.mjs` checks the contrast of every token pair, the bar, the page lists and that both style sets stay apart.
 
 ## 3. Layout and spacing
 
 - 8-point grid: spacing steps of 4, 8, 12, 16, 24, 32, 48, 64.
-- One primary action per screen (the `wide-btn` style); secondary actions are `icon-btn`.
+- One primary action per screen (the `wide-btn` style, blue); secondary actions are `icon-btn` (gray). A button that opens something carries `aria-expanded` and turns gray by itself.
+- Every signed-in page gets `PortalBar`: tabs along the top on a computer, a tab bar at the bottom on a phone, everything else under More. Helper buttons go into its `#portal-bar-actions` slot and never float over the page.
 - Readable line length: about 60 to 80 characters for body text.
 - Mobile first. Every screen must work at 360px wide; tap targets at least 44 by 44 px.
 
