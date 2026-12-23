@@ -5,6 +5,8 @@ const read = (file) => fs.readFileSync(file, "utf8");
 const catalog = read("src/lib/productCatalog.ts");
 const home = read("src/pages/PublicHome.tsx");
 const app = read("src/App.tsx");
+const main = read("src/main.tsx");
+const agencyStyles = read("src/styles/agencyStyles.ts");
 const businessDashboard = read("src/pages/ClientBusinessDashboard.tsx");
 const domainStatus = read("src/pages/ClientDomainStatus.tsx");
 const ownerCommand = read("src/components/OwnerCommandCenter.tsx");
@@ -53,8 +55,9 @@ const checks = [
   ],
   [
     "Premium frontend polish remains mounted without replacing application routing",
-    app.includes('import "./styles/final-frontend-polish.css"') &&
-      app.includes('import "./styles/nxqx-neural-glass.css"') &&
+    agencyStyles.includes('import "./agency/portal.css"') &&
+      agencyStyles.includes('import "./agency/public.css"') &&
+      main.includes("import('./styles/agencyStyles')") &&
       app.includes("function AppRoutes()"),
   ],
   [

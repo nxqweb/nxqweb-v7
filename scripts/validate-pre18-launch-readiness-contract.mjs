@@ -10,7 +10,9 @@ const clientTopCards = read("src/components/ClientPortalTopCards.tsx");
 const businessDashboard = read("src/pages/ClientBusinessDashboard.tsx");
 const productCatalog = read("src/lib/productCatalog.ts");
 const publicHome = read("src/pages/PublicHome.tsx");
-const neuralGlass = read("src/styles/nxqx-neural-glass.css");
+const main = read("src/main.tsx");
+const agencyStyles = read("src/styles/agencyStyles.ts");
+const agencyTokens = read("src/styles/agency/tokens.css");
 const buildPlanRouter = read("supabase/functions/generate-business-build-plan/index.ts");
 const prepareBuildPlan = read("supabase/functions/prepare-build-plan/index.ts");
 const commerceContext = read("supabase/functions/prepare-commerce-reference-build-context/index.ts");
@@ -34,7 +36,7 @@ const checks = [
   ["Client action center preserves denial hard stop", clientTopCards.includes("Website setup was not approved") && clientTopCards.includes("!denied")],
   ["Public pricing remains 50 / 100 / 150 / 300+", ["$50/mo", "$100/mo", "$150/mo", "$300+/mo"].every((price) => productCatalog.includes(price))],
   ["Only launch-authorized product-family statuses are publicly selectable", productCatalog.includes('family.status === "available" || family.status === "beta"')],
-  ["Public frontend is using the NXQX neural-glass theme", app.includes('import "./styles/nxqx-neural-glass.css"') && neuralGlass.includes("NXQX Neural Glass") && neuralGlass.includes("nxq-metal-edge")],
+  ["Public frontend is using the agency design system", main.includes("import('./styles/agencyStyles')") && agencyStyles.includes('import "./agency/tokens.css"') && agencyTokens.includes("--tint:") && agencyTokens.includes('data-nxq-theme="dark"')],
   ["Public experience keeps the managed lifecycle story", ["Build", "Get found", "Convert", "Understand", "Improve"].every((label) => publicHome.includes(label))],
   ["Business AI router supports external provider and non-production local adapter", buildPlanRouter.includes('type ProviderRoute = "external_provider" | "local_adapter"') && buildPlanRouter.includes("Local AI adapter is forbidden outside non-production environments")],
   ["Business AI contract forbids provider or production actions", buildPlanRouter.includes("production_or_provider_actions_forbidden: true") && buildPlanRouter.includes("legal_financial_medical_guarantees_forbidden: true")],

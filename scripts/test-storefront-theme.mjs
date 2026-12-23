@@ -10,13 +10,14 @@ const store = fs.readFileSync("src/pages/PublicCommerceStorefront.tsx", "utf8");
 const account = fs.readFileSync("src/pages/PublicShopperAccount.tsx", "utf8");
 const credit = fs.readFileSync("src/components/StoreCredit.tsx", "utf8");
 const app = fs.readFileSync("src/App.tsx", "utf8");
+const storeStyles = fs.readFileSync("src/styles/storeStyles.ts", "utf8"); // the style set main.tsx loads for /store and /book pages only
 
 // ---- scoping: every selector in the file must live under .store-theme
 const bare = css.replace(/\/\*[\s\S]*?\*\//g, "").replace(/@keyframes [\w-]+ \{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g, "");
 const preludes = [...bare.matchAll(/([^{}]+)\{/g)].map((m) => m[1].trim()).filter((p) => p && !p.startsWith("@"));
 const unscoped = preludes.flatMap((p) => p.split(",").map((x) => x.trim())).filter((sel) => sel && !sel.includes(".store-theme"));
 check("every selector is scoped to .store-theme (nothing else in the app changes)", preludes.length > 20 && unscoped.length === 0, unscoped.slice(0, 3).join(" | "));
-check("the stylesheet is loaded by the app", /import "\.\/styles\/storefront-theme\.css";/.test(app) && app.indexOf("storefront-theme.css") > app.indexOf("premium-v2.css"));
+check("the stylesheet is loaded for store pages, after the older ones it builds on", /import "\.\/storefront-theme\.css";/.test(storeStyles) && storeStyles.indexOf("storefront-theme.css") > storeStyles.indexOf("premium-v2.css"));
 
 // ---- pages opt in
 const mains = (page) => [...page.matchAll(/<main className="([^"]*)"/g)].map((m) => m[1]);

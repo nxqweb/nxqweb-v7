@@ -1,0 +1,70 @@
+// Offline test: the look of the agency's own pages (public site, sign-in, client portal, owner pages; see DESIGN.md).
+// It stays separate from client stores and booking pages, readable in light and dark (WCAG AA), served only from this site, and every page stays reachable from the bar.
+import fs from "node:fs";
+import { ownerLinks } from "../src/lib/ownerLinks.ts";
+
+let failures = 0;
+function check(name, ok, detail = "") { if (ok) console.log(`PASS  ${name}`); else { failures += 1; console.log(`FAIL  ${name}${detail ? ` - ${detail}` : ""}`); } }
+const read = (p) => fs.readFileSync(p, "utf8");
+
+const main = read("src/main.tsx");
+const app = read("src/App.tsx");
+const bar = read("src/components/PortalBar.tsx");
+const tokens = read("src/styles/agency/tokens.css");
+const portal = read("src/styles/agency/portal.css");
+const publicCss = read("src/styles/agency/public.css");
+const files = [...read("src/styles/agencyStyles.ts").matchAll(/import "\.\/(agency\/[\w-]+\.css)";/g)].map((m) => m[1]);
+const all = files.map((f) => read(`src/styles/${f}`)).join("\n");
+
+// One style set per page.
+const clientSite = new RegExp(main.match(/const clientSite = \/(.+)\/\.test/)?.[1] ?? "$^");
+check("stores and booking pages load their own styles, every other page the agency's, and never both", /clientSite \? import\('\.\/styles\/storeStyles'\) : import\('\.\/styles\/agencyStyles'\)/.test(main) && !/import "\.\/styles\//.test(app));
+check("the split is by address: /store/x, /store/x/checkout and /book/x are client sites; the agency's pages are not", ["/store/x", "/store/x/checkout", "/store/checkout", "/book/x"].every((p) => clientSite.test(p)) && ["/", "/plans", "/portal/login", "/client", "/client/commerce", "/owner/store-look", "/owner/commerce"].every((p) => !clientSite.test(p)));
+check("a style file that cannot load still leaves a working page", /styles\.then\(start, start\)/.test(main));
+check("every agency style file listed exists, and none is left out", files.length === 5 && fs.readdirSync("src/styles/agency").filter((f) => f.endsWith(".css")).every((f) => files.includes(`agency/${f}`)));
+
+// Nothing is fetched from another company, and the font's license travels with it.
+const remote = [...all.matchAll(/url\(["']?([^"')]+)/g)].map((m) => m[1]).filter((u) => !u.startsWith("data:") && !u.startsWith("../"));
+check("no font or picture comes from another website", remote.length === 0 && !/@import/.test(all), remote.join(", "));
+check("the font is small and its open license is in the repository", fs.statSync("src/assets/fonts/inter.woff2").size < 120000 && /SIL OPEN FONT LICENSE/i.test(read("src/assets/fonts/inter-OFL.txt")));
+
+// Contrast, from the real token values.
+const block = (start) => { const from = tokens.indexOf(start); return Object.fromEntries([...tokens.slice(from, tokens.indexOf("\n}", from)).matchAll(/--([\w-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()])); };
+const light = block(':root[data-ui="agency"] body {');
+const dark = { ...light, ...block(':root[data-ui="agency"] body[data-nxq-theme="dark"] {') };
+const rgb = (value) => value.startsWith("#") ? [1, 3, 5].map((i) => parseInt(value.slice(i, i + 2), 16)).concat(1) : value.match(/[\d.]+/g).map(Number);
+const over = (top, under) => { const t = rgb(top); return `#${[0, 1, 2].map((i) => Math.round(t[i] * t[3] + rgb(under)[i] * (1 - t[3])).toString(16).padStart(2, "0")).join("")}`; };
+const lum = (hex) => { const [r, g, b] = rgb(hex).slice(0, 3).map((v) => v / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+function weakPairs(t) {
+  const surfaces = [["page", t.bg], ["card", t.card], ["inner card", t["card-2"]]];
+  const pairs = [["button text", t["on-tint"], t.tint, 4.5], ["pressed button text", t["on-tint"], t["tint-press"], 4.5]];
+  for (const [name, bg] of surfaces) {
+    pairs.push([`text on ${name}`, t.ink, bg, 7], [`second text on ${name}`, t["ink-2"], bg, 4.5], [`hint on ${name}`, t["ink-3"], bg, 4.5], [`link on ${name}`, t.link, bg, 4.5], [`gray button on ${name}`, t.link, over(t.fill, bg), 4.5], [`field edge on ${name}`, over(t["field-line"], bg), bg, 3]);
+    for (const tone of ["green", "orange", "red"]) pairs.push([`${tone} message on ${name}`, t[`${tone}-ink`], over(t[`${tone}-soft`], bg), 4.5]);
+  }
+  return pairs.filter(([, a, b, least]) => ratio(a, b) < least).map(([name, a, b]) => `${name} ${ratio(a, b).toFixed(2)}`);
+}
+check("light: text, links, buttons, messages and field edges are readable on every surface", weakPairs(light).length === 0, weakPairs(light).join(", "));
+check("dark: the same", weakPairs(dark).length === 0, weakPairs(dark).join(", "));
+check("PLANTED BUG caught: a pale gray for second text fails", weakPairs({ ...light, "ink-2": "#a0a0a5" }).length > 0);
+
+// Getting around.
+const routed = (href) => app.includes(`path === "${href}"`);
+check("every link in the owner's page list is a real page, listed once", ownerLinks.every((l) => routed(l.href)) && new Set(ownerLinks.map((l) => l.href)).size === ownerLinks.length, ownerLinks.filter((l) => !routed(l.href)).map((l) => l.href).join(", "));
+const ownerPages = [...app.matchAll(/path === "(\/owner[^"]*)"/g)].map((m) => m[1]).filter((p) => p !== "/owner/login");
+const missing = ownerPages.filter((p) => !ownerLinks.some((l) => l.href === p));
+check("every owner page is in that list, so none can only be reached by typing its address", missing.length === 0, missing.join(", "));
+const tabs = [...bar.matchAll(/href: "(\/(?:client|owner)[^"]*)", label/g)].map((m) => m[1]);
+check("every tab in the bar goes to a real page", tabs.length >= 8 && tabs.every(routed), tabs.filter((t) => !routed(t)).join(", "));
+check("Guide me and Report a problem sit in the bar, not on top of the page", ["ReportProblem", "GuideMe"].every((c) => read(`src/components/${c}.tsx`).includes('getElementById("portal-bar-actions")')) && bar.includes('id="portal-bar-actions"'));
+
+// Phones, keyboards and people who prefer less motion.
+check("tabs and buttons are at least 44px tall", /\.portal-tab \{[^}]*min-height: 44px/.test(portal) && /\.icon-btn, [^{]*\{\s*min-height: 44px/.test(portal));
+check("the phone tab bar leaves room for the home indicator and never hides the end of a page", /body:has\(\.portal-tabs\) \{ padding-bottom: calc\(\d+px \+ env\(safe-area-inset-bottom\)\)/.test(portal));
+check("focus is always visible, and motion stops when the device asks for less", /:focus-visible \{ outline: 3px solid var\(--tint\)/.test(portal) && /prefers-reduced-motion: reduce/.test(portal));
+check("colors come from the tokens: no page color is written out in the public or portal files, except on the fixed icon tiles", (() => { const allowed = /background: (?:#(?:1f9d43|d67500|1d8ba1|d6242c)|linear-gradient)|color: #f0d68a/; return portal.split("\n").filter((l) => /color: #(?!fff\b|06310f)[0-9a-f]{3,8}/.test(l) && !allowed.test(l)).length === 0; })());
+check("the public pages have a phone layout", /@media \(max-width: [67]\d\dpx\)/.test(publicCss));
+
+console.log(failures ? `\n${failures} check(s) failed.` : "\nAll agency look checks passed (offline).");
+process.exit(failures ? 1 : 0);

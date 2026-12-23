@@ -50,7 +50,7 @@ const page = read("src/pages/PublicExamples.tsx");
 const app = read("src/App.tsx");
 const plans = read("src/pages/PublicPlans.tsx");
 const pageRules = (p, a, pl) => ({
-  routed: /path === "\/examples"\) return <PublicExamples \/>;/.test(a) && /path === "\/plans" \|\| path === "\/examples" \? "home"/.test(a),
+  routed: /path === "\/examples"\) return <PublicExamples \/>;/.test(a),
   listsEveryExample: /exampleSites\.filter\(\(site\) => site\.audience === group\.audience\)\.map\(\(site\) => \(/.test(p) && /audience: "creator"/.test(p) && /audience: "local"/.test(p) && exampleSites.every((s) => s.audience === "creator" || s.audience === "local") && exampleSites.some((s) => s.audience === "creator") && exampleSites.some((s) => s.audience === "local") && /href=\{`\/examples\/\$\{site\.slug\}\/`\}/.test(p),
   honest: /fictional businesses/.test(p) && /examples, not client work/.test(p) && /no reviews, prices or promises/.test(p) && /Example sites are fictional/.test(p),
   noInvention: !/dangerouslySetInnerHTML|testimonial|trusted by/i.test(p),
