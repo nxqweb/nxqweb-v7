@@ -130,7 +130,7 @@ await shopperCtx.close();
 // ===== 4. everything is sold out for shopper C, and a forced late order is refused calmly
 ({ page: shopper, ctx: shopperCtx } = await newPage(false));
 await shopper.goto(`${base}/store/jr`, { waitUntil: "networkidle" });
-ok("shopper C sees both products as sold out", (await shopper.getByRole("button", { name: "Sold out" }).count()) === 2);
+ok("shopper C sees both products as sold out", (await shopper.getByRole("button", { name: "Sold out", exact: true }).count()) === 2);
 await shopperCtx.close();
 try { placeOrder({ items_payload: [{ variant_id: "v1", quantity: 1 }], customer_payload: { name: "Late", email: "late@example.com" } }); ok("a late order for sold-out stock is refused by the database rules", false); }
 catch (e) { ok("a late order for sold-out stock is refused by the database rules", /enough available stock/.test(e.message)); }

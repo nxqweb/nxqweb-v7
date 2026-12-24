@@ -74,6 +74,7 @@ await Promise.all([
     await shot(page, "1-store-computer");
     await page.getByRole("button", { name: /^Candles/ }).click();
     await page.getByRole("button", { name: "On sale" }).click();
+    await page.waitForURL(/sale=1/); // the address follows a moment later, so typing fast does not flood it
     ok("filters combine and are kept in the address", (await cards(page)) === 1 && page.url().includes("category=candles") && page.url().includes("sale=1"));
     await page.reload({ waitUntil: "networkidle" });
     ok("a filtered page survives a reload", (await cards(page)) === 1);

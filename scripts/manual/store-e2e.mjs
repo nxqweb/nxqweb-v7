@@ -35,7 +35,7 @@ await page.goto(base, { waitUntil: "networkidle" });
 
 ok("page title is the store name", (await page.title()) === "Test Shop");
 ok("three product cards are shown", (await page.locator("[data-testid=store-product-card]").count()) === 3);
-ok("the sold-out product has a disabled button", await page.locator("[data-testid=store-product-card]").nth(2).getByRole("button", { name: "Sold out" }).isDisabled());
+ok("the sold-out product has a disabled button", await page.locator("[data-testid=store-product-card]").nth(2).getByRole("button", { name: "Sold out", exact: true }).isDisabled());
 // dialog open by name, keyboard
 await page.locator("[data-testid=store-product-card]").first().getByRole("button", { name: "Vanilla Candle", exact: true }).click();
 await page.waitForSelector("dialog[open]");

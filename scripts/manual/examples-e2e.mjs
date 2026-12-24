@@ -22,7 +22,7 @@ async function open(url, width = 1100) {
 const axeScan = async (page) => { if (!process.env.AXE) return []; await page.evaluate(fs.readFileSync(process.env.AXE, "utf8")); return page.evaluate(async () => (await window.axe.run(document, { resultTypes: ["violations"] })).violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => v.id)); };
 
 let { page, ctx } = await open("/examples");
-ok("the examples page lists five cards, each with a description and a link to its own folder", (await page.getByTestId("example-card").count()) === 5 && (await page.locator('[data-testid="example-card"] a[href^="/examples/"]').count()) === 5);
+ok("the examples page lists one card per example site, each with a description and a link to its own folder", (await page.getByTestId("example-card").count()) === exampleSites.length && (await page.locator('[data-testid="example-card"] a[href^="/examples/"]').count()) === exampleSites.length);
 ok("the page says the examples are fictional and not client work", /fictional businesses/i.test(await page.textContent("body")) && /not client work/i.test(await page.textContent("body")));
 ok("every screenshot loads", (await page.evaluate(async () => { await Promise.all([...document.images].map((i) => i.decode().catch(() => {}))); return [...document.images].filter((i) => i.naturalWidth > 0).length; })) >= 5);
 if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/examples-page.png`, fullPage: true });
@@ -35,7 +35,7 @@ await ctx.close();
 for (const site of exampleSites) {
   ({ page, ctx } = await open(`/examples/${site.slug}/`));
   const text = await page.textContent("body");
-  ok(`${site.slug}: shows the banner, the business name, six services and a contact area, in its own colour theme`, /Example site\./.test(text) && text.includes(site.name) && (await page.locator(".service-card").count()) === 6 && (await page.locator("#contact").count()) === 1 && (await page.evaluate(() => document.documentElement.dataset.theme)) === site.theme);
+  ok(`${site.slug}: shows the banner, the business name, its services and a contact area, in its own colour theme`, /Example site\./.test(text) && text.includes(site.name) && (await page.locator(".service-card").count()) === (site.template === "v2" ? 3 : 6) && (await page.locator(site.template === "v2" ? 'a[href*="contact"]' : "#contact").count()) >= 1 && (await page.evaluate(() => document.documentElement.dataset.theme)) === site.theme);
   ok(`${site.slug}: the page title is the business and it is hidden from search engines`, (await page.title()).includes(site.name.split(" ")[0]) && (await page.locator('meta[name="robots"]').first().getAttribute("content")) === "noindex, nofollow");
   ok(`${site.slug}: no sideways scroll at 1100px`, await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
   bad = await axeScan(page); ok(`${site.slug}: axe has no serious or critical issues${bad.length ? ` (${bad.join(", ")})` : ""}`, bad.length === 0);

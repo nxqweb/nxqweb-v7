@@ -102,7 +102,7 @@ await step(1);
 await page.fill("#brand-notes", "Family run, local crews, honest quotes");
 await step(3);
 await page.getByLabel(/Both \(visitors can switch\)/).check();
-await page.getByLabel("Warm earth").check();
+await page.getByTestId("colour-theme").getByRole("radio", { name: "Warm earth" }).check();
 await page.getByLabel("Soft cream").check();
 await page.fill("#own-colours", "navy and rose pink, like my logo");
 await page.getByLabel(/Let search engines list my website/).uncheck();

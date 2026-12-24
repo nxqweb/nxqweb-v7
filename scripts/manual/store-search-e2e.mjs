@@ -75,6 +75,7 @@ await Promise.all([
     ok("similar words find the gift sets", (await names(page)).slice(0, 2).every((name) => name.includes("set")));
     ok("the menu says Best match while searching", (await page.getByLabel("Sort by").locator("option").first().innerText()) === "Best match");
     ok("searching asked the server nothing", before > 0 && seen.requests === before, `${before} then ${seen.requests}`);
+    await page.waitForURL(/present/); // the address follows a moment later, so typing fast does not flood it
     await page.reload({ waitUntil: "networkidle" });
     ok("a search survives a reload", (await box(page).inputValue()) === "present for my mom" && (await names(page)).length === 2);
     await page.locator(".store-category-chips .store-chip", { hasText: "Soap" }).click();
