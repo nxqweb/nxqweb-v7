@@ -48,7 +48,7 @@ export function PublicExamples() {
                 {exampleSites.filter((site) => site.audience === group.audience).map((site) => (
                   <article className="px-tier" data-px-reveal data-px-spot data-testid="example-card" key={site.slug}>
                       <span className="px-badge">Example site</span>
-                      <img className="px-example-shot" src={`/examples/thumbs/${site.slug}.png`} width={640} height={400} loading="lazy" alt={`Screenshot of the example site for ${site.name}, a fictional ${site.type.toLowerCase()}.`} />
+                      <img className="px-example-shot" src={`/examples/thumbs/${site.slug}.webp`} width={640} height={400} loading="lazy" alt={`Screenshot of the example site for ${site.name}, a fictional ${site.type.toLowerCase()}.`} />
                       <h3>{site.name}</h3>
                       <p className="px-out">{site.type}</p>
                       <p>{site.blurb}</p>

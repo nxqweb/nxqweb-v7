@@ -36,7 +36,7 @@ check("the portal home gets the portal grid (with or without a trailing slash)",
 check("every Commerce page gets the Commerce grid", quickLinksForPath("/client/commerce")?.id === "commerce" && quickLinksForPath("/client/commerce/orders")?.id === "commerce" && quickLinksForPath("/client/commerce/live/")?.id === "commerce");
 check("other pages get no grid (Business pages have their own menu; public and owner pages never)", ["/client/business", "/client/billing", "/", "/plans", "/portal/login", "/owner", "/store/x", "/clientele"].every((p) => quickLinksForPath(p) === null));
 
-check("App renders the footer once, inside the main content, after the page", (app.match(/<QuickLinksFooter \/>/g) || []).length === 1 && /<\/AppErrorBoundary><QuickLinksFooter \/><\/div>/.test(app) && /import \{ QuickLinksFooter \} from "\.\/components\/QuickLinks"/.test(app));
+check("App renders the footer once, inside the main content, after the page", (app.match(/<QuickLinksFooter \/>/g) || []).length === 1 && /<\/AppErrorBoundary>\{inPortal \? <Around><QuickLinksFooter \/><\/Around> : null\}<\/div>/.test(app) && /export \{ QuickLinksFooter \} from "\.\/QuickLinks"/.test(read("src/components/portalParts.ts")));
 check("the footer never reuses .nxq-page (a full-screen-tall box) or a second <main>", !/className="[^"]*nxq-page/.test(component) && !/<main/.test(component));
 check("the grid is a labelled nav with a real heading and links (not buttons)", /<nav aria-labelledby=/.test(component) && /<h2 id=/.test(component) && /<a aria-current=/.test(component) && !/<button/.test(component));
 check("the current page's card is marked for screen readers", /aria-current=\{here === href \? "page" : undefined\}/.test(component));
