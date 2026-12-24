@@ -1,0 +1,78 @@
+// The two website-planning functions, really running against each other (scripts/lib/build-plan-worker-harness.mjs, inside Deno, pretend database, no network), plus the
+// tidying of what a client typed (supabase/functions/_shared/plan-input.mjs). Found this way 2026-12-24: without an AI key outside staging the build failed instead of
+// going to the owner's AI Desk, and nine services, a service typed twice or a one-word style failed it everywhere.
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { spawnSync } from "node:child_process";
+import { pathToFileURL } from "node:url";
+import { cleanServices, clipWords, planTaskInput } from "../supabase/functions/_shared/plan-input.mjs";
+import { validateDeskRequest } from "../src/lib/aiDeskCheck.ts";
+import { buildDeskRequest } from "../src/lib/aiDesk.ts";
+import { MAX_SITE_SERVICES, servicesRead } from "../src/lib/setupWizard.ts";
+
+let failures = 0;
+const check = (name, ok, detail = "") => { console.log(`${ok ? "PASS" : "FAIL"}  ${name}${ok || !detail ? "" : ` - ${detail}`}`); if (!ok) failures += 1; };
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+// 1. The tidying itself
+check("a service typed twice counts once, the first spelling stays", same(cleanServices(["Mowing", "mowing", "Edging"]), ["Mowing", "Edging"]));
+check("double spaces, links, brackets and single letters are left out", same(cleanServices(["Tree  trimming", "Candles <8oz>", "Menus https://example.com/menu", "x", "", null]), ["Tree trimming", "Candles 8oz", "Menus"]));
+check("a whole sentence as a service is cut at a word", (() => { const [name] = cleanServices([`We trim ${"tall trees and ".repeat(12)}`]); return name.length <= 120 && /(tall|trees|and)$/.test(name); })());
+check("ordinary services are untouched", same(cleanServices(["Tree trimming", "24-hour plumbing", "Rock & roll lessons"]), ["Tree trimming", "24-hour plumbing", "Rock & roll lessons"]));
+check("cutting never leaves half a word or a loose comma", clipWords("one two, three", 9) === "one two" && clipWords("short", 9) === "short");
+const longInput = planTaskInput({ services: Array.from({ length: 12 }, (_, i) => `Service ${i + 1}`), goals: "Cheap", desired_style: "Warm", business_name: "B".repeat(400), business_type: "Shop", service_area: "Town, ".repeat(200), approved_pages: ["Home"], product_tier_key: "growth" });
+check("the task never gets more than eight services", longInput.services.length === 8 && longInput.services[7] === "Service 8");
+check("a one-word answer keeps its word and gets its question", longInput.goals === "What makes the business different: Cheap" && longInput.desired_style === "Style: Warm");
+check("a normal answer is not reworded", planTaskInput({ services: ["A1"], goals: "Family owned, since 1990.", desired_style: "Clean, Modern", business_name: "", business_type: "", service_area: "" }).goals === "Family owned, since 1990.");
+check("the form reads the list back the way the planner cleans it", same(servicesRead("Mowing, mowing\nEdging").shown, ["Mowing", "Edging"]) && servicesRead(Array.from({ length: 9 }, (_, i) => `Job ${i}`).join("\n")).left.length === 9 - MAX_SITE_SERVICES);
+
+// 2. The real functions
+const nine = Array.from({ length: 9 }, (_, i) => `Service number ${i + 1}`).join("\n");
+const scenarios = [
+  { name: "no key", answer: true },
+  { name: "no adapter", noAdapter: true, answer: true },
+  { name: "ai broken", aiStatus: 500 },
+  { name: "ai refuses the key", aiStatus: 401 },
+  { name: "staging", environment: "staging" },
+  { name: "nine services", environment: "staging", intake: { services: nine } },
+  { name: "nine services, no key", answer: true, intake: { services: nine } },
+  { name: "service typed twice", environment: "staging", intake: { services: "Mowing, mowing\nEdging  and   trimming" } },
+  { name: "one word each", environment: "staging", intake: { goals: "Cheap", desired_style: "Warm" } },
+  { name: "growth", tier: "growth", corePages: 10, answer: true },
+];
+const harness = path.resolve("scripts/lib/build-plan-worker-harness.mjs");
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), "build-plan-run-"));
+const map = path.join(dir, "import-map.json");
+fs.writeFileSync(map, JSON.stringify({ imports: { "npm:@supabase/supabase-js@2": `${pathToFileURL(harness).href}?database` } }));
+const deno = path.resolve("node_modules/.bin", process.platform === "win32" ? "deno.cmd" : "deno");
+const run = spawnSync(deno, ["run", "--no-config", "--node-modules-dir=manual", "--no-check", "--allow-env", "--allow-read", `--import-map=${map}`, harness, JSON.stringify(scenarios)], { encoding: "utf8", timeout: 60000 });
+fs.rmSync(dir, { recursive: true, force: true });
+const results = new Map(run.stdout.split("\n").filter((line) => line.startsWith("{")).map((line) => JSON.parse(line)).map((item) => [item.name, item]));
+check("every scenario ran", results.size === scenarios.length, run.stderr.slice(0, 600));
+
+if (results.size === scenarios.length) {
+  const get = (name) => results.get(name);
+  const planned = (item) => item.runs.at(-1).completed && item.plan?.ai_enrichment?.status === "validated";
+  const noKey = get("no key");
+  check("live copy without an AI key: the adapter says so and the task waits in the AI Desk, no retry is used up", noKey.adapterStatuses[0] === 503 && noKey.runs[0].body.ai_desk === "waiting" && noKey.runs[0].deferred && !noKey.runs[0].failed);
+  check("live copy without an AI key: the owner's answer then builds the plan", planned(noKey) && noKey.plan.ai_enrichment.ai_source === "owner_ai_desk" && noKey.desk.length === 1 && noKey.desk[0].status === "used", JSON.stringify(noKey.runs.at(-1).body));
+  check("the recorded task passes the AI Desk's own checker (a Starter site has three pages)", noKey.desk[0].request.input.approved_pages.length === 3 && same(validateDeskRequest(noKey.desk[0].request), []), validateDeskRequest(noKey.desk[0].request).join(" "));
+  check("the recorded task has no contact details", !/555-0100|person@example\.test|Test Person/.test(JSON.stringify(noKey.desk[0].request)));
+  check("no adapter at all works as before", get("no adapter").adapterStatuses.length === 0 && planned(get("no adapter")));
+  for (const name of ["ai broken", "ai refuses the key"]) check(`a failing AI (${name}) is a failure that is tried again, not an AI Desk task`, get(name).runs[0].failed && !get(name).runs[0].deferred && get(name).desk.length === 0);
+  check("staging still plans by itself", planned(get("staging")) && get("staging").desk.length === 0 && get("staging").plan.ai_enrichment.ai_source === "ai_adapter");
+  const many = get("nine services");
+  check("nine services: the plan is made, eight get words, the ninth stays in the plan", planned(many) && many.plan.services.length === 9 && many.plan.content_strategy.service_descriptions.length === 8, JSON.stringify(many.runs[0].body));
+  check("nine services reach the AI Desk as eight", planned(get("nine services, no key")) && get("nine services, no key").desk[0].request.input.services.length === 8 && same(validateDeskRequest(get("nine services, no key").desk[0].request), []));
+  check("a service typed twice no longer stops the build", planned(get("service typed twice")) && same(get("service typed twice").plan.services, ["Mowing", "Edging and trimming"]), JSON.stringify(get("service typed twice").runs[0].body));
+  check("one-word answers no longer stop the build, and the plan keeps the client's own words", planned(get("one word each")) && get("one word each").plan.goals === "Cheap" && get("one word each").plan.desired_style === "Warm", JSON.stringify(get("one word each").runs[0].body));
+  check("a bigger plan with all four pages works through the AI Desk", planned(get("growth")) && get("growth").desk[0].request.input.approved_pages.length === 4 && same(validateDeskRequest(get("growth").desk[0].request), []));
+}
+
+// 3. The copy-by-hand task follows the same rules
+const byHand = await buildDeskRequest({ businessName: "Test Shop", fields: [["Industry", "Gifts"], ["Services / products", nine], ["Brand difference / positioning", "Cheap"], ["Style direction", "Warm"]].map(([label, value]) => ({ label, value })) });
+check("a task copied by hand passes the checker with nine services and one-word answers", byHand.ok && same(validateDeskRequest(byHand.request), []), JSON.stringify(byHand).slice(0, 300));
+
+console.log(failures ? `\n${failures} check(s) failed.` : "\nAll build-plan worker runs passed (pretend database, no network; does not prove a live run).");
+process.exit(failures ? 1 : 0);

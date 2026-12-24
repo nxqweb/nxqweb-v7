@@ -4,6 +4,8 @@
 
 **What it is not.** It is not hands-off. It does not run by itself, it cannot press Approve, and nothing the AI Desk writes reaches a client's site until the pipeline step that reads it exists (see "What is NOT built yet"). Fully hands-off needs an API key. That is the honest line.
 
+**When it is used.** Whenever no AI key is set: with no adapter configured, or (since 2026-12-24, needs a functions deploy) with an adapter that answers it has no key. On staging the adapter writes a plain stand-in plan by itself, so the AI Desk stays empty there unless the adapter settings are removed.
+
 ## The three clicks that stay yours
 
 1. **Approve** the client on the owner screen (your decision, as always).
