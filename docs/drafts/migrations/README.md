@@ -143,4 +143,4 @@ Draft 50 (booking alerts and the picked person) was promoted on 2026-12-24 (owne
 
 Draft 51 (store subcategories) was promoted on 2026-12-24 (owner said yes in chat) to real migration `331_store_subcategories` and APPLIED to staging the same day (run #368); its test now lives in `scripts/sql/local-full-schema/regression/`.
 
-Draft 38 (company name in one place, now Terium) was promoted on 2026-12-24 (owner said yes in chat) to real migration `332_brand_name_in_one_place`; its test now lives in `scripts/sql/local-full-schema/regression/`. NOT applied until the guarded run.
+Draft 38 (company name in one place, now Terium) was promoted on 2026-12-24 (owner said yes in chat) to real migration `332_brand_name_in_one_place` and APPLIED to staging the same day (run #370); its test now lives in `scripts/sql/local-full-schema/regression/`.
