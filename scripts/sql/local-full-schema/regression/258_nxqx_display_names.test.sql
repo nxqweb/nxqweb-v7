@@ -1,4 +1,4 @@
--- Regression test for migration 258. Rolled back. Proves the NXQX display names are in place, stable identifiers did not change,
+-- Regression test for migration 258. Rolled back. The stored names moved on to Terium in migration 332. Proves the current display names are in place, stable identifiers did not change,
 -- and the outreach rewrite only touches unsent drafts and is safe to apply twice.
 begin;
 select set_config('request.jwt.claim.role', 'service_role', true);
@@ -9,9 +9,9 @@ do $$ declare
 begin
   -- product family display names (slug is the stable identifier and must be unchanged)
   for fam in select * from (values
-    ('business','NXQX-Business'),('booking','NXQX-Booking'),('commerce','NXQX-Commerce'),('menu','NXQX-Menu'),
-    ('property','NXQX-Property'),('multi-location','NXQX-Multi-Location'),('membership','NXQX-Membership'),
-    ('enterprise-systems','NXQX-Enterprise Systems')) as t(slug, expected)
+    ('business','Terium-Business'),('booking','Terium-Booking'),('commerce','Terium-Commerce'),('menu','Terium-Menu'),
+    ('property','Terium-Property'),('multi-location','Terium-Multi-Location'),('membership','Terium-Membership'),
+    ('enterprise-systems','Terium-Enterprise Systems')) as t(slug, expected)
   loop
     if not exists (select 1 from public.product_families where slug = fam.slug) then
       raise exception 'product family slug % is missing (identifiers must not change, and a missing row would make this test vacuous)', fam.slug;
@@ -20,17 +20,17 @@ begin
       raise exception 'product family % display name is not %', fam.slug, fam.expected;
     end if;
   end loop;
-  if exists (select 1 from public.product_families where name ~ '^NXQ-') then raise exception 'an old NXQ- family name remains'; end if;
+  if exists (select 1 from public.product_families where name ~ '^NXQX?-') then raise exception 'an old NXQ- family name remains'; end if;
 
   -- internal product registry display names
   for prod in select * from (values
-    ('web','NXQX-Web'),('systems','NXQX-Systems'),('security','NXQX-Security'),('health','NXQX-Health')) as t(slug, expected)
+    ('web','Terium Web'),('systems','Terium-Systems'),('security','Terium-Security'),('health','Terium-Health')) as t(slug, expected)
   loop
     if not exists (select 1 from public.nxq_products where product_slug = prod.slug and product_name = prod.expected) then
       raise exception 'product % display name is not %', prod.slug, prod.expected;
     end if;
   end loop;
-  if exists (select 1 from public.nxq_products where product_name ~ '^NXQ-') then raise exception 'an old NXQ- product name remains'; end if;
+  if exists (select 1 from public.nxq_products where product_name ~ '^NXQX?-') then raise exception 'an old NXQ- product name remains'; end if;
 
   -- stable identifiers: table and column names are untouched
   if to_regclass('public.nxq_accounts') is null or to_regclass('public.nxq_products') is null then raise exception 'a stable nxq_ table is gone'; end if;

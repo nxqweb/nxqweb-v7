@@ -40,8 +40,8 @@ const daySql = renameDaySql(from, to);
 check("the database rename redefines both brand helpers with the new names", daySql.includes("create or replace function public.brand_company_name()") && daySql.includes("select 'Lumen'::text") && daySql.includes("select 'Lumen Studio'::text"));
 check("the database rename swaps the stored display names by prefix only", daySql.includes(`left(name, ${from.familyPrefix.length + 1}) = '${from.familyPrefix}-'`) && daySql.includes("'Lumen-' || substr(name,") && daySql.includes(`when product_name = '${from.product}' then 'Lumen Studio'`));
 check("the command prints the database rename every time", cli.includes("renameDaySql(from, to)"));
-const draft38 = "docs/drafts/migrations/38_brand_name_in_one_place.sql";
-check("draft 38 defines both brand helpers that the database rename redefines (draft .sql files are not renamed by the code rename; the printed database rename runs after draft 38)", !fs.existsSync(draft38) || (fs.readFileSync(draft38, "utf8").includes("create or replace function public.brand_company_name()") && fs.readFileSync(draft38, "utf8").includes("create or replace function public.brand_product_name()")));
+const helpers = "supabase/migrations/332_brand_name_in_one_place.sql";
+check("migration 332 defines both brand helpers that the database rename redefines (migrations are not edited by the code rename; the printed database rename is a new migration after 332)", (fs.readFileSync(helpers, "utf8").includes("create or replace function public.brand_company_name()") && fs.readFileSync(helpers, "utf8").includes("create or replace function public.brand_product_name()")));
 
 console.log(failed ? `\n${failed} brand rename check(s) failed.` : "\nAll brand rename checks passed.");
 process.exit(failed ? 1 : 0);
