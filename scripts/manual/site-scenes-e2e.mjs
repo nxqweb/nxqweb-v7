@@ -46,6 +46,12 @@ await studio.close();
 const businesses = {
   pool: { name: "Blue Haven Pools", type: "Pool service", area: "Sacramento, California", headline: "Clear water. Zero worry.", services: ["Weekly cleaning", "Green pool rescue", "Pump and filter repair", "Tile and stain care"] },
   coffee: { name: "Copper Kettle Coffee", type: "Coffee shop", area: "Portland, Oregon", headline: "Slow mornings, poured fresh.", services: ["Espresso bar", "Fresh pastries", "Catering", "Beans to take home"] },
+  bubbles: { name: "Sparkle & Co Cleaning", type: "House cleaning", area: "Austin, Texas", headline: "Come home to clean.", services: ["Weekly cleaning", "Deep cleaning", "Move-out cleaning", "Laundry and folding"] },
+  silk: { name: "Rosewood Nail Studio", type: "Nail salon", area: "Savannah, Georgia", headline: "A quiet hour, just for you.", services: ["Manicures", "Pedicures", "Bridal parties", "Gel and nail art"] },
+  blueprint: { name: "Hartley Builders", type: "General contractor", area: "Boise, Idaho", headline: "Drawn right. Built right.", services: ["Home additions", "Kitchens and baths", "Roofing", "Decks and porches"] },
+  carpaint: { name: "Northside Auto Detail", type: "Auto detailing", area: "Tampa, Florida", headline: "That new car feeling, again.", services: ["Full detail", "Ceramic coating", "Paint correction", "Interior rescue"] },
+  neon: { name: "Fade Street Barbers", type: "Barber shop", area: "Memphis, Tennessee", headline: "Sharp cuts. Late hours.", services: ["Haircuts", "Skin fades", "Beard trims", "Hot towel shaves"] },
+  coals: { name: "Smokehouse Nine", type: "Barbecue restaurant", area: "Tulsa, Oklahoma", headline: "Low, slow and worth it.", services: ["Smoked brisket", "Ribs by the rack", "Catering", "Family packs"] },
   trees: { name: "Oak Ridge Tree Care", type: "Tree service", area: "Chico, California", headline: "Healthy trees. Safe yards.", services: ["Tree removal", "Pruning", "Stump grinding", "Storm cleanup"] },
 };
 function site(id, scene, design, { logo = "", spot = "header" } = {}) {
@@ -96,10 +102,11 @@ async function readable(page) {
   }
   return found.sort((a, b) => a[0] - b[0]);
 }
-const only = process.env.ONLY ?? ""; const just = process.env.JUST ?? ""; // JUST=coffee-split runs one look
+const only = process.env.ONLY ?? ""; const just = process.env.JUST ?? ""; // JUST=coffee-split runs one look, SCENE=coffee one scene
+const scenes = SCENE_CHOICES.filter((o) => !process.env.SCENE || o.value === process.env.SCENE);
 
 // ---- every logo in every scene ----
-if (!only || only === "logos") for (const { value: scene } of SCENE_CHOICES) for (const logo of ["", ...Object.keys(drawings)]) {
+if (!only || only === "logos") for (const { value: scene } of scenes) for (const logo of ["", ...Object.keys(drawings)]) {
   const id = `${scene}-${logo || "none"}`; site(id, scene, { opening: "split", brand_color: logo === "twoColor" ? "#c2186b" : "" }, { logo });
   const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, reducedMotion: "reduce" }); const page = await open(context, id);
   ok(`${id}: the scene runs, no errors`, page.problems.length === 0 && await page.evaluate(() => document.documentElement.dataset.sceneOn) === "yes", page.problems.join(" | "));
@@ -107,7 +114,7 @@ if (!only || only === "logos") for (const { value: scene } of SCENE_CHOICES) for
   await context.close();
 }
 // ---- every opening, computer and phone; all four pages ----
-if (!only || only === "looks") for (const { value: scene } of SCENE_CHOICES) for (const [n, opening] of ["split", "centered", "photo", "block", "type"].entries()) for (const [size, w, h] of [["wide", 1440, 900], ["phone", 390, 844], ["small", 320, 568]]) {
+if (!only || only === "looks") for (const { value: scene } of scenes) for (const [n, opening] of ["split", "centered", "photo", "block", "type"].entries()) for (const [size, w, h] of [["wide", 1440, 900], ["phone", 390, 844], ["small", 320, 568]]) {
   const id = `${scene}-${opening}`; site(id, scene, { opening, services: ["cards", "list", "tiles"][n % 3], brand_color: ["", "#f7d038", "", "#7a1fa2", "#0f8a5f"][n] }, { logo: "twoColor", spot: ["opening_left", "centered", "footer", "badge", "bar_center"][n] });
   if (just && just !== id) continue;
   const context = await browser.newContext({ viewport: { width: w, height: h }, reducedMotion: "reduce", hasTouch: w < 500 });
@@ -115,6 +122,10 @@ if (!only || only === "looks") for (const { value: scene } of SCENE_CHOICES) for
     const page = await open(context, id, file);
     const wide = await page.evaluate(() => { const out = [...document.querySelectorAll("body *")].filter((e) => e.checkVisibility() && !e.closest(".scene-canvas,.sr-only,.lang-switch") && e.getBoundingClientRect().right > innerWidth + 1).map((e) => e.className || e.tagName); return document.documentElement.scrollWidth > innerWidth ? ["page", ...out] : out.filter((c) => !/nxq/.test(c)); });
     if (shots) await page.screenshot({ path: `${shots}/${id}-${file}-${size}.jpg`, type: "jpeg", quality: 80 });
+    if (file === "index") { // the logo must be drawn where its box really is: measuring the page again may not move anything
+      const before = await page.screenshot(); await page.evaluate(() => { window.dispatchEvent(new Event("resize")); return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))); });
+      ok(`${id} ${size}: the logo is in its place`, before.equals(await page.screenshot()));
+    }
     if (process.env.AXE && size !== "small") { await page.evaluate(fs.readFileSync(process.env.AXE, "utf8")); const bad = await page.evaluate(() => window.axe.run().then((r) => r.violations.filter((v) => v.id !== "heading-order").map((v) => `${v.id} ${v.nodes[0].target}`))); ok(`${id} ${file} ${size}: axe`, bad.length === 0, bad.join(" | ")); }
     const lines = await readable(page);
     ok(`${id} ${file} ${size}: ${lines.length} texts readable (lowest ${lines[0][0].toFixed(2)}), nothing too wide`, lines[0][0] >= 4.5 && wide.length === 0 && page.problems.length === 0, JSON.stringify([lines.slice(0, 4), wide.slice(0, 4), page.problems]));
@@ -123,7 +134,7 @@ if (!only || only === "looks") for (const { value: scene } of SCENE_CHOICES) for
   await context.close();
 }
 // ---- motion, and a device that cannot draw it ----
-if (!only || only === "motion") for (const { value: scene } of SCENE_CHOICES) {
+if (!only || only === "motion") for (const { value: scene } of scenes) {
   const id = `${scene}-motion`; site(id, scene, { opening: "centered" }, { logo: "twoColor" });
   for (const reducedMotion of ["reduce", "no-preference"]) {
     const context = await browser.newContext({ viewport: { width: 420, height: 640 }, reducedMotion }); const page = await open(context, id);

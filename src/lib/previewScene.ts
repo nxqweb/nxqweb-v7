@@ -3,7 +3,7 @@
 // It keeps running while they type, so the picture does not start over on every letter.
 import type { Scene } from "../../templates/business-v2/scenes/engine.js";
 
-const sceneFiles = import.meta.glob<{ scene: Scene }>("../../templates/business-v2/scenes/{pool,coffee,trees}.js");
+const sceneFiles = import.meta.glob<{ scene: Scene }>("../../templates/business-v2/scenes/{pool,coffee,trees,bubbles,silk,blueprint,carpaint,neon,coals}.js");
 export type PreviewSceneSpec = { scene: string; logoUrl: string; tint: string; name: string; fonts: string };
 export type PreviewScene = { show: (spec: PreviewSceneSpec | null, quality: number) => void; stop: () => void };
 

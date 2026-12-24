@@ -1,5 +1,5 @@
 // Moving backgrounds (2026-12-24): a scene drawn live by the visitor's graphics chip, with the client's own logo as part of it. No video, no picture files, nothing loaded from other sites.
-// This file runs any scene; ./pool.js, ./coffee.js and ./trees.js are the scenes, ./start.js switches one on for a site. Only the chosen scene is copied to a client's site
+// This file runs any scene; the other .js files here are the scenes, ./start.js switches one on for a site. Only the chosen scene is copied to a client's site
 // (sceneFilesFor in supabase/functions/_shared/design-mixer.mjs). The setup form's live preview uses the same files.
 const HEAD = `#version 300 es
 precision highp float; precision highp int;
@@ -103,6 +103,46 @@ export function logoFromLetter(doc, name, font = "system-ui, sans-serif") {
   return { picture: logoTexture(doc, out), tones: 0 };
 }
 
+// How far every point of the logo's square is from the edge of its shape, for scenes that draw its outline: 1 = half the square, inside is positive. channel 2 gives the second color's edge instead.
+// room: how much of the page around the logo is measured too (1 = only its square). Returns { size, far } for a square of size by size points, enough for lines and quick on old phones.
+export function logoDistance(logo, channel = 0, room = 1) {
+  const size = SIZE / 2; const { data } = logo.picture; const much = 1e9;
+  const line = (f, at, step) => { // distance along one row or column (Felzenszwalb and Huttenlocher)
+    const v = new Int32Array(size); const z = new Float64Array(size + 1); const row = new Float64Array(size);
+    for (let i = 0; i < size; i += 1) row[i] = f[at + i * step];
+    let k = 0; z[0] = -much; z[1] = much;
+    for (let q = 1; q < size; q += 1) {
+      let s = (row[q] + q * q - row[v[k]] - v[k] * v[k]) / (2 * q - 2 * v[k]);
+      while (s <= z[k]) { k -= 1; s = (row[q] + q * q - row[v[k]] - v[k] * v[k]) / (2 * q - 2 * v[k]); }
+      k += 1; v[k] = q; z[k] = s; z[k + 1] = much;
+    }
+    for (let q = 0, n = 0; q < size; q += 1) { while (z[n + 1] < q) n += 1; f[at + q * step] = (q - v[n]) ** 2 + row[v[n]]; }
+  };
+  const [out, inn] = [new Float64Array(size * size), new Float64Array(size * size)];
+  for (let y = 0; y < size; y += 1) for (let x = 0; x < size; x += 1) {
+    let c = 0;
+    for (let n = 0; n < 9; n += 1) {
+      const [X, Y] = [x + (n % 3) / 3, y + Math.floor(n / 3) / 3].map((v) => Math.round(SIZE / 2 + (v + 0.17 - size / 2) * 2 * room));
+      if (X >= 0 && Y >= 0 && X < SIZE && Y < SIZE) c += data[(Y * SIZE + X) * 4 + channel] / 2295;
+    }
+    const i = y * size + x; out[i] = c > 0.995 ? 0 : c <= 0 ? much : Math.max(0, 0.5 - c) ** 2; inn[i] = c <= 0 ? 0 : c > 0.995 ? much : Math.max(0, c - 0.5) ** 2;
+  }
+  for (const f of [out, inn]) { for (let x = 0; x < size; x += 1) line(f, x, size); for (let y = 0; y < size; y += 1) line(f, y * size, 1); }
+  const far = new Float32Array(size * size);
+  for (let i = 0; i < far.length; i += 1) far[i] = (Math.sqrt(Math.min(inn[i], much)) - Math.sqrt(Math.min(out[i], much))) / (size / 2) * room;
+  return { size, far };
+}
+
+// For a second line drawn around the logo at some distance: closed-in places (the holes of a ring, a narrow gap) count as near the shape, so no stray dots appear in them. reach: how far out counts as outside.
+export function outsideOnly({ size, far }, reach) {
+  const free = new Uint8Array(size * size); const todo = [0]; free[0] = 1;
+  while (todo.length) {
+    const i = todo.pop(); const x = i % size;
+    for (const j of [x > 0 ? i - 1 : -1, x < size - 1 ? i + 1 : -1, i - size, i + size]) if (j >= 0 && j < free.length && !free[j] && far[j] < -reach) { free[j] = 1; todo.push(j); }
+  }
+  return { size, far: far.map((v, i) => (free[i] ? v : Math.max(v, -reach))) };
+}
+
 // The client's own color, darkened until a pale logo stands out on it. "" = the scene keeps its own colors.
 export function tintFrom(color) {
   const hex = /^#([0-9a-f]{6})$/i.exec(String(color ?? "").trim())?.[1];
@@ -114,7 +154,7 @@ export function tintFrom(color) {
 }
 
 // ---- the scene ---------------------------------------------------------------------------------------------------------------------------------------------------
-// scene: one of ./pool.js, ./coffee.js, ./trees.js. stage(): the empty box the logo belongs in, or null on pages without one. view: the window the page is in (the setup form's preview draws
+// scene: one of the scene files here. stage(): the empty box the logo belongs in, or null on pages without one. view: the window the page is in (the setup form's preview draws
 // into its own frame). size(): how big the picture is on the page. manual: draws only when asked (tests and pictures). Returns null when the browser cannot do it; the page then keeps its plain colors.
 export function startScene(canvas, { scene, logo, stage = () => null, tint = "", view = window, size = () => [canvas.clientWidth, canvas.clientHeight], manual = false, quality: asked = 0, start = 2.5 }) {
   const gl = canvas.getContext("webgl2", { alpha: false, antialias: Boolean(scene.leafVertex), powerPreference: "low-power", preserveDrawingBuffer: manual });
@@ -140,7 +180,7 @@ export function startScene(canvas, { scene, logo, stage = () => null, tint = "",
   let main; let base; let leaf; let leaves;
   try {
     texture(0, logo.picture); texture(1, null);
-    if (scene.layers) scene.layers(doc).forEach((layer, i) => texture(2 + i, layer, gl.MIRRORED_REPEAT, true));
+    if (scene.layers) scene.layers(doc, logo).forEach((layer, i) => texture(2 + i, layer, gl.MIRRORED_REPEAT, true));
     main = program(VERTEX, HEAD + scene.main);
     base = scene.base ? program(VERTEX, HEAD + scene.base) : null;
     leaf = scene.leafVertex ? program(`#version 300 es\n${scene.leafVertex}`, `#version 300 es\n${scene.leafFragment}`) : null;
@@ -180,7 +220,7 @@ export function startScene(canvas, { scene, logo, stage = () => null, tint = "",
 
   // Moves only while it can be seen and motion is welcome. A device that cannot keep up gets a smaller picture first, then the still one. Touch screens draw 30 pictures a second to save battery.
   const less = view.matchMedia("(prefers-reduced-motion: reduce)"); const pace = view.matchMedia("(pointer: coarse)").matches ? 31 : 15;
-  let request = 0; let last = 0; let clock = start; let slow = 0; let still = false; let ringLast = 0;
+  let request = 0; let last = 0; let clock = start; let slow = 0; let still = false; let ringLast = 0; let gone = false;
   const loop = (time) => {
     request = window.requestAnimationFrame(loop);
     const gap = last ? time - last : 16;
@@ -210,8 +250,13 @@ export function startScene(canvas, { scene, logo, stage = () => null, tint = "",
   // The page around the logo's box can still shift (a late logo, a longer headline): look again when it does.
   const watch = view.ResizeObserver ? new view.ResizeObserver(refresh) : null;
   if (doc.body) watch?.observe(doc.body);
-  decide();
-  return { draw, measure, ripple, refresh, stop() { window.cancelAnimationFrame(request); request = 0; still = true; watch?.disconnect(); listeners.forEach(([target, name, run]) => target.removeEventListener(name, run)); gl.getExtension("WEBGL_lose_context")?.loseContext(); } };
+  // The page's own script can still move the logo's box to the other side (a mark on the opening) without changing any size. With less motion asked for, that move
+  // itself takes effect a frame late (a11y.css shortens every transition to almost nothing), so look once more after two frames.
+  const settle = () => { refresh(); window.requestAnimationFrame(() => window.requestAnimationFrame(() => { if (!gone) refresh(); })); };
+  const opening = stage()?.parentElement; const marks = opening && view.MutationObserver ? new view.MutationObserver(settle) : null;
+  marks?.observe(opening, { attributes: true });
+  decide(); settle();
+  return { draw, measure, ripple, refresh, stop() { window.cancelAnimationFrame(request); request = 0; still = true; gone = true; watch?.disconnect(); marks?.disconnect(); listeners.forEach(([target, name, run]) => target.removeEventListener(name, run)); gl.getExtension("WEBGL_lose_context")?.loseContext(); } };
 }
 
 // Where each leaf belongs: spread evenly over the logo's shape, always the same way.

@@ -4,6 +4,12 @@ import { DEFAULT_SECTIONS, DESIGN_FIELDS, normalizeBrandColor, SCENE_CHOICES, SE
 import poolPicture from "../assets/scenes/pool.webp";
 import coffeePicture from "../assets/scenes/coffee.webp";
 import treesPicture from "../assets/scenes/trees.webp";
+import bubblesPicture from "../assets/scenes/bubbles.webp";
+import silkPicture from "../assets/scenes/silk.webp";
+import blueprintPicture from "../assets/scenes/blueprint.webp";
+import carpaintPicture from "../assets/scenes/carpaint.webp";
+import neonPicture from "../assets/scenes/neon.webp";
+import coalsPicture from "../assets/scenes/coals.webp";
 
 // The design mixer: every building block that makes one client's site look different from the next. Nothing here is required. What stays on "Mix it for me" is picked from the business name and
 // trade by the same rule the builder uses, so the live preview already shows the mix the client will get. The drawings are plain shapes; nothing is loaded for them.
@@ -67,7 +73,7 @@ function SectionOrder({ value, onChange, disabled }: MixerProps) {
 }
 
 // A moving picture behind the whole site, with the client's logo as part of it. Only when they pick one; it is never mixed in.
-const SCENE_PICTURES: Record<string, string> = { pool: poolPicture, coffee: coffeePicture, trees: treesPicture };
+const SCENE_PICTURES: Record<string, string> = { pool: poolPicture, coffee: coffeePicture, trees: treesPicture, bubbles: bubblesPicture, silk: silkPicture, blueprint: blueprintPicture, carpaint: carpaintPicture, neon: neonPicture, coals: coalsPicture };
 function ScenePicker({ value, onChange, disabled }: MixerProps) {
   const pick = (scene: string) => { const next = { ...value }; delete next.scene; onChange(scene ? { ...next, scene } : next); };
   return (

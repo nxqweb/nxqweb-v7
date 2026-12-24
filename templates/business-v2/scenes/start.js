@@ -2,7 +2,7 @@ import { siteConfig } from '../site.config.js';
 import { logoFromImage, logoFromLetter, startScene } from './engine.js';
 
 // Switches the moving background on. The builder adds this script (and data-scene on <html>) only when the client picked one. If anything is missing the page keeps the scene's plain colors.
-const SCENES = ['pool', 'coffee', 'trees'];
+const SCENES = ['pool', 'coffee', 'trees', 'bubbles', 'silk', 'blueprint', 'carpaint', 'neon', 'coals'];
 const root = document.documentElement;
 const name = root.dataset.scene;
 

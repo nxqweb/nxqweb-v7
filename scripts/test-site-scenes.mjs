@@ -5,7 +5,7 @@ import * as mixer from "../supabase/functions/_shared/design-mixer.mjs";
 import { normalizeSiteOptions, siteOptionsFromReport } from "../supabase/functions/_shared/site-options.mjs";
 import { dressPlainPage } from "../supabase/functions/_shared/plain-pages.mjs";
 import { parseDraft, RESERVED_REPORT_LABELS } from "../src/lib/websiteBrief.ts";
-import { shapeFromPixels, tintFrom } from "../templates/business-v2/scenes/engine.js";
+import { logoDistance, outsideOnly, shapeFromPixels, tintFrom } from "../templates/business-v2/scenes/engine.js";
 
 const { applyDesign, designConfig, designFromReport, designReportLines, EMPTY_DESIGN, finishDesign, normalizeDesign, SCENE_CHOICES, SCENE_REPORT_LABEL, sceneColorCss, sceneFilesFor } = mixer;
 let failures = 0;
@@ -38,7 +38,7 @@ check("every scene file is on the list, and the page's script knows the same nam
 check("the builder copies them with the site's other files", read("supabase/functions/build-business-website/index.ts").includes("...fontFilesFor(pageOptions.design), ...sceneFilesFor(pageOptions.design)]"));
 check("the scenes load nothing from anywhere else and write no HTML", fs.readdirSync(`${dir}/scenes`).every((f) => !/https?:\/\/|fetch\(|XMLHttp|WebSocket|innerHTML|insertAdjacent|\beval\(|@import|url\(/.test(read(`${dir}/scenes/${f}`))));
 const modules = Object.fromEntries(await Promise.all(names.map(async (n) => [n, (await import(`../${dir}/scenes/${n}.js`)).scene])));
-check("every scene draws, uses the logo and follows the client's own color", names.every((n) => modules[n].main.includes("void main") && /uTint/.test(JSON.stringify(modules[n])) && (/logo\(/.test(modules[n].main) || modules[n].leafVertex)));
+check("every scene draws, uses the logo and follows the client's own color", names.every((n) => modules[n].main.includes("void main") && /uTint/.test(JSON.stringify(modules[n])) && (/logo\(/.test(modules[n].main) || modules[n].leafVertex || modules[n].layers?.length === 2)));
 
 // ---- the saved pages
 const built = (scene, id, extra) => applyDesign(pages[id], plan(scene, extra), id);
@@ -79,6 +79,15 @@ check("a photo, an empty picture, a speck and a very wide name are turned down, 
   picture((x, y) => (y > 30 && y < 60 && x > 5 && x < 295 ? [0, 0, 0, 255] : none), 300, 90),
 ].every((s) => s === null));
 check("the client's color is darkened until a pale logo stands out on it, and no color means the scene's own", ["#ffff00", "#ffffff", "#f7d038", "#1f7a4d", "#000000"].every((c) => { const [r, g, b, on] = tintFrom(c); return on === 1 && 0.2126 * r ** 2.2 + 0.7152 * g ** 2.2 + 0.0722 * b ** 2.2 <= 0.161; }) && ["", "red", null].every((c) => same(tintFrom(c), [0, 0, 0, 0])));
+
+// ---- the outline some scenes draw (neon tubes, the drafted plan, the badge on the hood)
+const mark = (paint) => { const data = new Uint8ClampedArray(512 * 512 * 4); for (let y = 0; y < 512; y += 1) for (let x = 0; x < 512; x += 1) data.set([paint(x / 256 - 1, y / 256 - 1) ? 255 : 0, 0, 0, 255], (y * 512 + x) * 4); return { picture: { data }, tones: 0 }; };
+const reads = ({ size, far }, x, y, room = 1) => { const [X, Y] = [x, y].map((v) => Math.round((v / room + 1) / 2 * size - 0.5)); return far[Y * size + X]; };
+const near = (a, b) => Math.abs(a - b) < 0.015;
+const disc = mark((x, y) => Math.hypot(x, y) < 0.5); const donut = mark((x, y) => { const d = Math.hypot(x, y); return d < 0.7 && d > 0.35; });
+check("the distance to a logo's edge is right inside, outside and past its square", [1, 1.4].every((room) => { const d = logoDistance(disc, 0, room); return near(reads(d, 0, 0, room), 0.5) && near(reads(d, 0.25, 0, room), 0.25) && near(reads(d, 0, -0.8, room), -0.3) && near(reads(d, 0.6, 0.6, room), 0.5 - Math.hypot(0.6, 0.6)); }) && near(reads(logoDistance(disc, 0, 1.4), 1.3, 0, 1.4), -0.8));
+check("an empty or full picture still gives plain numbers", [() => false, () => true].every((paint) => logoDistance(mark(paint)).far.every(Number.isFinite)));
+check("a line drawn around a ring stays outside it, never in its hole", (() => { const d = logoDistance(donut, 0, 1.4); const o = outsideOnly(d, 0.11); return reads(d, 0, 0, 1.4) < -0.3 && reads(o, 0, 0, 1.4) >= -0.1101 && near(reads(o, 0.95, 0, 1.4), -0.25) && near(reads(o, 0.5, 0, 1.4), 0.15); })());
 
 // ---- the form and its preview
 const picker = read("src/components/DesignMixer.tsx"); const preview = read("src/lib/previewScene.ts");

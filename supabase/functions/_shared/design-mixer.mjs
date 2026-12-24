@@ -44,6 +44,12 @@ export const SCENE_CHOICES = Object.freeze([
   Object.freeze({ ...option("pool", "Pool water", "Your logo laid in tiles under clear, moving water. A great fit for pools, spas and cleaning."), mode: "light" }),
   Object.freeze({ ...option("coffee", "Coffee table", "Your logo as foam on a cup, with steam and morning light. A great fit for cafes, bakeries and food."), mode: "dark" }),
   Object.freeze({ ...option("trees", "Morning forest", "Wind brings in leaves that form your logo, and the day turns to dusk as people scroll. A great fit for tree care, landscaping and outdoor work."), mode: "dark" }),
+  Object.freeze({ ...option("bubbles", "Soap bubbles", "Your logo floating inside a big bubble, with foam along the bottom. A great fit for cleaning, laundry, pet grooming and kids."), mode: "light" }),
+  Object.freeze({ ...option("silk", "Soft silk", "Your logo in shining thread on satin that moves in slow folds. A great fit for nails, hair, bridal and boutiques."), mode: "light" }),
+  Object.freeze({ ...option("blueprint", "Blueprint", "Your logo drafted on a builder's plan while a house draws itself around it. A great fit for contractors, roofers, plumbers and electricians."), mode: "dark" }),
+  Object.freeze({ ...option("carpaint", "Polished car paint", "Your logo like a chrome badge on a waxed hood, with water beads and workshop lights. A great fit for detailing, car washes and repair shops."), mode: "dark" }),
+  Object.freeze({ ...option("neon", "Neon night", "Your logo as a neon sign on a brick wall, with light rain and a wet street. A great fit for barbers, bars, tattoo studios and music."), mode: "dark" }),
+  Object.freeze({ ...option("coals", "Glowing coals", "Your logo burning in a bed of embers, with small flames and sparks. A great fit for barbecue, pizza, grills and fireplaces."), mode: "dark" }),
 ]);
 export const SCENE_REPORT_LABEL = "Moving background";
 export const MIXER_REPORT_LABEL = "Design mixer";
