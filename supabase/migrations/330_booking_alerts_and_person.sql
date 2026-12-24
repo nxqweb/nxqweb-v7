@@ -1,4 +1,5 @@
--- Draft 50 (NOT applied): the business hears about new and cancelled booking requests, and sees which person the customer picked. Written 2026-12-23.
+-- 330 (booking alerts and the picked person): promoted from draft 50 on 2026-12-24 (owner said yes in chat). NOT applied until the guarded staging run.
+-- The business hears about new and cancelled booking requests, and sees which person the customer picked. Written 2026-12-23.
 --  * nxq_booking_request_alert (new trigger function, two triggers): one portal message for a new request, one when the CUSTOMER cancels. The message holds the service and the
 --    time, never the customer's name or contact details, so deleting a request still erases them everywhere. At most 20 an hour per business, so a burst cannot bury the portal.
 --    A message that cannot be written never stops the booking itself.
