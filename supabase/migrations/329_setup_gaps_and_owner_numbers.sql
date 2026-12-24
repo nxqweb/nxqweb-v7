@@ -1,4 +1,5 @@
--- Draft 49 (NOT applied): the last missing setup answers, a way back for a cancelled client, and honest pipeline numbers. Written 2026-12-23.
+-- 329 (setup gaps and owner numbers): promoted from draft 49 on 2026-12-24 (owner said yes in chat). NOT applied until the guarded staging run.
+-- The last missing setup answers, a way back for a cancelled client, and honest pipeline numbers.
 --  * get_my_missing_build_answers / save_my_missing_build_answers (new, own client only): an approved client sees which answer the build is waiting for and can type it in.
 --    Saving only ever fills an EMPTY phone or service area; it never overwrites one, and then the normal onboarding check runs again.
 --  * owner_clients_missing_build_answers (new, owner only): the same gaps for every approved client, so the owner sees who is stuck and on what.

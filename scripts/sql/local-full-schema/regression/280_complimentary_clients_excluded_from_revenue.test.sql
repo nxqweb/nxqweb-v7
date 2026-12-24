@@ -45,8 +45,8 @@ do $$ declare s record; begin
   -- active manual: Real 100 + Starter 50 + Growth 100 + Plumbing look-alike 50 = 300; Already Free Co (70) is excluded
   if s.active_monthly_revenue <> 300 then raise exception 'before label: expected MRR 300, got %', s.active_monthly_revenue; end if;
   if s.active_clients <> 5 then raise exception 'active accounts must still count the complimentary one (5), got %', s.active_clients; end if;
-  -- pipeline: every non-archived client with a price except the complimentary one: 100 + 50 + 100 + 0 (qa) + 50 + 200 (lead) = 500
-  if s.pipeline_monthly_value <> 500 then raise exception 'before label: expected pipeline 500, got %', s.pipeline_monthly_value; end if;
+  -- pipeline since migration 329: only real clients who do not pay yet, so just the lead (200); before 329 paying clients were counted here too
+  if s.pipeline_monthly_value <> 200 then raise exception 'before label: expected pipeline 200, got %', s.pipeline_monthly_value; end if;
 end $$;
 reset role;
 
@@ -81,9 +81,18 @@ do $$ declare s record; begin
   select * into s from public.owner_portal_summary();
   -- 300 - Starter 50 - Growth 100 = 150 (Real 100 + Plumbing look-alike 50)
   if s.active_monthly_revenue <> 150 then raise exception 'after label: expected MRR 150, got %', s.active_monthly_revenue; end if;
-  if s.pipeline_monthly_value <> 350 then raise exception 'after label: expected pipeline 350 (500 - 150), got %', s.pipeline_monthly_value; end if;
+  if s.pipeline_monthly_value <> 200 then raise exception 'after label: the label step must not touch the pipeline (200), got %', s.pipeline_monthly_value; end if;
   if s.active_clients <> 5 then raise exception 'active accounts must not shrink (5), got %', s.active_clients; end if;
   if s.total_clients <> 8 then raise exception 'total accounts must not shrink (8), got %', s.total_clients; end if;
+end $$;
+reset role;
+
+-- a complimentary client who is not active yet is a pipeline account, but its price is not pipeline money
+update public.clients set billing_status = 'activation_pending' where business_name = 'Already Free Co';
+set local role authenticated;
+do $$ declare s record; begin
+  select * into s from public.owner_portal_summary();
+  if s.pipeline_monthly_value <> 200 then raise exception 'a complimentary client must add nothing to the pipeline value (200), got %', s.pipeline_monthly_value; end if;
 end $$;
 reset role;
 
