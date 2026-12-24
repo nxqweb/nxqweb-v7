@@ -64,7 +64,13 @@ const themeCode = read("src/lib/theme.ts");
 const switchedOn = /const agencyLook = "glass"/.test(themeCode);
 check("public pages and sign-in are the always-dark front door, the portal and owner pages the work look, and client stores and booking pages keep the client's own look", ["/", "/plans", "/portal/login", "/privacy", "/clients-we-love"].every((p) => glassKind(p) === (switchedOn ? "door" : null)) && ["/client", "/client/settings", "/owner", "/owner/billing"].every((p) => glassKind(p) === (switchedOn ? "work" : null)) && ["/store/x", "/store/x/checkout", "/book/x"].every((p) => glassKind(p) === null) && /return glassKind\(path\) !== null;/.test(app));
 check("one word switches every page back to plain cards", /const agencyLook = "(?:glass|plain)" as "glass" \| "plain";/.test(themeCode) && glassCss.split("\n").filter((l) => /^body/.test(l)).every((l) => /data-nxq-glass|px-bg/.test(l)));
-check("the backdrop holds still for less motion, panels turn solid for less transparency, and the backdrop never catches a tap", /prefers-reduced-motion: reduce\) \{[^\n]*\.px-stage \{ transform: translate\(-50%, -50%\)/.test(glassCss) && /prefers-reduced-transparency: reduce/.test(glassCss) && /\.px-bg \{[^}]*pointer-events: none/.test(glassCss));
+check("the backdrop holds still for less motion, panels turn solid for less transparency, and the backdrop never catches a tap", /prefers-reduced-motion: reduce\) \{[^\n]*\.px-art \{ transform: translate\(-50%, -50%\)/.test(glassCss) && /prefers-reduced-transparency: reduce/.test(glassCss) && /\.px-bg \{[^}]*pointer-events: none/.test(glassCss));
+
+// Found 2026-12-24: the backdrop and the story card on the home page shared one class name, and the backdrop's position pushed the card's words out of the card.
+const backdropClasses = [...read("src/components/PremiumBackdrop.tsx").matchAll(/className="([\w-]+)"/g)].map((m) => m[1]);
+const pageCode = [...fs.readdirSync("src/pages").map((f) => `src/pages/${f}`), ...fs.readdirSync("src/components").map((f) => `src/components/${f}`)].filter((f) => f.endsWith(".tsx") && !f.endsWith("/PremiumBackdrop.tsx")).map(read).join("\n");
+const shared = backdropClasses.filter((name) => new RegExp(`(?<![\\w-])${name}(?![\\w-])`).test(pageCode));
+check("the backdrop's class names are used by nothing else, so its placement cannot move a page's own parts", backdropClasses.length >= 5 && shared.length === 0, shared.join(", "));
 
 // The light along the wires.
 const backdropCode = read("src/components/PremiumBackdrop.tsx");
@@ -73,9 +79,9 @@ check("the light rests when the page has scrolled on, the tab is hidden, the dev
 check("every wire lies inside the picture, and every pulse reaches its end before the next one starts", circuitWires.length === 28 && circuitWires.every((w) => w.total / pulseSpeed < w.every && w.points.every(([x, y]) => x >= 0 && x <= circuitSize.width && y >= 0 && y <= circuitSize.height)), circuitWires.filter((w) => w.total / pulseSpeed >= w.every).map((w) => `${w.points[0]} ${(w.total / pulseSpeed).toFixed(1)}s of ${w.every}s`).join(", "));
 const toLogo = circuitWires.filter((w) => w.toFrame).map((w) => w.points.at(-1));
 check("the wires that light up the logo really end at the frame around it", toLogo.length >= 16 && toLogo.every(([x, y]) => Math.hypot(x - 767, y - 417) < 250), toLogo.filter(([x, y]) => Math.hypot(x - 767, y - 417) >= 250).join(" / "));
-check("the logo is its own layer on the artwork, so a new logo does not need a new picture", /<div className="px-stage-logo"><BrandLogo version="platinum" \/><\/div>/.test(backdropCode) && fs.statSync("src/assets/circuit.webp").size < 80000);
+check("the logo is its own layer on the artwork, so a new logo does not need a new picture", /<div className="px-art-logo"><BrandLogo version="platinum" \/><\/div>/.test(backdropCode) && fs.statSync("src/assets/circuit.webp").size < 80000);
 
-check("home: the logo stands free, the opening pane starts below its frame", /\.px-hero \{ padding-block: calc\(var\(--logo-top\) \+ \.234 \* var\(--logo-w\) \+ \d+px - 74px\)/.test(glassCss) && /\.px-stage \{ top: calc\(var\(--logo-top\) - \.1543 \* var\(--logo-w\)\); width: var\(--logo-w\)/.test(glassCss));
+check("home: the logo stands free, the opening pane starts below its frame", /\.px-hero \{ padding-block: calc\(var\(--logo-top\) \+ \.234 \* var\(--logo-w\) \+ \d+px - 74px\)/.test(glassCss) && /\.px-art \{ top: calc\(var\(--logo-top\) - \.1543 \* var\(--logo-w\)\); width: var\(--logo-w\)/.test(glassCss));
 
 // The company's mark is one shape everywhere.
 const markShapes = ["M40 69L71 69L77 75L77 153L40 110ZM160 69L129 69L123 75L123 153L160 110Z", "M40 30L160 30L160 64L126 64L118 72L118 159L100 180L82 159L82 72L74 64L40 64Z"];
