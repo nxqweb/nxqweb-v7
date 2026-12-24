@@ -135,7 +135,7 @@ Draft 40 (the Shield tab's numbers) was promoted on 2026-12-22 (owner chose Opti
 
 Draft 47 (the monthly cap for the smart sorter of "talk to add products") was promoted on 2026-12-22 (owner chose Option A on the decision card) to real migration `327_talk_sort_monthly_cap` and APPLIED to staging the same day (run #359); its test now lives in `scripts/sql/local-full-schema/regression/`. Used by `docs/drafts/functions/sort-spoken-products/`.
 
-Draft 48 (store card payments, safety round) was promoted on 2026-12-23 (owner said yes in chat) to real migration `328_store_card_safety` and APPLIED to staging the same day (run #362); its test now lives in `scripts/sql/local-full-schema/regression/`. The matching store card functions are not deployed yet.
+Draft 48 (store card payments, safety round) was promoted on 2026-12-23 (owner said yes in chat) to real migration `328_store_card_safety` and APPLIED to staging the same day (run #362); its test now lives in `scripts/sql/local-full-schema/regression/`. The matching store card functions are deployed to staging since run #371 (2026-12-24 UTC).
 
 Draft 49 (setup gaps, a way back after cancelling, honest pipeline numbers) was promoted on 2026-12-24 (owner said yes in chat) to real migration `329_setup_gaps_and_owner_numbers` and APPLIED to staging the same day (run #364); its test now lives in `scripts/sql/local-full-schema/regression/`.
 
