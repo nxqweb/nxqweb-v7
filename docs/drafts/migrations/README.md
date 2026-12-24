@@ -23,7 +23,6 @@ gate: it needs the owner's explicit approval and the guarded staging workflow.
 | `44_business_facts.sql` | One place for a client's business details (2026-12-22): name, phone, website, description, address or service area, opening hours. One table and two own-client functions. No Google account or approval needed. NOT applied. Sidecar test passes. Screen and builder: `docs/drafts/patches/44_business_facts.patch` | handoff, "Google on autopilot" |
 | `45_google_business_connection.sql` | A client's own Google Business Profile connection (2026-12-22): profile, sign-in and log tables plus seven service-role-only functions; the sign-in token lives in Vault. Needs 44 first, the draft function `google-business`, and Google's approval of our project. NOT applied. Sidecar test passes | handoff, "Google on autopilot" |
 | `46_booking_page_look.sql` | A client's own look for their public booking page (2026-12-22): one empty column on `booking_workspaces` and three functions to read, save and publicly show a look made only of known choices plus one small logo. No existing function or rule changes. NOT applied. Its screens are in `src/`, unseen until `docs/drafts/patches/46_booking_page_look.patch` connects them | handoff, "every page in the client's own look" |
-| `51_store_subcategories.sql` | Store subcategories (2026-12-23): replaces one read function, `get_public_commerce_storefront`, with the text of migration 324 plus `category.parents`. No table changes. NOT applied. Sidecar test passes | handoff, "bug list fixes" |
 
 
 Note: drafts 14, 20, 21 and 22 were promoted to real migrations 306, 307, 308 and 309 on 2026-12-11 (owner approved in chat; local proof only, NOT applied to Supabase; the receptionist webhook function stays a draft in `docs/drafts/functions/`).
@@ -141,4 +140,6 @@ Draft 48 (store card payments, safety round) was promoted on 2026-12-23 (owner s
 
 Draft 49 (setup gaps, a way back after cancelling, honest pipeline numbers) was promoted on 2026-12-24 (owner said yes in chat) to real migration `329_setup_gaps_and_owner_numbers` and APPLIED to staging the same day (run #364); its test now lives in `scripts/sql/local-full-schema/regression/`.
 
-Draft 50 (booking alerts and the picked person) was promoted on 2026-12-24 (owner said yes in chat) to real migration `330_booking_alerts_and_person`; its test now lives in `scripts/sql/local-full-schema/regression/`. NOT applied until the guarded run.
+Draft 50 (booking alerts and the picked person) was promoted on 2026-12-24 (owner said yes in chat) to real migration `330_booking_alerts_and_person` and APPLIED to staging the same day (run #366); its test now lives in `scripts/sql/local-full-schema/regression/`.
+
+Draft 51 (store subcategories) was promoted on 2026-12-24 (owner said yes in chat) to real migration `331_store_subcategories`; its test now lives in `scripts/sql/local-full-schema/regression/`. NOT applied until the guarded run.

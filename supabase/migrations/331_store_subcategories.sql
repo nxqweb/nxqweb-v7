@@ -1,4 +1,5 @@
--- DRAFT 51 (NOT applied): the public store page learns which category a subcategory belongs to.
+-- 331 (store subcategories): promoted from draft 51 on 2026-12-24 (owner said yes in chat). NOT applied until the guarded staging run.
+-- The public store page learns which category a subcategory belongs to.
 --
 -- Why: clients can put a category under a "parent category", but the store shows them all in one flat row, and a parent does not include the products of its
 -- subcategories. The screen code is already in src/ and shows the flat row until this is applied.

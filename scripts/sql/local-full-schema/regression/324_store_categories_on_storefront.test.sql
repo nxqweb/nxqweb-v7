@@ -35,7 +35,7 @@ begin
   r := public.get_public_stripe_ready_commerce_storefront('cat-shop-one');
   if jsonb_array_length(r->'products') <> 4 then raise exception 'only active products: %', r->'products'; end if;
   select p into item from jsonb_array_elements(r->'products') p where p->>'slug' = 'vanilla';
-  if item->'category' is distinct from '{"slug":"candles","name":"Candles","sort_order":2}'::jsonb then raise exception 'category wrong: %', item; end if;
+  if item->'category' is distinct from '{"slug":"candles","name":"Candles","sort_order":2,"parents":[]}'::jsonb then raise exception 'category wrong: %', item; end if;
   if (item->>'created_at')::timestamptz is null then raise exception 'created_at missing: %', item; end if;
   if exists (select 1 from jsonb_array_elements(r->'products') p where p->>'slug' <> 'vanilla' and jsonb_typeof(p->'category') <> 'null') then raise exception 'a hidden, missing or foreign category must be null: %', r->'products'; end if;
   if r::text ilike '%secret%' or r::text ilike '%other store%' then raise exception 'a hidden or foreign category name leaked'; end if;
