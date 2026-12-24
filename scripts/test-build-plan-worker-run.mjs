@@ -25,10 +25,14 @@ const longInput = planTaskInput({ services: Array.from({ length: 12 }, (_, i) =>
 check("the task never gets more than eight services", longInput.services.length === 8 && longInput.services[7] === "Service 8");
 check("a one-word answer keeps its word and gets its question", longInput.goals === "What makes the business different: Cheap" && longInput.desired_style === "Style: Warm");
 check("a normal answer is not reworded", planTaskInput({ services: ["A1"], goals: "Family owned, since 1990.", desired_style: "Clean, Modern", business_name: "", business_type: "", service_area: "" }).goals === "Family owned, since 1990.");
+const named = (name) => planTaskInput({ services: ["A1"], goals: "Family owned.", desired_style: "Clean, Modern", business_name: name, business_type: name, service_area: "" }).business_name;
+check("a name that looks like a link or a bracket is respelled for the task, an ordinary one is not", same(["Big Data: Consulting", "Cupcakes <3 Chico", "https://www.example.com", "X", "Joe's \"Best\" BBQ & Grill", "\u82b1\u5e97"].map(named), ["Big Data Consulting", "Cupcakes \u2665 Chico", "example.com", "X business", "Joe's \"Best\" BBQ & Grill", "\u82b1\u5e97"]));
+check("a service called \"Data: entry\" keeps its first word", same(cleanServices(["Data: entry", "Menus data:text/html,x"]), ["Data entry", "Menus"]));
 check("the form reads the list back the way the planner cleans it", same(servicesRead("Mowing, mowing\nEdging").shown, ["Mowing", "Edging"]) && servicesRead(Array.from({ length: 9 }, (_, i) => `Job ${i}`).join("\n")).left.length === 9 - MAX_SITE_SERVICES);
 
 // 2. The real functions
 const nine = Array.from({ length: 9 }, (_, i) => `Service number ${i + 1}`).join("\n");
+const oddNames = ["Big Data: Consulting", "Cupcakes <3 Chico", "https://example.com", "X"];
 const scenarios = [
   { name: "no key", answer: true },
   { name: "no adapter", noAdapter: true, answer: true },
@@ -39,6 +43,8 @@ const scenarios = [
   { name: "nine services, no key", answer: true, intake: { services: nine } },
   { name: "service typed twice", environment: "staging", intake: { services: "Mowing, mowing\nEdging  and   trimming" } },
   { name: "one word each", environment: "staging", intake: { goals: "Cheap", desired_style: "Warm" } },
+  ...oddNames.map((business_name) => ({ name: business_name, environment: "staging", client: { business_name } })),
+  { name: "odd name, no key", answer: true, client: { business_name: oddNames[0] }, intake: { desired_style: "Like https://example.com but green" } },
   { name: "growth", tier: "growth", corePages: 10, answer: true },
 ];
 const harness = path.resolve("scripts/lib/build-plan-worker-harness.mjs");
@@ -67,6 +73,8 @@ if (results.size === scenarios.length) {
   check("nine services reach the AI Desk as eight", planned(get("nine services, no key")) && get("nine services, no key").desk[0].request.input.services.length === 8 && same(validateDeskRequest(get("nine services, no key").desk[0].request), []));
   check("a service typed twice no longer stops the build", planned(get("service typed twice")) && same(get("service typed twice").plan.services, ["Mowing", "Edging and trimming"]), JSON.stringify(get("service typed twice").runs[0].body));
   check("one-word answers no longer stop the build, and the plan keeps the client's own words", planned(get("one word each")) && get("one word each").plan.goals === "Cheap" && get("one word each").plan.desired_style === "Warm", JSON.stringify(get("one word each").runs[0].body));
+  for (const name of oddNames) check(`a business called "${name}" gets its plan, and the plan keeps the real name`, planned(get(name)) && get(name).plan.business.name === name, JSON.stringify([get(name).runs[0].body, get(name).plan?.business]));
+  check("an odd name and a link in the style answer also pass the AI Desk", planned(get("odd name, no key")) && same(validateDeskRequest(get("odd name, no key").desk[0].request), []), JSON.stringify(get("odd name, no key").runs.at(-1).body));
   check("a bigger plan with all four pages works through the AI Desk", planned(get("growth")) && get("growth").desk[0].request.input.approved_pages.length === 4 && same(validateDeskRequest(get("growth").desk[0].request), []));
 }
 

@@ -15,12 +15,22 @@ export function clipWords(value, max) {
   return (space >= max * 0.6 ? cut.slice(0, space) : text.slice(0, max)).replace(/[\s\-,:;/]+$/, "");
 }
 
+/** "Data: entry" is a word with a colon, not a link. */
+const looseColon = (text) => text.replace(/\b(javascript|data|mailto|tel):(?=\s|$)/gi, "$1");
+
+// The planner refuses any text that holds a link or bracket, and repeats the business name in its answers. So "Cupcakes <3" or "Big Data: Consulting" as a name
+// would fail the whole build. Only the task gets this spelling; the website keeps the name exactly as the client wrote it.
+const plainText = (value) => looseColon(oneLine(value)).replace(/<3/g, "\u2665").replace(/(?:https?:\/\/|javascript:|data:|mailto:|tel:)(?:www\.)?/gi, " ").replace(/[<>]/g, " ").replace(/\s+/g, " ").trim();
+
+/** A one-letter name ("X") is real, but the task asks for two letters or more. */
+const atLeastTwo = (value, extra) => (value.length === 1 ? `${value} ${extra}` : value);
+
 /** The services as they go on the website: links and brackets out, one spelling of each, nothing too short or too long to be a name. Keeps the client's order. */
 export function cleanServices(items) {
   const seen = new Set();
   const kept = [];
   for (const item of Array.isArray(items) ? items : []) {
-    const name = clipWords(oneLine(item).replace(/(?:https?:\/\/|javascript:|data:|mailto:|tel:)\S*/gi, " ").replace(/[<>]/g, " "), SERVICE_MAX);
+    const name = clipWords(looseColon(oneLine(item)).replace(/(?:https?:\/\/|javascript:|data:|mailto:|tel:)\S*/gi, " ").replace(/[<>]/g, " "), SERVICE_MAX);
     const key = name.toLowerCase();
     if (name.length < 2 || seen.has(key)) continue;
     seen.add(key);
@@ -35,8 +45,8 @@ export function planTaskInput(input) {
   const style = clipWords(input.desired_style, 1800);
   return {
     ...input,
-    business_name: clipWords(input.business_name, 160),
-    business_type: clipWords(input.business_type, 160),
+    business_name: atLeastTwo(clipWords(plainText(input.business_name), 150), "business"),
+    business_type: atLeastTwo(clipWords(plainText(input.business_type), 150), "business"),
     service_area: clipWords(input.service_area, 500),
     services: input.services.slice(0, MAX_PLAN_SERVICES),
     goals: goals.length < 10 ? `What makes the business different: ${goals}` : goals,

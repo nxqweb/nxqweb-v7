@@ -15,7 +15,7 @@ function freshDb(scenario) {
   return {
     calls: [], adapterStatuses: [], adapterBodies: [],
     tables: {
-      clients: [{ id: "client-1", business_name: "Test Tree Care", status: "approved", business_type: "Tree service", service_area: "", notes: "", product_family_id: "family-1", product_tier_id: "tier-1" }],
+      clients: [{ id: "client-1", business_name: "Test Tree Care", status: "approved", business_type: "Tree service", service_area: "", notes: "", product_family_id: "family-1", product_tier_id: "tier-1", ...scenario.client }],
       client_intakes: [{ client_id: "client-1", ...DEFAULT_INTAKE, ...scenario.intake }],
       owner_approval_requests: [{ id: "approval-1", client_id: "client-1", request_type: "website_setup_review", status: "accepted" }],
       projects: [{ id: "project-1", client_id: "client-1", build_plan: null }],

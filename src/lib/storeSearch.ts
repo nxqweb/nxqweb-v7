@@ -2,7 +2,8 @@
 // descriptions, a price said in the sentence). Pure logic on the products the page already has: no network, no AI, so a search costs nothing.
 // exact = every word that matters is really in the product. close = a good guess; the page always labels it as one.
 import { priceSummary, productInStock, saleInfo, type StoreProduct } from "./storeCatalog.ts";
-import { kindsOf, similarWords } from "./storeSearchWords.ts";
+import { readSpanish, sharedTranslations, soundsSpanish, spanishFillers, spanishSingular, translations } from "./storeSearchSpanish.ts";
+import { isListed, kindsOf, similarWords } from "./storeSearchWords.ts";
 
 export const maxQuery = 120; // long enough for a spoken sentence
 export const maxClose = 12;
@@ -21,7 +22,7 @@ const fillers = new Set(("i im id ill am is are was be we our us you u your me m
 
 const amount = "(?:([$\u20ac\u00a3])\\s*)?(\\d{1,3}(?:,\\d{3})+|\\d{1,7})(\\.\\d{1,2})?\\s*(dollars?|bucks?|usd|euros?|eur|cad)?";
 // Without a money sign or word, "under 12 oz" is a size. A bare number counts as a price only at the end or before a joining word.
-const goesOn = "(?=\\s*(?:$|[,.;!?]|(?:and|or|for|please|with|in|on|that|which|but|to|from)\\b))";
+const goesOn = "(?=\\s*(?:$|[,.;!?]|(?:and|or|for|please|with|in|on|that|which|but|to|from|para|con|y|o|en|por|que|pero|without)\\b))";
 const number = (whole: string, cents = "") => Number(whole.replace(/,/g, "") + cents);
 const pattern = (before: string) => new RegExp(`(?:^|\\s)${before}\\s*${amount}`, "u");
 const between = new RegExp(`(?:^|\\s)(?:between|from)\\s*${amount}\\s*(?:and|to|-)\\s*${amount}`, "u");
@@ -56,10 +57,14 @@ const browsing = /^(?:(?:please|can|could|you|i|we|id|like|want|to|me|us|just|le
 // "Hoodie no black", "cookies without nuts". A number after it is a name ("No 5"), not a wish.
 const unwanted = /(?:^|\s)(?:but\s+)?(?:no|not|without|except(?:\s+for)?|excluding)\s+(?:(?:any|the|a|an|in)\s+)?([\p{L}][\p{L}\p{M}]+)(?=[\s,.!?;]|$)/gu;
 // Words that say why, not what: when nothing in the store carries them, the rest of the sentence still counts.
-const looseWords = new Set(["gift", "present", "idea"]);
+const looseWords = new Set(["gift", "present", "idea", "regalo", "obsequio", "detalle"]);
+const spanishSmall = new Set(spanishFillers);
 
 export function readRequest(query: string): StoreRequest {
-  let text = fold(query.slice(0, maxQuery));
+  const typed = fold(query.slice(0, maxQuery));
+  const spanish = soundsSpanish(typed);
+  const small = (word: string) => fillers.has(word) || (spanish && spanishSmall.has(word));
+  let text = readSpanish(typed);
   for (const [phrase, spoken] of saidPrices) text = text.replace(phrase, spoken as (...parts: string[]) => string);
   const request: StoreRequest = { words: [], min: null, max: null, onSale: false, inStock: false, cheapFirst: false, browse: false, without: [] };
   const isMoney = (match: RegExpExecArray, sign: number, word: number) => Boolean(match[sign] || match[word]) || new RegExp(`^${goesOn}`, "u").test(text.slice(match.index + match[0].length));
@@ -84,12 +89,12 @@ export function readRequest(query: string): StoreRequest {
   request.inStock = say(/\bin stock\b/);
   request.cheapFirst = say(/\bnot (?:too|very|so|that) (?:expensive|pricey)\b|\b(?:cheap|cheapest|cheaper|inexpensive|affordable)\b/);
 
-  text = text.replace(unwanted, (whole, word: string) => { if (fillers.has(word) || looseWords.has(word)) return whole; request.without.push(word); return " "; });
+  text = text.replace(unwanted, (whole, word: string) => { if (small(word) || looseWords.has(word)) return whole; request.without.push(word); return " "; });
   request.browse = browsing.test(text.replace(/[^\p{L}\p{N}]+/gu, " ").trim());
   if (request.browse) return request;
 
   const all = wordsOf(text);
-  const useful = all.filter((word) => !fillers.has(word));
+  const useful = all.filter((word) => !small(word));
   // A search made only of small words ("The One") is still a search, unless the sentence already said something else ("anything under $20").
   const more = request.min !== null || request.max !== null || request.onSale || request.inStock || request.cheapFirst || request.without.length > 0;
   request.words = [...new Set(useful.length || more ? useful : all)];
@@ -102,6 +107,7 @@ export function stem(word: string): string {
   if (word.length > 4 && /(?:ch|sh|ss|x|z)es$/.test(word)) return word.slice(0, -2);
   return word.length > 3 && /[^sui]s$/.test(word) ? word.slice(0, -1) : word;
 }
+const rootsOf = (word: string): string[] => { const spanish = spanishSingular(word); return spanish ? [stem(word), spanish] : [stem(word)]; };
 // How a word sounds, roughly: "kandle" and "candle", "sented" and "scented", "vannila" and "vanilla" become the same.
 const sound = (word: string): string => word.replace(/ph/g, "f").replace(/c(?=[eiy])/g, "s").replace(/[ck]+/g, "k").replace(/z/g, "s").replace(/(.)\1+/g, "$1");
 
@@ -143,15 +149,15 @@ const sameFamily = (a: string, b: string): boolean => { // "scented" and "scent"
 };
 
 // ---------- the store's own words, worked out once per product list
-type Index = { words: Map<string, string>; items: { product: StoreProduct; words: Map<string, number>; name: string }[] };
+type Index = { spanish: boolean; words: Map<string, string[]>; items: { product: StoreProduct; words: Map<string, number>; name: string }[] };
 const indexes = new WeakMap<StoreProduct[], Index>();
 function indexOf(products: StoreProduct[]): Index {
   const known = indexes.get(products);
   if (known) return known;
-  const words = new Map<string, string>();
+  const words = new Map<string, string[]>();
   const items = products.map((product) => {
     const own = new Map<string, number>();
-    const put = (word: string, weight: number) => { if ((own.get(word) || 0) < weight) own.set(word, weight); if (!words.has(word)) words.set(word, stem(word)); };
+    const put = (word: string, weight: number) => { if ((own.get(word) || 0) < weight) own.set(word, weight); if (!words.has(word)) words.set(word, rootsOf(word)); };
     const read = (text: string | null | undefined, weight: number, pairs = false) => {
       const list = wordsOf(text || "");
       list.forEach((word, i) => { put(word, weight); if (pairs && i > 0 && (list[i - 1] + word).length >= 5) put(list[i - 1] + word, weight * 0.8); }); // "T-shirt" also as "tshirt"
@@ -164,7 +170,8 @@ function indexOf(products: StoreProduct[]): Index {
     read(product.description, 1);
     return { product, words: own, name: ` ${wordsOf(product.name).join(" ")} ` };
   });
-  const index = { words, items };
+  const inSpanish = products.filter((product) => soundsSpanish(fold(`${product.name} ${product.short_description || ""} ${product.description || ""}`))).length;
+  const index = { spanish: inSpanish > products.length / 4, words, items };
   indexes.set(products, index);
   return index;
 }
@@ -173,25 +180,31 @@ type Hit = { quality: number; exact: boolean };
 function hitsFor(typed: string, index: Index): Map<string, Hit> {
   const hits = new Map<string, Hit>();
   const base = stem(typed);
+  const bases = rootsOf(typed); // the word itself, and what it is when the plural is Spanish
   const inside = typed.length >= 3 || /[^a-z0-9]/.test(typed); // languages written without spaces need this for short words too
-  for (const [word, root] of index.words) {
-    if (word === typed || root === base) hits.set(word, { quality: 1, exact: true });
+  const meets = (roots: string[], list: ReadonlySet<string>) => roots.some((root) => list.has(root));
+  const named = new Set(bases);
+  for (const [word, roots] of index.words) {
+    if (word === typed || meets(roots, named)) hits.set(word, { quality: 1, exact: true });
     else if (word.startsWith(typed) || (base.length >= 3 && word.startsWith(base))) hits.set(word, { quality: 0.9, exact: true });
     else if (inside && word.includes(typed)) hits.set(word, { quality: 0.5, exact: true });
   }
   const found = hits.size > 0;
-  const alike = similarWords(base);
-  const kinds = kindsOf(base);
+  const every = (lookup: (word: string) => ReadonlySet<string>): ReadonlySet<string> => (bases.length === 1 ? lookup(base) : new Set(bases.flatMap((word) => [...lookup(word)])));
+  const alike = every(similarWords);
+  const kinds = every(kindsOf);
+  const wholeWord = [...hits.values()].some((hit) => hit.quality === 1);
+  const spanish = wholeWord ? every(translations) : new Set([...every(translations), ...every((word) => sharedTranslations(word, index.spanish))]);
   let guessed = false;
-  for (const [word, root] of index.words) {
+  for (const [word, roots] of index.words) {
     if (hits.has(word)) continue;
-    const quality = alike.has(root) ? 0.65 : kinds.has(root) ? 0.6 : sameFamily(base, root) ? 0.7 : found ? 0 : typoScore(typed, word);
+    const quality = meets(roots, spanish) ? 0.75 : meets(roots, alike) ? 0.65 : meets(roots, kinds) ? 0.6 : sameFamily(base, roots[0]) ? 0.7 : found ? 0 : typoScore(typed, word);
     if (quality > 0) { hits.set(word, { quality, exact: false }); guessed = true; }
   }
-  if (!found && !guessed) { // a typo in a word this store does not use, but whose meaning we know: "presant" is "present", which is "gift"
+  if (!found && !guessed && !isListed(base)) { // a typo in a word this store does not use, but whose meaning we know: "presant" is "present", which is "gift"
     for (const word of similarWords.known) {
       if (typoScore(typed, word) < 0.6) continue;
-      for (const [own, root] of index.words) if (root === word || similarWords(word).has(root) || kindsOf(word).has(root)) hits.set(own, { quality: 0.45, exact: false });
+      for (const [own, roots] of index.words) if (roots.includes(word) || meets(roots, translations(word)) || meets(roots, similarWords(word)) || meets(roots, kindsOf(word))) hits.set(own, { quality: 0.45, exact: false });
     }
   }
   return hits;
@@ -202,7 +215,7 @@ export function searchStore(products: StoreProduct[], query: string, keep: (prod
   let request = readRequest(query);
   // "No show socks" in a store that sells them is a name, not a wish: then the sentence is read again with that word kept.
   const names = request.without.length ? indexOf(products).items.map((item) => item.name) : [];
-  const named = request.without.filter((word) => names.some((name) => name.includes(` no ${word} `) || name.includes(` not ${word} `) || name.includes(` without ${word} `)));
+  const named = request.without.filter((word) => names.some((name) => name.includes(` no ${word} `) || name.includes(` not ${word} `) || name.includes(` without ${word} `) || name.includes(` sin ${word} `)));
   if (named.length) request = { ...request, without: request.without.filter((word) => !named.includes(word)), words: [...request.words, ...named] };
 
   const first = lookFor(products, query, request, keep);
@@ -217,8 +230,8 @@ export function searchStore(products: StoreProduct[], query: string, keep: (prod
 // A product is left out when its name says the unwanted word, or when every choice it comes in does. A black and a gray hoodie on one page stays.
 function isUnwanted(product: StoreProduct, without: string[]): boolean {
   if (!without.length) return false;
-  const roots = new Set(without.map(stem));
-  const says = (text: string) => wordsOf(text).some((word) => roots.has(stem(word)));
+  const roots = new Set(without.flatMap(rootsOf).flatMap((root) => [root, ...translations(root)])); // "sin negro" also leaves out black
+  const says = (text: string) => wordsOf(text).some((word) => rootsOf(word).some((root) => roots.has(root)));
   const variants = product.variants || [];
   return says(product.name) || says(product.category?.name || "") || (variants.length > 0 && variants.every((variant) => says(variant.title)));
 }

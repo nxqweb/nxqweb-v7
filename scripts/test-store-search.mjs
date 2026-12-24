@@ -3,7 +3,8 @@
 import fs from "node:fs";
 import { findProducts, noFilters, requestLabel } from "../src/lib/storeFilters.ts";
 import { maxClose, maxQuery, readRequest, stem, typoDistance } from "../src/lib/storeSearch.ts";
-import { similarWords } from "../src/lib/storeSearchWords.ts";
+import { isListed, similarWords } from "../src/lib/storeSearchWords.ts";
+import { spanishSingular, spanishWords } from "../src/lib/storeSearchSpanish.ts";
 import { speechProblem } from "../src/lib/useSpeechToText.ts";
 
 let failures = 0;
@@ -70,8 +71,26 @@ const wearing = (query) => findProducts(wear, { ...noFilters, query }).exact.map
 check("\"hoodie no black\" leaves out what only comes in black, and keeps what also comes in gray", ["hoodie no black", "hoodie not black", "hoodie without black", "hoodie but not in black"].every((q) => wearing(q) === "both"));
 check("\"no show socks\" is still a name, and the wish is said back to the shopper", wearing("no show socks") === "sock" && requestLabel(readRequest("hoodie no black"), money) === "without black");
 
+// ---- Spanish
+const close = (query) => find(query).close;
+check("Spanish words find English products, marked as close", has(close("vela"), "vanilla", "cedar", "lavender") && has(close("velas de vainilla"), "vanilla") && close("taza") === find("cup").close && has(close("jabones"), "oat", "coal") && has(close("camiseta"), "shirt") && has(close("anillo"), "ring") && find("vela").exact === "");
+check("accents and small talk do not matter", close("hola, busco una vela por favor") === close("vela") && close("jab\u00f3n") === close("jabon") && has(close("regalo para mam\u00e1"), "night", "bath"));
+check("Spanish price words are understood", asks("velas por menos de 20 d\u00f3lares", null, 20) && asks("velas hasta veinte", null, 20) && asks("algo entre 15 y 30 d\u00f3lares", 15, 30) && asks("de veinte a treinta y cinco dolares", 20, 35) && asks("m\u00e1s de cien d\u00f3lares", 100, null) && asks("no m\u00e1s de $1,200", null, 1200) && asks("menos de 19,99", null, 19.99) && asks("menos de 1.500 pesos", null, 1500));
+check("\"treinta y cinco\" is one price, not a range, and sizes are still no price", asks("vela de treinta y cinco dolares", 26, 44) && asks("entre treinta y cinco y cincuenta dolares", 35, 50) && asks("estante de menos de 40 pulgadas", null, null) && asks("juego de 2 a 4 jugadores", null, null) && asks("cena para dos", null, null));
+check("the Spanish price limits what is shown", close("velas menos de 19") === "vanilla" && find("algo de menos de 10 dolares").exact === "oat,coal" && has(close("regalo de menos de 30"), "vanilla", "oat", "clay") && !has(close("regalo de menos de 30"), "night"));
+check("on sale, in stock, cheap and \"show me everything\" in Spanish", readRequest("jabon en oferta").onSale && readRequest("jabon disponible").inStock && readRequest("jabon barato").cheapFirst && ["mu\u00e9strame todo", "\u00bfqu\u00e9 tienen?", "todos los productos"].every((q) => find(q).exact.split(",").length === shop.length));
+const inSpanish = [item("vela", "Vela de vainilla", "Velas", 18, "Cera de soya para el hogar"), item("jabon", "Jab\u00f3n de avena", "Jabones", 7, "Suave con la piel"), item("collar", "Collar de plata", "Joyer\u00eda", 55, "Hecho a mano"), item("pan", "Pan dulce", "Panader\u00eda", 4, "Con canela"), item("sin", "Galletas sin az\u00facar", "Panader\u00eda", 8), item("nuez", "Galletas de nuez", "Panader\u00eda", 9), item("luces", "Luces de navidad", "Decoraci\u00f3n", 25)];
+const busca = (query) => { const found = findProducts(inSpanish, { ...noFilters, query }); return { exact: found.exact.map((p) => p.id).join(","), close: found.close.map((p) => p.id).join(",") }; };
+check("a store written in Spanish: its own words match exactly, one or many", busca("jabones").exact === "jabon" && busca("luz").exact === "luces" && busca("velas").exact === "vela" && busca("collar de plata").exact === "collar");
+check("a store written in Spanish is found with English words too", busca("candle").close === "vela" && busca("soap").close === "jabon" && busca("necklace").close === "collar" && busca("bread").close === "pan" && has(busca("cookies").close, "sin", "nuez"));
+check("\"sin\" leaves things out, unless it is part of the name", busca("galletas sin nuez").exact === "sin" && busca("galletas sin azucar").exact === "sin" && (() => { const f = findProducts([item("b", "Black hoodie", "Clothes", 40), item("r", "Red hoodie", "Clothes", 40)], { ...noFilters, query: "sudadera que no sea negra" }); return f.exact.length === 0 && f.close.map((p) => p.id).join() === "r"; })());
+const mixed = [item("dog", "Dog collar", "Pets", 12), item("silver", "Silver necklace", "Jewelry", 55), item("pan", "Cast iron pan", "Kitchen", 30), item("loaf", "Walnut bread", "Bakery", 9), item("cape", "Wool cape", "Clothes", 80), item("cap", "Baseball cap", "Clothes", 20), item("hay", "Timothy hay", "Pets", 15)];
+const both = (query) => { const found = findProducts(mixed, { ...noFilters, query }); return [found.exact, found.close].map((list) => list.map((p) => p.id).join(",")).join("|"); };
+check("words that exist in both languages keep their English meaning in an English store", both("collar") === "dog|" && both("pan") === "pan|" && both("necklace") === "silver|" && both("bread") === "loaf|" && both("timothy hay") === "hay|" && both("capes").startsWith("cape|"), JSON.stringify(["collar", "pan", "necklace", "bread", "timothy hay", "capes"].map(both)));
+check("the two word lists do not overlap, and the Spanish one is plain words without accents", spanishWords.length > 150 && spanishWords.every((word) => /^[a-z]+$/.test(word) && !isListed(word)) && spanishSingular("jabones") === "jabon" && spanishSingular("luces") === "luz" && spanishSingular("capes") !== "cap", spanishWords.filter((word) => !/^[a-z]+$/.test(word) || isListed(word)).join());
+
 // ---- the page
-const code = ["src/lib/storeSearch.ts", "src/lib/storeSearchWords.ts", "src/lib/useSpeechToText.ts", "src/components/store/StoreSearchBox.tsx"].map(read).join("\n");
+const code = ["src/lib/storeSearch.ts", "src/lib/storeSearchWords.ts", "src/lib/storeSearchSpanish.ts", "src/lib/useSpeechToText.ts", "src/components/store/StoreSearchBox.tsx"].map(read).join("\n");
 check("a search costs nothing: no server call, no AI, no outside address", !/fetch\(|supabase|https?:\/\/|\.rpc\(|invoke\(/i.test(code));
 const page = read("src/pages/PublicCommerceStorefront.tsx");
 check("close matches are always labelled, and a button that hides everything can be lifted", page.includes("Close to what you asked for") && page.includes("Close matches for") && page.includes("These come closest.") && page.includes("Look in the whole store"));

@@ -1,5 +1,8 @@
 // Everyday words shoppers use for the same thing. Add a line when a shop needs one; every word is the singular, lower case form.
+// Spanish lives in storeSearchSpanish.ts and is joined on below.
 // alike: each word finds all the others. kinds: the first word finds the rest, not the other way round ("jewelry" finds rings, "ring" does not find necklaces).
+import { spanishWords, translations } from "./storeSearchSpanish.ts";
+
 const alike = [
   "gift present", "mug cup", "glass tumbler", "bottle flask thermos", "couch sofa loveseat", "rug carpet mat", "lamp light lantern", "blanket throw quilt", "pillow cushion", "curtain drape", "picture photo print poster", "painting art artwork",
   "shirt tee tshirt", "hoodie sweatshirt", "sweater jumper pullover cardigan", "pants trousers slacks", "sneaker trainer shoe", "hat cap beanie", "bag tote purse handbag", "backpack rucksack", "wallet billfold", "sock stocking", "scarf shawl", "glove mitten", "coat jacket", "swimsuit bikini", "pajama pyjama pj",
@@ -27,7 +30,22 @@ const kinds = [
 const alikeMap = new Map<string, Set<string>>();
 for (const group of alike) for (const word of group) alikeMap.set(word, new Set([...(alikeMap.get(word) || []), ...group.filter((other) => other !== word)]));
 const kindMap = new Map(kinds.map(([word, ...rest]) => [word, new Set(rest)] as const));
+const english = [...new Set([...alikeMap.keys(), ...kindMap.keys()])];
+// A Spanish word also finds what its English word finds ("taza" finds cups, "ropa" finds shirts), and the other way round.
+for (const word of spanishWords) {
+  const others = [...translations(word)].flatMap((own) => [...(alikeMap.get(own) || [])]);
+  if (others.length) alikeMap.set(word, new Set(others));
+}
+for (const word of english) for (const other of [...(alikeMap.get(word) || [])]) for (const spanish of translations(other)) alikeMap.get(word)!.add(spanish);
+for (const rest of kindMap.values()) for (const word of [...rest]) for (const spanish of translations(word)) rest.add(spanish);
+for (const word of spanishWords) {
+  const rest = [...translations(word)].flatMap((own) => [...(kindMap.get(own) || [])]);
+  if (rest.length) kindMap.set(word, new Set(rest));
+}
+const listed = new Set([...english, ...kinds.flat()]);
 const none: ReadonlySet<string> = new Set();
 
-export const similarWords = Object.assign((word: string): ReadonlySet<string> => alikeMap.get(word) || none, { known: [...new Set([...alikeMap.keys(), ...kindMap.keys()])] });
+export const similarWords = Object.assign((word: string): ReadonlySet<string> => alikeMap.get(word) || none, { known: [...new Set([...english, ...spanishWords])] });
 export const kindsOf = (word: string): ReadonlySet<string> => kindMap.get(word) || none;
+// Spelled right, so never read as a typo of another word on the lists: "plate" is not a misspelled "plata".
+export const isListed = (word: string): boolean => listed.has(word);
