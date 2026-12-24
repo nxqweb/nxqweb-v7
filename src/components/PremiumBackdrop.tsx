@@ -54,9 +54,9 @@ export function PremiumBackdrop() {
 
   return (
     <div className="px-bg" aria-hidden="true" ref={holder}>
-      <div className="px-stage" ref={stage}>
+      <div className="px-art" ref={stage}>
         <img alt="" className="px-circuit" src={circuit} />
-        <div className="px-stage-logo"><BrandLogo version="platinum" /></div>
+        <div className="px-art-logo"><BrandLogo version="platinum" /></div>
       </div>
       <canvas className="px-pulse" ref={canvas} />
     </div>
