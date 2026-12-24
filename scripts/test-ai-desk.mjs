@@ -187,7 +187,7 @@ check("control: drift guard notices a changed limit", !prep.includes('"positioni
 const portal = fs.readFileSync("src/pages/OwnerPortal.tsx", "utf8");
 const lib = fs.readFileSync("src/lib/aiDesk.ts", "utf8");
 check("the old per-approval Copy button is gone (the panel is the one place to copy from)", !portal.includes("copyAiTask") && !portal.includes("Copy AI task"));
-check("Copy AI task only builds text (no network, no database)", !/fetch\(|supabase|\.rpc\(|XMLHttpRequest/.test(lib));
+check("Copy AI task only builds text (no network, no database)", !/fetch\(|supabase|\.rpc\(|XMLHttpRequest/.test(lib.replace('import { cleanServices, planTaskInput } from "../../supabase/functions/_shared/plan-input.mjs";', "")));
 check("builder never reads contact fields", !/Business phone|Business email|contact_email|contact_phone|contact_name/.test(lib));
 
 const panel = fs.readFileSync("src/components/OwnerAiDesk.tsx", "utf8");

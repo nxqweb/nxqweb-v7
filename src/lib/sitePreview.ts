@@ -5,6 +5,7 @@
 import { getBusinessIndustryPreset, getPresetServiceDescription } from "../../supabase/functions/_shared/business-industry-presets.ts";
 import * as defaultCopy from "../../supabase/functions/_shared/business-default-copy.ts";
 import { choosePages, stripDisabledLinks } from "../../supabase/functions/_shared/multi-page.mjs";
+import { cleanServices } from "../../supabase/functions/_shared/plan-input.mjs";
 import { suggestedPages } from "../../supabase/functions/_shared/page-plan.mjs";
 import { applyPageCopyToHtml, pageCopyConfigExtra, pageCopyFor } from "../../supabase/functions/_shared/page-copy.mjs";
 import { colourModeForBackground, resolveColourMode, themeKeyFromLabel, themeKeyFromStyle } from "../../supabase/functions/_shared/site-options.mjs";
@@ -43,6 +44,11 @@ export function listFromAnswer(value: string) {
   return clean(value).split(/\n|,|;|\u2022|\|/g).map((item) => item.trim()).filter(Boolean).slice(0, 24);
 }
 
+// The services list as the planner cleans it: the same service twice counts once, links and brackets are left out.
+export function servicesFromAnswer(value: string): string[] {
+  return cleanServices(listFromAnswer(value));
+}
+
 // Before the client typed anything the page still has to look like a page. These are clearly instructions, never invented services.
 export const PLACEHOLDER_SERVICES = ["Your first service", "Your second service", "Your third service"];
 const PLACEHOLDER_DESCRIPTION = "Type your services in the form and they show up here.";
@@ -55,7 +61,7 @@ export function previewConfig(answers: PreviewAnswers): PreviewConfig {
   const businessType = clean(answers.industry) || "local service business";
   const serviceArea = clean(answers.locations).replace(/\s+/g, " ");
   const goals = clean(answers.brandNotes);
-  const services = listFromAnswer(answers.services).slice(0, 8);
+  const services = servicesFromAnswer(answers.services).slice(0, 8);
   const preset = getBusinessIndustryPreset(businessType);
   // The look when the client taps no theme: the same words-to-look rule as the planner's no-AI fallback.
   const themeKey = themeKeyFromLabel(themeLabel(answers.colourTheme)) || themeKeyFromStyle(answers.styleDirection);
@@ -90,7 +96,7 @@ export function previewConfig(answers: PreviewAnswers): PreviewConfig {
 
 // The pages this client's plan really builds, in menu order (Starter: Home, Services, Contact).
 export function previewPages(answers: Pick<PreviewAnswers, "services" | "industry" | "tierKey">): PreviewPageId[] {
-  return choosePages(suggestedPages(listFromAnswer(answers.services), clean(answers.industry)), answers.tierKey) as PreviewPageId[];
+  return choosePages(suggestedPages(servicesFromAnswer(answers.services), clean(answers.industry)), answers.tierKey) as PreviewPageId[];
 }
 
 // Plain words about what the preview cannot show, so nobody reads more into it than there is.
