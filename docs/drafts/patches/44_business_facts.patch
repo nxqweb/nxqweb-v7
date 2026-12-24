@@ -67,7 +67,7 @@ index ce76c8a..cd77bd2 100644
 +++ b/supabase/functions/build-business-website/index.ts
 @@ -9,6 +9,7 @@ import { constantTimeEqual } from "../_shared/constant-time-equal.ts";
  import { applyStaticOptionsToBase64, normalizeSiteOptions, resolveColourMode } from "../_shared/site-options.mjs";
- import { applyDesignToBase64, designConfig, fontFilesFor } from "../_shared/design-mixer.mjs";
+ import { applyDesignToBase64, designConfig, fontFilesFor, sceneFilesFor } from "../_shared/design-mixer.mjs";
  import { PLAIN_PAGES, PLAIN_SHARED, plainPageBase64 } from "../_shared/plain-pages.mjs";
 +import { businessFactsForSite } from "../_shared/business-facts.mjs";
  import { reviewsConfigExtra } from "../_shared/reviews.mjs";

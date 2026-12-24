@@ -1,5 +1,9 @@
 import { useState, type ReactNode } from "react";
-import { DEFAULT_SECTIONS, DESIGN_FIELDS, normalizeBrandColor, SECTION_CHOICES, type DesignField, type SiteDesign } from "../../supabase/functions/_shared/design-mixer.mjs";
+import { DEFAULT_SECTIONS, DESIGN_FIELDS, normalizeBrandColor, SCENE_CHOICES, SECTION_CHOICES, type DesignField, type SiteDesign } from "../../supabase/functions/_shared/design-mixer.mjs";
+
+import poolPicture from "../assets/scenes/pool.webp";
+import coffeePicture from "../assets/scenes/coffee.webp";
+import treesPicture from "../assets/scenes/trees.webp";
 
 // The design mixer: every building block that makes one client's site look different from the next. Nothing here is required. What stays on "Mix it for me" is picked from the business name and
 // trade by the same rule the builder uses, so the live preview already shows the mix the client will get. The drawings are plain shapes; nothing is loaded for them.
@@ -62,6 +66,23 @@ function SectionOrder({ value, onChange, disabled }: MixerProps) {
   );
 }
 
+// A moving picture behind the whole site, with the client's logo as part of it. Only when they pick one; it is never mixed in.
+const SCENE_PICTURES: Record<string, string> = { pool: poolPicture, coffee: coffeePicture, trees: treesPicture };
+function ScenePicker({ value, onChange, disabled }: MixerProps) {
+  const pick = (scene: string) => { const next = { ...value }; delete next.scene; onChange(scene ? { ...next, scene } : next); };
+  return (
+    <div aria-label="Moving background" className="website-look-modes design-mixer-field design-scenes" data-testid="design-scene" role="radiogroup">
+      <p className="subtle">Want your site to move? Your own logo becomes part of the picture. It sets the page colors for you, and it stands still for visitors who turned motion off.</p>
+      {[{ value: "", label: "No moving background", hint: "A calm page in the colors you pick." }, ...SCENE_CHOICES].map((option) => (
+        <label className={(value.scene ?? "") === option.value ? "look-mode active" : "look-mode"} key={option.value}>
+          <input checked={(value.scene ?? "") === option.value} disabled={disabled} name="website-design-scene" onChange={() => pick(option.value)} type="radio" value={option.value} />
+          <span>{option.value ? <img alt="" height={150} loading="lazy" src={SCENE_PICTURES[option.value]} width={240} /> : null}<strong>{option.label}</strong><small>{option.hint}</small></span>
+        </label>
+      ))}
+    </div>
+  );
+}
+
 export function BrandColor({ value, onChange, disabled, subject = "site" }: MixerProps & { subject?: string }) {
   const [typed, setTyped] = useState(value.brand_color);
   const [last, setLast] = useState(value.brand_color);
@@ -95,6 +116,7 @@ export function DesignMixer({ value, onChange, disabled }: MixerProps) {
   const count = (...names: DesignField[]) => names.filter((name) => value[name]).length;
   return (
     <div className="design-mixer" data-testid="design-mixer">
+      <ScenePicker disabled={disabled} onChange={onChange} value={value} />
       <BrandColor disabled={disabled} onChange={onChange} value={value} />
       <FoldOut chosen={count("logo_size", "opening", "services")} title="Layout: logo size, page opening, services">
         {field("logo_size")}

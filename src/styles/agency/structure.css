@@ -597,6 +597,12 @@ canvas { max-width: 100%; }
 .design-mixer { display: grid; gap: 1rem; min-width: 0; }
 .design-mixer-field { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
 :is(.design-mixer-field, .logo-spot-picker) .look-mode:first-of-type { grid-column: 1 / -1; }
+/* Moving backgrounds: one per row, a small picture next to the words. */
+.design-scenes { grid-template-columns: 1fr; }
+.design-scenes .look-mode > span { display: grid; grid-template-columns: 112px 1fr; column-gap: .9rem; align-content: center; min-width: 0; }
+.design-scenes .look-mode:first-of-type > span { display: block; }
+.design-scenes img { grid-row: 1 / span 2; width: 112px; height: 70px; border-radius: 8px; object-fit: cover; }
+.design-scenes strong { align-self: end; }
 .mix-example .mix-panel { flex: 0 0 34%; height: 70%; }
 .mix-services { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5%; height: 100%; padding: 14% 8%; }
 .mix-letters { display: block; margin-bottom: .3rem; }

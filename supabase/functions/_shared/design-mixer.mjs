@@ -38,6 +38,14 @@ export const DESIGN_FIELDS = Object.freeze({
   ] },
   corners: { report: "Corner shape", title: "Corners and buttons", options: [option("sharp", "Sharp", "Straight edges."), option("soft", "Soft", "Slightly rounded."), option("round", "Round", "Very rounded, pill buttons.")] },
 });
+// Moving backgrounds (2026-12-24): a scene that moves gently behind the whole site, with the client's own logo as part of it (templates/business-v2/scenes). Never mixed in for someone: a site has one only
+// when it was picked. A scene brings its own light or dark page and its own colors; an own brand color shows on the main buttons and inside the scene.
+export const SCENE_CHOICES = Object.freeze([
+  Object.freeze({ ...option("pool", "Pool water", "Your logo laid in tiles under clear, moving water. A great fit for pools, spas and cleaning."), mode: "light" }),
+  Object.freeze({ ...option("coffee", "Coffee table", "Your logo as foam on a cup, with steam and morning light. A great fit for cafes, bakeries and food."), mode: "dark" }),
+  Object.freeze({ ...option("trees", "Morning forest", "Wind brings in leaves that form your logo, and the day turns to dusk as people scroll. A great fit for tree care, landscaping and outdoor work."), mode: "dark" }),
+]);
+export const SCENE_REPORT_LABEL = "Moving background";
 export const MIXER_REPORT_LABEL = "Design mixer";
 export const SECTION_REPORT_LABEL = "Section order";
 export const COLOR_REPORT_LABEL = "Brand colour";
@@ -68,6 +76,7 @@ export function normalizeDesign(value) {
   return {
     ...Object.fromEntries(FIELD_KEYS.map((key) => [key, DESIGN_FIELDS[key].options.some((o) => o.value === source[key]) ? source[key] : ""])),
     sections: normalizeSections(source.sections), brand_color: normalizeBrandColor(source.brand_color),
+    ...(SCENE_CHOICES.some((o) => o.value === source.scene) ? { scene: source.scene } : {}), // only there when picked, so every plan without one stays exactly as it was
   };
 }
 
@@ -79,14 +88,15 @@ export function designReportLines(design) {
     ...FIELD_KEYS.filter((key) => d[key]).map((key) => `${DESIGN_FIELDS[key].report}: ${DESIGN_FIELDS[key].options.find((o) => o.value === d[key]).label}`),
     ...(d.sections.length ? [`${SECTION_REPORT_LABEL}: ${d.sections.map((s) => SECTION_CHOICES.find((c) => c.value === s).label).join(", ")}`] : []),
     ...(d.brand_color ? [`${COLOR_REPORT_LABEL}: ${d.brand_color}`] : []),
+    ...(d.scene ? [`${SCENE_REPORT_LABEL}: ${SCENE_CHOICES.find((o) => o.value === d.scene).label}`] : []),
   ];
 }
-export const DESIGN_REPORT_LABELS = Object.freeze([MIXER_REPORT_LABEL, ...FIELD_KEYS.map((key) => DESIGN_FIELDS[key].report), SECTION_REPORT_LABEL, COLOR_REPORT_LABEL]);
+export const DESIGN_REPORT_LABELS = Object.freeze([MIXER_REPORT_LABEL, ...FIELD_KEYS.map((key) => DESIGN_FIELDS[key].report), SECTION_REPORT_LABEL, COLOR_REPORT_LABEL, SCENE_REPORT_LABEL]);
 export const isMixerReport = (read) => flat(read(MIXER_REPORT_LABEL)) !== "";
 export function designFromReport(read) {
   return normalizeDesign({
     ...Object.fromEntries(FIELD_KEYS.map((key) => [key, byLabel(DESIGN_FIELDS[key].options, read(DESIGN_FIELDS[key].report))])),
-    sections: String(read(SECTION_REPORT_LABEL) ?? "").split(",").map((label) => byLabel(SECTION_CHOICES, label)), brand_color: read(COLOR_REPORT_LABEL),
+    sections: String(read(SECTION_REPORT_LABEL) ?? "").split(",").map((label) => byLabel(SECTION_CHOICES, label)), brand_color: read(COLOR_REPORT_LABEL), scene: byLabel(SCENE_CHOICES, read(SCENE_REPORT_LABEL)),
   });
 }
 
@@ -118,7 +128,8 @@ function seedNumber(text) {
 // options: the look options read from the report (site-options.mjs). Only a brief from the mixer form is mixed; a choice the client made is never changed.
 export function finishDesign(options, { businessName = "", businessType = "" } = {}) {
   const design = normalizeDesign(options.design);
-  const colorMode = options.color_mode === "recommend" && design.brand_color ? "light" : options.color_mode; // an own color left to us sits on a light page, where it looks most like itself
+  const scene = SCENE_CHOICES.find((o) => o.value === design.scene);
+  const colorMode = scene ? scene.mode : options.color_mode === "recommend" && design.brand_color ? "light" : options.color_mode; // an own color left to us sits on a light page, where it looks most like itself
   const { mixer, ...rest } = options;
   if (!mixer) return { ...rest, color_mode: colorMode, design };
   const name = flat(businessName).replace(/\s+/g, " ") || flat(businessType);
@@ -126,7 +137,7 @@ export function finishDesign(options, { businessName = "", businessType = "" } =
   const elegant = options.site_style === "signature"; // "Elegant and centered" stays elegant and centered
   const trade = TRADES.find(([words]) => words.test(businessType))?.[1] ?? ANY_TRADE;
   const placed = LOGO_SPOTS.includes(options.logo_spot) ? options.logo_spot : "";
-  const openings = trade.opening.filter((o) => (PANEL_SPOTS.includes(placed) ? PANEL_OPENINGS.includes(o) : placed === "behind" ? o !== "block" : true)); // the opening leaves room for the spot they chose
+  const openings = trade.opening.filter((o) => (PANEL_SPOTS.includes(placed) ? PANEL_OPENINGS.includes(o) : placed === "behind" ? o !== "block" : true)).filter((o) => !scene || o !== "block"); // the opening leaves room for the spot they chose; a solid block would hide a moving background
   const opening = design.opening || (elegant ? "centered" : pick(openings, "opening"));
   return {
     ...rest, color_mode: colorMode,
@@ -150,7 +161,13 @@ export function designConfig(value) {
   return {
     ...(d.logo_size ? { logoSize: d.logo_size } : {}), ...(d.opening ? { opening: d.opening } : {}), ...(d.services ? { services: d.services } : {}), ...(d.fonts ? { fonts: d.fonts } : {}),
     ...(d.corners ? { corners: d.corners } : {}), ...(d.sections.length ? { sections: d.sections } : {}), ...(d.brand_color ? { brandColor: d.brand_color } : {}),
+    ...(d.scene ? { scene: d.scene } : {}),
   };
+}
+// The files of the picked moving background. A site without one gets none of them.
+export function sceneFilesFor(value) {
+  const { scene } = normalizeDesign(value);
+  return scene ? ["scene.css", "start.js", "engine.js", `${scene}.js`].map((file) => `scenes/${file}`) : [];
 }
 // The font files of each pair (templates/business-v2/fonts, all under the SIL Open Font License). Only the chosen pair is copied to a client's site.
 export const FONT_FILES = Object.freeze({
@@ -203,6 +220,29 @@ export function brandPaletteCss(value) {
   return `:root[data-own-color][data-theme]{${body(palette.dark)}}:root[data-own-color][data-theme][data-mode="light"]{${body(palette.light)}}`;
 }
 
+// With a moving background the scene sets every color of the page (scenes/scene.css); an own brand color takes over the main buttons and one part of the picture. Same strength as the scene's own rules, and
+// it stands after them in the page.
+export function sceneColorCss(value) {
+  const palette = brandPalette(value);
+  if (!palette) return "";
+  const { "--button-start": start, "--button-end": end, "--on-button": text } = palette.dark;
+  return `:root:is(#scene,[data-scene]){--scene-tint:${start};--button-start:${start};--button-end:${end};--on-button:${text}}`;
+}
+// The moving background in a saved page: its name on <html>, its style sheet, its script, and on the home page the empty box the logo belongs in. A page without the usual places stays without a scene.
+const SCENE_STYLE_ANCHOR = '    <link rel="stylesheet" href="./a11y.css" />\n';
+const SCENE_SCRIPT_ANCHOR = '    <script type="module" src="./app.js"></script>\n';
+const HERO_ANCHOR = '      <section class="hero section-shell">\n';
+function applyScene(html, scene, pageId) {
+  if (pageId === "plain") return html.replace(/<html lang="en"([^>]*)>/, (_all, rest) => `<html lang="en"${rest} data-scene="${scene}">`); // legal and location pages: the scene's colors, no moving picture (plain-pages.mjs adds the style sheet)
+  const anchors = [SCENE_STYLE_ANCHOR, SCENE_SCRIPT_ANCHOR, ...(pageId === "home" ? [HERO_ANCHOR] : [])];
+  if (anchors.some((anchor) => html.split(anchor).length !== 2)) return html;
+  const out = html
+    .replace(/<html lang="en"([^>]*)>/, (_all, rest) => `<html lang="en"${rest} data-scene="${scene}">`)
+    .replace(SCENE_STYLE_ANCHOR, `${SCENE_STYLE_ANCHOR}    <link rel="stylesheet" href="./scenes/scene.css" />\n`)
+    .replace(SCENE_SCRIPT_ANCHOR, `${SCENE_SCRIPT_ANCHOR}    <script type="module" src="./scenes/start.js"></script>\n`);
+  return pageId === "home" ? out.replace(HERO_ANCHOR, `${HERO_ANCHOR}        <div class="scene-stage" id="scene-stage" aria-hidden="true"></div>\n`) : out;
+}
+
 const HOME_SECTION_IDS = Object.freeze({ trust: "trust-points", services: "services", about: "about", links: "creator-links", reviews: "reviews" });
 // The home page's middle sections in the asked order, in the saved page itself (so it reads in that order for everyone, screen readers and search engines included). Any surprise in the page leaves it untouched.
 export function orderSections(html, sections) {
@@ -228,7 +268,8 @@ export function applyDesign(html, options, pageId) {
   const tag = /<html lang="en"([^>]*)>/;
   if (!tag.test(html)) return html;
   let out = attributes ? html.replace(tag, (_all, rest) => `<html lang="en"${rest}${attributes}>`) : html;
-  if (d.brand_color) out = out.replace("</head>", () => `  <style id="own-color">${brandPaletteCss(d.brand_color)}</style>\n  </head>`);
+  if (d.scene) out = applyScene(out, d.scene, pageId);
+  if (d.brand_color) out = out.replace("</head>", () => `  <style id="own-color">${brandPaletteCss(d.brand_color)}${d.scene ? sceneColorCss(d.brand_color) : ""}</style>\n  </head>`);
   return pageId === "home" ? orderSections(out, d.sections) : out;
 }
 export function applyDesignToBase64(base64, options, pageId) {

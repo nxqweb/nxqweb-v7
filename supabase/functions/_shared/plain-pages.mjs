@@ -33,6 +33,7 @@ export function dressPlainPage(html, { businessName, options, multiPage }) {
     out = applyDesign(out, options, "plain")
       .replace(/<html lang="en"([^>]*)>/, (_all, names) => `<html lang="en"${names} data-style="${normalizeSiteOptions(options).site_style}">`)
       .replace('    <link rel="stylesheet" href="/pages.css" />', '    <link rel="stylesheet" href="/design.css" />\n    <link rel="stylesheet" href="/pages.css" />');
+    if (options?.design?.scene) out = out.replace('    <link rel="stylesheet" href="/pages.css" />', '    <link rel="stylesheet" href="/pages.css" />\n    <link rel="stylesheet" href="/scenes/scene.css" />');
   }
   if (!name) return out;
   return out

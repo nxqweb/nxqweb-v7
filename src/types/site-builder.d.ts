@@ -13,13 +13,14 @@ declare module "*/page-copy.mjs" {
 }
 declare module "*/design-mixer.mjs" {
   export type DesignField = "logo_size" | "opening" | "services" | "fonts" | "corners";
-  export type SiteDesign = Record<DesignField, string> & { sections: string[]; brand_color: string };
+  export type SiteDesign = Record<DesignField, string> & { sections: string[]; brand_color: string; scene?: string };
   type Choice = { value: string; label: string; hint: string };
   export const EMPTY_DESIGN: SiteDesign;
   export const LOGO_SPOTS: readonly string[];
   export function brandPalette(value: unknown): { dark: Record<string, string>; light: Record<string, string> } | null;
   export const LOGO_SPOT_CHOICES: readonly Choice[];
   export const DESIGN_FIELDS: Record<DesignField, { report: string; title: string; options: Choice[] }>;
+  export const SCENE_CHOICES: readonly (Choice & { mode: "light" | "dark" })[];
   export const SECTION_CHOICES: readonly { value: string; label: string }[];
   export const DEFAULT_SECTIONS: readonly string[];
   export const DESIGN_REPORT_LABELS: readonly string[];
@@ -30,6 +31,13 @@ declare module "*/design-mixer.mjs" {
   export function isMixerReport(read: (label: string) => string): boolean;
   export function finishDesign<T extends { color_mode: string; logo_spot: string; site_style: string; design: SiteDesign; mixer?: boolean }>(options: T, who: { businessName?: string; businessType?: string }): Omit<T, "mixer">;
   export function applyDesign(html: string, options: { logo_spot: string; design: SiteDesign }, pageId: string): string;
+}
+declare module "*/scenes/engine.js" {
+  export type Scene = { main: string };
+  type Logo = { picture: ImageData; tones: number };
+  export function logoFromImage(page: Document, image: HTMLImageElement): Logo | null;
+  export function logoFromLetter(page: Document, name: string, font?: string): Logo;
+  export function startScene(canvas: HTMLCanvasElement, options: { scene: Scene; logo: Logo; stage?: () => Element | null; tint?: string; view?: Window; size?: () => number[]; quality?: number }): { refresh: () => void; stop: () => void } | null;
 }
 declare module "*/site-options.mjs" {
   type SiteOptions = { color_mode: string; theme_key: string; seo: boolean; smooth_scroll: boolean; logo_spot: string; site_style: string; scroll_effects: string; site_languages: readonly string[]; design: import("*/design-mixer.mjs").SiteDesign };

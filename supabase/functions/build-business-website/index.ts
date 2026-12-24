@@ -8,7 +8,7 @@ import * as defaultCopy from "../_shared/business-default-copy.ts";
 import { realAnswer, realLines } from "../_shared/blank-answers.mjs";
 import { constantTimeEqual } from "../_shared/constant-time-equal.ts";
 import { applyStaticOptionsToBase64, normalizeSiteOptions, resolveColourMode } from "../_shared/site-options.mjs";
-import { applyDesignToBase64, designConfig, fontFilesFor } from "../_shared/design-mixer.mjs";
+import { applyDesignToBase64, designConfig, fontFilesFor, sceneFilesFor } from "../_shared/design-mixer.mjs";
 import { PLAIN_PAGES, PLAIN_SHARED, plainPageBase64 } from "../_shared/plain-pages.mjs";
 import { reviewsConfigExtra } from "../_shared/reviews.mjs";
 import { creatorLinksConfigExtra } from "../_shared/creator-links.mjs";
@@ -728,7 +728,7 @@ async function processBuild(admin: AdminClient, job: AutomationJob) {
   const template: string = templateFor(buildPlanRecord);
   const multiPage = template === TEMPLATES.v2;
   const pageIds: string[] = multiPage ? choosePages(record(buildPlanRecord.information_architecture).pages, String(buildPlanRecord.product_tier_key ?? "")) : [];
-  const plannedFiles: string[] = multiPage ? [...filesFor(pageIds).pages, ...filesFor(pageIds).shared, ...fontFilesFor(pageOptions.design)] : blueprintFiles;
+  const plannedFiles: string[] = multiPage ? [...filesFor(pageIds).pages, ...filesFor(pageIds).shared, ...fontFilesFor(pageOptions.design), ...sceneFilesFor(pageOptions.design)] : blueprintFiles;
   const pageReports: JsonRecord = {};
   for (const file of plannedFiles) {
     const fetched = await fetchBlueprintFile(file, token, template);

@@ -97,7 +97,10 @@ export function previewPages(answers: Pick<PreviewAnswers, "services" | "industr
 export function previewNotes(answers: PreviewAnswers, colourNotes: string): string[] {
   const notes: string[] = [];
   if (colourNotes.trim()) notes.push("The colors you described in words go to your team as a note. To see your own color here, pick it under \"My own brand color\".");
-  if (answers.background === "gradient" || answers.background === "photo") notes.push("Your background choice goes to your team as a note. To see one here, use the logo and background box in step 4.");
+  if (answers.design.scene) {
+    notes.push("The moving background sets the page colors, light or dark. Your own brand color still shows on the buttons and in the picture.");
+    if (answers.background === "gradient" || answers.background === "photo") notes.push("With a moving background, no other background shows behind the page.");
+  } else if (answers.background === "gradient" || answers.background === "photo") notes.push("Your background choice goes to your team as a note. To see one here, use the logo and background box in step 4.");
   if ((answers.logoSpot === "header_panel" || answers.logoSpot === "opening_left") && !["", "split", "block"].includes(answers.design.opening)) notes.push("A big logo panel needs the side by side or color block opening. With the opening you picked, your logo sits above the headline.");
   return notes;
 }
@@ -124,7 +127,7 @@ function accentSplit(headline: string) {
   return { lead: words.slice(0, -count).join(" "), tail: words.slice(-count).join(" ") };
 }
 
-export type PreviewTemplate = { pages: Record<PreviewPageId, string>; styles: string; design: string; a11y: string; fonts?: Record<string, string> };
+export type PreviewTemplate = { pages: Record<PreviewPageId, string>; styles: string; design: string; a11y: string; fonts?: Record<string, string>; scene?: string };
 
 // One page of the client's site as a complete, script-free HTML document. `missing` lists template parts that could not be filled (the test demands none).
 export function renderPreviewPage(template: PreviewTemplate, config: PreviewConfig, pageId: PreviewPageId, pages: PreviewPageId[], options: { mode?: "light" | "dark"; brand?: PreviewBrand } = {}) {
@@ -254,6 +257,6 @@ export function renderPreviewPage(template: PreviewTemplate, config: PreviewConf
     .replace(/(<a\b[^>]*?)\shref="[^"]*"/g, "$1")
     .replace(/(<a\b[^>]*?)\sdata-page="([a-z]+)"/g, (_all, start: string, id: string) => `${start} data-page="${id}"${id === pageId ? ' aria-current="page"' : ""}`)
     // The style sheets go in front of the own-color palette, in the same order as on the real page.
-    .replace(/(?=[ \t]*<style id="own-color">|<\/head>)/, () => `<style>${template.styles}\n${fonts}\n${template.a11y}\n${background}</style>`);
+    .replace(/(?=[ \t]*<style id="own-color">|<\/head>)/, () => `<style>${template.styles}\n${fonts}\n${template.a11y}\n${design.mix.scene ? template.scene ?? "" : ""}\n${background}</style>`);
   return { html, missing };
 }

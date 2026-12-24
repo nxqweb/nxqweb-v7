@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PREVIEW_PAGE_LABELS, previewConfig, previewNotes, previewPages, renderPreviewPage, type PreviewAnswers, type PreviewBrand, type PreviewPageId } from "../lib/sitePreview";
+import { createPreviewScene, type PreviewScene } from "../lib/previewScene";
 import { previewTemplate } from "../lib/sitePreviewTemplates";
 
 // The live preview beside the setup wizard: the client's own answers in the real website template, drawn again a moment after they stop typing.
@@ -19,6 +20,8 @@ export default function SitePreview({ answers, colourNotes, brand }: { answers: 
   const stage = useRef<HTMLDivElement>(null);
   const frame = useRef<HTMLIFrameElement>(null);
   const shown = useRef("");
+  const moving = useRef<PreviewScene | null>(null);
+  useEffect(() => () => moving.current?.stop(), []);
 
   // `answers` is a new object on every keystroke; its content decides whether anything is drawn again.
   const key = JSON.stringify([answers, brand]);
@@ -44,7 +47,12 @@ export default function SitePreview({ answers, colourNotes, brand }: { answers: 
     target.replaceChild(target.adoptNode(next.documentElement), target.documentElement);
     view.scrollTo({ top, behavior: "instant" });
     shown.current = current;
-  }, [html, current]);
+    const { scene, brand_color: tint, fonts } = config.design.mix;
+    if (scene || moving.current) {
+      moving.current ??= createPreviewScene(() => frame.current);
+      moving.current.show(scene ? { scene, tint, fonts, name: config.business.name, logoUrl: settled.brand.logoUrl } : null, device === "phone" ? 1 : 0.75);
+    }
+  }, [html, current, config, settled, device]);
   useEffect(() => { if (ready) draw(); }, [ready, draw]);
 
   useEffect(() => {

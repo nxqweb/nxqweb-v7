@@ -10,7 +10,7 @@ import path from "node:path";
 import { createRequire } from "node:module";
 import { NO_PREVIEW_BRAND, previewConfig, previewPages, renderPreviewPage } from "../../src/lib/sitePreview.ts";
 import { pagesConfig } from "../../supabase/functions/_shared/multi-page.mjs";
-import { applyDesign, DESIGN_FIELDS, designConfig, EMPTY_DESIGN, LOGO_SPOTS } from "../../supabase/functions/_shared/design-mixer.mjs";
+import { applyDesign, DESIGN_FIELDS, designConfig, EMPTY_DESIGN, LOGO_SPOTS, SCENE_CHOICES } from "../../supabase/functions/_shared/design-mixer.mjs";
 
 const require = createRequire(process.env.PW_FROM || import.meta.url);
 const { chromium } = require("playwright");
@@ -28,7 +28,7 @@ const extra = new Map();
 const server = http.createServer((request, response) => {
   const url = decodeURIComponent(request.url.split("?")[0]);
   if (extra.has(url)) { response.writeHead(200, { "content-type": types[path.extname(url)] }); response.end(extra.get(url)); return; }
-  const real = /^\/real\/[a-z0-9_-]+\/((?:fonts\/)?[a-z0-9._-]+)$/.exec(url);
+  const real = /^\/real\/[a-z0-9_-]+\/((?:(?:fonts|scenes)\/)?[a-z0-9._-]+)$/.exec(url);
   if (real) { const file = path.join(templateDir, real[1]); response.writeHead(fs.existsSync(file) ? 200 : 404, { "content-type": types[path.extname(file)] || "text/plain" }); response.end(fs.existsSync(file) ? fs.readFileSync(file) : ""); return; }
   let file = path.join(dist, url);
   if (!fs.existsSync(file) || fs.statSync(file).isDirectory()) file = path.join(dist, "index.html");
@@ -37,7 +37,7 @@ const server = http.createServer((request, response) => {
 });
 await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
 const base = `http://127.0.0.1:${server.address().port}`;
-const browser = await chromium.launch();
+const browser = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] }); // the moving backgrounds need WebGL2
 
 // ---- Part 1: the preview is the real website
 const answers = {
@@ -56,10 +56,11 @@ const cases = {
   ...Object.fromEntries(LOGO_SPOTS.map((logoSpot, i) => [`logo-${logoSpot}`, { ...answers, logo: true, logoSpot, design: { ...EMPTY_DESIGN, logo_size: ["small", "medium", "large"][i % 3] } }])),
   ...Object.fromEntries(["split", "centered", "photo", "block", "type"].map((opening, i) => [`mix-${opening}`, { ...answers, logo: i % 2 === 0, colourMode: "recommend", logoSpot: i % 2 ? "mix" : "header_panel", siteStyle: i === 3 ? "signature" : "modern", design: { ...EMPTY_DESIGN, opening, services: DESIGN_FIELDS.services.options[i % 3].value, fonts: DESIGN_FIELDS.fonts.options[i].value, corners: DESIGN_FIELDS.corners.options[i % 3].value } }])),
   "own-color": { ...answers, logo: true, colourMode: "recommend", logoSpot: "mix", design: { ...EMPTY_DESIGN, fonts: "sharp", brand_color: "#7a1f3d", sections: ["reviews", "about", "links", "services", "trust"] } },
+  ...Object.fromEntries(SCENE_CHOICES.map(({ value: scene }, i) => [`scene-${scene}`, { ...answers, logo: i !== 1, colourMode: i ? "recommend" : "dark", logoSpot: ["header_panel", "mix", "badge"][i], siteStyle: i === 1 ? "signature" : "modern", design: { ...EMPTY_DESIGN, opening: ["split", "photo", "type"][i], brand_color: ["", "#7a1f3d", "#f7d038"][i], scene } }])),
   "mixed-elegant": { ...answers, businessName: "Luna Hair", industry: "Hair salon", logo: true, logoSpot: "mix", siteStyle: "signature" },
   empty: { ...answers, industry: "", services: "", locations: "", phone: "", email: "", brandNotes: "", styleDirection: "", reviewsText: "", creatorLinksText: "", tierKey: "starter" },
 };
-const template = { pages: Object.fromEntries(["home", "services", "about", "contact"].map((id) => [id, fs.readFileSync(`${templateDir}/${id === "home" ? "index" : id}.html`, "utf8")])), styles: fs.readFileSync(`${templateDir}/styles.css`, "utf8"), design: fs.readFileSync(`${templateDir}/design.css`, "utf8"), fonts: Object.fromEntries(fs.readdirSync(`${templateDir}/fonts`).map((file) => [file, `/real/fonts/fonts/${file}`])), a11y: fs.readFileSync(`${templateDir}/a11y.css`, "utf8") };
+const template = { pages: Object.fromEntries(["home", "services", "about", "contact"].map((id) => [id, fs.readFileSync(`${templateDir}/${id === "home" ? "index" : id}.html`, "utf8")])), styles: fs.readFileSync(`${templateDir}/styles.css`, "utf8"), design: fs.readFileSync(`${templateDir}/design.css`, "utf8"), fonts: Object.fromEntries(fs.readdirSync(`${templateDir}/fonts`).map((file) => [file, `/real/fonts/fonts/${file}`])), a11y: fs.readFileSync(`${templateDir}/a11y.css`, "utf8"), scene: fs.readFileSync(`${templateDir}/scenes/scene.css`, "utf8") };
 // What a visitor can see: every visible element's own words, plus the look set on the page itself.
 const readPage = async () => {
   await document.fonts.ready;
@@ -70,7 +71,7 @@ const readPage = async () => {
     quiet = moving.length ? 0 : quiet + 1;
     await new Promise((resolve) => requestAnimationFrame(() => resolve()));
   }
-  const out = [`root ${["mode", "theme", "style", "bg", "opening", "services", "fonts", "corners", "logoSize", "bar", "ownColor"].map((key) => document.documentElement.dataset[key] ?? "-").join(" ")}`];
+  const out = [`root ${["mode", "theme", "style", "bg", "opening", "services", "fonts", "corners", "logoSize", "bar", "ownColor", "scene"].map((key) => document.documentElement.dataset[key] ?? "-").join(" ")}`];
   for (const node of document.body.querySelectorAll("*")) {
     if (node.tagName === "SCRIPT" || !node.checkVisibility()) continue;
     const words = [...node.childNodes].filter((child) => child.nodeType === 3).map((child) => child.textContent.trim()).filter(Boolean).join(" ");
@@ -197,6 +198,21 @@ ok("a moved section is announced and moves in the list", /Reviews is now number 
 await page.getByTestId("design-brand-color").getByLabel("Color code").fill("#7a");
 ok("half a color code changes nothing and says what a code looks like", /looks like #1f7a4d/.test(await page.getByTestId("design-brand-color").textContent()));
 await page.getByTestId("design-brand-color").getByLabel("Color code").fill("#7a1f3d");
+// a moving background: drawn in the preview by the form itself, still there after more typing, gone again when it is switched off
+const scenes = page.getByTestId("design-scene");
+const alive = () => page.waitForFunction(() => { const doc = document.querySelector(".site-preview-stage iframe").contentDocument; return doc.documentElement.dataset.sceneOn === "yes" && doc.querySelectorAll(".scene-canvas").length === 1; }, null, { timeout: 30000 }).then(() => true, () => false);
+ok("no moving background until someone picks one", await scenes.getByRole("radio", { name: /^No moving background/ }).isChecked() && (await root("data-scene")) === null && (await frame.locator(".scene-canvas").count()) === 0);
+await scenes.getByRole("radio", { name: /^Morning forest/ }).check();
+ok("a moving background runs in the preview, under the portal's own security rules", await alive() && (await root("data-scene")) === "trees" && (await root("data-mode")) === "dark");
+const picture = () => page.locator(".site-preview-stage").screenshot();
+const first = await picture(); await page.waitForTimeout(900);
+ok("it really moves", !first.equals(await picture()));
+if (shot) { await page.waitForTimeout(6000); await page.screenshot({ path: `${shot}/wizard-scene.png` }); }
+await page.fill("#style-direction", "Elegant!"); await settle(page); await page.fill("#style-direction", "Elegant"); await settle(page);
+ok("typing on keeps the picture, once", await alive());
+await scenes.getByRole("radio", { name: /^No moving background/ }).check(); await settle(page);
+ok("switching it off brings the client's own look back", (await root("data-scene")) === null && (await root("data-mode")) === "light" && (await frame.locator(".scene-canvas").count()) === 0);
+await scenes.getByRole("radio", { name: /^Pool water/ }).check(); await alive();
 if (shot) { await settle(page); await page.getByTestId("design-mixer").screenshot({ path: `${shot}/wizard-mixer.png` }); await page.screenshot({ path: `${shot}/wizard-mixed.png` }); }
 await page.waitForTimeout(1800);
 await context.close();
@@ -208,6 +224,7 @@ await page.waitForFunction(() => document.querySelector("#style-direction")?.val
 ok("on another device the wizard comes back on the same step with every answer", (await page.locator("#style-direction").isVisible()) && (await page.inputValue("#services")) === "Crane removal, Hedge care");
 for (const fold of await page.locator("details.design-fold").all()) await fold.locator("summary").click();
 ok("the mixer choices came back too", await page.getByTestId("design-opening").getByRole("radio", { name: /^Color block/ }).isChecked() && (await page.getByTestId("design-brand-color").getByLabel("Color code").inputValue()) === "#7a1f3d" && (await page.getByTestId("design-sections").locator("li").nth(3).textContent()).startsWith("Reviews"));
+ok("the moving background came back too", await page.getByTestId("design-scene").getByRole("radio", { name: /^Pool water/ }).isChecked());
 ok("on a phone the preview waits behind a button", !(await page.getByTestId("site-preview").isVisible()));
 await page.getByTestId("preview-toggle").click();
 await frame.locator("#hero-headline").waitFor();

@@ -86,6 +86,7 @@
     "test:logo-spot": "node scripts/test-logo-spot.mjs",
     "test:theme-registry": "node scripts/test-theme-registry.mjs",
     "test:theme-palettes": "node scripts/test-theme-palettes.mjs",
+    "test:site-scenes": "node --experimental-strip-types scripts/test-site-scenes.mjs",
     "test:design-mixer": "node --experimental-strip-types scripts/test-design-mixer.mjs",
     "test:plain-pages": "node --experimental-strip-types scripts/test-plain-pages.mjs",
     "test:booking-look": "node --experimental-strip-types scripts/test-booking-look.mjs",

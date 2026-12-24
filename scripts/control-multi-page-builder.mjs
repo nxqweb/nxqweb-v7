@@ -30,7 +30,7 @@ const mutants = [
   ["the builder drops the home page's report shape the proof step reads", builder, 'if (pageId === "home") staticSeoReport', 'if (pageId === "none") staticSeoReport'],
   ["the builder skips the static options on the pages", builder, "applyDesignToBase64(applyStaticOptionsToBase64(fetched, pageOptions), pageOptions, pageId)", "applyDesignToBase64(fetched, pageOptions, pageId)"],
   ["the builder saves the pages without the design mix", builder, "applyDesignToBase64(applyStaticOptionsToBase64(fetched, pageOptions), pageOptions, pageId)", "applyStaticOptionsToBase64(fetched, pageOptions)"],
-  ["the builder forgets the font files", builder, ", ...fontFilesFor(pageOptions.design)]", "]"],
+  ["the builder forgets the font files", builder, ", ...fontFilesFor(pageOptions.design), ...sceneFilesFor", ", ...sceneFilesFor"],
   ["the template renames its About file but the builder still copies the old name", `${v2}/app.js`, "about: './about.html'", "about: './about-us.html'"],
   ["the template changes the menu text and the builder's link cleanup no longer finds it", `${v2}/index.html`, `data-page="about">About</a>`, `data-page="about">About us</a>`],
   ["a page the builder would copy is missing from the template", "DELETE", `${v2}/services.html`],
