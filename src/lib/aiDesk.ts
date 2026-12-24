@@ -3,6 +3,8 @@
 // The rules text must stay identical to the Edge function (scripts/test-ai-desk.mjs checks that); the answer is checked with
 // `node scripts/validate-ai-output.mjs build-plan <task-file> <answer-file>`.
 
+import { cleanServices, planTaskInput } from "../../supabase/functions/_shared/plan-input.mjs";
+
 export type SetupField = { label: string; value: string };
 
 export type DeskRequest = {
@@ -114,7 +116,7 @@ export async function buildDeskRequest(args: {
   serviceArea?: string;
   tierKey?: string;
 }): Promise<DeskBuildResult> {
-  const services = listFromText(rawField(args.fields, "Services / products")).slice(0, 8);
+  const allServices = cleanServices(listFromText(rawField(args.fields, "Services / products")));
   const businessName = clean(args.businessName);
   const businessType = clean(args.businessType) || field(args.fields, "Industry");
   const goals = field(args.fields, "Brand difference / positioning");
@@ -122,21 +124,22 @@ export async function buildDeskRequest(args: {
   const missing: string[] = [];
   if (businessName.length < 2) missing.push("Business name");
   if (businessType.length < 2) missing.push("Industry");
-  if (services.length === 0) missing.push("Services / products");
-  if (goals.length < 10) missing.push("Brand difference / positioning");
-  if (desiredStyle.length < 5) missing.push("Style direction");
+  if (allServices.length === 0) missing.push("Services / products");
+  if (!goals) missing.push("Brand difference / positioning");
+  if (!desiredStyle) missing.push("Style direction");
   if (missing.length) return { ok: false, missing };
 
-  const input = {
+  // The same tidying as the planner: at most 8 services, and a one-word answer gets its question put in front.
+  const input = planTaskInput({
     business_name: businessName,
     business_type: businessType,
     service_area: clean(args.serviceArea) || field(args.fields, "Locations"),
-    services,
+    services: allServices,
     goals,
     desired_style: desiredStyle,
-    approved_pages: suggestedPages(services, businessType),
+    approved_pages: suggestedPages(allServices, businessType),
     product_tier_key: clean(args.tierKey) || "starter",
-  };
+  });
   // Desk-phase fingerprint: ties the answer to exactly this task. The live pipeline computes its own when it is wired up.
   const request_fingerprint = await sha256Hex({ desk: 1, input });
   return {
@@ -149,7 +152,7 @@ export async function buildDeskRequest(args: {
       contract: {
         plain_text_only: true,
         no_links_or_markup: true,
-        allowed_services: services,
+        allowed_services: input.services,
         allowed_pages: input.approved_pages,
         allowed_theme_keys: DESK_THEMES,
         minimum_confidence: 0.82,

@@ -41,6 +41,6 @@ const checks=[
 ["Supabase mutation requires exact confirmation phrase",deploy.includes("APPLY-NXQ-SUPABASE")&&deploy.includes("Mutation refused")],
 ["Supabase workflow always dry-runs migrations first",deploy.includes("supabase db push --dry-run --linked")],
 ["Supabase workflow cannot merge GitHub or publish Netlify",deploy.includes("does not merge GitHub branches")&&deploy.includes("publish Netlify sites")],
-["App uses lazy route imports",app.includes("lazy, Suspense")&&app.includes('import("./pages/OwnerPortal")')&&app.includes('import("./pages/ClientBusinessDashboard")')],
+["App uses lazy route imports",app.includes('import { named } from "./lib/namedPage"')&&read("src/lib/namedPage.ts").includes("return lazy(")&&app.includes('import("./pages/OwnerPortal")')&&app.includes('import("./pages/ClientBusinessDashboard")')],
 ];
 let passed=0;for(const [label,ok] of checks){if(ok){console.log(`PASS  ${label}`);passed++;}else console.error(`FAIL  ${label}`);}console.log(`\n${passed}/${checks.length} extended autonomy safety checks passed.`);if(passed!==checks.length)process.exit(1);

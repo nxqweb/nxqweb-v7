@@ -3,10 +3,11 @@ import { REVIEWS_LABEL, parseReviews } from "../_shared/reviews.mjs";
 import { CREATOR_LINKS_LABEL, parseCreatorLinks } from "../_shared/creator-links.mjs";
 import { pageCopyFor } from "../_shared/page-copy.mjs";
 import { assertGroundedMarketingClaims } from "../_shared/ai-grounding.mjs";
-import { markDeskPlanUsed, rejectDeskPlan, resolveDeskPlan } from "../_shared/ai-desk-plan.mjs";
+import { adapterHasNoAi, markDeskPlanUsed, rejectDeskPlan, resolveDeskPlan } from "../_shared/ai-desk-plan.mjs";
 import { siteOptionsFromReport } from "../_shared/site-options.mjs";
 import { finishDesign } from "../_shared/design-mixer.mjs";
 import { realAnswer, realLines } from "../_shared/blank-answers.mjs";
+import { cleanServices, planTaskInput } from "../_shared/plan-input.mjs";
 import { limitPages, suggestedPages } from "../_shared/page-plan.mjs";
 import { PAGE_LABELS, TEMPLATES, choosePages } from "../_shared/multi-page.mjs";
 import { constantTimeEqual } from "../_shared/constant-time-equal.ts";
@@ -295,6 +296,7 @@ function adapterRequestBody(requestFingerprint: string, input: JsonRecord, servi
   };
 }
 
+// Returns null when the adapter answered but has no AI behind it (no key yet); the caller then hands the task to the AI Desk.
 async function requestAiStrategy(adapterUrl: string, adapterToken: string, requestFingerprint: string, input: JsonRecord, services: string[], pages: string[]) {
   const endpoint = validateAdapterUrl(adapterUrl);
   const controller = new AbortController();
@@ -309,6 +311,7 @@ async function requestAiStrategy(adapterUrl: string, adapterToken: string, reque
     });
     const bodyText = await res.text();
     if (bodyText.length > 64_000) throw new Error("AI build-plan adapter response exceeded the 64 KB limit.");
+    if (adapterHasNoAi(res.status, bodyText)) return null;
     if (!res.ok) throw new Error(`AI build-plan adapter failed with HTTP ${res.status}.`);
     let parsed: unknown;
     try { parsed = bodyText ? JSON.parse(bodyText) : null; }
@@ -419,10 +422,10 @@ Deno.serve(async (request) => {
     const setupFields = parseSignedSetupReport(clientRes.data.notes);
     const businessName = clean(clientRes.data.business_name) || clean(intake.business_name);
     const businessType = clean(intake.business_type) || clean(clientRes.data.business_type);
-    const legacyServices = listFromText(intake.services);
+    const legacyServices: string[] = cleanServices(listFromText(intake.services));
     const services = legacyServices.length > 0
       ? legacyServices
-      : listFromText(setupField(setupFields, "Services / products"));
+      : cleanServices(listFromText(setupField(setupFields, "Services / products")));
     const goals = realLines(intake.goals) || setupField(setupFields, "Brand difference / positioning");
     const desiredStyle = clean(intake.desired_style) || setupField(setupFields, "Style direction");
     const serviceArea = realAnswer(intake.service_area) || realAnswer(clientRes.data.service_area);
@@ -492,7 +495,8 @@ Deno.serve(async (request) => {
       adapterReused = true;
     } else {
       // Contact details stay in Terium's deterministic merge and are intentionally excluded from the AI adapter payload.
-      const aiInput = {
+      // planTaskInput keeps a long services list or a one-word answer from failing the whole build on the task's length limits.
+      const aiInput = planTaskInput({
         business_name: businessName,
         business_type: businessType,
         service_area: serviceArea,
@@ -501,12 +505,13 @@ Deno.serve(async (request) => {
         desired_style: desiredStyle,
         approved_pages: pages,
         product_tier_key: tierKey,
-      };
-      let aiResult: AiAdapterResult;
+      });
+      let aiResult: AiAdapterResult | null = null;
       if (adapterConfigured) {
         aiResult = await requestAiStrategy(adapterUrl, adapterToken, inputFingerprint, aiInput, services, pages);
-      } else {
-        // No AI key yet: the owner's AI Desk supplies the answer (docs/AI_DESK_KIT.md). It goes through the same full validator as an adapter reply.
+      }
+      if (!aiResult) {
+        // No AI key yet (no adapter at all, or an adapter without a key behind it): the owner's AI Desk supplies the answer (docs/AI_DESK_KIT.md). It goes through the same full validator as an adapter reply.
         const deskRequest = adapterRequestBody(inputFingerprint, aiInput, services, pages);
         const desk = await resolveDeskPlan(admin, { clientId: job.client_id, request: deskRequest });
         if (desk.kind === "error") throw new Error(desk.message);

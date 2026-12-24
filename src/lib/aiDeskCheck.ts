@@ -87,10 +87,10 @@ export function validateDeskRequest(root: Loose): string[] {
     if (new Set(clean.map((x) => x.toLowerCase())).size !== clean.length) errors.push(`${label} has duplicates.`);
   };
   listRule("input.services", input.services, 1, 8, 120);
-  listRule("input.approved_pages", input.approved_pages, 4, 8, 80);
+  listRule("input.approved_pages", input.approved_pages, 3, 8, 80);
   const contract = isRecord(root.contract) ? root.contract : {};
   listRule("contract.allowed_services", contract.allowed_services, 1, 8, 120);
-  listRule("contract.allowed_pages", contract.allowed_pages, 4, 8, 80);
+  listRule("contract.allowed_pages", contract.allowed_pages, 3, 8, 80);
   listRule("contract.allowed_theme_keys", contract.allowed_theme_keys, 1, DESK_THEMES.length, 80);
   const same = (a: Loose, b: Loose) => Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((x, i) => x === b[i]);
   if (!same(input.services, contract.allowed_services) || !same(input.approved_pages, contract.allowed_pages)) errors.push("The contract lists must match the input services and pages exactly.");

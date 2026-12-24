@@ -57,7 +57,7 @@ const pageRules = (p, a, pl) => ({
   ctaIsContact: /href="\/contact">Talk to us/.test(p) && !/signup/.test(p),
   linkedFromPlans: /<a href="\/examples">Examples<\/a>/.test(pl),
   imagesDescribed: /alt=\{`Screenshot of the example site for \$\{site\.name\}/.test(p) && /width=\{640\} height=\{400\}/.test(p),
-  thumbsExist: exampleSites.every((s) => fs.existsSync(`public/examples/thumbs/${s.slug}.png`) && fs.statSync(`public/examples/thumbs/${s.slug}.png`).size > 20000 && fs.statSync(`public/examples/thumbs/${s.slug}.png`).size < 400000),
+  thumbsExist: exampleSites.every((s) => fs.existsSync(`public/examples/thumbs/${s.slug}.webp`) && fs.statSync(`public/examples/thumbs/${s.slug}.webp`).size > 10000 && fs.statSync(`public/examples/thumbs/${s.slug}.webp`).size < 60000),
 });
 const pg = pageRules(page, app, plans);
 check("the /examples page is routed, lists every example with a link to its folder, and is linked from the plans page", pg.routed && pg.listsEveryExample && pg.linkedFromPlans);

@@ -1,5 +1,5 @@
 // AI Desk plans for the build-plan worker. Pure functions that take the service-role client as a parameter so they can be tested offline.
-// Flow: with no AI key configured, the worker records the exact task it would have sent (a 'waiting' row), the owner has the AI Desk chat
+// Flow: with no AI key configured (no adapter, or an adapter that says it has no key), the worker records the exact task it would have sent (a 'waiting' row), the owner has the AI Desk chat
 // write the answer and saves it, and the worker uses the saved answer only after its normal full validation. See docs/AI_DESK_KIT.md.
 // Everything here tolerates the table not existing yet (migration 09 not applied): that case is reported as "unavailable", never thrown.
 
@@ -10,6 +10,15 @@ export function isMissingDeskTable(error) {
   const code = String(error.code || "");
   const message = String(error.message || "").toLowerCase();
   return code === "42P01" || code === "PGRST205" || (message.includes(DESK_TABLE) && (message.includes("does not exist") || message.includes("schema cache")));
+}
+
+// True only for the one answer that means "I am running, but nobody gave me an AI key": HTTP 503 with configured: false, as sent by
+// generate-business-build-plan outside staging. A real AI failure (timeout, refusal, bad answer, any other status) is NOT this: the job
+// fails and is tried again as before, so a short AI outage never turns into manual work for the owner.
+export function adapterHasNoAi(status, bodyText) {
+  if (status !== 503) return false;
+  try { return JSON.parse(bodyText)?.configured === false; }
+  catch { return false; }
 }
 
 // Returns one of:

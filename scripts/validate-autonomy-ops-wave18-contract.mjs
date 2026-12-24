@@ -8,7 +8,7 @@ const builder = read("supabase/functions/build-business-website/index.ts");
 const migration = read("supabase/migrations/178_business_build_plan_ai_enrichment_readiness.sql");
 const app = read("templates/business-v1/app.js");
 const css = read("templates/business-v1/styles.css");
-const aiInputStart = worker.indexOf("const aiInput = {");
+const aiInputStart = worker.indexOf("const aiInput = planTaskInput({");
 const aiInputEnd = worker.indexOf("aiResult", aiInputStart); // first mention after the input object (const or let)
 const aiInputBlock = aiInputStart >= 0 && aiInputEnd > aiInputStart ? worker.slice(aiInputStart, aiInputEnd) : "";
 

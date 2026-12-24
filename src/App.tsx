@@ -1,20 +1,22 @@
-import { lazy, Suspense } from "react";
+import { Suspense, type ReactNode } from "react";
 import { AppErrorBoundary } from "./components/AppErrorBoundary";
-import { ReportProblem } from "./components/ReportProblem";
-import { GuideMe } from "./components/GuideMe";
-import { QuickLinksFooter } from "./components/QuickLinks";
-import { ReferralClaimer } from "./components/ReferralClaimer";
-import { PortalBar } from "./components/PortalBar";
 import { glassKind } from "./lib/theme";
 import { PremiumBackdrop } from "./components/PremiumBackdrop";
-import { ClientPortalTopCards } from "./components/ClientPortalTopCards";
 import { normalizePath } from "./lib/pageMeta";
-import { ClientPortalTutorialOverlay } from "./components/ClientPortalTutorialOverlay";
-import { OwnerCommandCenter } from "./components/OwnerCommandCenter";
-import { OwnerProtectedRoute } from "./components/OwnerProtectedRoute";
+import { named } from "./lib/namedPage";
 
-const named = <T extends Record<string, unknown>, K extends keyof T>(loader: () => Promise<T>, key: K) =>
-  lazy(async () => ({ default: (await loader())[key] as React.ComponentType }));
+// The parts around the portal and owner pages come in their own files: the public site needs none of them.
+const portalParts = () => import("./components/portalParts");
+const ownerParts = () => import("./components/ownerParts");
+const PortalBar = named(portalParts, "PortalBar");
+const ReportProblem = named(portalParts, "ReportProblem");
+const ReferralClaimer = named(portalParts, "ReferralClaimer");
+const GuideMe = named(portalParts, "GuideMe");
+const QuickLinksFooter = named(portalParts, "QuickLinksFooter");
+const ClientPortalTopCards = named(portalParts, "ClientPortalTopCards");
+const ClientPortalTutorialOverlay = named(portalParts, "ClientPortalTutorialOverlay");
+const OwnerProtectedRoute = named(ownerParts, "OwnerProtectedRoute");
+const OwnerCommandCenter = named(ownerParts, "OwnerCommandCenter");
 
 const CheckEmail = named(() => import("./pages/CheckEmail"), "CheckEmail");
 const ForgotPassword = named(() => import("./pages/ForgotPassword"), "ForgotPassword");
@@ -49,8 +51,7 @@ const ClientFiles = named(() => import("./pages/ClientFiles"), "ClientFiles");
 const ClientNotificationPreferences = named(() => import("./pages/ClientNotificationPreferences"), "ClientNotificationPreferences");
 const ClientShield = named(() => import("./pages/ClientShield"), "ClientShield");
 const ClientPortal = named(() => import("./pages/ClientPortal"), "ClientPortal");
-// This one page takes a prop (which page to show), so it is loaded directly instead of through the prop-less `named` helper above.
-const PublicInfoPage = lazy(async () => ({ default: (await import("./pages/PublicInfoPage")).PublicInfoPage }));
+const PublicInfoPage = named(() => import("./pages/PublicInfoPage"), "PublicInfoPage");
 const ClientRewards = named(() => import("./pages/ClientRewards"), "ClientRewards");
 const ClientReviewsRoute = named(() => import("./pages/ClientReviewsRoute"), "ClientReviewsRoute");
 const ClientGoogleRoute = named(() => import("./pages/ClientGoogleRoute"), "ClientGoogleRoute");
@@ -212,14 +213,20 @@ function hasBackdrop(path: string): boolean {
   return glassKind(path) !== null;
 }
 
+// The parts around the page load on their own. If one cannot be fetched, the page itself still works.
+function Around({ children }: { children: ReactNode }) {
+  return <AppErrorBoundary quiet><Suspense fallback={null}>{children}</Suspense></AppErrorBoundary>;
+}
+
 function App() {
+  const inPortal = /^\/client(\/|$)/.test(window.location.pathname);
   return (
     <>
       {hasBackdrop(window.location.pathname) ? <PremiumBackdrop /> : null}
-      {/^\/client(\/|$)/.test(window.location.pathname) ? <PortalBar area="client" /> : null}
-      <div id="main-content" tabIndex={-1}><AppErrorBoundary><Suspense fallback={<main className="nxq-page"><div className="empty-state" role="status">Loading Terium…</div></main>}><AppRoutes /></Suspense></AppErrorBoundary><QuickLinksFooter /></div>
-      {window.location.pathname.startsWith("/client") ? <><ReportProblem /><ReferralClaimer /></> : null}
-      {window.location.pathname.startsWith("/client/commerce") ? <GuideMe /> : null}
+      {inPortal ? <Around><PortalBar area="client" /></Around> : null}
+      <div id="main-content" tabIndex={-1}><AppErrorBoundary><Suspense fallback={<main className="nxq-page"><div className="empty-state" role="status">Loading Terium…</div></main>}><AppRoutes /></Suspense></AppErrorBoundary>{inPortal ? <Around><QuickLinksFooter /></Around> : null}</div>
+      {window.location.pathname.startsWith("/client") ? <Around><ReportProblem /><ReferralClaimer /></Around> : null}
+      {window.location.pathname.startsWith("/client/commerce") ? <Around><GuideMe /></Around> : null}
     </>
   );
 }

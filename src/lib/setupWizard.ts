@@ -1,5 +1,5 @@
 // The setup wizard's rules: which step holds which answer, what is still missing, and the one-tap answers. Pure, tested in scripts/test-setup-wizard.mjs.
-import { listFromAnswer } from "./sitePreview.ts";
+import { listFromAnswer, servicesFromAnswer } from "./sitePreview.ts";
 
 export type SetupStep = 1 | 2 | 3 | 4 | 5;
 export const SETUP_STEPS: { step: SetupStep; title: string; hint: string; minutes: number }[] = [
@@ -41,7 +41,7 @@ export function missingAnswers(answers: RequiredAnswers): MissingAnswer[] {
 // list back to the client before they send it.
 export const MAX_SITE_SERVICES = 8;
 export function servicesRead(text: string) {
-  const all = listFromAnswer(text);
+  const all = servicesFromAnswer(text);
   return { shown: all.slice(0, MAX_SITE_SERVICES), left: all.slice(MAX_SITE_SERVICES) };
 }
 

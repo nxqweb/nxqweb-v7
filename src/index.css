@@ -22,6 +22,11 @@ body {
   background: #030712;
 }
 
+/* Out of sight until the page's own style file takes over (agency/portal.css, nxq.css); without this it shows as a bare blue link for a moment. */
+.nxq-skip-link:not(:focus) {
+  opacity: 0;
+}
+
 /* Keep QA deploy previews visually identical to the Terium site. Netlify injects
    this collaboration drawer after the app renders. */
 body > [data-netlify-deploy-id][data-netlify-site-id] {
