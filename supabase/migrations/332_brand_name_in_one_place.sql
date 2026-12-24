@@ -1,10 +1,10 @@
--- DRAFT 38 (2026-12-21, owner chose Option A): customer-facing database messages read the company name from ONE place.
--- NOT a real migration and NOT applied. Promoting it to supabase/migrations/ and applying it needs the owner's explicit yes.
+-- 332 (company name in one place, now Terium): promoted from draft 38 on 2026-12-24 (owner said yes in chat). NOT applied until the guarded staging run.
+-- Customer-facing database messages read the company name from ONE place (owner chose Option A, 2026-12-21).
 --
 -- Why: about 30 database functions wrote the brand straight into their messages (portal notices, notification e-mail subjects,
 -- billing notes, the launch journey), mostly with the OLDER word "NXQ". The code rename (scripts/rename-brand.mjs) cannot reach
 -- applied migrations, so a company rename would have needed a big rewrite of every one of these functions.
--- After this draft: those messages call public.brand_company_name() / public.brand_product_name(). A rename is then one tiny
+-- After this migration: those messages call public.brand_company_name() / public.brand_product_name(). A rename is then one tiny
 -- migration that redefines those two functions (scripts/rename-brand.mjs prints it), plus the stored display names.
 --
 -- What changes for customers right now: the company is renamed to Terium (owner decision 2026-12-23). Every "NXQ"/"NXQX" in those

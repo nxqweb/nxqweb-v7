@@ -93,7 +93,7 @@ export function findFollowUps(input, from, { customerFacing = true } = {}) {
   return found;
 }
 
-// Rename day in the DATABASE (after draft 38 / its real migration is applied): customer-facing database messages read the name from
+// Rename day in the DATABASE (after migration 332 is applied): customer-facing database messages read the name from
 // public.brand_company_name() and public.brand_product_name(), so the rename is these two tiny functions plus the stored display names.
 // Returns the SQL for ONE new migration. Names are already checked by validateNames (no quotes, no %), so they are safe inside '...'.
 export function renameDaySql(from, to) {
@@ -101,7 +101,7 @@ export function renameDaySql(from, to) {
   const oldPrefix = `${from.familyPrefix}-`;
   return [
     `-- Company rename in the database: "${from.company}" -> "${to.company}" (printed by scripts/rename-brand.mjs).`,
-    `-- Needs draft 38 (company name in one place) applied first. Messages already stored in rows stay as written (history).`,
+    `-- Needs migration 332 (company name in one place) applied first. Messages already stored in rows stay as written (history).`,
     `create or replace function public.brand_company_name() returns text language sql stable set search_path = '' as $brand$ select ${q(to.company)}::text $brand$;`,
     `create or replace function public.brand_product_name() returns text language sql stable set search_path = '' as $brand$ select ${q(to.product)}::text $brand$;`,
     `update public.product_families set name = ${q(`${to.familyPrefix}-`)} || substr(name, ${oldPrefix.length + 1}) where left(name, ${oldPrefix.length}) = ${q(oldPrefix)};`,

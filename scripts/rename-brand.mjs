@@ -77,8 +77,8 @@ console.log(`  - Pictures that may show the old name (check by eye): ${imageHint
 console.log(`  - Netlify environment values VITE_COMPANY_NAME / VITE_PRODUCT_NAME / VITE_APP_NAME / VITE_SUPPORT_EMAIL, if they are set there (they override the code defaults).`);
 console.log(`  - Code names (CSS classes nxq-*, database names nxq_*, NXQ_* secrets, X-NXQ-* headers, confirmation phrases) stay as they are: customers never see them.`);
 
-// The database side: one tiny migration (gated: dry run, owner phrase, Approve). Draft 38 must be applied first; until then its draft file is renamed with the code above.
-console.log(`\nDatabase rename (ONE new migration, a gated step; needs draft 38 "company name in one place" applied first):\n${renameDaySql(from, to).split("\n").map((l) => `    ${l}`).join("\n")}`);
+// The database side: one tiny migration (gated: dry run, owner phrase, Approve). Migration 332 must be applied first.
+console.log(`\nDatabase rename (ONE new migration, a gated step; needs migration 332 "company name in one place" applied first):\n${renameDaySql(from, to).split("\n").map((l) => `    ${l}`).join("\n")}`);
 
 if (apply) {
   const history = Array.isArray(brand.history) ? brand.history : [];
