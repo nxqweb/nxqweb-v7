@@ -7,6 +7,7 @@ import type { DynamicDatabase } from "../_shared/dynamic-database.ts";
 import { normalizeGithubPrivateKey } from "../_shared/github-private-key.ts";
 import { requirePublicHttpsUrl, validatedRedirectTarget } from "../_shared/outbound-security.ts";
 import { constantTimeEqual } from "../_shared/constant-time-equal.ts";
+import { ISSUE_KEYS, checkSearchSetup } from "../_shared/search-check.mjs";
 import { houseBackupResult, liveCommit } from "../_shared/house-site.mjs";
 
 type JsonRecord = Record<string, unknown>;
@@ -227,29 +228,50 @@ async function securityBaselineCheck(urlText: string) {
   };
 }
 
-async function seoCheck(urlText: string) {
+// Reads the website's own pages, then saves what it found where the client can see it (/client/business/seo). The check itself still counts when saving fails.
+async function seoCheck(admin: ReturnType<typeof createClient<DynamicDatabase>>, task: MaintenanceTask, urlText: string) {
   const url = requireHttpsUrl(urlText);
-  const { res } = await timedFetch(url.toString());
-  const html = await res.text();
-  const title = firstMatch(html, /<title[^>]*>([\s\S]*?)<\/title>/i);
-  const description = firstMatch(html, /<meta[^>]+name=["']description["'][^>]+content=["']([^"']*)["'][^>]*>/i)
-    || firstMatch(html, /<meta[^>]+content=["']([^"']*)["'][^>]+name=["']description["'][^>]*>/i);
-  const h1 = firstMatch(html, /<h1[^>]*>([\s\S]*?)<\/h1>/i).replace(/<[^>]+>/g, "");
-  const canonical = firstMatch(html, /<link[^>]+rel=["']canonical["'][^>]+href=["']([^"']*)["'][^>]*>/i)
-    || firstMatch(html, /<link[^>]+href=["']([^"']*)["'][^>]+rel=["']canonical["'][^>]*>/i);
-  const robots = firstMatch(html, /<meta[^>]+name=["']robots["'][^>]+content=["']([^"']*)["'][^>]*>/i).toLowerCase();
-  const noindex = robots.includes("noindex");
-  return {
-    healthy: res.ok && Boolean(title && description && h1) && !noindex,
-    title_present: Boolean(title),
-    title_length: title.length,
-    description_present: Boolean(description),
-    description_length: description.length,
-    h1_present: Boolean(h1),
-    canonical_present: Boolean(canonical),
-    noindex_detected: noindex,
-    checked_at: new Date().toISOString(),
-  };
+  const result = await checkSearchSetup(url.toString(), async (address: string) => {
+    const { res } = await timedFetch(address);
+    return { ok: res.ok, text: await res.text(), headers: res.headers };
+  });
+  const checkedAt = new Date().toISOString();
+  const saved = await saveSearchCheck(admin, task, url.origin, result, checkedAt).then(() => true, (error) => {
+    console.error("Search check could not be saved", error instanceof Error ? error.message : "Unknown error");
+    return false;
+  });
+  return { ...result, saved_for_client: saved, checked_at: checkedAt };
+}
+
+async function saveSearchCheck(admin: ReturnType<typeof createClient<DynamicDatabase>>, task: MaintenanceTask, origin: string, result: Awaited<ReturnType<typeof checkSearchSetup>>, now: string) {
+  const owner = { client_id: task.client_id, project_id: task.project_id };
+  // Rows without a location never collide in the table's unique rule, so look first, then update or insert.
+  const known = await admin.from("business_seo_issues").select("id,issue_key,status").eq("project_id", task.project_id).is("location_id", null).in("issue_key", ISSUE_KEYS);
+  if (known.error) throw new Error(known.error.message);
+  const rows = known.data || [];
+  const found = new Set<string>();
+  for (const issue of result.issues) {
+    found.add(issue.key);
+    const row = rows.find((item) => item.issue_key === issue.key);
+    if (row?.status === "ignored") continue;
+    const values = { category: issue.category, severity: issue.severity, title: issue.title, summary: issue.summary, auto_fixable: issue.auto_fixable, evidence: { pages: issue.pages }, status: "open", resolved_at: null, last_seen_at: now, updated_at: now };
+    const write = row
+      ? await admin.from("business_seo_issues").update(values).eq("id", row.id)
+      : await admin.from("business_seo_issues").insert({ ...owner, issue_key: issue.key, ...values });
+    if (write.error) throw new Error(write.error.message);
+  }
+  const gone = rows.filter((row) => !found.has(String(row.issue_key)) && !["ignored", "resolved"].includes(String(row.status))).map((row) => row.id);
+  if (gone.length) {
+    const resolved = await admin.from("business_seo_issues").update({ status: "resolved", resolved_at: now, updated_at: now }).in("id", gone);
+    if (resolved.error) throw new Error(resolved.error.message);
+  }
+  const parts = [["sitemap", result.site_map], ["robots", result.robots_file], ["local_business_schema", result.business_details]] as const;
+  const artifacts = parts.map(([artifact_type, present]) => ({
+    ...owner, artifact_type, status: present ? "published" : "pending", canonical_base_url: origin, last_verified_at: now, last_error: null, updated_at: now,
+    metadata: { checked_by: workerName, listed: result.listed, pages_checked: result.pages_checked },
+  }));
+  const files = await admin.from("project_seo_artifacts").upsert(artifacts, { onConflict: "project_id,artifact_type" });
+  if (files.error) throw new Error(files.error.message);
 }
 
 // Only the company's own site has this mark. Before draft 57 is applied the column does not exist, the read fails, and every site is checked as a client site.
@@ -454,7 +476,7 @@ Deno.serve(async (request) => {
       case "form_test": result = await formCheck(url); break;
       case "broken_link_scan": result = await brokenLinkCheck(url); break;
       case "security_scan": result = await securityBaselineCheck(url); break;
-      case "seo_check": result = await seoCheck(url); break;
+      case "seo_check": result = await seoCheck(admin, task, url); break;
       case "backup_check": result = await backupCheck(admin, task.project_id, task.client_id, url); break;
       case "monthly_report": result = await monthlyReport(admin, task); break;
       default: throw new Error(`Maintenance task type ${task.task_type} is not supported by the internal worker.`);

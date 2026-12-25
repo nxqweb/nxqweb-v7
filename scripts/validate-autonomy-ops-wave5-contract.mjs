@@ -16,7 +16,7 @@ const checks=[
   ["Disabled channels block honestly",notifyWorker.includes('decision.decision==="blocked"')&&notifyWorker.includes("Delivery blocked by notification preference")],
   ["SEO worker claims only guarded SEO maintenance job types",seoWorker.includes('target_job_types:["website_project_seo_refresh","website_project_seo_preview_check","website_project_seo_promote","website_project_seo_production_check"]')&&!seoWorker.includes('target_job_types:["website_prepare_safe_branch"')],
   ["SEO generation requires approved Business client",seoWorker.includes("website_setup_review")&&seoWorker.includes("family.data?.slug!==\"business\"")],
-  ["SEO canonical base must be HTTPS",seoWorker.includes('u.protocol!=="https:"')],
+  ["SEO canonical base must be HTTPS",seoWorker.includes("originFromNetlifySite(body)")&&seoWorker.includes("const baseUrl=await siteAddress(")&&read("supabase/functions/_shared/search-files.mjs").includes('url.protocol === "https:"')],
   ["SEO worker writes sitemap robots and schema",seoWorker.includes('"sitemap.xml"')&&seoWorker.includes('"robots.txt"')&&seoWorker.includes('"seo.schema.json"')],
   ["SEO worker uses safe branch and guarded fast-forward production",seoWorker.includes('safe/seo-${job.project_id.slice(0,8)}-${job.id.slice(0,8)}')&&seoWorker.includes('branch==="main"')&&seoWorker.includes("force:false")&&seoWorker.includes("compareMainToBranch")],
   ["SEO artifacts store commit and content hash evidence",seoWorker.includes("git_commit_sha")&&seoWorker.includes("content_hash")&&seoWorker.includes("SHA-256")],
