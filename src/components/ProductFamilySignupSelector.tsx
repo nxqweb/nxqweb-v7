@@ -77,7 +77,7 @@ export function ProductFamilySignupSelector() {
           </div>
           <h3>Terium-Receptionist</h3>
           <p>An AI assistant that answers your business calls, takes messages and booking requests, and sends you a summary of every call.</p>
-          <p>Keep your own phone number. It is always open about being an AI assistant, and it works with or without an Terium website.</p>
+          <p>Keep your own phone number. It is always open about being an AI assistant, and it works with or without a Terium website.</p>
         </article>
       </div>
     </div>

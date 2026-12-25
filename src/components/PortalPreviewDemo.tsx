@@ -106,7 +106,7 @@ export function PortalPreviewDemo() {
   }, [active, data]);
 
   return (
-    <div className="px-portal px-card-shell" data-px-reveal>
+    <div className="px-portal px-card-shell" data-px-reveal data-not-words="sample numbers">
       <aside className="px-side" aria-hidden="true">
         <div className="px-who"><span className="px-mark">E</span><div><b>Example Dental Co.</b>Terium-Business · Growth</div></div>
         <span className="px-on">Dashboard</span>

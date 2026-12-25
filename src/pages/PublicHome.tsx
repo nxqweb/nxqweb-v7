@@ -121,7 +121,7 @@ export function PublicHome() {
             <span>Owner-reviewed where it matters</span>
           </div>
         </div>
-        <a className="px-cue" href="#systems" aria-label="Scroll down"><span />Scroll</a>
+        <a className="px-cue" data-not-words="" href="#systems" aria-label="Scroll down"><span />Scroll</a>
       </div>
 
       <div className="px-marquee" aria-hidden="true">
@@ -217,7 +217,7 @@ export function PublicHome() {
               );
             })}
           </div>
-          <p className="px-note">Example site for illustration only.</p>
+          <p className="px-note" data-not-words="">Example site for illustration only.</p>
         </div>
       </section>
 
