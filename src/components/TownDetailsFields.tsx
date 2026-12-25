@@ -36,7 +36,7 @@ export function TownDetailsFields({ served, value, onChange }: { served: string;
             <input className="auth-input" id="town-detail-new" maxLength={80} onChange={(event) => setTyped(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); add(typed); } }} placeholder="Example: Paradise" value={typed} />
             <button className="icon-btn" disabled={!typed.trim()} onClick={() => add(typed)} type="button">Add</button>
           </div>
-          {suggestions.length ? <div className="client-control-row" aria-label="Towns you typed above">{suggestions.map((name) => <button className="icon-btn" key={name} onClick={() => add(name)} type="button">+ {name}</button>)}</div> : null}
+          {suggestions.length ? <div className="client-control-row" role="group" aria-label="Towns you typed above">{suggestions.map((name) => <button className="icon-btn" key={name} onClick={() => add(name)} type="button">+ {name}</button>)}</div> : null}
         </div>
       ) : <p className="subtle">That is the most towns that can have a page: {MAX_TOWN_PAGES}.</p>}
     </div>

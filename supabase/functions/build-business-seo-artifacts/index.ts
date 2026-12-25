@@ -74,7 +74,7 @@ async function processRefresh(admin:Admin,job:Job){
   const site=await sitePagesOnBranch(owner,repo,branch,token);
   const [configFile,styles,oldMap]=await Promise.all(["site.config.js","pages.css","sitemap.xml"].map((file)=>getFile(owner,repo,branch,file,token)));
   const saved=siteConfigFrom(fileText(configFile));
-  const plain=saved?{...saved,services:saved.services.map(({page:_page,...service}:JsonRecord)=>service)}:null;
+  const plain=saved?{...saved,services:saved.services.map((service:JsonRecord)=>Object.fromEntries(Object.entries(service).filter(([key])=>key!=="page")))}:null;
   const extra=plain?extraPages({plan:withSavedWords(ctx.plan,facts.saved),config:plain,locations:facts.locations,locationServices:facts.locationServices,look:lookFromPlan(ctx.plan),styled:Boolean(styles),origin:baseUrl,listed:site.listed}):null;
   let head="";
   if(extra)head=(await savePages({repository:`${owner}/${repo}`,branch,files:extra.files,owned:EXTRA_PAGE_FILES,message:"Terium: service, town and location pages",call:(method:string,path:string,body?:unknown)=>githubData(method,path,token,body)})).commit;
