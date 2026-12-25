@@ -85,6 +85,9 @@
   -webkit-backdrop-filter: blur(18px) saturate(1.35); backdrop-filter: blur(18px) saturate(1.35);
 }
 :root:is(#scene, [data-scene]) .about-section .section-more > .secondary-button { background: var(--tint); border-color: var(--line); box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+/* a background made for one client: the big faded letter beside "about" would look like something is missing */
+:root:is(#scene, [data-scene="custom"]) .about-number { display: none; }
+:root:is(#scene, [data-scene="custom"]) .about-section { grid-template-columns: minmax(0, 860px); }
 :root:is(#scene, [data-scene]) .secondary-button { border-color: currentColor; }
 :root:is(#scene, [data-scene]) .site-header { box-shadow: 0 4px 16px var(--shadow); }
 :root:is(#scene, [data-scene]) :is(.hero-copy, .page-hero, .section-heading, .visit-block, footer) { border-radius: var(--r-card, 26px); }

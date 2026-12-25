@@ -8,7 +8,7 @@ import { siteOptionsFromReport } from "../_shared/site-options.mjs";
 import { finishDesign } from "../_shared/design-mixer.mjs";
 import { realAnswer, realLines } from "../_shared/blank-answers.mjs";
 import { cleanServices, planTaskInput } from "../_shared/plan-input.mjs";
-import { factText, siteOptionsFrom, strategyFrom } from "../_shared/ai-designer.mjs";
+import { factText, planSections, siteOptionsFrom, strategyFrom } from "../_shared/ai-designer.mjs";
 import { finishedDesign } from "../_shared/ai-designer-steps.mjs";
 import { limitPages, suggestedPages } from "../_shared/page-plan.mjs";
 import { PAGE_LABELS, TEMPLATES, choosePages } from "../_shared/multi-page.mjs";
@@ -646,7 +646,7 @@ Deno.serve(async (request) => {
     // Heading wording that fits the kind of business (creators get creator wording; everyone else gets none, so the default words stay). No AI is involved.
     buildPlan = { ...buildPlan, page_copy: pageCopyFor({ businessType, industry: setupField(setupFields, "Industry") }) };
     // A design the client made with the AI designer replaces the look and the headings, and brings its own sections. A plan without one has no "custom_sections" line at all.
-    if (made) buildPlan = { ...buildPlan, site_options: finishDesign({ ...buildPlan.site_options as JsonRecord, ...siteOptionsFrom(made.design) }, { businessName, businessType }), page_copy: normalizePageCopy(made.design.copy), custom_sections: made.design.sections };
+    if (made) buildPlan = { ...buildPlan, site_options: finishDesign({ ...buildPlan.site_options as JsonRecord, ...siteOptionsFrom(made.design) }, { businessName, businessType }), page_copy: normalizePageCopy(made.design.copy), custom_sections: planSections(made.design), information_architecture: { ...record(buildPlan.information_architecture), primary_cta: made.design.copy.button } };
 
     const projectSave = await admin.from("projects").update({
       build_plan: buildPlan,

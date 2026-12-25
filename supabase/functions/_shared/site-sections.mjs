@@ -33,10 +33,14 @@ function read(rule, value) {
   for (const [key, part] of Object.entries(rule)) { const got = read(part, value?.[key]); if (part.type === "list" ? got === null : part.needed && !got) return null; if (got && got.length) out[key] = got; }
   return out;
 }
+// The last words of the home and the About page, above the button. Not a section of its own: they take the place of the template's "Ready to get started?".
+const CLOSING = { text: line(180), button: line(24, false) };
 // Anything from an AI or a saved plan is untrusted until it went through here.
 export function normalizeSections(value) {
-  const out = [];
+  const out = []; let closing = null;
   for (const raw of Array.isArray(value) ? value : []) {
+    if (raw?.kind === "closing") { const words = read(CLOSING, raw); const heading = clean(raw.title, 80); if (words && heading) closing = { kind: "closing", title: heading, ...words }; continue; }
+    if (out.length === MAX_SECTIONS) continue;
     const kind = Object.hasOwn(SECTION_KINDS, raw?.kind) ? SECTION_KINDS[raw.kind] : null; const title = clean(raw?.title, 80);
     const body = kind && (title || raw.kind === "words") ? read(kind.fields, raw) : null; // one strong sentence needs no heading
     if (!body) continue;
@@ -44,9 +48,8 @@ export function normalizeSections(value) {
       kind: raw.kind, look: kind.looks.includes(raw.look) ? raw.look : kind.looks[0], tone: SECTION_TONES.includes(raw.tone) ? raw.tone : "calm",
       page: SECTION_PAGES.includes(raw.page) ? raw.page : "home", after: SECTION_SPOTS.includes(raw.after) ? raw.after : "services", ...(title ? { title } : {}), ...(clean(raw.intro, 220) ? { intro: clean(raw.intro, 220) } : {}), ...body,
     });
-    if (out.length === MAX_SECTIONS) break;
   }
-  return out;
+  return closing ? [...out, closing] : out;
 }
 
 // ---- the page code ----
@@ -63,11 +66,11 @@ const BODY = {
   questions: (s) => (s.look === "fold" ? `<div class="made-folds">${each(s.items, (q) => `<details>${tag("summary", q.question)}${tag("p", q.answer)}</details>`)}</div>` : `<div class="made-asked">${each(s.items, (q) => `<div>${tag("h3", q.question)}${tag("p", q.answer)}</div>`)}</div>`),
   hours: (s) => `<dl class="made-hours">${each(s.items, (h) => `<div>${tag("dt", h.days)}${tag("dd", h.hours)}</div>`)}</dl>`,
   people: (s) => `<div class="made-grid">${each(s.items, (p) => `<article class="made-card"><span class="made-letter" aria-hidden="true">${letter(p.name)}</span>${tag("h3", p.name)}${tag("small", p.role)}${tag("p", p.text)}</article>`)}</div>`,
-  words: (s) => `<blockquote class="made-words">${tag("p", s.text)}${tag("footer", s.by)}</blockquote>`,
+  words: (s) => `<blockquote class="made-words">${tag("p", s.text)}${tag("p", s.by, ' class="made-by"')}</blockquote>`,
   numbers: (s) => `<dl class="made-numbers">${each(s.items, (n) => `<div>${tag("dt", n.label)}${tag("dd", n.value)}</div>`)}</dl>`,
   included: (s) => `<ul class="made-ticks">${each(s.items, (t) => tag("li", t))}</ul>`,
   places: (s) => `<ul class="made-places">${each(s.items, (t) => tag("li", t))}</ul>`,
-  story: (s) => `<div class="made-story">${each(s.items, (p) => `<div>${tag("small", p.when)}${tag("p", p.text)}</div>`)}${tag("footer", s.by)}</div>`,
+  story: (s) => `<div class="made-story">${each(s.items, (p) => `<div>${tag("small", p.when)}${tag("p", p.text)}</div>`)}${tag("p", s.by, ' class="made-by"')}</div>`,
 };
 export function sectionHtml(section, number) {
   const id = `made-${number}`;
@@ -77,9 +80,17 @@ const STYLE_ANCHOR = '    <link rel="stylesheet" href="./a11y.css" />\n';
 const CTA = '      <section class="section-shell cta-band">\n';
 // Writes the sections into a saved page. Every place has to be there exactly once; if the page is not what we expect it comes back untouched.
 export function applySections(html, pageId, value) {
-  const sections = normalizeSections(value).map((section, i) => ({ section, number: i + 1 })).filter(({ section }) => section.page === pageId);
-  if (!sections.length || typeof html !== "string" || html.split(STYLE_ANCHOR).length !== 2) return html;
+  const all = normalizeSections(value); const closing = all.find((s) => s.kind === "closing") ?? null;
+  const sections = all.filter((s) => s.kind !== "closing").map((section, i) => ({ section, number: i + 1 })).filter(({ section }) => section.page === pageId);
+  if ((!sections.length && !closing) || typeof html !== "string" || html.split(STYLE_ANCHOR).length !== 2) return html;
   let out = html;
+  if (closing?.button) out = out.replace(/(<a class="primary-button" id="band-cta"[^>]*>)[^<]*(<\/a>)/, (_all, start, end) => `${start}${esc(closing.button)}${end}`);
+  if (closing && pageId !== "services") { // the Services page keeps its own question there ("Need something that is not listed?")
+    const band = /( {6}<section class="section-shell cta-band">\n {8}<div>\n)[\s\S]*?(\n {8}<\/div>\n)/g;
+    if (out.match(band)?.length !== 1) return html;
+    out = out.replace(band, (_all, start, end) => `${start}          ${tag("h2", closing.title)}\n          ${tag("p", closing.text)}${end}`);
+  }
+  if (!sections.length) return out;
   if (pageId === "home") {
     for (const spot of SECTION_SPOTS) {
       const mine = sections.filter(({ section }) => section.after === spot).map(({ section, number }) => sectionHtml(section, number)).join("");
@@ -102,4 +113,4 @@ export function applySectionsToBase64(base64, pageId, value) {
   for (let i = 0; i < bytes.length; i += 0x8000) out += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
   return btoa(out);
 }
-export const sectionFilesFor = (value) => (normalizeSections(value).length ? ["sections.css"] : []);
+export const sectionFilesFor = (value) => (normalizeSections(value).some((s) => s.kind !== "closing") ? ["sections.css"] : []);

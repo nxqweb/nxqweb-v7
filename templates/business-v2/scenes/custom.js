@@ -45,9 +45,9 @@ export const LOGOS = {
   pressed: `h+=0.;float rim=exp(-pow(D*22.,2.));vec2 lg=grad(p);col*=1.-.42*smoothstep(-.16,0.,D)*(1.-s)*smoothstep(-.2,.6,dot(lg,-LIGHT.xy)+.3);col=mix(col,mix(LOGO,LOGO*1.12,h)*(.84+.30*smoothstep(-.6,.8,dot(lg,LIGHT.xy))),s);col+=SHINE*rim*.55*smoothstep(-.1,.9,dot(lg,LIGHT.xy));`,
   tubes: `float line=abs(D-.035);float core=smoothstep(.022,.010,line);float halo=exp(-line*9.)*.55+exp(-line*2.6)*.30;float hum=.95+.05*sin(t*1.7);col=mix(col,col*.72,s*.6);col=mix(col,mix(col,LOGO,.85),clamp(halo*hum,0.,1.)*.75);col=mix(col,mix(LOGO,vec3(1.),.72),core);`,
   window: `float edge=smoothstep(.016,.0,abs(D));col*=1.-.30*exp(-max(-D,0.)*7.)*(1.-s);vec3 other=mix(LOGO*.78,mix(LOGO,ramp(1.),.30),ground(place(F).yx*1.7+3.1,t*1.6));col=mix(col,other,s);col=mix(col,mix(LOGO,vec3(1.),.65),edge*.8);`,
-  tiles: `float n=13.;vec2 g=p*n,i=floor(g)+.5;float on=smoothstep(.42,.58,logo(i/n).x);vec2 f=abs(g-i);float tile=smoothstep(.47,.41,max(f.x,f.y));float r=h1(i+SEED);float tw=.82+.26*r+.16*sin(t*.7+r*30.);vec3 c=mix(LOGO,ramp(.95),r*.30)*tw;c+=SHINE*.30*smoothstep(.1,.42,(i.y-g.y))*(1.-r*.6);col*=1.-.28*on*(1.-tile);col=mix(col,c,on*tile);`,
+  tiles: `float n=13.;vec2 g=p*n,i=floor(g)+.5;float on=smoothstep(.42,.58,logo(i/n).x);vec2 f=abs(g-i);float tile=smoothstep(.47,.41,max(f.x,f.y));float r=h1(i+SEED);float tw=.82+.26*r+.16*sin(t*.7+r*30.);vec3 c=mix(mix(LOGO,ramp(.95),r*.30),C0,.8*step(.5,logo(i/n).z)*step(.02,uTones))*tw;c+=SHINE*.30*smoothstep(.1,.42,(i.y-g.y))*(1.-r*.6);col*=1.-.28*on*(1.-tile);col=mix(col,c,on*tile);`,
   rings: `float w=D*15.+.25*t;float away=smoothstep(-1.15,-.05,D);float fw=fwidth(w);float line=smoothstep(.5-fw*2.2,.5-fw*.6,abs(fract(w)-.5));col=mix(col,LOGO,(1.-s)*away*away*line*.80);col=mix(col,LOGO*(.93+.12*h),s);`,
-  pieces: `float on=0.;vec3 c=LOGO;for(int k=0;k<3;k++){float n=5.5+2.*float(k);vec2 g=rot(float(k)*.7)*p*n+float(k)*3.1;vec2 i=floor(g);vec2 r=h2(i+float(k)*5.);vec2 mid=i+.5+(r-.5)*.5;vec2 home=rot(-float(k)*.7)*(mid-float(k)*3.1)/n;float in_=smoothstep(.25,.5,logo(home).x);vec2 d=(g-mid+.06*vec2(sin(t*.9+r.x*20.),cos(t*.8+r.y*20.)))*1.55;d=rot((r.x-.5)*2.4+.18*sin(t*.6+r.y*20.))*d;float e=shape(d);float a=smoothstep(.06,-.04,e)*in_;vec3 cc=mix(LOGO,mix(LOGO,ramp(1.),.55),r.y*.8)*(.86+.22*smoothstep(.5,-.6,d.y));col*=1.-.30*in_*smoothstep(.45,.0,shape(d+vec2(-.10,-.16)))*(1.-a);col=mix(col,cc,a);on=max(on,a);}`,
+  pieces: `float on=0.;vec3 c=LOGO;for(int k=0;k<3;k++){float n=5.5+2.*float(k);vec2 g=rot(float(k)*.7)*p*n+float(k)*3.1;vec2 i=floor(g);vec2 r=h2(i+float(k)*5.);vec2 mid=i+.5+(r-.5)*.5;vec2 home=rot(-float(k)*.7)*(mid-float(k)*3.1)/n;float in_=smoothstep(.25,.5,logo(home).x);vec2 d=(g-mid+.06*vec2(sin(t*.9+r.x*20.),cos(t*.8+r.y*20.)))*1.55;d=rot((r.x-.5)*2.4+.18*sin(t*.6+r.y*20.))*d;float e=shape(d);float a=smoothstep(.06,-.04,e)*in_;vec3 cc=mix(LOGO,mix(LOGO,ramp(1.),.55),r.y*.8)*(.86+.22*smoothstep(.5,-.6,d.y));col*=1.-.30*in_*smoothstep(.45,.0,shape(d+vec2(-.10,-.16)))*(1.-a);cc=mix(cc,mix(LOGO,C0,.8),step(.5,logo(home).z)*step(.02,uTones));col=mix(col,cc,a);on=max(on,a);}`,
   frost: `float clear_=s;vec3 soft=ramp(.35+.5*vn(p*2.+t*.1));col=mix(col,mix(soft,LOGO,.80),clear_*.94);col+=SHINE*.38*exp(-pow((D-.02)*34.,2.));float run=dot(p,normalize(vec2(1.,.55)))-3.6*fract(t*.06)+1.8;col+=clear_*SHINE*.34*exp(-run*run*26.);col*=1.-.20*exp(-max(-D,0.)*5.)*(1.-s);`,
 };
 
@@ -86,8 +86,9 @@ ${shape ? `  for(int i=0;i<3;i++){float k=float(i);float n_=${f(num(r.amount, 1,
     float soft=${f(num(r.soft, 0, 1, 0.2))}*.5*(1.+abs(k-1.))+1.4*n_/uRes.y/(big*.55);float a=smoothstep(soft,-soft*.6,shape(d))*step(${f(1 - num(r.many, 0.1, 1, 0.6))},h1(id+k*4.7+SEED));
     a*=smoothstep(.55,1.45,length(p))*.75+.25;vec3 c=mix(ramp(.55+.45*r.x),LOGO,step(.72,r.y)*${f(num(r.pop, 0, 1, 0.5))});c*=.86+.24*smoothstep(.7,-.7,d.y);col=mix(col,c,a*${f(num(r.solid, 0.1, 1, 0.7))});}
 ` : ""}  float D=far_(p);float s=smoothstep(.40,.60,logo(p).x);if(abs(p.x)>1.||abs(p.y)>1.)s=0.;
+  float two=smoothstep(.35,.65,logo(p).z)*step(.02,uTones); // the second color of a two-color logo
   {${pick(LOGOS, r.logo, "pressed")}}
-  vec2 v=F/uRes-.5;col*=1.04-${r.mode === "light" ? ".16" : ".42"}*dot(v,v);
+${["tiles", "pieces"].includes(r.logo) ? "" : "  col=mix(col,mix(LOGO,C0,.86),s*two);\n"}  vec2 v=F/uRes-.5;col*=1.04-${r.mode === "light" ? ".16" : ".42"}*dot(v,v);
   O=vec4(finish(clamp(col,0.,1.)),1.);
 }`,
   };

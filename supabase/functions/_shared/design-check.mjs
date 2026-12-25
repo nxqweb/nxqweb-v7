@@ -63,7 +63,7 @@ function pageMoves(look) {
   const moves = [{}]; for (let i = 1; i < 4; i += 1) moves.push(other("opening", i), { ...other("opening", i), ...other("services", i) }, { ...other("opening", i), ...other("services", 1), ...other("corners", 1) }, { ...other("opening", i), ...other("services", 1), ...other("corners", 1), ...other("logo_spot", i) });
   return moves;
 }
-const OPEN_TO_CHANGE = { opening: ["split", "centered", "block", "type"], services: ["cards", "list", "tiles"], corners: ["sharp", "soft", "round"], logo_spot: ["header", "bar_center", "bar_right", "footer", "header_panel"] };
+const OPEN_TO_CHANGE = { opening: ["split", "centered", "block", "type"], services: ["cards", "list"], corners: ["sharp", "soft", "round"], logo_spot: ["header", "bar_center", "bar_right", "footer", "header_panel"] };
 
 // ---- off the shelf: words and looks people know from pages nobody thought about ----
 const FILLER = [

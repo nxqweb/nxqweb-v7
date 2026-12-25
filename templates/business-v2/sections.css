@@ -10,7 +10,7 @@
 .made b { font-variant-numeric: tabular-nums; }
 .made[data-tone="calm"], .made[data-tone="strong"] { padding: clamp(26px, 4.4vw, 60px); border: 1px solid var(--line); border-radius: var(--r-card, 28px); background: var(--panel); }
 .made[data-tone="strong"] { border: 0; color: var(--on-button); background: linear-gradient(135deg, var(--button-start), var(--button-end)); }
-.made[data-tone="strong"] :is(p, small, h2, h3, b, dt, dd, li, footer, summary) { color: inherit; }
+.made[data-tone="strong"] :is(p, small, h2, h3, b, dt, dd, li, summary) { color: inherit; }
 .made[data-tone="strong"] { --line: currentColor; --accent: currentColor; }
 .made-card { padding: clamp(20px, 2.4vw, 32px); border: 1px solid var(--line); border-radius: var(--r-card, 22px); background: var(--panel); }
 .made[data-tone="strong"] .made-card { background: none; }
@@ -58,9 +58,9 @@
 .made[data-look="path"] .made-steps li:last-child { padding-bottom: 0; }
 .made[data-look="row"] .made-steps { grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 32px; }
 .made[data-look="row"] .made-steps li::before { display: block; margin-bottom: 14px; font-size: clamp(3.4rem, 7vw, 5.6rem); line-height: .9; }
-.made[data-look="zigzag"] .made-steps li { width: min(100%, 620px); padding: 26px 30px; border: 1px solid var(--line); border-radius: var(--r-card, 22px); background: var(--panel); }
+.made[data-look="zigzag"] .made-steps li { display: grid; grid-template-columns: 1fr auto; column-gap: 24px; width: min(100%, 620px); padding: 26px 30px; border: 1px solid var(--line); border-radius: var(--r-card, 22px); background: var(--panel); }
 .made[data-look="zigzag"] .made-steps li:nth-child(even) { justify-self: end; }
-.made[data-look="zigzag"] .made-steps li::before { float: right; margin-left: 20px; font-size: 2.6rem; line-height: 1; }
+.made[data-look="zigzag"] .made-steps li::before { grid-column: 2; grid-row: 1 / span 2; font-size: 2.6rem; line-height: 1; }
 
 /* questions, hours, people */
 .made-asked { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 32px 56px; }
@@ -87,10 +87,12 @@
 
 /* one sentence, numbers, places, story */
 .made-words { margin: 0; }
-.made-words p { font-family: var(--display, inherit); font-size: clamp(1.7rem, 4.4vw, 3.6rem); line-height: 1.16; letter-spacing: var(--track, -.02em); color: inherit; text-wrap: balance; }
-.made-words footer { margin-top: 20px; min-height: 0; padding: 0; border: 0; color: var(--muted); }
+.made-words p:not(.made-by) { font-family: var(--display, inherit); font-size: clamp(1.7rem, 4.4vw, 3.6rem); line-height: 1.16; letter-spacing: var(--track, -.02em); color: inherit; text-wrap: balance; }
+.made-words .made-by { margin-top: 20px; }
+.made:not([data-tone="strong"]) .made-words .made-by { color: var(--muted); }
 .made[data-kind="words"] .made-head h2 { font-size: 1rem; letter-spacing: .02em; color: var(--accent); }
 .made[data-kind="words"][data-look="side"] { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.4fr); gap: 32px; }
+.made[data-kind="words"][data-look="side"] .made-words:only-child { grid-column: 1 / -1; }
 .made[data-kind="words"][data-look="big"] { text-align: center; }
 .made[data-kind="words"][data-look="big"] .made-head { margin-inline: auto; }
 .made-numbers div { display: flex; flex-direction: column-reverse; gap: 8px; }
@@ -107,7 +109,7 @@
 .made[data-look="wall"] .made-places li { font-family: var(--display, inherit); font-size: clamp(1.6rem, 4.6vw, 3.4rem); line-height: 1.2; }
 .made[data-look="wall"] .made-places li:nth-child(3n + 2) { color: var(--accent); }
 .made-story > div:not(:last-child) { margin-bottom: 20px; }
-.made-story footer { display: block; min-height: 0; margin-top: 26px; padding: 0; border: 0; font-family: var(--display, inherit); font-size: 1.5rem; }
+.made-story .made-by { margin-top: 26px; font-family: var(--display, inherit); font-size: 1.5rem; }
 .made[data-kind="story"] { max-width: 860px; }
 .made[data-look="letter"] .made-story p { font-size: 1.16rem; line-height: 1.75; }
 .made[data-look="moments"] .made-story > div { display: grid; grid-template-columns: minmax(80px, 160px) 1fr; gap: 24px; padding-top: 18px; border-top: 1px solid var(--line); }
