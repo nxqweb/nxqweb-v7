@@ -23,6 +23,9 @@ check("with no month given, the PREVIOUS complete month is used, never the curre
 check("a junk month falls back safely", ["", "nonsense", "2026-13-01x", 5, null].every((v) => /^\d{4}-\d{2}-01$/.test(reportWindow(v, new Date("2026-05-10T00:00:00Z")).reportMonth)));
 const rec = (summary, health) => buildRecommendations(summary, health);
 const base = { tracking: true, page_views: 100, prev_page_views: 100, leads: 3, still_new_leads: 0, avg_scroll_depth: 70 };
+const next = ["One service has no page of its own. Gutters has no page yet.", "Add the towns you work in. Your plan includes them."];
+check("advice from the search check is in the report, next to the month's own suggestions and never more than five lines in all", (() => { const full = buildRecommendations({ ...base, still_new_leads: 1, leads: 0, avg_scroll_depth: 10, page_views: 60 }, { unresolved_checks: 1 }, null, next); return full.length === 5 && next.every((line) => full.includes(line)); })());
+check("with advice and nothing else to say, the report does not claim that everything is done", JSON.stringify(buildRecommendations(base, {}, null, next)) === JSON.stringify(next) && buildRecommendations(null, {}, null, next).length === 3);
 check("unanswered inquiries are called out", rec({ ...base, still_new_leads: 2 }).some((t) => /2 inquiries are still marked New/.test(t)));
 check("visitors but no inquiries gets a Contact-button suggestion", rec({ ...base, leads: 0 }).some((t) => /nobody sent an inquiry/.test(t)));
 check("very few visits suggests sharing the link", rec({ ...base, page_views: 10, prev_page_views: 10 }).some((t) => /few visits/.test(t)));
@@ -40,7 +43,7 @@ check("no promise-words or invented claims in the rule text", !/trusted|guarante
 
 const worker = fs.readFileSync("supabase/functions/run-website-maintenance/index.ts", "utf8");
 const wiring = {
-  "the worker builds the activity summary and suggestions from real reads": (w) => w.includes("buildPerformanceSummary(") && w.includes("buildRecommendations(performanceSummary, healthSummary, value)") && w.includes("performance_summary: { ...performanceSummary, value }") && w.includes('from("website_analytics_daily_rollups")') && w.includes('from("client_leads")'),
+  "the worker builds the activity summary and suggestions from real reads": (w) => w.includes("buildPerformanceSummary(") && w.includes("buildRecommendations(performanceSummary, healthSummary, value, check.error ? [] : adviceForReport(check.data?.metadata))") && w.includes("performance_summary: { ...performanceSummary, value }") && w.includes('from("website_analytics_daily_rollups")') && w.includes('from("client_leads")'),
   "leads are counted for this project only (plus old rows with none), without spam or archived, using database counts instead of a row limit": (w) => w.includes('.or(`project_id.eq.${task.project_id},project_id.is.null`)') && w.includes('.not("status", "in", "(spam,archived)")') && w.includes('{ count: "exact", head: true }') && !/\.limit\(2000\)/.test(w),
   "the month window comes from the shared helper, not the current date": (w) => w.includes("reportWindow(clean(task.input?.report_month) || null)") && !w.includes('new Date().toISOString().slice(0, 7)'),
   "a failed read leaves the activity part out, keeps an earlier good one, and is never reported as zero": (w) => /const activityOk = !\[thisRollups, lastRollups, leadsTotal, leadsUrgent, leadsNew, leadsPrev\]\.some\(\(result\) => result\.error\);/.test(w) && w.includes("...(performanceSummary ? { performance_summary: { ...performanceSummary, value } } : {})") && /: null;/.test(w),

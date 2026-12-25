@@ -16,10 +16,10 @@ export const SERVICE_FOLDER = "service";
 
 const BETWEEN = " = "; // the service and what the client wrote about it
 const NEW_LINE = " | "; // a new line inside that text (the report has one line per service)
-const record = (value) => (value && typeof value === "object" && !Array.isArray(value) ? value : {});
-const flat = (value) => [...String(value ?? "")].map((ch) => (ch.charCodeAt(0) < 32 || ch.charCodeAt(0) === 127 ? " " : ch)).join("").replace(/\s+/g, " ").trim();
+export const record = (value) => (value && typeof value === "object" && !Array.isArray(value) ? value : {});
+export const flat = (value) => [...String(value ?? "")].map((ch) => (ch.charCodeAt(0) < 32 || ch.charCodeAt(0) === 127 ? " " : ch)).join("").replace(/\s+/g, " ").trim();
 const lines = (value) => String(value ?? "").split("\n").map((line) => flat(line.replace(/[<>]/g, " ").replaceAll("|", "/"))).filter(Boolean);
-const nameKey = (name) => flat(name).toLowerCase();
+export const nameKey = (name) => flat(name).toLowerCase();
 export const wordCount = (value) => (String(value ?? "").match(/[\p{L}\p{N}][\p{L}\p{M}\p{N}'’.-]*/gu) || []).length;
 export const enoughForPage = (text) => wordCount(text) >= MIN_DETAIL_WORDS;
 export const planHasServicePages = (tierKey) => tierCap(tierKey) > TIER_PAGE_CAPS.starter;
@@ -48,24 +48,29 @@ export function serviceDetailsReportText(text, services) {
     .map(([name, words]) => [known.get(nameKey(name)), lines(words).join(NEW_LINE).slice(0, MAX_DETAIL_TEXT)]).filter(([, words]) => words)
     .map(([name, words]) => `${name}${BETWEEN}${words}`.replaceAll(":", COLON_STAND_IN)).join("\n");
 }
-export const parseServiceDetails = (report) => normalizeServiceDetails(Object.entries(serviceDetailsFromText(String(report ?? "").replaceAll(COLON_STAND_IN, ":"))).map(([service, text]) => ({ service, text })));
+// What a report field holds, as pairs of a name and the client's words. town-pages.mjs reads its own field with it too.
+export const pairsFromReport = (report) => Object.entries(serviceDetailsFromText(String(report ?? "").replaceAll(COLON_STAND_IN, ":")));
+export const parseServiceDetails = (report) => normalizeServiceDetails(pairsFromReport(report).map(([service, text]) => ({ service, text })));
 
 // Anything stored in a build plan is untrusted until it is normalized here. A text with a link in it is left out: these pages have no links to other websites.
-export function normalizeServiceDetails(value) {
+export const safeWords = (value) => { const text = lines(value).join("\n").slice(0, MAX_DETAIL_TEXT); return /https?:\/\/|www\.|javascript:|data:\S/i.test(text) ? "" : text; };
+// key: what the entries call their name ("service" or "town").
+export function normalizeDetails(value, key, max) {
   const seen = new Set();
   const out = [];
   for (const entry of Array.isArray(value) ? value : []) {
-    const service = flat(record(entry).service).replace(/[<>]/g, "").slice(0, 120);
-    const text = lines(record(entry).text).join("\n").slice(0, MAX_DETAIL_TEXT);
-    if (!service || !text || seen.has(nameKey(service)) || /https?:\/\/|www\.|javascript:|data:\S/i.test(text)) continue;
-    seen.add(nameKey(service));
-    out.push({ service, text });
-    if (out.length >= MAX_SERVICE_PAGES) break;
+    const name = flat(record(entry)[key]).replace(/[<>]/g, "").slice(0, 120);
+    const text = safeWords(record(entry).text);
+    if (!name || !text || seen.has(nameKey(name))) continue;
+    seen.add(nameKey(name));
+    out.push({ [key]: name, text });
+    if (out.length >= max) break;
   }
   return out;
 }
+export const normalizeServiceDetails = (value) => normalizeDetails(value, "service", MAX_SERVICE_PAGES);
 
-const slugOf = (name) => flat(name).normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/&/g, " and ").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60).replace(/-+$/, "");
+export const slugOf = (name) => flat(name).normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/&/g, " and ").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60).replace(/-+$/, "");
 export const servicePath = (slug) => `/${SERVICE_FOLDER}/${slug}/`;
 
 // Which services get a page: [{ index, slug, path, title, summary, text }], in the order of the service cards. `services` is the list in site.config.js.
@@ -90,7 +95,7 @@ export const withServiceLinks = (config, pages) => (pages.length ? { ...config, 
 export const isServicePath = (value) => typeof value === "string" && /^\/service\/[a-z0-9]+(?:-[a-z0-9]+)*\/$/.test(value);
 
 // Short lines are points on a list, longer ones are paragraphs.
-function body(text) {
+export function wordsHtml(text) {
   const all = text.split("\n").map(flat).filter(Boolean);
   let html = "";
   let points = [];
@@ -105,27 +110,20 @@ function body(text) {
   return html;
 }
 
-const cut = (text, max) => { if (text.length <= max) return text; const part = text.slice(0, max - 1); const space = part.lastIndexOf(" "); return `${(space > max * 0.6 ? part.slice(0, space) : part).replace(/[\s,.;:-]+$/, "")}…`; };
+export const cut = (text, max) => { if (text.length <= max) return text; const part = text.slice(0, max - 1); const space = part.lastIndexOf(" "); return `${(space > max * 0.6 ? part.slice(0, space) : part).replace(/[\s,.;:-]+$/, "")}…`; };
 
-// page: one entry of chooseServicePages. all: every service of the site as it is on the cards ({ title, page }). origin: "" when no address is known yet.
-export function servicePageHtml({ page, all, business, primaryCta, options, origin, listed }) {
+// The frame every page of the client's own words shares: a service, a town (town-pages.mjs). Everything passed in is plain text; `facts` and `more` hold [label, html] and { title, links: [{ path, title }] }.
+export function wordsPageHtml({ path, title, description, data, back, eyebrow, headline, lead, words, business, primaryCta, more, options, origin, listed, contact = "/contact.html", multiPage = true }) {
   const name = flat(business.name) || "Our Business";
   const area = flat(business.serviceArea);
   const phone = flat(business.phone);
   const email = flat(business.email);
-  // A long list of towns does not belong in a title.
-  const place = area && area.length <= 40 ? ` in ${area}` : "";
-  const title = `${page.title}${place} | ${name}`.length <= 70 ? `${page.title}${place} | ${name}` : cut(`${page.title} | ${name}`, 70);
-  const description = cut(flat(page.text), 160);
-  const others = all.filter((service) => isServicePath(service.page) && service.page !== page.path);
-  const provider = localBusinessData({ name, url: origin, phone, email, serviceArea: area });
-  delete provider["@context"];
-  const data = { "@context": "https://schema.org", "@type": "Service", name: page.title, description: cut(flat(page.text), 500), ...(area ? { areaServed: area.slice(0, 160) } : {}), ...(origin ? { url: `${origin}${page.path}` } : {}), provider };
   const facts = [
     ["Service area", esc(area)],
     ["Phone", phone ? `<a href="tel:${esc(phone.replace(/[^\d+]/g, ""))}">${esc(phone)}</a>` : ""],
     ["Email", email ? `<a href="mailto:${esc(email)}">${esc(email)}</a>` : ""],
   ].filter(([, value]) => value);
+  const lists = more.filter((list) => list.links.length);
   const html = `<!doctype html>
 <html lang="en">
   <head>
@@ -145,28 +143,28 @@ export function servicePageHtml({ page, all, business, primaryCta, options, orig
   <body class="plain-page">
     <header class="site-header">
       <a class="brand" href="/" aria-label="${esc(name)}, home page"><span class="brand-mark" id="brand-mark" aria-hidden="true"></span><span class="brand-logo-plate" id="brand-logo-plate" aria-hidden="true" hidden><img class="brand-logo" id="brand-logo" alt="" /></span><span id="brand-name"></span></a>
-      <a class="plain-home" href="/services.html">All services</a>
+      <a class="plain-home" href="${back.path}">${esc(back.title)}</a>
     </header>
     <main class="place" id="main-content">
       <section class="place-top">
-        <p class="eyebrow">Services</p>
-        <h1>${esc(page.title)}</h1>${page.summary ? `
-        <p class="place-lead">${esc(page.summary)}</p>` : ""}
+        <p class="eyebrow">${esc(eyebrow)}</p>
+        <h1>${esc(headline)}</h1>${lead ? `
+        <p class="place-lead">${esc(lead)}</p>` : ""}
         <div class="place-actions">
-          <a class="primary-button" href="/contact.html">${esc(flat(primaryCta) || "Contact us")}</a>${phone ? `
+          <a class="primary-button" href="${contact}">${esc(flat(primaryCta) || "Contact us")}</a>${phone ? `
           <a class="secondary-button" href="tel:${esc(phone.replace(/[^\d+]/g, ""))}">Call ${esc(phone)}</a>` : ""}
         </div>
-      </section>
-      <section class="place-words" aria-labelledby="service-words-title">
-        <h2 id="service-words-title">Good to know</h2>${body(page.text)}
-      </section>${facts.length ? `
+      </section>${words ? `
+      <section class="place-words" aria-labelledby="own-words-title">
+        <h2 id="own-words-title">Good to know</h2>${wordsHtml(words)}
+      </section>` : ""}${facts.length ? `
       <dl class="place-facts">
         ${facts.map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join("\n        ")}
-      </dl>` : ""}${others.length ? `
-      <nav class="place-more" aria-labelledby="other-services-title">
-        <h2 id="other-services-title">Other services</h2>
-        <ul>${others.map((service) => `<li><a href="${esc(service.page)}">${esc(service.title)}</a></li>`).join("")}</ul>
-      </nav>` : ""}
+      </dl>` : ""}${lists.map((list, index) => `
+      <nav class="place-more" aria-labelledby="more-title-${index + 1}">
+        <h2 id="more-title-${index + 1}">${esc(list.title)}</h2>
+        <ul>${list.links.map((link) => `<li><a href="${esc(link.path)}">${esc(link.title)}</a></li>`).join("")}</ul>
+      </nav>`).join("")}
     </main>
     <footer>
       <strong id="footer-name"></strong>
@@ -176,6 +174,28 @@ export function servicePageHtml({ page, all, business, primaryCta, options, orig
 </html>
 `;
   // The title already names the business, so it is not added a second time.
-  const dressed = dressPlainPage(html, { businessName: name, options, multiPage: true }).replace(/<title>[^<]*<\/title>/, () => `<title>${esc(title)}</title>`);
-  return applyMainAddress(dressed, origin, page.path, { listed });
+  const dressed = dressPlainPage(html, { businessName: name, options, multiPage }).replace(/<title>[^<]*<\/title>/, () => `<title>${esc(title)}</title>`);
+  return applyMainAddress(dressed, origin, path, { listed });
+}
+
+// The business behind a page, as structured data that sits inside the page's own data.
+export function providerData(business, origin) {
+  const provider = localBusinessData({ name: flat(business.name) || "Our Business", url: origin, phone: flat(business.phone), email: flat(business.email), serviceArea: flat(business.serviceArea) });
+  delete provider["@context"];
+  return provider;
+}
+
+// page: one entry of chooseServicePages. all: every service of the site as it is on the cards ({ title, page }). towns: the town pages of the site. origin: "" when no address is known yet.
+export function servicePageHtml({ page, all, towns = [], business, primaryCta, options, origin, listed }) {
+  const name = flat(business.name) || "Our Business";
+  const area = flat(business.serviceArea);
+  // A long list of towns does not belong in a title.
+  const place = area && area.length <= 40 ? ` in ${area}` : "";
+  const title = `${page.title}${place} | ${name}`.length <= 70 ? `${page.title}${place} | ${name}` : cut(`${page.title} | ${name}`, 70);
+  return wordsPageHtml({
+    path: page.path, title, description: cut(flat(page.text), 160), back: { path: "/services.html", title: "All services" }, eyebrow: "Services", headline: page.title, lead: page.summary, words: page.text,
+    data: { "@context": "https://schema.org", "@type": "Service", name: page.title, description: cut(flat(page.text), 500), ...(area ? { areaServed: area.slice(0, 160) } : {}), ...(origin ? { url: `${origin}${page.path}` } : {}), provider: providerData(business, origin) },
+    more: [{ title: "Other services", links: all.filter((service) => isServicePath(service.page) && service.page !== page.path).map((service) => ({ path: service.page, title: service.title })) }, { title: "Towns we serve", links: towns }],
+    business, primaryCta, options, origin, listed,
+  });
 }
