@@ -55,7 +55,7 @@ check("a $& in a business name is just text", dressPlainPage(page["404.html"], {
 check("two clients do not get the same page", dressed !== dressPlainPage(page["privacy.html"], { ...facts, options: { ...facts.options, theme_key: "fresh_green" } }));
 check("a site hidden from search hides these pages too", /name="robots" content="noindex/.test(dressPlainPage(page["terms.html"], { ...facts, options: { ...facts.options, seo: false } })) && !/name="robots"/.test(dressed));
 
-// ---- the builder and the location worker decide the same look ----
+// ---- the builder and the search worker decide the same look ----
 const cut = (source, start) => { const from = source.indexOf(start); const to = source.indexOf("\n}\n", from); if (from < 0 || to < 0) throw new Error(`not found: ${start}`); return source.slice(from, to + 3); };
 const themes = builder.match(/^const supportedThemeKeys = .*$/m)[0];
 const tools = { getBusinessIndustryPreset, getPresetServiceDescription, defaultCopy, normalizeSiteOptions, resolveColourMode, reviewsConfigExtra, creatorLinksConfigExtra, pageCopyConfigExtra, designConfig, realAnswer, realLines };
@@ -97,7 +97,9 @@ check("the title is the location's own, once", (styled.match(/<title>/g) || []).
 check("a location with almost nothing filled in still makes a full page", (() => { const x = make({ location: { seo_slug: "x" }, services: null }); return x.includes("Send a message") && !/undefined|null|NaN/.test(x) && !x.includes("place-facts"); })());
 const plain = make({ styled: false });
 check("a site that has not been rebuilt keeps a page with its own styling", plain.includes("<style>") && !/pages\.css|styles\.css/.test(plain));
-check("the location worker looks for pages.css on the branch before it relies on it, and saves the page where the address says", /getFile\([^\n]*branch,"pages\.css",token\)/.test(worker) && /locations\/\$\{String\(locationRes\.data\.seo_slug\)\}\/index\.html/.test(worker) && /lookFromPlan\(projectRes\.data\.build_plan\)/.test(worker));
+check("the location worker holds no key to a website: it only writes down which locations get a page", !/api\.github\.com|GITHUB_APP/.test(worker) && worker.includes('from("client_location_pages").upsert'));
+const seoWorker = read("supabase/functions/build-business-seo-artifacts/index.ts");
+check("the search worker makes these pages only for a site that has the shared page styles", /"pages\.css"/.test(seoWorker) && /look:lookFromPlan\(ctx\.plan\),styled:Boolean\(styles\)/.test(seoWorker));
 
 console.log(failures ? `\n${failures} check(s) failed.` : "\nAll plain page checks passed (offline).");
 process.exit(failures ? 1 : 0);

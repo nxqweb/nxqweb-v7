@@ -90,7 +90,7 @@ const plan = { website_template: "business-v2", business, services: ["Roof repai
 const domain = { custom_domain: "maple.com" };
 const scenarios = [
   { name: "free address", plan, steps: [{ run: "build" }, { run: "check" }, { run: "build", fault: { netlify: 503 } }] },
-  { name: "own domain", plan, site: domain, locations: [{ project_id: "project-1", canonical_path: "/locations/chico/", status: "published" }, { project_id: "project-1", canonical_path: "/locations/draft/", status: "draft" }], steps: [{ run: "build" }] },
+  { name: "own domain", plan, site: domain, locations: [{ id: "l1", city: "Chico", seo_slug: "chico", phone: "(555) 010-3000" }, { id: "l2", city: "Paradise", seo_slug: "paradise", phone: "(555) 010-4000" }, { id: "l3", city: "Durham", seo_slug: "draft" }], steps: [{ run: "build" }] },
   { name: "starter", plan: { ...plan, product_tier_key: "starter" }, site: domain, steps: [{ run: "build" }, { run: "check" }] },
   { name: "one page", plan: { ...plan, website_template: undefined }, site: domain, steps: [{ run: "build" }, { run: "check" }] },
   { name: "goes hidden", plan, site: domain, steps: [{ run: "build" }, { run: "build", plan: { site_options: { seo: false } } }, { run: "check" }] },

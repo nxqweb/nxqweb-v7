@@ -19,7 +19,7 @@ const loose = makers.filter((name) => !EXEMPT.includes(name)).filter((name) => {
   const calls = [...source.matchAll(/github(?:Installation)?Token\((?!opens)([^\n]{0,14})/g)].map((found) => found[1]).filter((argument) => !argument.startsWith("}"));
   return !calls.length || calls.some((argument) => !argument.startsWith("oneSiteKey(") && !argument.startsWith("PUBLIC_ONLY")) || /body: ?JSON\.stringify\(\{ ?permissions/.test(source);
 });
-check("every other function that makes a key names its one website", makers.length === 8 && loose.length === 0, `${makers.length} makers, loose: ${loose.join(", ")}`);
+check("every other function that makes a key names its one website", makers.length === 7 && loose.length === 0, `${makers.length} makers, loose: ${loose.join(", ")}`);
 
 console.log(failures ? `\n${failures} check(s) failed.` : "\nAll one-site key checks passed.");
 process.exit(failures ? 1 : 0);
