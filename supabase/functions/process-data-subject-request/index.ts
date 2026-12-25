@@ -1,5 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { constantTimeEqual } from "../_shared/constant-time-equal.ts";
+import { runDueDeletions } from "../_shared/data-deletion.mjs";
 
 type Job={id:string;client_id:string|null;project_id:string|null;job_type:string;payload?:Record<string,unknown>|null};
 type RequestRow={id:string;nxq_account_id:string|null;client_id:string|null;request_type:string;status:string;scope:Record<string,unknown>|null};
@@ -9,10 +10,27 @@ function secret(name:string){const v=Deno.env.get(name)?.trim();if(!v)throw new 
 function response(body:unknown,status=200){return new Response(JSON.stringify(body),{status,headers});}
 function normalizeJob(value:unknown):Job|null{if(value==null)return null;let v=value;if(typeof v==="string")v=JSON.parse(v);if(Array.isArray(v))v=v[0]??null;if(!v||typeof v!=="object")throw new Error("Invalid privacy job.");const j=v as Job;if(!j.id)throw new Error("Privacy job missing id.");return j;}
 
+// Called by its own timer with {"mode":"deletions"}, not through the job list: a client who left has no active plan, and the job list only serves active plans.
+async function deleteDueClients(admin:ReturnType<typeof createClient>){
+  const rpc=async(name:string,values:Record<string,unknown>={})=>{const answer=await admin.rpc(name as never,values as never);if(answer.error)throw new Error(answer.error.message);return answer.data as unknown;};
+  const found=await runDueDeletions({
+    nextDue:async()=>(await rpc("nxq_next_due_deletion") as {request_id:string}|null)?.request_id??null,
+    files:async(id:string)=>await rpc("nxq_deletion_files",{target_request_id:id}) as {bucket:string;path:string}[],
+    removeFiles:async(bucket:string,paths:string[])=>{const gone=await admin.storage.from(bucket).remove(paths);if(gone.error)throw new Error(`The file storage refused: ${gone.error.message}`);},
+    erase:async(id:string)=>await rpc("nxq_erase_client",{target_request_id:id}) as {login?:string|null},
+    removeLogin:async(login:string)=>{const gone=await admin.auth.admin.deleteUser(login);if(gone.error&&gone.error.status!==404)throw new Error(`The login could not be removed: ${gone.error.message}`);},
+    finish:async(id:string)=>{await rpc("nxq_finish_deletion",{target_request_id:id});},
+    note:async(id:string,problem:string)=>{await admin.from("data_subject_requests").update({last_error:problem} as never).eq("id",id);},
+  });
+  return response({ok:found.problems.length===0,deleted:found.done,problems:found.problems},found.problems.length?500:200);
+}
+
 Deno.serve(async(req)=>{
   if(req.method!=="POST")return response({ok:false,error:"Method not allowed."},405);
   if(!(await constantTimeEqual(req.headers.get("x-nxq-worker-token")||"",secret("NXQ_AUTOMATION_WORKER_TOKEN"))))return response({ok:false,error:"Unauthorized."},401);
   const admin=createClient(secret("SUPABASE_URL"),secret("SUPABASE_SERVICE_ROLE_KEY"),{auth:{persistSession:false}});
+  const asked=await req.json().catch(()=>null) as {mode?:string}|null;
+  if(asked?.mode==="deletions")try{return await deleteDueClients(admin as never);}catch(error){return response({ok:false,error:error instanceof Error?error.message:"Deletions stopped."},500);}
   let job:Job|null=null;
   try{
     const claim=await admin.rpc("claim_next_external_automation_job",{target_execution_target:"edge",worker_name:workerName,target_job_types:["process_data_subject_request"]});
@@ -20,8 +38,8 @@ Deno.serve(async(req)=>{
     const requestId=String(job.payload?.data_subject_request_id||"");if(!requestId)throw new Error("Privacy job is missing request id.");
     const requestRes=await admin.from("data_subject_requests").select("id,nxq_account_id,client_id,request_type,status,scope").eq("id",requestId).single();
     if(requestRes.error||!requestRes.data)throw new Error(requestRes.error?.message||"Privacy request not found.");
-    const r=requestRes.data as RequestRow;if(r.status!=="queued")throw new Error(`Privacy request is not queued (${r.status}).`);
-    await admin.from("data_subject_requests").update({status:"processing",updated_at:new Date().toISOString()}).eq("id",r.id).eq("status","queued");
+    const r=requestRes.data as RequestRow;if(!["queued","processing","failed"].includes(r.status))throw new Error(`Privacy request is not queued (${r.status}).`); // a second try finds what the first one left behind
+    await admin.from("data_subject_requests").update({status:"processing",updated_at:new Date().toISOString()}).eq("id",r.id).eq("status",r.status);
 
     let result:Record<string,unknown>={processor:"nxq-privacy-v1",request_type:r.request_type,processed_at:new Date().toISOString()};
     let nextStatus="completed";

@@ -43,6 +43,7 @@ export const edgeFunctionManifest = Object.freeze([
   entry("refresh-production-deployment-preparation", true, "owner-jwt"),
   entry("remove-locked-file", true, "owner-jwt"),
   entry("run-backup-restore-drill", false, "worker-token"),
+  entry("run-nightly-backup", false, "worker-token"),
   entry("run-staging-evidence-suite", false, "worker-token"),
   entry("run-website-maintenance", false, "worker-token"),
   entry("scan-client-file", false, "worker-token"),
@@ -54,6 +55,7 @@ export const edgeFunctionManifest = Object.freeze([
   entry("store-card-webhook", false, "stripe-signature"),
   entry("upload-commerce-request-reference", false, "request-upload-ticket-or-worker-token"),
   entry("verify-deployment-connection", true, "owner-jwt"),
+  entry("website-versions", true, "owner-jwt"),
 ]);
 
 export const managedEdgeSecrets = Object.freeze([

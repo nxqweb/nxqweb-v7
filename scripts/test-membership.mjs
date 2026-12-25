@@ -58,7 +58,7 @@ const checks = (s, g, p, l, a, cfg = read("src/lib/membershipConfig.ts")) => ({
   labels: ["tier-name", "tier-perks", "mem-email", "mem-name", "mem-phone", "mem-tier", "mem-status", "mem-renews", "mem-notes", "mem-filter", "mem-search"].every((id) => new RegExp(`htmlFor="${id}"`).test(p) && new RegExp(`id="${id}"`).test(p)) && /role="alert"/.test(p),
   unavailable: /data-testid="membership-unavailable"/.test(p),
   routedAndOn: /ClientMembershipRoute/.test(a) && /ownerMembershipGateway: OwnerMembershipGateway \| null = supabase \? createOwnerMembershipGateway\(supabase\) : null;/.test(cfg),
-  csvButton: /Download list \(CSV\)/.test(p) && /URL\.revokeObjectURL/.test(p) && /disabled=\{data\.members\.length === 0\}/.test(p),
+  csvButton: /Download list \(CSV\)/.test(p) && /downloadFile\(.*membersToCsv\(/.test(p) && /URL\.revokeObjectURL/.test(fs.readFileSync("src/lib/csv.ts", "utf8")) && /disabled=\{data\.members\.length === 0\}/.test(p),
   singleFlight: /if \(busy\) return;/.test(p),
 });
 const good = checks(sql, gw, page, lib, app);

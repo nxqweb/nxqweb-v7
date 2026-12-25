@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 import { LogOut, ShieldCheck } from "lucide-react";
 import { PortalBar } from "./PortalBar";
+import { OwnerTwoStepNotice } from "./OwnerTwoStepNotice";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
 
 type OwnerProtectedRouteProps = {
@@ -108,5 +109,5 @@ export function OwnerProtectedRoute({ children }: OwnerProtectedRouteProps) {
     );
   }
 
-  return <><PortalBar area="owner" />{children}</>;
+  return <><PortalBar area="owner" /><OwnerTwoStepNotice />{children}</>;
 }

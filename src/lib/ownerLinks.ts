@@ -23,6 +23,7 @@ export const ownerLinks: OwnerLink[] = [
   { href: "/owner/growth", label: "Growth", hint: "Outreach and growth controls" },
   { href: "/owner/outreach-card", label: "Outreach card", hint: "A card to hand to a business" },
   { href: "/owner/receptionist", label: "AI receptionist", hint: "Phone assistant settings" },
+  { href: "/owner/security", label: "Security", hint: "Two-step login and backups" },
   { href: "/owner/exceptions", label: "Problems", hint: "What automation could not finish" },
   { href: "/owner/automation-health", label: "Automation health", hint: "Background jobs" },
   { href: "/owner/providers", label: "Outside services", hint: "Services we depend on" },

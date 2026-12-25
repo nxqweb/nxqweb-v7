@@ -1,4 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { withTwoStep } from "../_shared/two-step.ts";
 
 // The owner's "Remove it for good" for a locked file: one that was caught, or one that never got through the check. It deletes and it answers yes or no.
 // It never reads the file, never hands out a link, and refuses a file that passed the check (those have their own Delete).
@@ -52,7 +53,7 @@ Deno.serve(async (req) => {
       global: { headers: { Authorization: authorization } },
       auth: { persistSession: false },
     });
-    const userResult = await caller.auth.getUser();
+    const userResult = await withTwoStep(req, caller.auth.getUser());
     const user = userResult.data.user;
     if (userResult.error || !user) return response({ ok: false, error: "Authentication required." }, 401, origin);
 

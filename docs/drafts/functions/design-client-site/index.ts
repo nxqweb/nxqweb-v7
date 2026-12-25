@@ -9,6 +9,7 @@ import { COLOR_REPORT_LABEL } from "../_shared/design-mixer.mjs";
 import { maxMicros, MODELS, realMicros, STEPS } from "../_shared/ai-designer.mjs";
 import { choosePages } from "../_shared/multi-page.mjs";
 import { suggestedPages } from "../_shared/page-plan.mjs";
+import { withTwoStep } from "../_shared/two-step.ts";
 import { designStep, publicView, readWork } from "../_shared/ai-designer-steps.mjs";
 
 type Request_ = { step: keyof typeof STEPS; system: string; user: string; schema: Record<string, unknown> };
@@ -66,7 +67,7 @@ Deno.serve(async (req) => {
   if (!switchedOn()) return reply({ ok: false, reason: "off" }, 503);
   try {
     const admin = adminClient();
-    const signedIn = await admin.auth.getUser(req.headers.get("authorization")?.replace(/^Bearer\s+/i, "") || "");
+    const signedIn = await withTwoStep(req, admin.auth.getUser(req.headers.get("authorization")?.replace(/^Bearer\s+/i, "") || ""));
     if (signedIn.error || !signedIn.data.user) return reply({ ok: false, reason: "sign_in" }, 401);
     const client = await admin.from("clients").select("id,status,business_name,business_type,service_area,notes,product_tier_id").eq("auth_user_id", signedIn.data.user.id).order("created_at", { ascending: false }).limit(1).maybeSingle();
     if (client.error || !client.data?.id || ["denied", "archived", "dormant"].includes(String(client.data.status))) return reply({ ok: false, reason: "client_not_allowed" }, 403);

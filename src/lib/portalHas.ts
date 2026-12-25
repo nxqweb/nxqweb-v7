@@ -6,7 +6,7 @@ import { ownerMembershipGateway } from "./membershipConfig";
 import { readMyProducts } from "./myProductsRead";
 import { forgetHas, readKnownHas, rememberHas } from "./portalStoreTab";
 import { hasUntilKnown, whatClientHas, type PortalHas, type PortalSwitch } from "./portalTabs";
-import { receptionistGateway } from "./receptionistConfig";
+import { receptionistGateway, summaryGateway } from "./receptionistConfig";
 import { screenAttentionGateway } from "./screenAttentionMapConfig";
 import { siteDesignerOn } from "./siteDesignerConfig";
 import { siteAssistantGateway } from "./siteAssistantConfig";
@@ -20,6 +20,7 @@ export const switchesOn: Record<PortalSwitch, boolean> = {
   bookingLive: Boolean(ownerBookingGateway),
   membersLive: Boolean(ownerMembershipGateway),
   receptionistLive: Boolean(receptionistGateway),
+  summaryLive: Boolean(summaryGateway),
 };
 
 const freshFor = 5 * 60_000; // ask again after five minutes, and on every visit to the portal home

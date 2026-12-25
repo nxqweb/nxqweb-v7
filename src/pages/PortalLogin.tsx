@@ -6,6 +6,8 @@ import { appConfig } from "../lib/appConfig";
 import { authLinkNote } from "../lib/authLinkNote";
 import { authReason } from "../lib/authMessages";
 import { takeReturnPage } from "../lib/returnPage";
+import { TwoStepCode } from "../components/TwoStepCode";
+import { owesCode } from "../lib/twoStep";
 import { ResendConfirmation } from "../components/ResendConfirmation";
 
 export function PortalLogin() {
@@ -16,6 +18,7 @@ export function PortalLogin() {
   const [linkNote, setLinkNote] = useState(authLinkNote);
   const [needsConfirming, setNeedsConfirming] = useState(authLinkNote === "expired" || authLinkNote === "failed");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [codeFor, setCodeFor] = useState("");
 
   async function handleLogin(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -51,10 +54,21 @@ export function PortalLogin() {
       return;
     }
 
+    if (await owesCode()) {
+      setIsSubmitting(false);
+      setCodeFor(data.user.id);
+      return;
+    }
+    await openPortal(data.user.id);
+  }
+
+  async function openPortal(userId: string) {
+    if (!supabase) return;
+    setIsSubmitting(true);
     const ownerResult = await supabase
       .from("owner_users")
       .select("id")
-      .eq("auth_user_id", data.user.id)
+      .eq("auth_user_id", userId)
       .maybeSingle();
 
     if (ownerResult.error) {
@@ -73,7 +87,7 @@ export function PortalLogin() {
     const clientResult = await supabase
       .from("clients")
       .select("id, business_name")
-      .eq("auth_user_id", data.user.id)
+      .eq("auth_user_id", userId)
       .maybeSingle();
 
     setIsSubmitting(false);
@@ -95,6 +109,8 @@ export function PortalLogin() {
       `This login exists, but it is not linked to a ${appConfig.companyName} owner or client profile yet.`
     );
   }
+
+  if (codeFor) return <TwoStepCode onDone={() => { const userId = codeFor; setCodeFor(""); void openPortal(userId); }} />;
 
   return (
     <main className="nxq-page">

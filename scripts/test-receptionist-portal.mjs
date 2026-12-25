@@ -1,4 +1,4 @@
-// "My calls" portal page for the AI receptionist (src/lib/receptionist.ts, receptionistSupabaseGateway.ts, pages/ClientReceptionist*.tsx). Offline: no database, no phone.
+// The client's Receptionist tab (src/lib/receptionist.ts, receptionistSupabaseGateway.ts, pages/ClientReceptionist*.tsx, components/receptionist/). Its notes, calendar and summary: test-receptionist-tab.mjs. Offline: no database, no phone.
 import fs from "node:fs";
 import {
   DISCLOSURE_PREFIX, canTurnOn, checkSettingsInput, emptyReceptionistState, formatDuration, friendlyReceptionistError, greetingPreview, normalizePhone, outcomeLabel, parseKeywords, statusSentence, usageView,
@@ -53,8 +53,8 @@ check("an unknown status falls back safely", parseCall({ id: "x", status: "weird
 const sql = read("supabase/migrations/306_ai_receptionist.sql");
 const signature = sql.match(/function public\.client_update_my_receptionist\(([^)]*)\)/)?.[1] ?? "";
 const calls = [];
-const fake = { rpc: async (name, args) => { calls.push({ name, args }); return name === "client_my_receptionist_usage" ? { data: { minutes_used: 4, monthly_minute_cap: 50, calls_this_month: 2 }, error: null } : { data: { ok: false, reason: "handoff_number_invalid" }, error: null }; },
-  from: (table) => ({ select: (cols) => { calls.push({ table, cols }); const rows = table === "receptionist_settings" ? { data: { owner_allowed: true, enabled: false, greeting_name: "Ace", handoff_number: "+15551234567", urgent_keywords: ["gas"], monthly_minute_cap: 50, per_call_limit_seconds: 300 }, error: null } : { data: [{ id: "c1", status: "finished", started_at: "2026-12-11T10:00:00Z" }], error: null };
+const fake = { rpc: async (name, args) => { calls.push({ name, args }); return name === "client_my_receptionist_usage" ? { data: { minutes_used: 4, monthly_minute_cap: 50, calls_this_month: 2 }, error: null } : name === "client_my_receptionist_calls" ? { data: [{ id: "c1", status: "finished", started_at: "2026-12-11T10:00:00Z", caller_digest: "secret" }], error: null } : { data: { ok: false, reason: "handoff_number_invalid" }, error: null }; },
+  from: (table) => ({ select: (cols) => { calls.push({ table, cols }); const rows = table === "receptionist_settings" ? { data: { owner_allowed: true, enabled: false, greeting_name: "Ace", handoff_number: "+15551234567", urgent_keywords: ["gas"], monthly_minute_cap: 50, per_call_limit_seconds: 300 }, error: null } : { data: [], error: null };
     const chain = { maybeSingle: async () => rows, order: () => ({ limit: async () => rows }) }; return chain; } }) };
 const gateway = createReceptionistGateway(fake);
 const loaded = await gateway.load();
@@ -66,10 +66,10 @@ const selected = calls.filter((c) => c.cols).map((c) => c.cols).join(",");
 check("the gateway never asks for caller digests or costs", !/caller_digest|cost_cents|provider_call_id/.test(selected));
 
 // The page is hidden until migration 306 is applied, and the route exists so the day it is switched on there is nothing else to wire.
-check("the one switch is OFF (null) while 306 is not applied", /export const receptionistGateway: ReceptionistGateway \| null = null;/.test(read("src/lib/receptionistConfig.ts")));
+check("the one switch is OFF (null) while draft 60 is not applied", /export const receptionistGateway: ReceptionistGateway \| null = null;/.test(read("src/lib/receptionistConfig.ts")));
 check("no portal link or quick link points at the page while it is hidden", !/client\/receptionist/.test(read("src/lib/quickLinks.ts")) && !/client\/receptionist/.test(read("src/pages/ClientPortal.tsx")));
 check("the route is registered in App.tsx", /path === "\/client\/receptionist"\) return <ClientReceptionistRoute \/>/.test(read("src/App.tsx")));
-const page = read("src/pages/ClientReceptionist.tsx");
+const page = ["src/pages/ClientReceptionist.tsx", ...fs.readdirSync("src/components/receptionist").map((f) => `src/components/receptionist/${f}`)].map(read).join("\n");
 check("the page never places a call, fetches a provider, or shows a price", !/fetch\(|tel:|XMLHttpRequest|\$\d/.test(page) && /does not place a call/.test(page));
 check("turning it OFF is never blocked by the owner's permission, only turning it ON", /disabled=\{busy \|\| \(!settings\.enabled && !canTurnOn\(settings\)\)\}/.test(page));
 check("the page says it is an AI and that calls may be recorded", /says right away that it is an AI/.test(page) && /recorded or transcribed/.test(page));

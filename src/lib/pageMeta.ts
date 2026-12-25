@@ -34,6 +34,7 @@ const prefixTitles: Array<[string, (b: BrandNames) => string]> = [
   ["/client/members", (b) => `Members | ${b.product}`],
   ["/client/assistant", (b) => `Site assistant | ${b.product}`],
   ["/client/receptionist", (b) => `Receptionist | ${b.product}`],
+  ["/client/summary", (b) => `Summary | ${b.product}`],
   ["/client/google", (b) => `Google and local search | ${b.product}`],
   ["/client/reviews", (b) => `Reviews | ${b.product}`],
   ["/client/account", (b) => `Your account | ${b.product}`],

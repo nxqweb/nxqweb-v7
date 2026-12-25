@@ -12,6 +12,7 @@
 //          pgcrypto, uuid-ossp and pg_trgm, and a role that may create databases and roles.
 // Connect: standard libpq variables (PGHOST, PGPORT, PGUSER, PGPASSWORD). If you run this
 //          as root, set NXQ_LOCAL_PG_OS_USER=postgres to run psql through `su postgres`.
+// Keep:    NXQ_LOCAL_KEEP_DB=1 leaves the database standing for another local test (its name is printed; that test removes it).
 // Exit:    0 all checks passed | 1 a check or a migration failed | 2 environment problem.
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -397,6 +398,10 @@ if (setupComplete && fs.existsSync(draftDir)) {
 
 // ---- Teardown and summary ----------------------------------------------------------------
 const rolesCreatedThisRun = [...createdRoles];
+if (process.env.NXQ_LOCAL_KEEP_DB === "1" && results.every((r) => r.ok)) {
+  console.log(`KEPT ${dbName} ${createdRoles.join(",")}`);
+  process.exit(0);
+}
 teardown();
 const stillThere = psql({ sql: `select count(*) from pg_database where datname='${dbName}';`, tuples: true }).stdout.trim();
 console.log(`Teardown: disposable database removed (${stillThere === "0" ? "confirmed" : "STILL PRESENT"}); roles dropped: ${rolesCreatedThisRun.length ? rolesCreatedThisRun.join(", ") : "none (none were created by this run)"}.`);

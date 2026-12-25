@@ -1,6 +1,7 @@
 ﻿import { createClient } from "npm:@supabase/supabase-js@2";
 
 import { requirePublicHttpsUrl, validatedRedirectTarget } from "../_shared/outbound-security.ts";
+import { withTwoStep } from "../_shared/two-step.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -109,7 +110,7 @@ Deno.serve(async (request) => {
   const guardAdmin = createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } });
 
   const accessToken = authorization.replace(/^Bearer\s+/i, "");
-  const userResult = await supabase.auth.getUser(accessToken);
+  const userResult = await withTwoStep(request, supabase.auth.getUser(accessToken));
   if (userResult.error || !userResult.data.user) {
     return jsonResponse({ error: "Invalid owner session." }, 401);
   }

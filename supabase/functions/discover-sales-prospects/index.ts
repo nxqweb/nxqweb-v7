@@ -1,5 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { requirePublicHttpsUrl } from "../_shared/outbound-security.ts";
+import { withTwoStep } from "../_shared/two-step.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -18,7 +19,7 @@ Deno.serve(async (req) => {
   try {
     const admin = createClient(secret("SUPABASE_URL"), secret("SUPABASE_SERVICE_ROLE_KEY"), { auth: { persistSession: false } });
     const token = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "") || "";
-    const user = await admin.auth.getUser(token);
+    const user = await withTwoStep(req, admin.auth.getUser(token));
     if (user.error || !user.data.user) return response({ ok: false, error: "Authentication required." }, 401);
     const owner = await admin.from("owner_users").select("id").eq("auth_user_id", user.data.user.id).maybeSingle();
     if (owner.error || !owner.data) return response({ ok: false, error: "Owner access required." }, 403);

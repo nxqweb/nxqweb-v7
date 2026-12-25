@@ -32,6 +32,8 @@ const scenarios = [
   { name: "own site, GitHub is down", house: true, recorded: live, version, head, compareStatus: 502 },
   { name: "client site, up to date", house: false, recorded: head, version, head },
   { name: "client site, not the newest code", house: false, recorded: older, version, head },
+  { name: "client went back on purpose", house: false, recorded: older, wentBackTo: older, version, head },
+  { name: "client went back once, published since", house: false, recorded: live, wentBackTo: older, version, head },
   { name: "client site, before the database update", house: "no column", recorded: head, version, head },
 ];
 const harness = path.resolve("scripts/lib/maintenance-worker-harness.mjs");
@@ -55,9 +57,11 @@ if (results.size === scenarios.length) {
   for (const name of ["own site, live code is gone", "own site, live code is on another branch", "own site, GitHub is down"]) check(`${name}: raises an alarm and leaves the record alone`, at(name).failed && !at(name).completed && at(name).saved.length === 0, said(name));
   const old = at("own site, no version file yet");
   check("without a version file it checks the version on record", old.completed && old.saved.length === 0 && old.web.some((url) => url.includes(`/compare/${older}...`)), said("own site, no version file yet"));
-  const clients = scenarios.filter((item) => item.name.startsWith("client")).map((item) => at(item.name));
+  const clients = scenarios.filter((item) => item.name.startsWith("client site")).map((item) => at(item.name));
   check("client sites are checked as before: newest code or an alarm, nothing extra is read or written", clients.map((item) => item.completed).join() === "true,false,true" && clients[1].failed
-    && clients.every((item) => item.saved.length === 0 && item.web.length === 2), JSON.stringify(clients));
+    && clients.every((item) => item.saved.length === 0 && item.web.filter((url) => url.startsWith("https://api.github.com/")).length === 2), JSON.stringify(clients));
+  const back = at("client went back on purpose");
+  check("an older version the owner put back raises no alarm, until something else is published", back.completed && back.body.result.older_version_on_purpose === true && at("client went back once, published since").failed, said("client went back on purpose"));
 }
 console.log(failed ? `\n${failed} house site check(s) failed.` : "\nAll house site checks passed.");
 process.exit(failed ? 1 : 0);

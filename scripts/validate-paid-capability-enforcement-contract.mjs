@@ -409,7 +409,12 @@ const stagingOnly = new Set(["run-staging-evidence-suite"]);
 // Reviewed 2026-12-15: inbound webhooks. They spend nothing per client; their only outbound calls read the sender's own API back (Stripe invoice and charge),
 // and only AFTER the sender's signature is verified. Each one must keep that order.
 const inboundSignedWebhook = new Map([["ingest-stripe-webhook", "verifyStripeSignature(raw,signature,webhookSecret)"]]);
-const classified = new Set([...directGuard.keys(), ...claimedGuard.keys(), ...controlPlaneInfrastructure, ...adapterGuard, ...stagingOnly, ...inboundSignedWebhook.keys()]);
+// Reviewed 2026-12-25: the owner's own rescue button. Owner login only, never on behalf of a client, starts no build and costs nothing, so there is no plan or budget to ask:
+// a website that was broken or changed by someone else must be put back whatever the client's bill says.
+const ownerRescue = new Map([["website-versions", "owner_users"]]);
+// Reviewed 2026-12-25: the nightly backup is for the whole company, not one client. Worker token only, talks to the owner's own backup storage only, sleeps without its settings.
+const companyBackup = new Set(["run-nightly-backup"]);
+const classified = new Set([...ownerRescue.keys(), ...companyBackup, ...directGuard.keys(), ...claimedGuard.keys(), ...controlPlaneInfrastructure, ...adapterGuard, ...stagingOnly, ...inboundSignedWebhook.keys()]);
 for (const [name, verifyCall] of inboundSignedWebhook) {
   const text = read(`supabase/functions/${name}/index.ts`);
   const handler = text.slice(text.indexOf("Deno.serve"));
@@ -420,6 +425,8 @@ for (const [name, verifyCall] of inboundSignedWebhook) {
   check(`${name}: outbound calls go only to the sender's own API (including the referral-credit helper's requests)`, outbound.every((u) => u.startsWith("https://api.stripe.com/") || u === "request.url") && helperUrls.length > 0 && helperUrls.every((u) => u.startsWith("https://api.stripe.com/")), `${outbound.join(" | ")} / ${helperUrls.join(" | ")}`);
 }
 check("Every fetch-capable Edge function has a reviewed enforcement class", fetchFunctions.every((name) => classified.has(name)) && [...classified].every((name) => fetchFunctions.includes(name)));
+for (const name of companyBackup) { const source = read(`supabase/functions/${name}/index.ts`); check(`${name} needs the worker token and sleeps without its settings`, source.includes("x-nxq-worker-token") && source.includes("constantTimeEqual(") && source.includes("NXQ_BACKUP_S3_ENDPOINT")); }
+for (const [name, token] of ownerRescue) { const source = read(`supabase/functions/${name}/index.ts`); check(`${name} is for the owner only and builds nothing`, source.includes(token) && source.includes("withTwoStep(") && !source.includes("/builds")); }
 for (const [name, token] of directGuard) check(`${name} has a direct economic guard`, read(`supabase/functions/${name}/index.ts`).includes(token));
 for (const [name, token] of claimedGuard) check(`${name} enters through a guarded claim`, read(`supabase/functions/${name}/index.ts`).includes(token));
 for (const name of controlPlaneInfrastructure) {

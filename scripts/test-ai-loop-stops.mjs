@@ -17,7 +17,7 @@ const KNOWN = {
   "generate-business-build-plan/index.ts": { money: "job", by: "prepare-build-plan", most: "maxTokens" },
 };
 // Still drafts, checked the same way so they are safe on the day they are adopted. "calls": a job that needs several calls (one per run) has a fixed highest number of them in code.
-const DRAFTS = { "design-client-site/index.ts": { money: "held", by: "nxq_ai_hold", most: "maxTokens", calls: { most: 20, in: "_shared/ai-designer.mjs", stop: "work.calls >= LIMITS.calls", stopIn: "_shared/ai-designer-steps.mjs" } } };
+const DRAFTS = { "design-client-site/index.ts": { money: "held", by: "nxq_ai_hold", most: "maxTokens", calls: { most: 20, in: "_shared/design-parts.mjs", stop: "work.calls >= LIMITS.calls", stopIn: "_shared/ai-designer-steps.mjs" } } };
 const draftRoot = "docs/drafts/functions";
 const place = (file) => (DRAFTS[file] && !fs.existsSync(path.join(root, file)) ? path.join(draftRoot, file) : path.join(root, file));
 // These read the address without ever calling it.

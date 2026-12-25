@@ -81,6 +81,9 @@ verify_jwt = true
 [functions.run-backup-restore-drill]
 verify_jwt = false
 
+[functions.run-nightly-backup]
+verify_jwt = false
+
 [functions.run-staging-evidence-suite]
 verify_jwt = false
 [functions.run-website-maintenance]
@@ -102,4 +105,6 @@ verify_jwt = false
 [functions.upload-commerce-request-reference]
 verify_jwt = false
 [functions.verify-deployment-connection]
+verify_jwt = true
+[functions.website-versions]
 verify_jwt = true

@@ -13,7 +13,7 @@ const lib = read("src/lib/quickLinks.ts");
 const css = read("src/styles/plan-forms.css");
 
 const routes = [...app.matchAll(/path === "(\/client[^"]*)"/g)].map((m) => m[1]);
-const portalRoutes = routes.filter((r) => r !== "/client" && r !== "/client/assistant" && r !== "/client/attention" && r !== "/client/booking" && r !== "/client/members" && r !== "/client/today" && r !== "/client/receptionist" && r !== "/client/google" && !r.startsWith("/client/commerce")); // /client/google is hidden (no card) until draft 44 is applied and its switch is on. /client/today is reached from the booking screen (it only exists for a client with Booking, no card of its own). /client/receptionist is hidden (no card) until migration 306 is applied and its switch is on; // /client/assistant is a conditional card, checked below
+const portalRoutes = routes.filter((r) => r !== "/client" && r !== "/client/assistant" && r !== "/client/attention" && r !== "/client/booking" && r !== "/client/members" && r !== "/client/today" && r !== "/client/receptionist" && r !== "/client/summary" && r !== "/client/google" && !r.startsWith("/client/commerce")); // /client/google is hidden (no card) until draft 44 is applied and its switch is on. /client/today is reached from the booking screen (it only exists for a client with Booking, no card of its own). /client/receptionist and /client/summary are hidden (no card) until draft 60 is applied and their switches are on; // /client/assistant is a conditional card, checked below
 const commerceRoutes = routes.filter((r) => r.startsWith("/client/commerce") && r !== "/client/commerce/places"); // /client/commerce/places is hidden (no card) until migration 307 is applied and its switch is on
 const hrefs = (set) => set.map((l) => l.href);
 

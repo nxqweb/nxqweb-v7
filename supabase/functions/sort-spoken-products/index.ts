@@ -5,6 +5,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { ANTHROPIC_PROTOCOL, anthropicHeaders, anthropicOutput, anthropicPayload } from "../_shared/anthropic-messages.ts";
 import { requirePublicHttpsUrl } from "../_shared/outbound-security.ts";
 import { DEFAULT_MODEL, sortWords, type Asked, type Deps, type Taken } from "./core.ts";
+import { withTwoStep } from "../_shared/two-step.ts";
 
 const AI_TIMEOUT_MS = 45_000;
 const optional = (name: string) => Deno.env.get(name)?.trim() || "";
@@ -67,7 +68,7 @@ Deno.serve(async (req) => {
   try {
     const admin = adminClient();
     const token = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "") || "";
-    const signedIn = await admin.auth.getUser(token);
+    const signedIn = await withTwoStep(req, admin.auth.getUser(token));
     const user = signedIn.data.user;
     if (signedIn.error || !user) return reply({ ok: false, reason: "sign_in" }, 401);
     const client = await admin.from("clients").select("id,status").eq("auth_user_id", user.id).order("created_at", { ascending: false }).limit(1).maybeSingle();

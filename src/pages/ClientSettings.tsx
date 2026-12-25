@@ -3,7 +3,8 @@ import { ArrowLeft, Bell, FileText, Globe2, KeyRound, Mail, Moon, Save, ShieldCh
 import { ClientPlanManagement } from "../components/ClientPlanManagement";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
 import { chooseTheme, currentTheme, type Theme } from "../lib/theme";
-import { authBotCheck } from "../lib/botCheck";
+import { TwoStepCard } from "../components/TwoStepCard";
+import { passwordIsRight } from "../lib/twoStep";
 
 type ClientDomainRow = { id: string; domain_name: string; status: string; };
 
@@ -35,8 +36,7 @@ export function ClientSettings() {
   async function confirmCurrentPassword(password: string) {
     if (!supabase) return false;
     if (!email || !password) { setError("Enter your current password to confirm it is you."); return false; }
-    const check = await supabase.auth.signInWithPassword({ email, password, options: await authBotCheck() });
-    if (check.error || !check.data.user) { setError("Your current password was not accepted. Nothing was changed."); return false; }
+    if (!(await passwordIsRight(email, password))) { setError("Your current password was not accepted. Nothing was changed."); return false; }
     return true;
   }
 
@@ -75,6 +75,8 @@ export function ClientSettings() {
         <section className="panel panel-wide"><div className="panel-title"><Mail size={20}/><div><h2>Email</h2><p className="subtle">Current login: {email || "Not available"}</p></div></div><label className="auth-label" htmlFor="client-settings-email">New email address</label><input className="auth-input" id="client-settings-email" type="email" value={newEmail} onChange={event => setNewEmail(event.target.value)} autoComplete="email"/><label className="auth-label" htmlFor="client-settings-email-current">Current password</label><input className="auth-input" id="client-settings-email-current" type="password" value={emailCurrentPassword} onChange={event => setEmailCurrentPassword(event.target.value)} autoComplete="current-password"/><button className="wide-btn" type="button" disabled={savingEmail} onClick={() => void updateEmail()}><Mail size={16}/> {savingEmail ? "Requesting change..." : "Change email"}</button></section>
 
         <section className="panel panel-wide"><div className="panel-title"><KeyRound size={20}/><div><h2>Password</h2><p className="subtle">Use at least 10 characters and avoid reused passwords.</p></div></div><div className="setup-form-grid"><label><span>Current password</span><input className="auth-input" type="password" value={currentPassword} onChange={event => setCurrentPassword(event.target.value)} autoComplete="current-password"/></label><label><span>New password</span><input className="auth-input" type="password" value={newPassword} onChange={event => setNewPassword(event.target.value)} autoComplete="new-password"/></label><label><span>Confirm new password</span><input className="auth-input" type="password" value={confirmPassword} onChange={event => setConfirmPassword(event.target.value)} autoComplete="new-password"/></label></div><button className="wide-btn" type="button" disabled={savingPassword} onClick={() => void updatePassword()}><KeyRound size={16}/> {savingPassword ? "Updating password..." : "Change password"}</button></section>
+
+        <TwoStepCard why="Optional, and a good idea: besides your password you type a code from an app on your phone or computer. A stolen password alone then opens nothing." />
 
         <section className="panel panel-wide"><div className="panel-title"><Globe2 size={20}/><div><h2>Domain management</h2><p className="subtle">Connected and pending domains for this client workspace.</p></div></div>{domains.length === 0 ? <div className="empty-state">No domain yet.</div> : domains.map(domain => <div className="owner-message-card" key={domain.id}><strong>{domain.domain_name}</strong><span className="subtle">Status: {domain.status.replaceAll("_", " ")}</span></div>)}<a className="wide-btn" href="/client/domain"><Globe2 size={16}/> Open domain status & automation</a></section>
       </div> : null}

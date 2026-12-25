@@ -1,6 +1,7 @@
 // How the Members page talks to the database. The page only knows this small interface, so it can be built and tested before the database functions exist.
 // The real connection (src/lib/membershipSupabaseGateway.ts) is switched on in src/lib/membershipConfig.ts once migration 284 is applied.
 // v1 only TRACKS members. Nothing here bills anyone, sends email or hides products from shoppers.
+import { csvFile } from "./csv.ts";
 
 export type MemberTier = { id: string; name: string; perks: string; active: boolean };
 export type MemberStatus = "active" | "paused" | "ended";
@@ -85,11 +86,8 @@ export function friendlyMembershipError(message: string | null | undefined): str
   return "We could not save that right now. Nothing was changed. Please try again in a moment.";
 }
 
-// A spreadsheet-safe CSV of the member list. Every cell is quoted; a cell that starts with = + - @ (or a tab/return) gets a leading apostrophe so Excel or Sheets
-// never runs it as a formula (a customer could have typed anything as their name). Opens correctly in Excel thanks to the byte-order mark.
-const csvCell = (value: string) => { const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value; return `"${safe.replace(/"/g, '""')}"`; };
 export function membersToCsv(members: MemberRow[], tiers: MemberTier[]): string {
   const tierName = new Map(tiers.map((t) => [t.id, t.name]));
   const rows = [["Email", "Name", "Phone", "Tier", "Status", "Renews on", "Notes"], ...members.map((m) => [m.email, m.fullName, m.phone, tierName.get(m.tierId) ?? "", memberStatusLabel[m.status], m.renewsOn, m.notes])];
-  return `\uFEFF${rows.map((r) => r.map(csvCell).join(",")).join("\r\n")}\r\n`;
+  return csvFile(rows);
 }
