@@ -830,7 +830,7 @@ async function processBuild(admin: AdminClient, job: AutomationJob) {
   const gallery = await publishGalleryPhotos(admin, job, configRes.data.github_owner, configRes.data.github_repo, sourceBranch, token);
   const brand = await publishBrandPictures(admin, job, configRes.data.github_owner, configRes.data.github_repo, sourceBranch, token);
   const withPages = <T extends JsonRecord>(config: T): T => (multiPage ? { ...config, schemaVersion: "nxq-business-v2", pages: pagesConfig(pageIds) } as T : config);
-  const generatedConfig = `export const siteConfig = ${JSON.stringify(withPages(withServiceLinks(applyBrandConfig(buildSiteConfig(projectRes.data.build_plan as JsonRecord, runtimeConfig, { gallery: gallery.config }), brand.config), servicePages)), null, 2)};\n`;
+  const generatedConfig = `export const siteConfig = ${JSON.stringify(withServiceLinks(withPages(applyBrandConfig(buildSiteConfig(projectRes.data.build_plan as JsonRecord, runtimeConfig, { gallery: gallery.config }), brand.config)), servicePages), null, 2)};\n`;
   await assertProviderMutationAllowed(admin, job);
   await upsertRepoFile(configRes.data.github_owner, configRes.data.github_repo, sourceBranch, "site.config.js", encodeBase64(generatedConfig), token, "Terium: generate client website config");
   const expectedPreviewCommitSha = await getBranchSha(configRes.data.github_owner, configRes.data.github_repo, sourceBranch, token);
@@ -838,7 +838,7 @@ async function processBuild(admin: AdminClient, job: AutomationJob) {
   await updateStep(admin, runId, "generate_website_draft", "completed", { blueprint: template, legal_pages: legalPages, page_words: wordsReport, search_files: { address: origin, listed, site_map_pages: map ? paths.length : 0 }, ...(multiPage ? { pages: pageIds, page_reports: pageReports, service_pages: servicePages.map((page) => page.slug), service_pages_removed: oldServicePages } : {}), expected_preview_commit_sha: expectedPreviewCommitSha, gallery_photos: gallery.published, gallery_skipped: gallery.skipped, brand_pictures: brand.published, brand_skipped: brand.skipped });
 
   await updateStep(admin, runId, "run_quality_checks", "running");
-  const generated = withPages(withServiceLinks(applyBrandConfig(buildSiteConfig(projectRes.data.build_plan as JsonRecord, runtimeConfig, { gallery: gallery.config }), brand.config), servicePages));
+  const generated = withServiceLinks(withPages(applyBrandConfig(buildSiteConfig(projectRes.data.build_plan as JsonRecord, runtimeConfig, { gallery: gallery.config }), brand.config)), servicePages);
   const quality = {
     business_name: Boolean(generated.business.name),
     services: generated.services.length > 0,
