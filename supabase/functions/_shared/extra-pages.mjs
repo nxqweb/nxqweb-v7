@@ -12,7 +12,7 @@ export const MAX_LOCATION_PAGES = 100;
 const ALL_LOCATIONS = "/locations/";
 const LINKS_ON_MAIN_PAGES = 12;
 
-// saved: rows of client_page_words (draft 68), newer than the setup form: { kind: "service" | "town", name, words }. Empty words mean "no page for this one". Before the table exists the list is empty and the plan counts.
+// saved: rows of client_page_words (draft 75), newer than the setup form: { kind: "service" | "town", name, words }. Empty words mean "no page for this one". Before the table exists the list is empty and the plan counts.
 export function withSavedWords(buildPlan, saved) {
   const plan = record(buildPlan);
   const rows = (Array.isArray(saved) ? saved : []).map(record);

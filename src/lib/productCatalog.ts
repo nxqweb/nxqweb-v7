@@ -394,7 +394,8 @@ export const productTiers: ProductTierDefinition[] = [
       "Page, click and scroll summaries in your portal",
       "Automatic monthly report once your site is live, with visits, inquiries and suggestions",
       "Lead-source and funnel insights",
-      "New improvement suggestions each month",
+      "A page of its own for up to 12 towns you serve, from what you tell us about each",
+      "What to do next for search: up to five steps found on your own website, in your portal and monthly report",
     ],
   },
   {
@@ -406,6 +407,7 @@ export const productTiers: ProductTierDefinition[] = [
     outcome: "Custom scale",
     features: [
       "Everything in Intelligence",
+      "A page of its own for each of your locations",
       "Custom page and location scope",
       "Advanced reporting and workflows",
       "Multi-location and team requirements",

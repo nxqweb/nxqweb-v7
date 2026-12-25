@@ -43,8 +43,8 @@ export function reportWindow(reportMonth, now = new Date()) {
 const pct = (now, before) => (before > 0 ? Math.round(((now - before) / before) * 100) : null);
 
 // Up to 5 short, plain suggestions. Each rule fires only on real numbers; a month with nothing to say gets one calm line.
-/** @param {any} summary @param {any} [health] @param {any} [value] calls, bookings and sales (report-value.ts) @returns {string[]} */
-export function buildRecommendations(summary, health = {}, value = null) {
+/** @param {any} summary @param {any} [health] @param {any} [value] calls, bookings and sales (report-value.ts) @param {string[]} [advice] from the search check (seo-advice.mjs), for plans that include it @returns {string[]} */
+export function buildRecommendations(summary, health = {}, value = null, advice = []) {
   const out = [];
   // summary === null means the visits and inquiries could not be read this time: say so plainly, never "everything looks healthy".
   const activityKnown = summary !== null && summary !== undefined;
@@ -61,10 +61,10 @@ export function buildRecommendations(summary, health = {}, value = null) {
     if (change !== null && change <= -20) out.push(`Visits are down ${Math.abs(change)}% from last month. Fresh photos or an updated services section can help. Send us a change request and we will take care of it.`);
     if (summary.avg_scroll_depth !== null && summary.avg_scroll_depth < 40 && summary.page_views >= 30) out.push(`On a typical day the deepest scroll we recorded was only about ${summary.avg_scroll_depth}% of the page. Keep your most important information near the top.`);
   }
-  if (out.length === 0) {
+  if (out.length === 0 && (!activityKnown || advice.length === 0)) {
     out.push(activityKnown
       ? "Everything looks healthy this month. Ask happy customers for a review: your Get reviews page has a link and a printable QR card."
       : "Your website checks ran this month. Visits and inquiries could not be read this time, so they are not in this report.");
   }
-  return out.slice(0, 5);
+  return [...out.slice(0, 5 - advice.length), ...advice];
 }

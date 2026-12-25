@@ -1,5 +1,5 @@
 // Runs the REAL build-business-website, build-business-seo-artifacts, build-business-location-pages and run-website-maintenance functions inside Deno with a pretend database, GitHub, Netlify and website. No network.
-// Started by scripts/test-search-ready.mjs. It proves which files the functions write and what they save. It does not prove how GitHub and Netlify really answer.
+// Started by scripts/lib/run-search-worker.mjs, for test-search-ready.mjs and test-town-and-location-pages.mjs. It proves which files the functions write and what they save. It does not prove how GitHub and Netlify really answer.
 const { Deno } = globalThis;
 let db;
 

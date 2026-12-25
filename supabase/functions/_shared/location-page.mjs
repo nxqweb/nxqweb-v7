@@ -19,7 +19,7 @@ export function canonicalUrl(location, siteUrl) {
   } catch { return path; }
 }
 
-// What the client filled in on /client/business/locations about this one place (draft 68 keeps it in structured_data.page). Empty until then.
+// What the client filled in on /client/business/locations about this one place (draft 75 keeps it in structured_data.page). Empty until then.
 export function locationExtras(location) {
   const page = record(record(location?.structured_data).page);
   const visit = page.customers_visit === true;
@@ -44,6 +44,15 @@ export function locationVerdicts(locations) {
 }
 export const chooseLocations = (locations) => locationVerdicts(locations).filter((entry) => entry.why === "").map((entry) => entry.location);
 
+// current_client_create_location fills three fields with stock sentences ("Professional services from ..."). The client never wrote those, so they do not reach a page.
+const head = (text, max) => text.slice(0, max).trim();
+const stock = (location) => ({
+  title: head(`${flat(location.display_name)} | ${flat(location.city)}, ${flat(location.state_region)}`, 160),
+  description: head(`Professional services from ${flat(location.display_name)} in ${flat(location.city)}, ${flat(location.state_region)}.`, 155),
+});
+const ownText = (value, filler) => { const text = flat(value); return text === filler ? "" : text; };
+const ownSummary = (service) => ownText(service.summary, head(`${flat(service.service_name)} available from this location.`, 500));
+
 export function locationFacts(businessName, location, siteUrl, services = []) {
   const name = flat(businessName) || "Business";
   const city = flat(location.city);
@@ -53,12 +62,14 @@ export function locationFacts(businessName, location, siteUrl, services = []) {
   const extras = locationExtras(location);
   const offered = services.map((service) => flat(service.service_name)).filter(Boolean);
   const phone = flat(location.phone);
+  const filler = stock(location);
+  const lead = ownText(location.seo_description, filler.description);
   const summary = [`${name} in ${place || flat(location.display_name) || area || "your area"}`, offered.length ? offered.slice(0, 5).join(", ") : "", extras.street, phone ? `Call ${phone}` : ""].filter(Boolean).join(". ");
   return {
     name, city, region, place, area, ...extras,
-    title: flat(location.seo_title) || `${name} in ${place || flat(location.display_name) || "your area"}`,
-    description: cut(flat(location.seo_description) || flat(extras.words) || `${summary}.`, 160),
-    lead: flat(location.seo_description),
+    title: ownText(location.seo_title, filler.title) || `${name} in ${place || flat(location.display_name) || "your area"}`,
+    description: cut(lead || flat(extras.words) || `${summary}.`, 160),
+    lead,
     canonical: canonicalUrl(location, siteUrl),
   };
 }
@@ -88,7 +99,7 @@ function styledPage(facts, location, services, look, others) {
     ["Phone", phone ? `<a href="tel:${esc(phoneHref(phone))}">${esc(phone)}</a>` : ""],
     ["Email", email ? `<a href="mailto:${esc(email)}">${esc(email)}</a>` : ""],
   ].filter(([, value]) => value);
-  const cards = services.filter((service) => flat(service.service_name)).map((service, index) => [String(index + 1).padStart(2, "0"), flat(service.service_name), flat(service.summary)]);
+  const cards = services.filter((service) => flat(service.service_name)).map((service, index) => [String(index + 1).padStart(2, "0"), flat(service.service_name), ownSummary(service)]);
   const page = `<!doctype html>
 <html lang="en">
   <head>

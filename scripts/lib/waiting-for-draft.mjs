@@ -31,9 +31,10 @@ export const WAITING_FOR_DRAFT = {
   "src/components/DeleteMyData.tsx": ["cancel_current_account_deletion"], // draft 64
   "src/components/DataDeletionCard.tsx": ["owner_data_deletions"], // draft 64
   "supabase/functions/remove-locked-file/index.ts": ["finish_locked_file_removal"], // draft 59
+  "src/lib/ownPageWordsCalls.ts": ["get_my_page_words", "save_my_page_words", "get_my_location_pages", "save_my_location_page"], // draft 75
 };
 // Draft files whose NEW tables are already read by code that refuses to run without them, or that goes on as if they were empty (scripts/test-select-columns-exist.mjs and validate-autonomy-ops-wave23-contract.mjs read them).
-export const DRAFTS_WITH_TABLES_IN_USE = ["docs/drafts/migrations/59_photo_safety_gate.sql", "docs/drafts/migrations/60_receptionist_tab.sql", "docs/drafts/migrations/62_site_designs.sql"];
+export const DRAFTS_WITH_TABLES_IN_USE = ["docs/drafts/migrations/59_photo_safety_gate.sql", "docs/drafts/migrations/60_receptionist_tab.sql", "docs/drafts/migrations/62_site_designs.sql", "docs/drafts/migrations/75_page_words.sql"];
 export const isWaitingForDraft = (site) => (WAITING_FOR_DRAFT[site.file.replaceAll("\\", "/")] ?? []).includes(site.name);
 
 // The same for a column: the code must work when the read fails. scripts/test-select-columns-exist.mjs checks the draft really adds it, and fails once it is in a migration.
