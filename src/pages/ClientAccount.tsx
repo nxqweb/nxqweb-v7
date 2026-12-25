@@ -70,7 +70,7 @@ function Usage({ account }: { account: Account }) {
       {lines.length ? <ul className="account-usage">{lines.map((line) => (
         <li key={line.key}>
           <div className="account-usage-top"><strong>{line.href ? <a href={line.href}>{line.label}</a> : line.label}</strong><span>{line.value}</span></div>
-          {line.percent !== null ? <div aria-label={line.label} aria-valuemax={100} aria-valuemin={0} aria-valuenow={line.percent} aria-valuetext={line.value} className={line.percent >= 100 ? "account-bar full" : "account-bar"} role="progressbar"><span style={{ width: `${line.percent}%` }} /></div> : null}
+          {line.percent !== null ? <div role="progressbar" aria-label={line.label} aria-valuemax={100} aria-valuemin={0} aria-valuenow={line.percent} aria-valuetext={line.value} className={line.percent >= 100 ? "account-bar full" : "account-bar"}><span style={{ width: `${line.percent}%` }} /></div> : null}
           {line.note ? <p className="subtle">{line.note}</p> : null}
         </li>))}</ul> : null}
       {unread.length ? <p className="subtle" role="status">{unread.join(" and ")} usage could not be checked right now.</p> : null}

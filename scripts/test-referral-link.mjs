@@ -40,11 +40,13 @@ const day = 24 * 60 * 60 * 1000;
 const now = Date.UTC(2026, 9, 20);
 const lib = read("src/lib/referralCode.ts");
 const portal = read("src/pages/ClientPortal.tsx");
+const account = read("src/pages/ClientAccount.tsx");
+const signOut = read("src/lib/signOut.ts");
 check("a browser-remembered code expires (fresh stamp ok, old, missing, junk and future stamps are refused)", isFreshStamp(now - day, now) && !isFreshStamp(now - pendingReferralMaxAgeMs - 1, now) && !isFreshStamp(null, now) && !isFreshStamp("abc", now) && !isFreshStamp(now + 10 * day, now) && !isFreshStamp(0, now));
 check("the browser-remembered code only counts for a brand-new account", isNewAccount(new Date(now - day).toISOString(), now) && !isNewAccount(new Date(now - newAccountMaxAgeMs - day).toISOString(), now) && !isNewAccount(undefined, now) && !isNewAccount("not a date", now));
 check("reading the remembered code requires the fresh stamp, and clearing removes both keys", /isFreshStamp\(window\.localStorage\.getItem\(pendingReferralAtKey\), nowMs\)/.test(lib) && /removeItem\(pendingReferralKey\); window\.localStorage\.removeItem\(pendingReferralAtKey\)/.test(lib) && pendingReferralAtKey === "nxq-pending-referral-at-v1");
 check("the claimer only uses the browser's code for a new account, and the account's own code always counts", /referralCodeFromUser\(user\) \|\| \(isNewAccount\(user\.created_at, Date\.now\(\)\) \? readPendingReferral\(\) : ""\)/.test(claimer));
-check("logging out forgets any remembered code", /async function handleLogout\(\) \{[\s\S]{0,160}clearPendingReferral\(\);/.test(portal) && /import \{ clearPendingReferral \} from "\.\.\/lib\/referralCode"/.test(portal));
+check("logging out forgets any remembered code", /export async function signOutToLogin\(\) \{[\s\S]{0,160}clearPendingReferral\(\);/.test(signOut) && /import \{ clearPendingReferral \} from "\.\/referralCode"/.test(signOut) && [portal, account].every((page) => /onClick=\{\(\) => void signOutToLogin\(\)\}/.test(page) && !/auth\.signOut\(/.test(page)));
 
 console.log(failures ? `\n${failures} check(s) failed.` : "\nAll referral-link checks passed (offline).");
 process.exit(failures ? 1 : 0);
