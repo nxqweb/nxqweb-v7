@@ -5,10 +5,12 @@ import { serviceKeyFromName, timeZoneChoices, weekdayDisplayOrder, weekdayNames 
 import { defaultDay, draftToHours, hoursProblem, hoursToDraft, splitForBreak, type DayDraft } from "../lib/bookingHours";
 import { noticeMinutes, noticeParts, noticeUnits, type NoticeUnit } from "../lib/bookingNotice";
 import { formatSlot, isValidTimeZone, type HoursPeriod } from "../lib/bookingTime";
+import { BookingCustomerEmails } from "../components/BookingCustomerEmails";
 import { BookingLookCard } from "../components/BookingLookCard";
 import { BookingParallelSlots } from "../components/BookingParallelSlots";
 import { BookingStaffList } from "../components/BookingStaffList";
 import { appointmentForRequest, friendlyAppointmentError, groupAppointmentsByDay, type AppointmentRow } from "../lib/bookingAppointments";
+import { customerHearsIt, type CustomerEmails } from "../lib/bookingEmails";
 import { bookingStatusLabel, emptyBookingSetup, friendlyOwnerBookingError, type BookingRequestRow, type BookingRequestStatus, type BookingSetup, type OwnerBookingGateway } from "../lib/bookingGateway";
 
 // Request-only booking for the business: set up the page, then answer the requests that come in. Nothing here confirms, charges or messages anyone.
@@ -28,9 +30,10 @@ export function ClientBooking({ gateway }: { gateway: OwnerBookingGateway | null
   const [service, setService] = useState({ name: "", minutes: "60" });
   const [editing, setEditing] = useState<{ key: string; name: string; minutes: string } | null>(null);
   // Who asked for what, kept for every request seen on this page, so an appointment keeps its name when the list below is filtered.
-  const [people, setPeople] = useState<Record<string, { who: string; service: string; staff: string }>>({});
+  const [people, setPeople] = useState<Record<string, { who: string; service: string; staff: string; email: string }>>({});
   const [days, setDays] = useState<DayDraft[]>(() => Array.from({ length: 7 }, () => ({ ...defaultDay })));
   const [extras, setExtras] = useState<HoursPeriod[]>([]);
+  const [emails, setEmails] = useState<CustomerEmails | null>(null); // null = not in the database yet (draft 72)
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [appointments, setAppointments] = useState<AppointmentRow[]>([]); // only used when confirmed appointments are switched on (migration 308)
 
@@ -45,16 +48,25 @@ export function ClientBooking({ gateway }: { gateway: OwnerBookingGateway | null
   const loadRequests = useCallback(async (status: BookingRequestStatus | "") => {
     if (!gateway) return;
     const mine = ++requestSeq.current; // a slower, older answer must never replace a newer one
-    try { const rows = await gateway.listRequests(status); setPeople((seen) => ({ ...seen, ...Object.fromEntries(rows.map((r) => [r.id, { who: r.contactName, service: r.serviceName, staff: r.staffName ?? "" }])) })); if (mine === requestSeq.current) setRequests(rows); }
+    try { const rows = await gateway.listRequests(status); setPeople((seen) => ({ ...seen, ...Object.fromEntries(rows.map((r) => [r.id, { who: r.contactName, service: r.serviceName, staff: r.staffName ?? "", email: r.contactEmail }])) })); if (mine === requestSeq.current) setRequests(rows); }
     catch { if (mine === requestSeq.current) setError("Your requests could not be loaded right now. Please try again shortly."); }
   }, [gateway]);
   const appointmentsApi = gateway?.appointments;
+  const hears = (email: string) => customerHearsIt(emails, email);
+  const emailing = Boolean(emails?.on && emails.working);
   const loadAppointments = useCallback(async () => {
     if (!appointmentsApi) return;
     const from = new Date(Date.now() - 86400000).toISOString(); const to = new Date(Date.now() + 90 * 86400000).toISOString();
     try { setAppointments(await appointmentsApi.listAppointments(from, to)); } catch { setError("Your confirmed appointments could not be loaded right now. Please try again shortly."); }
   }, [appointmentsApi]);
   useEffect(() => { void loadAppointments(); }, [loadAppointments]);
+  const hasWorkspace = setup.hasWorkspace;
+  useEffect(() => {
+    if (!hasWorkspace) return;
+    let live = true;
+    void gateway?.emails?.load().then((found) => { if (live) setEmails(found); }, () => undefined);
+    return () => { live = false; };
+  }, [gateway, hasWorkspace]);
   useEffect(() => {
     (async () => {
       if (!gateway) { setLoaded(true); return; }
@@ -135,23 +147,23 @@ export function ClientBooking({ gateway }: { gateway: OwnerBookingGateway | null
   // Declining or cancelling a confirmed request also cancels its appointment and frees the time (migration 311, applied on staging), so ask first and reload the appointment list afterwards.
   function updateRequest(row: BookingRequestRow, status: BookingRequestStatus) {
     const frees = Boolean(appointmentsApi && appointmentForRequest(appointments, row.id)) && (status === "declined" || status === "cancelled");
-    if (frees && !window.confirm(`${status === "declined" ? "Decline" : "Cancel"} ${row.contactName}'s request? Their confirmed appointment is cancelled too and the time becomes free again. Terium Web does not message them, so tell them yourself.`)) return;
+    if (frees && !window.confirm(`${status === "declined" ? "Decline" : "Cancel"} ${row.contactName}'s request? Their confirmed appointment is cancelled too and the time becomes free again. ${hears(row.contactEmail) ? "They get an email about it." : "Terium Web does not message them, so tell them yourself."}`)) return;
     void run(`req-${row.id}`, async () => { await gateway!.updateRequest(row.id, status, notes[row.id] ?? row.ownerNote); await loadRequests(filter); if (frees) await loadAppointments(); adopt(await gateway!.load()); }, frees ? `Marked as ${bookingStatusLabel[status].toLowerCase()}. The appointment is cancelled and the time is free again.` : `Marked as ${bookingStatusLabel[status].toLowerCase()}.`);
   }
-  // Confirming blocks that time for everyone else and cannot overlap another confirmed appointment (the database refuses it). It does not message the customer: tell them yourself.
+  // Confirming blocks that time for everyone else and cannot overlap another confirmed appointment (the database refuses it). With draft 72 the customer gets an email about it.
   function confirmRequest(row: BookingRequestRow) {
     if (!appointmentsApi) return;
     const when = Number.isNaN(Date.parse(row.requestedStartAt)) ? "that time" : formatSlot(Date.parse(row.requestedStartAt), row.timezone || setup.timezone, true);
-    if (!window.confirm(`Confirm ${row.contactName} for ${when}? That time will be blocked on your calendar. Terium Web does not message them, so tell them yourself.`)) return;
+    if (!window.confirm(`Confirm ${row.contactName} for ${when}? That time will be blocked on your calendar. ${hears(row.contactEmail) ? "They get an email about it." : "Terium Web does not message them, so tell them yourself."}`)) return;
     void run(`req-${row.id}`, async () => {
       await appointmentsApi.confirmRequest(row.id);
       await loadAppointments(); await loadRequests(filter);
       adopt(await gateway!.load());
-    }, "Confirmed. That time is now blocked. Tell the customer.", friendlyAppointmentError);
+    }, hears(row.contactEmail) ? "Confirmed. That time is now blocked. The customer gets an email in about three minutes." : "Confirmed. That time is now blocked. Tell the customer.", friendlyAppointmentError);
   }
   function cancelAppointment(appointment: AppointmentRow, who: string) {
     if (!appointmentsApi) return;
-    if (!window.confirm(`Cancel the confirmed appointment for ${who} on ${formatSlot(appointment.startsAtMs, setup.timezone, true)}? The time becomes free again. Terium Web does not message them, so tell them yourself.`)) return;
+    if (!window.confirm(`Cancel the confirmed appointment for ${who} on ${formatSlot(appointment.startsAtMs, setup.timezone, true)}? The time becomes free again. ${hears(people[appointment.requestId ?? ""]?.email ?? "") ? "They get an email about it." : "Terium Web does not message them, so tell them yourself."}`)) return;
     void run(`appt-${appointment.id}`, async () => {
       await appointmentsApi.cancelAppointment(appointment.id);
       await loadAppointments();
@@ -213,12 +225,14 @@ export function ClientBooking({ gateway }: { gateway: OwnerBookingGateway | null
 
         {gateway.parallel ? <BookingParallelSlots api={gateway.parallel} /> : null}
 
+        {gateway.emails && emails ? <BookingCustomerEmails api={gateway.emails} onChange={setEmails} value={emails} /> : null}
+
         {gateway.staff ? <BookingStaffList api={gateway.staff} /> : null}
 
         {appointmentsApi ? (
           <section className="panel panel-wide" data-testid="booking-appointments" aria-labelledby="appt-title">
             <h2 id="appt-title">Confirmed appointments</h2>
-            <p className="subtle">Times you confirmed. Two confirmed appointments can never overlap. Cancelling one frees the time. Customers are not messaged: tell them yourself.</p>
+            <p className="subtle">Times you confirmed. Two confirmed appointments can never overlap. Cancelling one frees the time. {emailing ? "Customers who left an email address hear it from us." : "Customers are not messaged: tell them yourself."}</p>
             {appointments.length === 0 ? <div className="empty-state">Nothing confirmed yet. Use "Confirm this time" on a request below.</div> : groupAppointmentsByDay(appointments, setup.timezone).map((group) => (
               <div key={group.dateKey}>
                 <h3>{group.label}</h3>
@@ -265,7 +279,7 @@ export function ClientBooking({ gateway }: { gateway: OwnerBookingGateway | null
             </article>
           ))}
           {requests.length >= 200 ? <p className="subtle" data-testid="booking-requests-capped">Showing the newest 200 requests. Delete old ones to see earlier ones.</p> : null}
-          <p className="subtle">{appointmentsApi ? "Reply to each person yourself by email or phone. Confirming a time only blocks it on your calendar. Terium Web does not message customers, send reminders or take payments." : "Reply to each person yourself by email or phone. Terium Web does not confirm appointments, send reminders or take payments."}</p>
+          <p className="subtle">{emailing ? "Customers who left an email address get a short email when you confirm, decline or cancel. Call the others yourself. Terium Web does not send reminders or take payments." : appointmentsApi ? "Reply to each person yourself by email or phone. Confirming a time only blocks it on your calendar. Terium Web does not message customers, send reminders or take payments." : "Reply to each person yourself by email or phone. Terium Web does not confirm appointments, send reminders or take payments."}</p>
         </section>
 
         <section className="panel panel-wide" data-testid="booking-page-settings">

@@ -88,7 +88,7 @@ export function ClientBookingToday({ gateway }: { gateway: OwnerBookingGateway |
                 ))}
               </ul>
             )}
-            <p className="subtle">Answer a request on the booking screen. Confirming only blocks the time on your calendar; customers are not messaged.</p>
+            <p className="subtle">Answer a request on the booking screen. Confirming blocks the time on your calendar. Unless emails to customers are on there, customers are not messaged.</p>
             <a className="wide-btn" href="/client/booking">Open the booking screen</a>
           </section>
         </> : null}

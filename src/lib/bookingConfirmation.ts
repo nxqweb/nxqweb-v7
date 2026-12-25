@@ -9,6 +9,7 @@ export type BookingConfirmationInput = {
   timeZone: string;
   personName?: string;
   email?: string;
+  emailsAnswers?: boolean; // the business emails people when it answers, and those emails really go out (draft 72)
   canCheckOnline: boolean; // the page offers "check or cancel" (migration 318)
 };
 
@@ -52,6 +53,8 @@ export function bookingConfirmation(input: BookingConfirmationInput): BookingCon
     summary,
     nextSteps,
     checkEmail,
-    noEmailNote: "No confirmation email is sent yet, so keep your request code (copy it or take a screenshot).",
+    noEmailNote: input.emailsAnswers && cleanBookingEmail(input.email)
+      ? `You get an email when ${business} answers. Keep your request code too, in case it lands in your spam folder.`
+      : "No confirmation email is sent yet, so keep your request code (copy it or take a screenshot).",
   };
 }

@@ -11,6 +11,7 @@ export const WAITING_FOR_DRAFT = {
   "src/lib/siteAssistantAi.ts": ["get_my_assistant_ai", "save_my_assistant_ai"], // draft 56, and siteAssistantAiOn is off
   "supabase/functions/answer-site-question/ai.ts": ["site_assistant_ai_on", "site_assistant_ai_context", "site_assistant_ai_note", "nxq_ai_hold", "nxq_ai_settle"], // drafts 54 and 56, and SITE_ASSISTANT_AI_ENABLED is off
   "src/components/PlanPayCard.tsx": ["current_client_payment_options"], // draft 55
+  "src/lib/myDataReader.ts": ["current_client_payment_receipts"], // draft 55
   "src/components/PaymentReceipts.tsx": ["current_client_payment_receipts"], // draft 55
   "src/components/OwnerPlanPaymentSettings.tsx": ["owner_plan_payment_settings"], // draft 55
   "src/components/OwnerFirstPayment.tsx": ["owner_set_payment_tax", "owner_record_payment"], // drafts 55 and 69
@@ -18,6 +19,9 @@ export const WAITING_FOR_DRAFT = {
   "src/components/OneTimeAmounts.tsx": ["current_client_next_payment"], // draft 69
   "src/components/OwnerChangeRequests.tsx": ["owner_waiting_change_requests", "owner_decide_change_request"], // draft 70
   "src/pages/ClientBusinessChanges.tsx": ["answer_current_client_change_request"], // draft 70
+  "src/lib/bookingEmails.ts": ["get_my_booking_customer_emails", "set_my_booking_customer_emails", "get_public_booking_emails"], // draft 72
+  "src/components/SitePreviewCard.tsx": ["current_client_site_look", "decide_current_client_site_look"], // draft 73
+  "src/components/OwnerSiteLooks.tsx": ["owner_site_looks", "owner_put_website_online"], // draft 73
   "src/lib/receptionistSupabaseGateway.ts": [ // draft 60
     "client_block_my_receptionist_caller", "client_delete_my_calendar_event", "client_delete_my_note", "client_end_my_calendar_link", "client_mark_my_receptionist_call", "client_my_calendar_link_since",
     "client_my_receptionist_calls", "client_my_summary", "client_new_my_calendar_link", "client_save_my_calendar_event", "client_save_my_note", "client_save_my_receptionist_options",

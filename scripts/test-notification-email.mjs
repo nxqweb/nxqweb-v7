@@ -14,13 +14,14 @@ function check(name, ok, detail = "") {
   else { failures += 1; console.log(`FAIL  ${name}${detail ? ` - ${detail}` : ""}`); }
 }
 
-function makeStore({ clients = {}, owners = [] } = {}) {
+function makeStore({ clients = {}, owners = [], bookings = {} } = {}) {
   const inserted = [];
   const store = {
     inserted,
     getClient: async (id) => clients[id] ?? null,
     listOwnerEmails: async () => owners,
     hasEmailCopy: async (src, to) => inserted.some((r) => r.metadata.email_of_delivery_id === src && r.recipient_reference === to),
+    getBookingContact: async (id, clientId) => (bookings[id]?.client_id === clientId ? bookings[id] : null),
     insertEmailDelivery: async (row) => { inserted.push(row); },
   };
   return store;
@@ -62,7 +63,7 @@ check("owner alerts are capped", MAX_OWNER_RECIPIENTS === 5 && (await ensureEmai
 check("an owner alert about a QA-only client stays in-app", (await ensureEmailCopies(makeStore({ clients: { c1: { ...real, qa_only: true } }, owners: ["boss@gmail.com"] }), ownerAlert(), true)).skipped === "qa_only_client");
 check("no valid owner address means nothing is created", (await ensureEmailCopies(makeStore({ clients: { c1: real }, owners: ["nope"] }), ownerAlert(), true)).skipped === "no_deliverable_owner_email");
 check("a client template is not emailed to an owner row and vice versa", (await ensureEmailCopies(makeStore({ clients: { c1: real }, owners: ["boss@gmail.com"] }), ownerAlert({ template_key: "billing_payment_failed" }), true)).skipped === "template_not_emailed" && (await ensureEmailCopies(makeStore({ clients: { c1: real } }), inApp({ template_key: "billing_freeze_review_owner_attention" }), true)).skipped === "template_not_emailed");
-check("allow-lists are small and explicit", CLIENT_EMAIL_TEMPLATES.size === 24 && OWNER_EMAIL_TEMPLATES.size === 19 && OWNER_EMAIL_TEMPLATES.has("client_file_caught_owner"));
+check("allow-lists are small and explicit", CLIENT_EMAIL_TEMPLATES.size === 26 && OWNER_EMAIL_TEMPLATES.size === 19 && OWNER_EMAIL_TEMPLATES.has("client_file_caught_owner"));
 check("a denied-setup notice is never emailed (the billing guard would always refuse it)", !CLIENT_EMAIL_TEMPLATES.has("business_setup_denied") && (await ensureEmailCopies(makeStore({ clients: { c1: real } }), inApp({ template_key: "business_setup_denied" }), true)).skipped === "template_not_emailed");
 
 // ---- new store order emails use fixed wording too
@@ -101,6 +102,14 @@ check("an email row with its own valid address uses it", (await resolveRecipient
 check("a digest row with no address falls back to the client's contact email", (await resolveRecipientEmail(makeStore({ clients: { c1: real } }), emailRow())).email === "pat.owner@gmail.com");
 check("the fallback refuses QA-only clients, bad addresses, unknown clients and owner rows", (await resolveRecipientEmail(makeStore({ clients: { c1: { ...real, qa_only: true } } }), emailRow())).reason === "qa_only_client" && (await resolveRecipientEmail(makeStore({ clients: { c1: { ...real, contact_email: "x" } } }), emailRow())).reason === "no_deliverable_client_email" && (await resolveRecipientEmail(makeStore(), emailRow())).reason === "client_not_found" && (await resolveRecipientEmail(makeStore({ clients: { c1: real } }), emailRow({ recipient_kind: "owner" }))).reason === "no_recipient_address");
 check("an invalid explicit address does not stop a client fallback but never sends to the invalid one", (await resolveRecipientEmail(makeStore({ clients: { c1: real } }), emailRow({ recipient_reference: "garbage" }))).email === "pat.owner@gmail.com");
+
+// ---- the answer to a booking customer (draft 72): the address is looked up at the last moment
+const soon = new Date(Date.now() + 86_400_000).toISOString();
+const bookings = { b1: { client_id: "c1", contact_email: "Visitor@Gmail.com", requested_start_at: soon }, b2: { client_id: "c1", contact_email: "v@gmail.com", requested_start_at: "2020-01-01T00:00:00Z" }, b3: { client_id: "c2", contact_email: "v@gmail.com", requested_start_at: soon } };
+const answerTo = async (id, extra = {}, client = real) => { const found = await resolveRecipientEmail(makeStore({ clients: { c1: client }, bookings }), emailRow({ recipient_kind: "lead", template_key: "booking_customer_confirmed", metadata: { booking_request_id: id }, ...extra })); return found.email ?? found.reason; };
+check("a booking answer goes to the address on the request", await answerTo("b1") === "visitor@gmail.com");
+check("a deleted request, another client's request and a time that has passed are never emailed", await answerTo("gone") === "booking_request_deleted" && await answerTo("b3") === "booking_request_deleted" && await answerTo("b2") === "booking_time_passed");
+check("no other notice can reach a visitor, and a test client's visitors get nothing", await answerTo("b1", { template_key: "new_lead" }) === "no_recipient_address" && await answerTo("b1", {}, { ...real, qa_only: true }) === "qa_only_client");
 
 // ---- how the sender uses it (static)
 const sender = fs.readFileSync("supabase/functions/dispatch-notifications/index.ts", "utf8");

@@ -42,7 +42,7 @@ export function BookingManage({ api, slug, prefill = null }: { api: ManageApi; s
     try {
       await api.cancel(slug, c, e);
       setResult(await api.lookup(slug, c, e));
-      setMessage("Your request was cancelled. The business was not messaged; they will see it the next time they look.");
+      setMessage("Your request was cancelled. The business sees it in their list.");
     } catch (err) { setError(friendlyManageError(err instanceof Error ? err.message : "")); }
     finally { setBusy(false); }
   }
