@@ -4,6 +4,7 @@
 // Embedded resources (`other(...)`), `*`, aliases and casts are skipped, so a PASS is necessary, not sufficient.
 import fs from "node:fs";
 import path from "node:path";
+import { COLUMNS_WAITING_FOR_DRAFT } from "./lib/waiting-for-draft.mjs";
 
 const migrationsDir = "supabase/migrations";
 const sql = fs.readdirSync(migrationsDir).filter((f) => f.endsWith(".sql")).sort().map((f) => fs.readFileSync(path.join(migrationsDir, f), "utf8")).join("\n");
@@ -46,6 +47,13 @@ const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) =
 const files = [...walk("src"), ...walk("supabase/functions")].filter((f) => /\.(ts|tsx)$/.test(f));
 
 let checked = 0, problems = [];
+for (const { file, column, draft } of COLUMNS_WAITING_FOR_DRAFT) {
+  const [table, name] = column.split(".");
+  const draftFile = `docs/drafts/migrations/${draft}`;
+  if (columns.get(table)?.has(name)) problems.push(`${file}: ${column} is in a real migration now, take it out of scripts/lib/waiting-for-draft.mjs`);
+  else if (!fs.existsSync(draftFile) || !new RegExp(`alter table public\\.${table} add column if not exists ${name}\\b`).test(fs.readFileSync(draftFile, "utf8"))) problems.push(`${file}: ${draft} does not add ${column}`);
+}
+const waits = (file, column) => COLUMNS_WAITING_FOR_DRAFT.some((entry) => entry.file === file.replaceAll("\\", "/") && entry.column === column);
 for (const file of files) {
   const text = fs.readFileSync(file, "utf8");
   for (const q of text.matchAll(/\.from\(\s*["'`]([a-z0-9_]+)["'`]\s*\)\s*\.select\(\s*["'`]([^"'`]*)["'`]/g)) {
@@ -55,7 +63,7 @@ for (const file of files) {
     for (let col of list.split(",").map((c) => c.trim()).filter(Boolean)) {
       if (col.includes(":") || col.includes("->") || col.includes("::") || col === "*") continue;
       checked++;
-      if (!columns.get(table).has(col)) problems.push(`${file}: ${table}.${col} does not exist`);
+      if (!columns.get(table).has(col) && !waits(file, `${table}.${col}`)) problems.push(`${file}: ${table}.${col} does not exist`);
     }
   }
 }
