@@ -64,6 +64,7 @@ export const CLIENT_EMAIL_TEMPLATES: ReadonlySet<string> = new Set([
   "business_domain_action_required",
   "booking_request_new",
   "booking_request_cancelled",
+  "privacy_delete_scheduled",
   "website_change_status", // only when the change needs an answer, see emailedTemplate()
 ]);
 
@@ -88,6 +89,9 @@ const FIXED_EMAIL_COPY: Readonly<Record<string, { subject: string; body: string 
   account_owner_client_message: { subject: "New message from a client", body: "A client wrote to you. Sign in to your Terium owner pages to read it and reply." },
   account_owner_setup_sent: { subject: "A website setup waits for your review", body: "A client sent their website setup. Sign in to your Terium owner pages to look at it and approve it." },
   account_owner_plan_change: { subject: "A client asked to change their plan", body: "A client asked for a different plan. Sign in to your Terium owner pages to decide." },
+  privacy_delete_scheduled: { subject: "Your Terium account will be deleted", body: "Your account and everything in it will be deleted in 30 days or more. Sign in to your Terium portal and open Security and privacy to see the day, download your data, or keep your account." },
+  security_owner_deletion_asked: { subject: "A client asked to delete their data", body: "A client asked to delete their account. If they still pay, stop their payment first. Sign in to your Terium owner pages and open Security to see who it is." },
+  security_owner_deletion_done: { subject: "A client's data was deleted", body: "Their website, its code and their Stripe customer still have to be removed by hand. Sign in to your Terium owner pages and open Security for the list." },
   security_owner_backup_missed: { subject: "Last night's backup did not work", body: "The nightly backup has not finished for more than a day. Older backups are still safe. Sign in to your Terium owner pages, or ask Claude to look at it." },
   security_owner_site_changed: { subject: "A live website changed without an update from us", body: "One of your client websites is not what we published. Sign in to your Terium owner pages and open Exceptions to see which one. If you did not change it yourself, put the last good version back." },
   security_owner_site_down: { subject: "A client website is not working", body: "One of your client websites did not pass its check, also after trying again. Sign in to your Terium owner pages and open Exceptions to see which one." },
@@ -106,6 +110,8 @@ export const OWNER_EMAIL_TEMPLATES: ReadonlySet<string> = new Set([
   "account_owner_setup_sent",
   "account_owner_plan_change",
   "security_owner_backup_missed",
+  "security_owner_deletion_asked",
+  "security_owner_deletion_done",
   "security_owner_site_changed",
   "security_owner_site_down",
 ]);

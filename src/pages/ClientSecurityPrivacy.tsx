@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { ArrowLeft, Download, KeyRound, ShieldCheck, Trash2 } from "lucide-react";
+import { ArrowLeft, Download, KeyRound, ShieldCheck } from "lucide-react";
+import { DeleteMyData } from "../components/DeleteMyData";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
 
 type EventRow = { id: string; event_type: string; severity: string; trusted: boolean; device_reference: string | null; created_at: string };
@@ -48,9 +49,8 @@ export function ClientSecurityPrivacy() {
 
   useEffect(() => { void load(); }, []);
 
-  async function request(type: "export" | "delete" | "restrict") {
+  async function request(type: "export" | "restrict") {
     if (!supabase) return;
-    if (type === "delete" && !window.confirm("Submit an account/data deletion request? Terium will verify the request before any destructive action.")) return;
 
     setError("");
     setMessage("");
@@ -64,7 +64,7 @@ export function ClientSecurityPrivacy() {
       return;
     }
 
-    setMessage(`${type} request submitted. No destructive deletion occurs automatically without the required verification workflow.`);
+    setMessage(type === "export" ? "We are putting your data together. The download shows up below in a few minutes." : "We have your request to restrict how your data is used.");
     await load();
   }
 
@@ -119,7 +119,6 @@ export function ClientSecurityPrivacy() {
             <div style={{ display: "flex", gap: ".6rem", flexWrap: "wrap" }}>
               <button className="wide-btn" type="button" onClick={() => void request("export")}><Download size={16} /> Request export</button>
               <button className="wide-btn" type="button" onClick={() => void request("restrict")}><ShieldCheck size={16} /> Request restriction</button>
-              <button className="wide-btn" type="button" onClick={() => void request("delete")}><Trash2 size={16} /> Request deletion</button>
             </div>
 
             {requests.map((requestRow) => (
@@ -129,10 +128,11 @@ export function ClientSecurityPrivacy() {
                   {requestRow.request_type === "export" && requestRow.status === "ready" && requestRow.result ? <button className="icon-btn" type="button" onClick={() => downloadExport(requestRow)}><Download size={15} /> Download export</button> : null}
                 </div>
                 {requestRow.status === "failed" ? <div className="auth-error">This request needs another review. Detailed internal error information is not exposed in the client portal.</div> : null}
-                {requestRow.status === "identity_check" ? <p className="subtle">Terium is waiting for the required identity re-verification before any destructive action.</p> : null}
+                {requestRow.status === "identity_check" ? <p className="subtle">Not confirmed yet. Confirm it below with your password.</p> : null}
               </div>
             ))}
           </section>
+          <DeleteMyData onChange={load} requests={requests} />
         </div>
       </section>
     </main>

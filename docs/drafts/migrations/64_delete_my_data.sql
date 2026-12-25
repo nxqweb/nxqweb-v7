@@ -116,7 +116,8 @@ begin
   update public.data_subject_requests r set status = 'cancelled', updated_at = now()
     from public.clients k where k.id = r.client_id and k.cancelled_at is null and r.request_type = 'delete' and r.status = 'queued' and r.scope->>'reason' = 'left';
   for c in select k.* from public.clients k
-            where k.cancelled_at < now() - make_interval(days => wait_days - 30) and k.billing_status::text not in ('active', 'past_due')
+            where k.cancelled_at < now() - make_interval(days => wait_days - 30) and k.billing_status::text not in ('active', 'past_due', 'freeze_review', 'frozen') and not k.qa_only
+              and not exists (select 1 from public.owner_users o where o.auth_user_id = k.auth_user_id)
               and not exists (select 1 from public.data_subject_requests r where r.client_id = k.id and r.request_type = 'delete' and r.requested_at > k.cancelled_at)
             limit 50 loop
     erase_on := greatest(c.cancelled_at + make_interval(days => wait_days), now() + interval '30 days');
@@ -139,16 +140,16 @@ as $$
 declare r record;
 begin
   if not coalesce((select enabled from public.nxq_data_deletion_settings), false) then return null; end if;
-  select q.id, q.client_id, q.requested_by_auth_user_id, q.status into r
+  select q.id into r
     from public.data_subject_requests q left join public.clients c on c.id = q.client_id
    where q.request_type = 'delete' and q.scope ? 'confirmed_at'
      and ((q.status = 'queued' and q.due_at <= now() and c.id is not null
-           and (c.billing_status::text not in ('active', 'past_due') or coalesce(c.billing_provider, '') = 'complimentary' or c.cancelled_at is not null))
+           and (c.billing_status::text not in ('active', 'past_due', 'freeze_review', 'frozen') or coalesce(c.billing_provider, '') = 'complimentary' or c.cancelled_at is not null))
        or (q.status = 'processing' and q.updated_at < now() - interval '10 minutes')) -- a run that was cut off goes on where it stopped
    order by q.due_at limit 1 for update of q skip locked;
   if not found then return null; end if;
   update public.data_subject_requests set status = 'processing', updated_at = now() where id = r.id;
-  return jsonb_build_object('request_id', r.id, 'client_id', r.client_id, 'auth_user_id', r.requested_by_auth_user_id);
+  return jsonb_build_object('request_id', r.id);
 end;
 $$;
 
@@ -172,13 +173,16 @@ security definer
 set search_path = public
 as $$
 declare
-  r public.data_subject_requests%rowtype; me public.clients%rowtype; t record; steps jsonb; left_over integer; before integer; tables text[]; todo text[]; removed bigint := 0; n bigint;
+  r public.data_subject_requests%rowtype; me public.clients%rowtype; t record; steps jsonb; login uuid; login_email text; before integer; tables text[]; todo text[]; removed bigint := 0; n bigint;
 begin
+  -- One client can own a lot of rows; never wait on a busy table for long, the next run tries again.
+  perform set_config('lock_timeout', '10s', true);
   if not coalesce((select enabled from public.nxq_data_deletion_settings), false) then raise exception 'Deleting data is switched off.'; end if;
   select * into r from public.data_subject_requests where id = target_request_id and request_type = 'delete' and status = 'processing' and scope ? 'confirmed_at' for update;
   if not found then raise exception 'This deletion is not due.'; end if;
-  if r.client_id is null then return jsonb_build_object('already_erased', true); end if;
+  if r.client_id is null then return jsonb_build_object('already_erased', true, 'login', r.requested_by_auth_user_id); end if; -- cut off after the rows, before the login
   select * into me from public.clients where id = r.client_id for update;
+  login := me.auth_user_id; select lower(email) into login_email from auth.users where id = login;
   if exists (select 1 from public.owner_users where auth_user_id = me.auth_user_id) then raise exception 'An owner account is never erased.'; end if;
   if exists (select 1 from public.nxq_deletion_files(target_request_id)) then raise exception 'Files must be removed first.'; end if;
 
@@ -210,17 +214,21 @@ begin
       begin
         execute format('delete from public.%I where client_id = $1', t.name) using me.id;
         get diagnostics n = row_count; removed := removed + n;
-      exception when foreign_key_violation then todo := todo || t.name;
+      exception when foreign_key_violation or restrict_violation then todo := todo || t.name;
       end;
     end loop;
     exit when cardinality(todo) = 0 or cardinality(todo) = before;
   end loop;
+  delete from public.data_subject_requests where client_id = me.id and id <> r.id; -- earlier downloads hold their data
   delete from public.clients where id = me.id;
-
-  select count(*) into left_over from public.clients where id = me.id;
-  if left_over > 0 then raise exception 'The client could not be erased.'; end if;
-  update public.data_subject_requests set result = jsonb_build_object('erased_at', now(), 'rows_removed', removed, 'by_hand', steps), scope = scope - 'source', updated_at = now() where id = r.id;
-  return jsonb_build_object('rows_removed', removed);
+  if exists (select 1 from public.clients where id = me.id) then raise exception 'The client could not be erased.'; end if;
+  -- Kept outside their account: the waiting list and our own list of companies to write to. Whoever asked not to be contacted stays on that "do not contact" list.
+  delete from public.nxq_waitlist_signups where lower(email) in (lower(me.contact_email), login_email);
+  delete from public.nxq_sales_prospects where lower(contact_email) in (lower(me.contact_email), login_email) and do_not_contact_at is null;
+  -- The login goes too, unless it opens something else.
+  if r.requested_by_auth_user_id is distinct from me.auth_user_id or exists (select 1 from public.clients where auth_user_id = me.auth_user_id) then login := null; end if;
+  update public.data_subject_requests set requested_by_auth_user_id = login, result = jsonb_build_object('erased_at', now(), 'rows_removed', removed, 'by_hand', steps), scope = scope - 'source', updated_at = now() where id = r.id;
+  return jsonb_build_object('rows_removed', removed, 'login', login);
 end;
 $$;
 
@@ -253,7 +261,7 @@ begin
     'requests', (select coalesce(jsonb_agg(item order by erase_after), '[]'::jsonb) from (
       select q.due_at as erase_after, jsonb_build_object('id', q.id, 'code', q.request_code, 'status', q.status, 'erase_after', q.due_at, 'reason', coalesce(q.scope->>'reason', 'asked'),
         'business_name', coalesce(c.business_name, q.result->'by_hand'->>'business_name'),
-        'still_paying', c.id is not null and c.billing_status::text in ('active', 'past_due') and coalesce(c.billing_provider, '') <> 'complimentary' and c.cancelled_at is null,
+        'still_paying', c.id is not null and c.billing_status::text in ('active', 'past_due', 'freeze_review', 'frozen') and coalesce(c.billing_provider, '') <> 'complimentary' and c.cancelled_at is null,
         'by_hand', q.result->'by_hand', 'problem', q.last_error) as item
       from public.data_subject_requests q left join public.clients c on c.id = q.client_id
       where q.request_type = 'delete' and (q.status in ('submitted', 'identity_check', 'queued', 'processing') or (q.status = 'completed' and q.result ? 'by_hand'))
