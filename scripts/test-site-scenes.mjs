@@ -34,8 +34,8 @@ check("a mixed opening never hides the picture behind a solid block, and a block
 // ---- the files
 const files = (scene) => sceneFilesFor({ scene });
 check("a site gets the shared files and its own scene, and no other scene", names.every((scene) => same(files(scene), ["scenes/scene.css", "scenes/start.js", "scenes/engine.js", `scenes/${scene}.js`]) && files(scene).every((f) => fs.existsSync(`${dir}/${f}`))));
-check("every scene file is on the list, and the page's script knows the same names", same(fs.readdirSync(`${dir}/scenes`).sort(), [...new Set(names.flatMap(files))].map((f) => f.slice(7)).sort()) && same(JSON.parse(/SCENES = (\[[^\]]*\])/.exec(start)[1].replaceAll("'", '"')), names));
-check("the builder copies them with the site's other files", read("supabase/functions/build-business-website/index.ts").includes("...fontFilesFor(pageOptions.design), ...sceneFilesFor(pageOptions.design)]"));
+check("every scene file is on the list, and the page's script knows the same names", same(fs.readdirSync(`${dir}/scenes`).filter((f) => f !== "custom.js").sort(), [...new Set(names.flatMap(files))].map((f) => f.slice(7)).sort()) && same(JSON.parse(/SCENES = (\[[^\]]*\])/.exec(start)[1].replaceAll("'", '"')), [...names, "custom"])); // custom = put together for one client, tested in test-site-background.mjs
+check("the builder copies them with the site's other files", read("supabase/functions/build-business-website/index.ts").includes("...fontFilesFor(pageOptions.design), ...sceneFilesFor(pageOptions.design)"));
 check("the scenes load nothing from anywhere else and write no HTML", fs.readdirSync(`${dir}/scenes`).every((f) => !/https?:\/\/|fetch\(|XMLHttp|WebSocket|innerHTML|insertAdjacent|\beval\(|@import|url\(/.test(read(`${dir}/scenes/${f}`))));
 const modules = Object.fromEntries(await Promise.all(names.map(async (n) => [n, (await import(`../${dir}/scenes/${n}.js`)).scene])));
 check("every scene draws, uses the logo and follows the client's own color", names.every((n) => modules[n].main.includes("void main") && /uTint/.test(JSON.stringify(modules[n])) && (/logo\(/.test(modules[n].main) || modules[n].leafVertex || modules[n].layers?.length === 2)));
@@ -91,7 +91,7 @@ check("a line drawn around a ring stays outside it, never in its hole", (() => {
 
 // ---- the form and its preview
 const picker = read("src/components/DesignMixer.tsx"); const preview = read("src/lib/previewScene.ts");
-check("the form offers every scene with a picture of it, and the preview uses the client site's own files", picker.includes("SCENE_CHOICES].map(") && names.every((n) => picker.includes(`${n}: ${n}Picture`) && fs.statSync(`src/assets/scenes/${n}.webp`).size < 32000 && preview.includes(`scenes/{${names.join(",")}}.js`)) && preview.includes('import("../../templates/business-v2/scenes/engine.js")'));
+check("the form offers every scene with a picture of it, and the preview uses the client site's own files", picker.includes("SCENE_CHOICES].map(") && names.every((n) => picker.includes(`${n}: ${n}Picture`) && fs.statSync(`src/assets/scenes/${n}.webp`).size < 32000 && preview.includes(`scenes/{${[...names, "custom"].join(",")}}.js`)) && preview.includes('import("../../templates/business-v2/scenes/engine.js")'));
 
 console.log(failures ? `\n${failures} check(s) failed.` : "\nAll moving background checks passed.");
 process.exit(failures ? 1 : 0);

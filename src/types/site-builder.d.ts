@@ -13,7 +13,7 @@ declare module "*/page-copy.mjs" {
 }
 declare module "*/design-mixer.mjs" {
   export type DesignField = "logo_size" | "opening" | "services" | "fonts" | "corners";
-  export type SiteDesign = Record<DesignField, string> & { sections: string[]; brand_color: string; scene?: string };
+  export type SiteDesign = Record<DesignField, string> & { sections: string[]; brand_color: string; scene?: string; recipe?: import("*/site-background.mjs").Recipe };
   type Choice = { value: string; label: string; hint: string };
   export const EMPTY_DESIGN: SiteDesign;
   export const LOGO_SPOTS: readonly string[];
@@ -48,4 +48,16 @@ declare module "*/site-options.mjs" {
   export function colourModeForBackground(mode: string, backgroundLabel: unknown): string;
   export function themeKeyFromStyle(styleDirection: unknown): string;
   export function resolveColourMode(mode: unknown, themeKey?: string): string;
+}
+
+declare module "*/site-background.mjs" {
+  export type Recipe = { ground: string; finish: string; shape: string; way: string; logo: string; mode: "light" | "dark"; colors: string[] } & Record<"seed" | "angle" | "size" | "speed" | "light" | "contrast" | "amount" | "big" | "many" | "pop" | "solid" | "soft" | "turn", number>;
+  export function normalizeRecipe(value: unknown): Recipe | null;
+  export function recipeFor(who: { businessName?: string; businessType?: string }, attempt?: number): Recipe;
+}
+
+declare module "*/site-sections.mjs" {
+  export type SiteSection = { kind: string; look: string; tone: string; page: string; after: string; title: string; intro?: string; [field: string]: unknown };
+  export function normalizeSections(value: unknown): SiteSection[];
+  export function applySections(html: string, pageId: string, sections: unknown): string;
 }

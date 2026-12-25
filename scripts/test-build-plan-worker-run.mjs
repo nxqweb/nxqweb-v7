@@ -11,6 +11,8 @@ import { validateDeskRequest } from "../src/lib/aiDeskCheck.ts";
 import { buildDeskRequest } from "../src/lib/aiDesk.ts";
 import { MAX_SITE_SERVICES, servicesRead } from "../src/lib/setupWizard.ts";
 
+import { SAMPLES } from "./fixtures/ai-designer/samples.mjs";
+
 let failures = 0;
 const check = (name, ok, detail = "") => { console.log(`${ok ? "PASS" : "FAIL"}  ${name}${ok || !detail ? "" : ` - ${detail}`}`); if (!ok) failures += 1; };
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -33,6 +35,10 @@ check("the form reads the list back the way the planner cleans it", same(service
 // 2. The real functions
 const nine = Array.from({ length: 9 }, (_, i) => `Service number ${i + 1}`).join("\n");
 const oddNames = ["Big Data: Consulting", "Cupcakes <3 Chico", "https://example.com", "X"];
+// A client who finished their site with the AI designer (the made-up upholstery workshop).
+const { chairs } = SAMPLES;
+const designer = { business_name: chairs.facts.name, business_type: chairs.facts.type, service_area: chairs.facts.area, services: chairs.facts.services.join("\n"), goals: chairs.facts.goals };
+const finishedWork = (design) => ({ v: 1, step: "done", words: chairs.facts.words, likes: chairs.facts.likes, questions: chairs.questions, answers: chairs.answers, designs: [design], picked: 0 });
 const scenarios = [
   { name: "no key", answer: true },
   { name: "no adapter", noAdapter: true, answer: true },
@@ -45,6 +51,9 @@ const scenarios = [
   { name: "one word each", environment: "staging", intake: { goals: "Cheap", desired_style: "Warm" } },
   ...oddNames.map((business_name) => ({ name: business_name, environment: "staging", client: { business_name } })),
   { name: "odd name, no key", answer: true, client: { business_name: oddNames[0] }, intake: { desired_style: "Like https://example.com but green" } },
+  { name: "own design", client: designer, intake: designer, design: finishedWork(chairs.designs[0]) },
+  { name: "own design, services changed", environment: "staging", client: designer, intake: { ...designer, services: "Chair recovering\nLamp shades" }, design: finishedWork(chairs.designs[0]) },
+  { name: "design not finished", environment: "staging", client: designer, intake: designer, design: { ...finishedWork(chairs.designs[0]), step: "picked" } },
   { name: "growth", tier: "growth", corePages: 10, answer: true },
 ];
 const harness = path.resolve("scripts/lib/build-plan-worker-harness.mjs");
@@ -75,6 +84,12 @@ if (results.size === scenarios.length) {
   check("one-word answers no longer stop the build, and the plan keeps the client's own words", planned(get("one word each")) && get("one word each").plan.goals === "Cheap" && get("one word each").plan.desired_style === "Warm", JSON.stringify(get("one word each").runs[0].body));
   for (const name of oddNames) check(`a business called "${name}" gets its plan, and the plan keeps the real name`, planned(get(name)) && get(name).plan.business.name === name, JSON.stringify([get(name).runs[0].body, get(name).plan?.business]));
   check("an odd name and a link in the style answer also pass the AI Desk", planned(get("odd name, no key")) && same(validateDeskRequest(get("odd name, no key").desk[0].request), []), JSON.stringify(get("odd name, no key").runs.at(-1).body));
+  const own = get("own design");
+  check("a finished design fills the plan without asking any AI again", planned(own) && own.adapterStatuses.length === 0 && own.desk.length === 0 && own.plan.ai_enrichment.ai_source === "client_design" && own.plan.content_strategy.hero.headline === chairs.designs[0].copy.headline, JSON.stringify(own.runs[0].body));
+  check("its background, look, headings and sections are in the plan", own.plan?.site_options.design.scene === "custom" && own.plan.site_options.design.recipe.ground === "weave" && own.plan.site_options.logo_spot === "bar_center" && own.plan.page_copy.homeServicesHeading === "What comes through the door" && own.plan.custom_sections.length === 4);
+  const changed = get("own design, services changed");
+  check("services changed after the design: the look stays, the words are written the usual way", planned(changed) && changed.plan.ai_enrichment.ai_source === "ai_adapter" && changed.plan.site_options.design.scene === "custom" && changed.plan.content_strategy.service_descriptions.length === 2, JSON.stringify(changed.runs[0].body));
+  check("a design that is not finished changes nothing, and other plans have no trace of the designer", [get("design not finished"), get("staging")].every((item) => planned(item) && !("custom_sections" in item.plan) && !("scene" in item.plan.site_options.design)));
   check("a bigger plan with all four pages works through the AI Desk", planned(get("growth")) && get("growth").desk[0].request.input.approved_pages.length === 4 && same(validateDeskRequest(get("growth").desk[0].request), []));
 }
 

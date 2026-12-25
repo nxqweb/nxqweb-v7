@@ -13,6 +13,7 @@ import { PLAIN_PAGES, PLAIN_SHARED, plainPageBase64 } from "../_shared/plain-pag
 import { reviewsConfigExtra } from "../_shared/reviews.mjs";
 import { creatorLinksConfigExtra } from "../_shared/creator-links.mjs";
 import { applyPageCopyToBase64, pageCopyConfigExtra } from "../_shared/page-copy.mjs";
+import { applySectionsToBase64, sectionFilesFor } from "../_shared/site-sections.mjs";
 import { buildGalleryConfig, bytesToBase64, galleryFileName, imageKindFromBytes, isMissingPhotoFunction, MAX_PUBLISH_BYTES, selectGalleryPhotos, sha256Hex, staleGalleryFiles } from "../_shared/site-photos.mjs";
 import { MAX_BRAND_PUBLISH_BYTES, applyBrandConfig, brandFileName, buildBrandConfig, isMissingBrandFunction, selectBrandFiles, staleBrandFiles } from "../_shared/site-brand.mjs";
 
@@ -728,7 +729,7 @@ async function processBuild(admin: AdminClient, job: AutomationJob) {
   const template: string = templateFor(buildPlanRecord);
   const multiPage = template === TEMPLATES.v2;
   const pageIds: string[] = multiPage ? choosePages(record(buildPlanRecord.information_architecture).pages, String(buildPlanRecord.product_tier_key ?? "")) : [];
-  const plannedFiles: string[] = multiPage ? [...filesFor(pageIds).pages, ...filesFor(pageIds).shared, ...fontFilesFor(pageOptions.design), ...sceneFilesFor(pageOptions.design)] : blueprintFiles;
+  const plannedFiles: string[] = multiPage ? [...filesFor(pageIds).pages, ...filesFor(pageIds).shared, ...fontFilesFor(pageOptions.design), ...sceneFilesFor(pageOptions.design), ...sectionFilesFor(buildPlanRecord.custom_sections)] : blueprintFiles;
   const pageReports: JsonRecord = {};
   for (const file of plannedFiles) {
     const fetched = await fetchBlueprintFile(file, token, template);
@@ -739,7 +740,8 @@ async function processBuild(admin: AdminClient, job: AutomationJob) {
       const page = applyPageToBase64(applyDesignToBase64(applyStaticOptionsToBase64(fetched, pageOptions), pageOptions, pageId), staticFacts, pageId, pageIds);
       // Per-site heading wording goes into the saved page too (no flash of the default words); a missing anchor is skipped and reported, never a failed build.
       const wording = applyPageCopyToBase64(page.base64, pageId, buildPlanRecord.page_copy);
-      content = wording.base64;
+      // Sections made for this business (only when the plan has them) go in last, after the page's own order is set.
+      content = applySectionsToBase64(wording.base64, pageId, buildPlanRecord.custom_sections);
       pageReports[pageId] = { applied: page.seo.applied, skipped: page.seo.skipped, links_removed: page.links.removed, links_skipped: page.links.skipped, copy_applied: wording.applied, copy_skipped: wording.skipped };
       if (pageId === "home") staticSeoReport = { applied: page.seo.applied, skipped: page.seo.skipped };
     } else if (file === "index.html") {

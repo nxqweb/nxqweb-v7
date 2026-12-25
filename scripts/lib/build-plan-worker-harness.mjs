@@ -21,7 +21,7 @@ function freshDb(scenario) {
       projects: [{ id: "project-1", client_id: "client-1", build_plan: null }],
       product_families: [{ id: "family-1", slug: "business" }],
       product_family_tiers: [{ id: "tier-1", tier_key: scenario.tier || "starter" }],
-      ai_desk_build_plans: [], nxq_provider_connections: [], automation_jobs: [], client_onboarding: [],
+      ai_desk_build_plans: [], nxq_provider_connections: [], automation_jobs: [], client_onboarding: [], nxq_site_designs: scenario.design ? [{ client_id: "client-1", work: scenario.design }] : [],
     },
     corePages: scenario.corePages || 3,
   };

@@ -3,8 +3,8 @@
 // It keeps running while they type, so the picture does not start over on every letter.
 import type { Scene } from "../../templates/business-v2/scenes/engine.js";
 
-const sceneFiles = import.meta.glob<{ scene: Scene }>("../../templates/business-v2/scenes/{pool,coffee,trees,bubbles,silk,blueprint,carpaint,neon,coals}.js");
-export type PreviewSceneSpec = { scene: string; logoUrl: string; tint: string; name: string; fonts: string };
+const sceneFiles = import.meta.glob<{ scene?: Scene; sceneFrom?: (recipe: unknown) => Scene }>("../../templates/business-v2/scenes/{pool,coffee,trees,bubbles,silk,blueprint,carpaint,neon,coals,custom}.js");
+export type PreviewSceneSpec = { scene: string; logoUrl: string; tint: string; name: string; fonts: string; recipe?: unknown };
 export type PreviewScene = { show: (spec: PreviewSceneSpec | null, quality: number) => void; stop: () => void };
 
 function loadImage(url: string): Promise<HTMLImageElement | null> {
@@ -45,7 +45,9 @@ export function createPreviewScene(frame: () => HTMLIFrameElement | null): Previ
       key = wanted;
       const load = sceneFiles[`../../templates/business-v2/scenes/${spec.scene}.js`];
       if (!load) return;
-      void Promise.all([import("../../templates/business-v2/scenes/engine.js"), load(), loadImage(spec.logoUrl)]).then(async ([engine, { scene }, image]) => {
+      void Promise.all([import("../../templates/business-v2/scenes/engine.js"), load(), loadImage(spec.logoUrl)]).then(async ([engine, made, image]) => {
+        const scene = made.scene ?? made.sceneFrom?.(spec.recipe); // a ready scene, or one put together for this client
+        if (!scene) return;
         const page = frame()?.contentDocument;
         const view = frame()?.contentWindow;
         const canvas = document.createElement("canvas");
