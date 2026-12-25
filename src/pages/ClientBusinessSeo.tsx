@@ -2,9 +2,11 @@ import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, CheckCircle2, CircleDashed, ExternalLink, Search, ShieldAlert } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
 import { HelpTerm } from "../components/HelpTerm";
+import { PageWords } from "../components/PageWords";
+import { savedAdvice } from "../../supabase/functions/_shared/seo-advice.mjs";
 
 type SeoIssue={id:string;severity:string;status:string;title:string;summary:string|null;auto_fixable:boolean;evidence:{pages?:string[]}|null};
-type SeoArtifact={artifact_type:string;status:string;last_verified_at:string|null;metadata:{checked_by?:string;listed?:boolean;pages_checked?:string[]}|null};
+type SeoArtifact={artifact_type:string;status:string;last_verified_at:string|null;metadata:{checked_by?:string;listed?:boolean;pages_checked?:string[];advice?:unknown}|null};
 type SeoRun={id:string;status:string;source_branch:string;preview_url:string|null;production_url:string|null;production_commit_sha:string|null;last_error:string|null;preview_verified_at:string|null;published_at:string|null;created_at:string};
 
 function runLabel(status:string){return ({generated:"Preparing files",preview_building:"Building preview",preview_ready:"Preview checked",promoting:"Promoting safely",production_building:"Publishing",published:"Published",blocked:"Starting again with the newest version",failed:"Needs attention",cancelled:"Cancelled"} as Record<string,string>)[status]||status.replaceAll("_"," ");}
@@ -44,6 +46,7 @@ export function ClientBusinessSeo(){
   const check=useMemo(()=>artifacts.find((artifact)=>artifact.metadata?.checked_by==="run-website-maintenance"&&artifact.last_verified_at),[artifacts]);
   const checkedOn=check?.last_verified_at?new Date(check.last_verified_at).toLocaleDateString(undefined,{year:"numeric",month:"long",day:"numeric"}):"";
   const pages=check?.metadata?.pages_checked??[];
+  const advice=savedAdvice(check?.metadata);
 
   return <main className="nxq-page"><section className="portal-shell">
     <div className="panel-title panel-title-row"><div className="panel-title"><Search size={22}/><div><h1>SEO center<HelpTerm term="seo"/></h1><p className="subtle">How easy your website is to read for Google and AI assistants.</p></div></div><a className="icon-btn" href="/client/business"><ArrowLeft size={16}/>Business</a></div>
@@ -53,6 +56,8 @@ export function ClientBusinessSeo(){
     {check?.metadata?.listed===false?<section className="panel panel-wide"><h2>Your website is set to stay out of search</h2><p>Search engines are asked not to list it. If you did not ask for that, <a href="/client/business/changes">ask for a change</a> and it gets switched on.</p></section>:null}
     <div className="portal-grid"><section className="panel"><h2>Last check</h2><div className="status-summary">{checkedOn||"Not checked yet"}</div></section><section className="panel"><h2>Pages read</h2><div className="status-summary">{check?pages.length:"None yet"}</div></section><section className="panel"><h2>Things to fix</h2><div className="status-summary">{check?open.length:"Not known yet"}</div></section></div>
     <section className="panel panel-wide"><h2>Things to fix</h2>{!check?<div className="empty-state"><CircleDashed size={18}/> The first check has not run yet. It runs by itself once your website is live.</div>:open.length===0?<div className="empty-state"><CheckCircle2 size={18}/> The check on {checkedOn} found nothing to fix.</div>:open.map((issue)=><article className="owner-message-card" key={issue.id}><div className="panel-title panel-title-row"><strong>{issue.title}</strong>{issue.severity==="high"||issue.severity==="critical"?<ShieldAlert size={18} aria-label="Important"/>:null}</div>{issue.summary?<p>{issue.summary}</p>:null}{issue.evidence?.pages?.length?<p className="subtle">Where: {issue.evidence.pages.map(pageName).join(", ")}</p>:null}<small>{issue.auto_fixable?"This is written again with your next website update.":"This needs a person to look at it."}</small></article>)}</section>
+    {advice.length?<section className="panel panel-wide" data-testid="seo-advice"><h2>What to do next</h2><p className="subtle">From the check on {checkedOn}, the most useful first. A line goes away with the next check once it is done.</p>{advice.map((item)=><article className="owner-message-card" key={item.key}><strong>{item.title}</strong><p>{item.text}</p><a className="icon-btn" href={item.href}>{item.action}</a></article>)}</section>:null}
+    <PageWords/>
     {check?<section className="panel panel-wide"><h2>What is set up</h2>{PARTS.map(([type,name,text])=>{const on=artifacts.some((artifact)=>artifact.artifact_type===type&&artifact.status==="published");return <article className="owner-message-card" key={type}><strong>{name}: {on?"on your website":"not found"}</strong><p className="subtle">{text}</p></article>;})}<p className="subtle">Pages read: {pages.map(pageName).join(", ")}.</p></section>:null}
     {latestRun?<section className="panel panel-wide"><h2>Latest search update</h2><article className="owner-message-card"><div className="panel-title panel-title-row"><strong>{runLabel(latestRun.status)}</strong><span className="subtle">Started {new Date(latestRun.created_at).toLocaleString()}</span></div>{latestRun.last_error?<div className="auth-error">This update needs attention. We are looking into it.</div>:null}{latestRun.published_at?<p className="subtle">Live since {new Date(latestRun.published_at).toLocaleString()}.</p>:null}{latestRun.production_url?<a className="icon-btn" href={latestRun.production_url} target="_blank" rel="noopener noreferrer"><ExternalLink size={16}/>View live website</a>:null}</article></section>:null}
     <p className="subtle">This page shows how your website is set up. It does not show your place in search results, and nobody can promise one.</p></>:null}

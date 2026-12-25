@@ -2,6 +2,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import type { DynamicDatabase } from "../_shared/dynamic-database.ts";
 import { REVIEWS_LABEL, parseReviews } from "../_shared/reviews.mjs";
 import { SERVICE_DETAILS_LABEL, parseServiceDetails } from "../_shared/service-pages.mjs";
+import { TOWN_DETAILS_LABEL, parseTownDetails } from "../_shared/town-pages.mjs";
 import { CREATOR_LINKS_LABEL, parseCreatorLinks } from "../_shared/creator-links.mjs";
 import { normalizePageCopy, pageCopyFor } from "../_shared/page-copy.mjs";
 import { assertGroundedMarketingClaims } from "../_shared/ai-grounding.mjs";
@@ -646,6 +647,8 @@ Deno.serve(async (request) => {
     buildPlan = { ...buildPlan, reviews: parseReviews(setupField(setupFields, REVIEWS_LABEL)) };
     // What the client wrote about single services. The builder gives a service its own page from it on plans that include that; every plan keeps it, so an upgrade needs no new answers.
     buildPlan = { ...buildPlan, service_details: parseServiceDetails(setupField(setupFields, SERVICE_DETAILS_LABEL)) };
+    // The same for the towns they serve (pages from Intelligence up).
+    buildPlan = { ...buildPlan, town_details: parseTownDetails(setupField(setupFields, TOWN_DETAILS_LABEL)) };
     // "Find us online" links the client typed (one per line, https only). Only these are ever shown; none means no links section.
     buildPlan = { ...buildPlan, creator_links: parseCreatorLinks(setupField(setupFields, CREATOR_LINKS_LABEL)) };
     // Heading wording that fits the kind of business (creators get creator wording; everyone else gets none, so the default words stay). No AI is involved.

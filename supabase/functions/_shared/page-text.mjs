@@ -5,6 +5,7 @@
 import { normalizeCreatorLinks } from "./creator-links.mjs";
 import { normalizeReviews } from "./reviews.mjs";
 import { applyMainAddress } from "./search-files.mjs";
+import { applyPlaceLinks } from "./extra-pages.mjs";
 import { isServicePath } from "./service-pages.mjs";
 
 const record = (value) => (value && typeof value === "object" && !Array.isArray(value) ? value : {});
@@ -82,13 +83,17 @@ export function applyPageText(html, config) {
 }
 
 const decode = (base64) => new TextDecoder().decode(Uint8Array.from(atob(String(base64).replace(/\s/g, "")), (c) => c.charCodeAt(0)));
-// The last step for a saved page, in the base64 form the builder moves files around in: the words above, then the page's main address (search-files.mjs).
-export function finishPageBase64(base64, config, { origin, path, listed }) {
+// The last step for a saved page: the words above, links to town and location pages (extra-pages.mjs), then the page's main address (search-files.mjs). Running it again changes nothing.
+export function finishPage(html, config, { origin, path, listed, links }) {
+  const words = applyPageText(html, config);
+  return { html: applyMainAddress(applyPlaceLinks(words.html, links), origin, path, { listed }), applied: words.applied, skipped: words.skipped };
+}
+// The same in the base64 form the builder moves files around in.
+export function finishPageBase64(base64, config, facts) {
   const original = decode(base64);
-  const words = applyPageText(original, config);
-  const html = applyMainAddress(words.html, origin, path, { listed });
-  if (html === original) return { base64, applied: words.applied, skipped: words.skipped };
+  const { html, applied, skipped } = finishPage(original, config, facts);
+  if (html === original) return { base64, applied, skipped };
   let binary = "";
   for (const byte of new TextEncoder().encode(html)) binary += String.fromCharCode(byte);
-  return { base64: btoa(binary), applied: words.applied, skipped: words.skipped };
+  return { base64: btoa(binary), applied, skipped };
 }

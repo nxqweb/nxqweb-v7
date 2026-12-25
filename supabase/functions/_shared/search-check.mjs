@@ -3,7 +3,8 @@
 import { PAGE_FILES } from "./multi-page.mjs";
 import { isOwnDomain, siteOrigin } from "./search-files.mjs";
 
-export const MAX_PAGES = 12;
+export const MAX_PAGES = 40;
+const AT_ONCE = 5; // a website is not hit with 40 requests at the same moment
 const MIN_WORDS = 25;
 const PLACEHOLDER_TITLE = /^(Terium|NXQX?)-Business Site$/i;
 const flat = (value) => String(value ?? "").replace(/\s+/g, " ").trim();
@@ -89,10 +90,15 @@ export async function checkSearchSetup(address, read) {
 
   const front = readPage(home.text);
   const pages = [];
-  for (const path of paths) {
-    const got = path === "/" ? home : await open(`${origin}${path}`);
-    if (!got.ok) { add("page_closed", path); continue; }
-    pages.push({ path, ...readPage(got.text), hidden: readPage(got.text).hidden || /\bnoindex\b/i.test(got.headers?.get?.("x-robots-tag") ?? "") });
+  for (let from = 0; from < paths.length; from += AT_ONCE) {
+    const some = paths.slice(from, from + AT_ONCE);
+    const answers = await Promise.all(some.map((path) => (path === "/" ? home : open(`${origin}${path}`))));
+    answers.forEach((got, index) => {
+      const path = some[index];
+      if (!got.ok) { add("page_closed", path); return; }
+      const page = readPage(got.text);
+      pages.push({ path, ...page, hidden: page.hidden || /\bnoindex\b/i.test(got.headers?.get?.("x-robots-tag") ?? "") });
+    });
   }
 
   // A client may ask to stay out of search. The builder then marks every page, so a hidden home page is a setting to show, not a fault to fix.
@@ -104,7 +110,8 @@ export async function checkSearchSetup(address, read) {
     else titles.set(page.title, [...(titles.get(page.title) ?? []), page.path]);
     if (!page.description) add("description_missing", page.path);
     if (!page.headline) add("headline_missing", page.path);
-    if (page.words < MIN_WORDS || page.services_empty) add("words_missing", page.path);
+    // A location page is written whole, no script adds anything: a short one is short because little was said about the place. That is advice (seo-advice.mjs), not a fault.
+    if ((page.words < MIN_WORDS && !page.path.startsWith("/locations/")) || page.services_empty) add("words_missing", page.path);
     if (listed && isOwnDomain(origin)) {
       if (!page.address) add("main_address_missing", page.path);
       else if (!page.address.startsWith(`${origin}/`)) add("main_address_wrong", page.path);
@@ -123,6 +130,7 @@ export async function checkSearchSetup(address, read) {
     healthy: !issues.some((issue) => issue.severity === "high"),
     listed,
     pages_checked: pages.map((page) => page.path),
+    page_words: Object.fromEntries(pages.map((page) => [page.path, page.words])),
     site_map: Boolean(mapText),
     robots_file: robots.ok && /user-agent/i.test(robots.text),
     business_details: front.business_details,
