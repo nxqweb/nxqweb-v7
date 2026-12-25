@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import type { ChangeEvent, FormEvent } from "react";
+import { cleanPhoto } from "../lib/photoPrivacy";
 import { ArrowLeft, CheckCircle2, ImagePlus, MessageSquareText, Send } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
 import { checkPublicForm, withFormPass } from "../lib/formGuard";
@@ -146,7 +147,7 @@ export function PublicCommerceRequest() {
           const uploadBody = new FormData();
           uploadBody.append("request_id", response.request_id);
           uploadBody.append("upload_ticket", response.upload_ticket);
-          uploadBody.append("file", file, file.name);
+          uploadBody.append("file", await cleanPhoto(file), file.name); // without the hidden place, phone and date
           const upload = await supabase.functions.invoke("upload-commerce-request-reference", { body: uploadBody });
           if (upload.error || upload.data?.ok !== true) {
             setError(`Your request was received, but only ${uploadedCount} of ${referenceFiles.length} reference images uploaded. Please contact the store before resubmitting the request.`);

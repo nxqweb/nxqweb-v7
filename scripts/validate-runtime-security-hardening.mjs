@@ -7,7 +7,7 @@ const check = (label, ok) => {
   else { console.error(`FAIL  ${label}`); failures.push(label); }
 };
 
-const scanner = read("supabase/functions/scan-client-file/index.ts");
+const scanner = read("supabase/functions/scan-client-file/index.ts") + read("supabase/functions/_shared/file-check.ts");
 const notifications = read("supabase/functions/dispatch-notifications/index.ts");
 const maintenance = read("supabase/functions/run-website-maintenance/index.ts");
 const provision = read("supabase/functions/provision-project-infrastructure/index.ts");

@@ -102,6 +102,7 @@ export const OWNER_EMAIL_TEMPLATES: ReadonlySet<string> = new Set([
   "account_owner_client_message",
   "account_owner_setup_sent",
   "account_owner_plan_change",
+  "client_file_caught_owner",
 ]);
 
 // A website change sends a status notice at every step. Only the step that waits for the client is worth an email.

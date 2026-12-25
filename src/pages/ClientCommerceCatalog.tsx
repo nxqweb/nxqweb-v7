@@ -2,8 +2,6 @@ import { useEffect, useMemo, useState } from "react";
 import { ImagePlus, PackageSearch, Save, Star, Trash2 } from "lucide-react";
 import { CommerceNav } from "../components/CommerceNav";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
-import { authorizeStorageUpload, cancelStorageUpload, completeStorageUpload } from "../lib/storageUploadAuthorization";
-import { uploadDeniedFromError } from "../lib/uploadDenied";
 
 type Category = {
   id: string;
@@ -39,13 +37,10 @@ type CatalogManagerResult = {
 };
 
 export function ClientCommerceCatalog() {
-  const [clientId, setClientId] = useState("");
   const [categories, setCategories] = useState<Category[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [selectedProductId, setSelectedProductId] = useState("");
   const [selectedCategoryId, setSelectedCategoryId] = useState("");
-  const [file, setFile] = useState<File | null>(null);
-  const [altText, setAltText] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
@@ -104,7 +99,6 @@ export function ClientCommerceCatalog() {
       }))
     );
 
-    setClientId(data.client_id || "");
     setCategories(data.categories || []);
     setProducts(withSignedUrls);
 
@@ -131,74 +125,6 @@ export function ClientCommerceCatalog() {
     }
 
     setMessage("Product category updated.");
-    await loadCatalog(selectedProduct.id);
-  }
-
-  async function uploadImage() {
-    if (!supabase || !selectedProduct || !file || !clientId) return;
-    setSaving(true);
-    setMessage("");
-    setError("");
-
-    const extension = file.name.split(".").pop()?.toLowerCase() || "jpg";
-    const safeName = `${crypto.randomUUID()}.${extension}`;
-    const storagePath = `${clientId}/${selectedProduct.id}/${safeName}`;
-    let uploadTicketId: string;
-
-    try {
-      uploadTicketId = await authorizeStorageUpload(supabase, "commerce-product-media", storagePath, file);
-    } catch (caught) {
-      setSaving(false);
-      setError(uploadDeniedFromError(caught) ?? "Image upload is not available under the current account limits or billing state.");
-      return;
-    }
-
-    const upload = await supabase.storage
-      .from("commerce-product-media")
-      .upload(storagePath, file, { cacheControl: "3600", upsert: false });
-
-    if (upload.error) {
-      await cancelStorageUpload(supabase, uploadTicketId);
-      setSaving(false);
-      setError("Image upload could not be completed. No product image was added.");
-      return;
-    }
-
-    try {
-      await completeStorageUpload(supabase, uploadTicketId);
-    } catch {
-      await supabase.storage.from("commerce-product-media").remove([storagePath]);
-      await cancelStorageUpload(supabase, uploadTicketId);
-      setSaving(false);
-      setError("Image upload could not be finalized. The temporary upload was removed.");
-      return;
-    }
-
-    const register = await supabase.rpc("register_my_commerce_product_media", {
-      media_payload: {
-        product_id: selectedProduct.id,
-        storage_path: storagePath,
-        file_name: file.name,
-        mime_type: file.type,
-        file_size: file.size,
-        alt_text: altText.trim() || null,
-        sort_order: selectedProduct.media.length,
-        is_primary: selectedProduct.media.length === 0,
-      },
-    });
-
-    if (register.error) {
-      await supabase.storage.from("commerce-product-media").remove([storagePath]);
-      await cancelStorageUpload(supabase, uploadTicketId);
-      setSaving(false);
-      setError("Image upload could not be completed. The temporary upload was cleaned up.");
-      return;
-    }
-
-    setFile(null);
-    setAltText("");
-    setSaving(false);
-    setMessage("Product image uploaded.");
     await loadCatalog(selectedProduct.id);
   }
 
@@ -322,27 +248,12 @@ export function ClientCommerceCatalog() {
                 <ImagePlus size={20} />
                 <div>
                   <h2>Product images</h2>
-                  <p className="subtle">Private until a future storefront publish is approved.</p>
+                  <p className="subtle">Pictures added here earlier. Only you can see these.</p>
                 </div>
               </div>
 
-              <div className="setup-form-grid">
-                <label>
-                  <span>Image file</span>
-                  <input className="auth-input" accept="image/jpeg,image/png,image/webp,image/avif" onChange={(event) => setFile(event.target.files?.[0] || null)} type="file" />
-                </label>
-                <label>
-                  <span>Alt text</span>
-                  <input className="auth-input" value={altText} onChange={(event) => setAltText(event.target.value)} placeholder="Describe the product image" />
-                </label>
-              </div>
-              <button className="wide-btn" disabled={saving || !file || !selectedProduct} onClick={uploadImage} type="button">
-                <ImagePlus size={16} /> Upload product image
-              </button>
-
-              {selectedProduct && selectedProduct.media.length === 0 ? (
-                <div className="notice-card">This product is missing a product image.</div>
-              ) : null}
+              <p>Add new pictures on the Product images page. Every picture goes through a safety check there before shoppers can see it.</p>
+              <a className="icon-btn" href="/client/commerce/images"><ImagePlus size={16} /> Add pictures</a>
 
               <div className="owner-detail-grid" style={{ marginTop: "1rem" }}>
                 {selectedProduct?.media.map((item) => (

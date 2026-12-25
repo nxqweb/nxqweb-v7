@@ -24,10 +24,10 @@ check("it works on the error the helper throws, and on anything else without cra
 const helper = fs.readFileSync("src/lib/storageUploadAuthorization.ts", "utf8");
 check("the helper keeps its old message for every existing caller and carries the server's sentence (capped) in reason", helper.includes('super("Storage upload authorization was denied.")') && helper.includes("throw new UploadDeniedError(") && helper.includes(".slice(0, 400)"));
 const manager = fs.readFileSync("src/components/ProductImageManager.tsx", "utf8");
-check("the photo page shows the plain words, and keeps its old line when the reason is unknown", manager.includes("const plainReason = uploadDeniedFromError(caught);") && manager.includes('setError(plainReason ?? "Images could not be uploaded. No storefront publish was triggered.");'));
+check("the photo page shows the plain words of the shared store picture helper", manager.includes("problem = result.message") && /setError\(sent\.length \? `\$\{problem\} /.test(manager));
 check("the server's raw sentence is never put on the page", !/result\.error\.message|\.reason\b.*setError|setError\([^)]*caught/.test(manager));
 
-for (const file of ["src/pages/ClientCommerceCatalog.tsx", "src/pages/ClientCommerceWebsiteContent.tsx", "src/pages/ClientPortal.tsx", "src/lib/sitePhotoUpload.ts"]) {
+for (const file of ["src/pages/ClientPortal.tsx", "src/lib/sitePhotoUpload.ts", "src/lib/storePhotoUpload.ts"]) {
   const text = fs.readFileSync(file, "utf8");
   check(`${file}: shows the plain words when the server's reason is known, and keeps its old line otherwise`, /catch \(caught\)/.test(text) && text.includes("uploadDeniedFromError(caught) ??") && text.includes('uploadDeniedFromError }'));
 }
