@@ -86,6 +86,11 @@ const jobs = {
     await page.getByRole("button", { name: "Checkout" }).click(); await page.waitForTimeout(400);
     ok("the checkout is calm: no sky, no bubbles", (await page.locator(".store-sky, .store-bubble").count()) === 0 && (await page.locator('main[data-view="checkout"]').count()) === 1);
     await shot(page, "checkout"); await ctx.close();
+    // The same pop on a held clock: half a second in, the glass is gone and the product is still there; then a new bubble grows.
+    const held = await open(); const first = ".store-product-card .store-bubble canvas"; const at = async (t) => { await held.page.evaluate((clock) => { window.__storeBubbleClock = clock; window.dispatchEvent(new Event("storebubbles:draw")); }, t); return (await inked(held.page, first))[0]; };
+    await held.page.locator(first).first().evaluate((el) => el.scrollIntoView({ block: "center" })); await held.page.waitForTimeout(300);
+    const whole = await at(20); await held.page.locator(".store-product-card .wide-btn").first().evaluate((el) => el.click()); const gone = await at(20.5); const back = await at(22);
+    ok("the glass is really gone after the pop, the product stays, and the bubble comes back", gone < whole * 0.6 && gone > 0.03 && Math.abs(back - whole) < 0.05, `${whole} ${gone} ${back}`); await held.ctx.close();
   },
   async empty() {
     const { page, ctx, problems } = await open({ products: [] });
