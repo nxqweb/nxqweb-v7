@@ -26,7 +26,7 @@ One portal where a small business runs everything: the website (the main page), 
 
 ## Pricing notes
 - Card fees are about 2.9% + $0.30 per charge (unverified). On $1 that is about $0.33 (a third of the price). On $5 it is about $0.45 (about 9%). So packs should be priced at a few dollars and ride the monthly invoice, not be charged separately.
-- Raising the base price later is a separate owner decision; today's pilot is "first month free, then $50-$150" (see `docs/REAL_LAUNCH_GATE.md`).
+- Raising the base price later is a separate owner decision; today's pilot is $50-$150 a month, first payment before the build (see `docs/REAL_LAUNCH_GATE.md`).
 - The seeded `team_hours` pack in draft 04 is at 500 cents and INACTIVE until the owner confirms name and price.
 
 ## Gates (nothing starts without a specific yes)

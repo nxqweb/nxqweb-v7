@@ -65,6 +65,7 @@
 .px-grid4, .px-grid3, .px-tiers { display: grid; gap: 16px; margin-top: 56px; }
 .px-grid4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .px-grid3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.px-grid3.px-grid-pair { grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); }
 a.px-card { transition: transform .3s var(--spring), box-shadow .3s; }
 a.px-card:hover { transform: translateY(-3px); box-shadow: var(--shadow-up); }
 

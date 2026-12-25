@@ -4,6 +4,7 @@
 `src/lib/foundingProgram.ts`). Nothing is charged, discounted, counted or enforced automatically.
 
 ## Decisions
+- **2026-12-24: the 10 free founding spots are no longer offered** (owner). Every client pays before the site is built. The 5 testing spots at 50% off stay. The lines on free spots below are history.
 - 5 **testing** spots: 50% off for **12 months** from signup, in exchange for honest feedback and, only if the client agrees in
   writing, permission to share results (feeds `src/lib/socialProof.ts`).
 - 10 **founding** spots: free service under written terms.

@@ -9,7 +9,7 @@ Goal (owner, 2026-11-05): get to the point where the owner only does a few thing
 |---|---|---|---|
 | B1 | What does "cancel" do to a live site? | Owner switches the site OFF by hand (take-down to-do from migration 285 already exists); data is kept 30 days | Nothing is deleted by accident; costs nothing to build |
 | B2 | How does deletion work? | Client asks in the portal; owner verifies by replying from the account email; owner runs deletion by hand | No automated deleter to get wrong; revisit after the lawyer read |
-| B3 | Free first month / founding discounts | Track by hand in the lifecycle screen (free-first-month flag exists from 285); no auto-invoicing until Stripe is live | Stripe is not live yet, nothing to enforce |
+| B3 | Free first month / founding discounts | **Changed 2026-12-24: no free month and no free spots, first payment before the build.** Before: track by hand in the lifecycle screen (free-first-month flag exists from 285); no auto-invoicing until Stripe is live | Stripe is not live yet, nothing to enforce |
 | B4 | Which product lines to sell | Business website now; Commerce and Menu request-only; Booking, Membership, Property: do not sell yet | Matches the proven, tested paths |
 | B5 | Real SSL-expiry check | Park it: Netlify renews certificates itself; look at Netlify by hand monthly | Needs an outside service call; low risk |
 | T | Theme and color picks on generated sites | Option C now (hand-set per creator), Option A after the first creators | Zero risk; see `docs/THEME_PICKS_PLAN.md` |
