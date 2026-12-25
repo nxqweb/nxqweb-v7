@@ -1,12 +1,15 @@
 // Uploads one photo with the same protected sequence the Files card uses (ticketed, quota-checked, scanned before anyone can open it), then registers it.
 // Only functions that already exist in real migrations are called here: nxq_authorize_storage_upload (246) and current_client_register_uploaded_file (185).
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { authorizeStorageUpload, cancelStorageUpload, completeStorageUpload } from "./storageUploadAuthorization";
+import { authorizeStorageUpload, cancelStorageUpload, completeStorageUpload } from "./storageUploadAuthorization.ts";
+import { cleanPhoto } from "./photoPrivacy.ts";
+import { checkUpload } from "./storePhotoUpload.ts";
 import type { PhotoUploader } from "./sitePhotos";
-import { uploadDeniedFromError } from "./uploadDenied";
+import { uploadDeniedFromError } from "./uploadDenied.ts";
 
 export function createPhotoUploader(client: SupabaseClient, clientId: string): PhotoUploader {
-  return async (file) => {
+  return async (picked) => {
+    const file = await cleanPhoto(picked); // no hidden place, phone or date leaves this device
     const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "-");
     const path = `${clientId}/${Date.now()}-${safeName}`;
     let ticket: string;
@@ -39,6 +42,7 @@ export function createPhotoUploader(client: SupabaseClient, clientId: string): P
       await cancelStorageUpload(client, ticket);
       return { ok: false, message: "The photo could not be registered, so the uploaded copy was removed. Nothing was added." };
     }
+    void checkUpload(client, fileId); // asks for the safety check now instead of at the next two-minute round
     return { ok: true, fileId };
   };
 }

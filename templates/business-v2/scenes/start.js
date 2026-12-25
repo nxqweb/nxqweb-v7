@@ -2,7 +2,7 @@ import { siteConfig } from '../site.config.js';
 import { logoFromImage, logoFromLetter, startScene } from './engine.js';
 
 // Switches the moving background on. The builder adds this script (and data-scene on <html>) only when the client picked one. If anything is missing the page keeps the scene's plain colors.
-const SCENES = ['pool', 'coffee', 'trees', 'bubbles', 'silk', 'blueprint', 'carpaint', 'neon', 'coals'];
+const SCENES = ['pool', 'coffee', 'trees', 'bubbles', 'silk', 'blueprint', 'carpaint', 'neon', 'coals', 'custom'];
 const root = document.documentElement;
 const name = root.dataset.scene;
 
@@ -25,8 +25,8 @@ async function begin() {
   try { await document.fonts?.load(`800 100px ${font}`); } catch { /* the letter is drawn in a system font */ }
   let live = null;
   try {
-    const { scene } = await import(`./${name}.js`);
-    live = startScene(canvas, { scene, stage: () => stage, logo: (image && logoFromImage(document, image)) || logoFromLetter(document, siteConfig?.business?.name, font), tint: style.getPropertyValue('--scene-tint') });
+    const made = await import(`./${name}.js`);
+    live = startScene(canvas, { scene: made.scene ?? made.sceneFrom(siteConfig?.design?.recipe), stage: () => stage, logo: (image && logoFromImage(document, image)) || logoFromLetter(document, siteConfig?.business?.name, font), tint: style.getPropertyValue('--scene-tint') });
   } catch { /* handled below */ }
   if (live) { root.dataset.sceneOn = 'yes'; return; }
   // No moving picture on this device: the logo itself stands in its place.

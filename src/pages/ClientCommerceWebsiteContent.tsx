@@ -2,8 +2,9 @@ import { useEffect, useState } from "react";
 import { ArrowLeft, FileText, ImagePlus, Save, Sparkles } from "lucide-react";
 import { CommerceNav } from "../components/CommerceNav";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
-import { authorizeStorageUpload, cancelStorageUpload, completeStorageUpload } from "../lib/storageUploadAuthorization";
-import { uploadDeniedFromError } from "../lib/uploadDenied";
+import { StorePhotoChecks } from "../components/StorePhotoChecks";
+import { shrinkPhoto } from "../lib/photoShrink";
+import { checkUpload, listStorePhotos, sendStorePhoto, storePhotoWords } from "../lib/storePhotoUpload";
 
 type WebsiteContent = {
   client_id?: string;
@@ -80,6 +81,7 @@ export function ClientCommerceWebsiteContent() {
   const [verified, setVerified] = useState(false);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [checkRound, setCheckRound] = useState(0);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
@@ -152,14 +154,19 @@ export function ClientCommerceWebsiteContent() {
     setSaving(false);
   }
 
+  // Puts the newest picture that passed its check into the draft. Only the server can make a picture public, so its address always comes from the server.
+  async function takeCheckedPicture() {
+    if (!supabase) return false;
+    const newest = (await listStorePhotos(supabase, "page"))?.find((item) => item.state === "live")?.publicUrl;
+    if (!newest) return false;
+    update("custom_page_image_url", newest);
+    return true;
+  }
+
   async function uploadCustomPageImage(file: File) {
     if (!supabase || !verified || !content.client_id || uploading) return;
     if (!["image/jpeg", "image/png", "image/webp", "image/gif"].includes(file.type)) {
       setError("Choose a JPG, PNG, WEBP, or GIF image.");
-      return;
-    }
-    if (file.size < 1 || file.size > 8 * 1024 * 1024) {
-      setError("The image must be between 1 byte and 8 MB.");
       return;
     }
 
@@ -167,51 +174,21 @@ export function ClientCommerceWebsiteContent() {
     setError("");
     setMessage("");
 
-    const extension = file.name.split(".").pop()?.toLowerCase() || "jpg";
-    const path = `${content.client_id}/custom-page/${crypto.randomUUID()}.${extension}`;
-    let uploadTicketId: string;
-    try {
-      uploadTicketId = await authorizeStorageUpload(supabase, "commerce-website-content", path, file);
-    } catch (caught) {
+    const sent = await sendStorePhoto(supabase, content.client_id, await shrinkPhoto(file), { purpose: "page" });
+    if (!sent.ok) {
       setUploading(false);
-      setError(uploadDeniedFromError(caught) ?? "Image upload is not available under the current account limits or billing state.");
+      setError(sent.message);
       return;
     }
-    const upload = await supabase.storage.from("commerce-website-content").upload(path, file, { upsert: false, contentType: file.type });
-
-    if (upload.error) {
-      await cancelStorageUpload(supabase, uploadTicketId);
+    const state = await checkUpload(supabase, sent.fileId);
+    setCheckRound((round) => round + 1);
+    if (state !== "live" || !(await takeCheckedPicture())) {
       setUploading(false);
-      setError("Image upload could not be completed. The custom page draft was not changed.");
+      if (state === "checking" || state === "live") setMessage(storePhotoWords({ state: "checking", delayed: false }).text);
       return;
     }
-
-    try {
-      await completeStorageUpload(supabase, uploadTicketId);
-    } catch {
-      await supabase.storage.from("commerce-website-content").remove([path]);
-      await cancelStorageUpload(supabase, uploadTicketId);
-      setUploading(false);
-      setError("Image upload could not be finalized. The temporary upload was removed.");
-      return;
-    }
-
-    const publicUrl = supabase.storage.from("commerce-website-content").getPublicUrl(path).data.publicUrl;
-    if (!publicUrl) {
-      const cleanup = await supabase.storage.from("commerce-website-content").remove([path]);
-      await cancelStorageUpload(supabase, uploadTicketId);
-      setUploading(false);
-      setError(
-        cleanup.error
-          ? "Image registration could not be completed and protected storage cleanup needs attention. The page draft was not changed."
-          : "Image registration could not be completed. The temporary upload was removed and the page draft was not changed."
-      );
-      return;
-    }
-
-    update("custom_page_image_url", publicUrl);
     setUploading(false);
-    setMessage("Image uploaded to the draft. Save website content to attach it; uploading alone does not publish the page.");
+    setMessage("Your picture passed the safety check and is in the draft. Save website content to use it; uploading alone does not publish the page.");
   }
 
   return (
@@ -291,6 +268,7 @@ export function ClientCommerceWebsiteContent() {
               <div className="panel" style={{ display: "grid", gap: ".75rem" }}>
                 <strong>One page image</strong>
                 {content.custom_page_image_url ? <img src={content.custom_page_image_url} alt="Custom page preview" style={{ width: "100%", maxWidth: 520, maxHeight: 360, objectFit: "cover", borderRadius: 18 }} /> : <div className="empty-state">No image uploaded.</div>}
+                <StorePhotoChecks purpose="page" refresh={checkRound} onFinished={() => void takeCheckedPicture().then((used) => { if (used) setMessage("Your picture passed the safety check and is in the draft. Save website content to use it."); })} />
                 <label className="icon-btn" style={{ width: "fit-content", cursor: uploading ? "wait" : "pointer" }}><ImagePlus size={16} /> {uploading ? "Uploading..." : "Upload image"}<input hidden disabled={uploading || saving} type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={(e) => { const file = e.target.files?.[0]; if (file) void uploadCustomPageImage(file); e.currentTarget.value = ""; }} /></label>
               </div>
               <div className="form-grid-2">

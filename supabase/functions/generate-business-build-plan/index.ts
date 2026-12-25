@@ -3,6 +3,7 @@ import { constantTimeEqual } from "../_shared/constant-time-equal.ts";
 import { requirePublicHttpsUrl } from "../_shared/outbound-security.ts";
 import { stagingFallback } from "../_shared/build-plan-staging-fallback.ts";
 import { ANTHROPIC_PROTOCOL, anthropicHeaders, anthropicOutput, anthropicPayload } from "../_shared/anthropic-messages.ts";
+import { AI_DATA_RULE } from "../_shared/hidden-instructions.mjs";
 
 type JsonRecord = Record<string, unknown>;
 type ProviderProtocol = "openai_responses" | "openai_chat_completions" | typeof ANTHROPIC_PROTOCOL;
@@ -263,6 +264,7 @@ function instructions(request: BuildPlanRequest) {
     `Confidence must be ${request.contract.minimum_confidence} or higher only when the entire strategy is grounded and complete.`,
     `Allowed themes: ${request.contract.allowed_theme_keys.join(", ")}.`,
     "The result is a proposal only. It cannot change tiers, infrastructure, approvals, domains, payments, or production state.",
+    AI_DATA_RULE,
   ].join("\n");
 }
 

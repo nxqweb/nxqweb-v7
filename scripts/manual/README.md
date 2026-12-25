@@ -53,3 +53,4 @@ Do not point these at a real project: they only make sense with the mocked respo
 - `client-basics-e2e.mjs`: how to pay, receipts (also on paper), the "one more detail" box, and the owner's payment links and tax field against a mocked Supabase, with and without draft 55.
 - `portal-tabs-e2e.mjs`: the client's tabs and the Account page against a mocked Supabase: four kinds of client at 1280, 1000, 900 and 360px, exactly the tabs they have, no overlap or sideways scroll, and parts that cannot be read. `OUT=<folder>` saves screenshots.
 - `house-site-e2e.mjs`: the owner's "Your own website" card against a mocked Supabase: start, results, a new address, and hidden before draft 57.
+- `photo-safety-e2e.mjs`: store pictures, the logo card, the client's file list and the owner's caught files against a mocked Supabase, with and without draft 59.

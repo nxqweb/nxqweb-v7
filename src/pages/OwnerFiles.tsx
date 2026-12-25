@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
 import { formatDateTimeShort as formatDateTime } from "../lib/format";
+import { OwnerCaughtFiles } from "../components/OwnerCaughtFiles";
 
 type ClientRow = { id: string; business_name: string };
 type ClientFileRow = {
@@ -56,6 +57,7 @@ export function OwnerFiles() {
   const [deletingFileId, setDeletingFileId] = useState<string | null>(null);
   const [actionMessage, setActionMessage] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
+  const [caughtListWorks, setCaughtListWorks] = useState(false);
 
   async function loadFiles() {
     setIsLoading(true);
@@ -90,14 +92,14 @@ export function OwnerFiles() {
 
   const clientNameById = useMemo(() => new Map(clients.map((client) => [client.id, client.business_name])), [clients]);
   const scanByFileId = useMemo(() => new Map(scans.map((scan) => [scan.client_file_id, scan])), [scans]);
-  const visibleFiles = files.filter((file) => file.status !== "deleted" && (!selectedClientId || file.client_id === selectedClientId));
+  const visibleFiles = files.filter((file) => file.status !== "deleted" && (!selectedClientId || file.client_id === selectedClientId)
+    && !(caughtListWorks && scanByFileId.get(file.id)?.quarantine_status === "quarantined")); // caught files have their own list above
 
   async function createSecureUrl(file: ClientFileRow, download = false) {
     if (!supabase) return null;
     const scan = scanByFileId.get(file.id);
     if (!isReleased(scan)) {
-      const label = scan ? `${scan.status}/${scan.quarantine_status}` : "scan pending";
-      setErrorMessage(`Access to ${file.file_name} is blocked until Terium file security releases it clean (${label}).`);
+      setErrorMessage(`${file.file_name} has not passed the safety check, so it cannot be opened.`);
       return null;
     }
     const result = await supabase.functions.invoke("secure-owner-file-access", {
@@ -128,8 +130,19 @@ export function OwnerFiles() {
     document.body.appendChild(link); link.click(); link.remove();
     setActionMessage(`Secure download started for ${file.file_name}.`);
   }
+  // A file that did not pass the check cannot be touched from here at all (the storage rules refuse it), so the server removes it.
+  async function removeLockedFile(file: ClientFileRow) {
+    if (!supabase || !window.confirm(`Permanently delete “${file.file_name}”?\n\nIt has not passed the safety check and nobody can open it. This cannot be undone.`)) return;
+    setDeletingFileId(file.id); setErrorMessage(""); setActionMessage("");
+    const result = await supabase.functions.invoke("remove-locked-file", { body: { client_file_id: file.id } });
+    setDeletingFileId(null);
+    if (result.error || (result.data as { ok?: boolean } | null)?.ok !== true) { setErrorMessage("The file could not be deleted just now; it may be in the middle of its check. It is still locked. Please try again in a few minutes."); return; }
+    setFiles((current) => current.filter((item) => item.id !== file.id));
+    setActionMessage(`${file.file_name} was permanently deleted.`);
+  }
   async function deleteFile(file: ClientFileRow) {
     if (!supabase) return;
+    if (!isReleased(scanByFileId.get(file.id))) { await removeLockedFile(file); return; }
     const clientName = clientNameById.get(file.client_id) || "this client";
     if (!window.confirm(`Permanently delete “${file.file_name}” from ${clientName}?\n\nThis removes the private Storage object and its file record. This cannot be undone.`)) return;
     setDeletingFileId(file.id); setErrorMessage(""); setActionMessage("");
@@ -148,11 +161,12 @@ export function OwnerFiles() {
 
   return (
     <main className="nxq-page"><section className="portal-shell">
-      <div className="panel-title panel-title-row"><div className="panel-title"><FileText size={22}/><div><h1>Client files</h1><p className="subtle">Private client files stay quarantined until Terium file security verifies them clean.</p></div></div>
+      <div className="panel-title panel-title-row"><div className="panel-title"><FileText size={22}/><div><h1>Client files</h1><p className="subtle">Every file gets a safety check first. Until it passes, nobody can open it, not even you.</p></div></div>
         <div className="client-control-row"><a className="icon-btn" href="/owner"><ArrowLeft size={16}/>Owner portal</a><a className="icon-btn" href="/owner/deployments"><Rocket size={16}/>Deployments</a><a className="icon-btn" href="/owner/preview-requests"><ShieldCheck size={16}/>Preview requests</a><button className="icon-btn" onClick={() => void loadFiles()} type="button"><RefreshCcw size={16}/>Refresh</button></div>
       </div>
       {errorMessage ? <div className="auth-error" role="alert">{errorMessage}</div> : null}
       {actionMessage ? <div className="auth-success">{actionMessage}</div> : null}
+      <OwnerCaughtFiles onLoaded={setCaughtListWorks} onChange={() => void loadFiles()} />
       <section className="panel"><div className="message-filter-row"><select aria-label="Show one client" className="message-filter-select" value={selectedClientId} onChange={(event) => { setSelectedClientId(event.target.value); setErrorMessage(""); setActionMessage(""); }}><option value="">All clients</option>{clients.map((client) => <option key={client.id} value={client.id}>{client.business_name}</option>)}</select></div>
         {isLoading ? <div className="empty-state">Loading client files...</div> : null}
         {!isLoading && visibleFiles.length === 0 ? <div className="empty-state">No uploaded client files found.</div> : null}
@@ -162,11 +176,11 @@ export function OwnerFiles() {
           return <article className="owner-message-card" key={file.id}><div className="owner-message-top"><strong>{file.file_name}</strong><span>{formatDateTime(file.uploaded_at)}</span></div>
             <p>{clientNameById.get(file.client_id) || "Unknown client"}</p>
             <small>{file.file_type || "Unknown file type"} · {formatFileSize(file.file_size)} · {file.status}</small>
-            <p className="subtle">{released ? <><ShieldCheck size={14}/> Security: clean and released{scan?.scanned_at ? ` · scanned ${formatDateTime(scan.scanned_at)}` : ""}</> : <><ShieldAlert size={14}/> Security: {scan ? `${scan.status} · ${scan.quarantine_status}` : "scan pending"}</>}</p>
-            {scan?.last_error ? <div className="auth-error">{scan.last_error}</div> : null}
+            <p className="subtle">{released ? <><ShieldCheck size={14}/> Passed the safety check{scan?.scanned_at ? ` on ${formatDateTime(scan.scanned_at)}` : ""}</> : <><ShieldAlert size={14}/> {scan?.quarantine_status === "quarantined" ? "Caught by the safety check. Locked for everyone." : "Still being checked. Locked for everyone until it passes."}</>}</p>
+            {scan?.last_error ? <p className="subtle">The last try got no answer. It is tried again by itself.</p> : null}
             <div className="client-control-row" style={{ marginTop: "0.85rem" }}>
-              <button className="icon-btn" type="button" disabled={isBusy || !released} onClick={() => void openFile(file)}><ExternalLink size={16}/>{openingFileId === file.id ? "Opening..." : released ? "Open" : "Quarantined"}</button>
-              <button className="icon-btn" type="button" disabled={isBusy || !released} onClick={() => void downloadFile(file)}><Download size={16}/>{downloadingFileId === file.id ? "Preparing..." : released ? "Download" : "Blocked"}</button>
+              {released ? <><button className="icon-btn" type="button" disabled={isBusy} onClick={() => void openFile(file)}><ExternalLink size={16}/>{openingFileId === file.id ? "Opening..." : "Open"}</button>
+              <button className="icon-btn" type="button" disabled={isBusy} onClick={() => void downloadFile(file)}><Download size={16}/>{downloadingFileId === file.id ? "Preparing..." : "Download"}</button></> : null}
               <button className="icon-btn danger-btn" type="button" disabled={isBusy} onClick={() => void deleteFile(file)}><Trash2 size={16}/>{deletingFileId === file.id ? "Deleting..." : "Delete"}</button>
             </div>
           </article>;

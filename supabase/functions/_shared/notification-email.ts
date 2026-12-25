@@ -114,6 +114,7 @@ export const OWNER_EMAIL_TEMPLATES: ReadonlySet<string> = new Set([
   "security_owner_deletion_done",
   "security_owner_site_changed",
   "security_owner_site_down",
+  "client_file_caught_owner",
 ]);
 
 // A website change sends a status notice at every step. Only the step that waits for the client is worth an email.

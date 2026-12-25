@@ -62,10 +62,16 @@ const db = (data, error = null) => ({ rpc: async () => ({ data, error }) });
 const good = await readUsage(db({ products_used: 3, monthly_product_limit: 20, images_used: 0, monthly_image_limit: 100, resets_at: "2027-01-01T00:00:00Z" }), storeHas);
 check("a store sees its products and photos of this month, with the day it starts again", good.lines.length === 2 && good.lines[0].value === "3 of 20 used" && /January 1/.test(good.lines[0].note));
 const bad = await readUsage(db(null, { message: "down" }), storeHas);
-check("usage that cannot be checked says so instead of zero", bad.lines.length === 0 && bad.unread.join() === "Store");
+check("usage that cannot be checked says so instead of zero", bad.lines.length === 0 && bad.unread.join() === "Store,AI help");
 const crash = await readUsage(db({}), storeHas, [{ label: "New", read: async () => { throw new Error("x"); } }]);
 check("one broken line never takes the page down", crash.unread.join() === "New");
-check("a client without a store has no store lines and no question to the database", (await readUsage({ rpc: () => { throw new Error("asked"); } }, hasUntilKnown)).unread.length === 0);
+check("a client without a store has no store lines and no question to the database", (await readUsage({ rpc: async (fn) => { if (fn !== "get_my_ai_allowance") throw new Error("asked"); return { data: { on: false }, error: null }; } }, hasUntilKnown)).unread.length === 0);
+const ai = (data, error = null) => readUsage(db(data, error), hasUntilKnown);
+const aiLine = (await ai({ on: true, paid: true, first_month: false, used_percent: 41.6, starts_again: "2027-01-09T00:00:00Z", extra_left: false, pack_price_cents: null })).lines;
+check("the plan's AI shows as a share, with the day it starts again, and never as money", aiLine.length === 1 && aiLine[0].value === "42% used" && aiLine[0].percent === 42 && /January 9/.test(aiLine[0].note) && !/[$]|cents/.test(JSON.stringify(aiLine)));
+const noAi = await Promise.all([ai({ on: false }), ai({ on: true, paid: false, used_percent: 0 }), ai(null, { code: "PGRST202" })]);
+check("no line for a client without an allowance or a payment, or before the database update", noAi.every((r) => r.lines.length === 0 && r.unread.length === 0));
+check("an AI number that is missing is not shown as zero", (await ai({ on: true, paid: true })).unread.join() === "AI help");
 
 const draft = read("docs/drafts/migrations/61_my_contact_details.sql");
 check("the contact form and its draft database function keep the same rules", contactProblem("Ana", "") === "" && contactProblem("Ana", "(555) 010-1234") === "" && contactProblem("", "") !== "" && contactProblem("<b>", "") !== "" && contactProblem("Ana", "call me") !== "" && contactProblem("Ana", "(((((((1") !== "" && draft.includes("'^\\+?[0-9 ().-]{7,30}$'") && draft.includes("between 1 and 120"));

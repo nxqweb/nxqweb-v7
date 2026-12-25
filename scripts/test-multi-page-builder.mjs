@@ -1,9 +1,9 @@
 // Offline test for supabase/functions/_shared/multi-page.mjs (2026-12-03), the builder-side rules for the PARKED multi-page template templates/business-v2.
 // It runs the helper against the REAL v2 pages, so the template and the builder cannot drift apart: which pages a client gets, which files are copied, each page's own title and description in the
-// saved HTML, the menu links removed for pages that are off, and the sitemap.
+// saved HTML, the menu links removed for pages that are off. The site map has its own test (test-search-ready.mjs).
 import fs from "node:fs";
 import { spawnSync } from "node:child_process";
-import { PAGE_FILES, PAGE_LABELS, TIER_PAGE_CAPS, choosePages, pagesConfig, enabledIds, filesFor, pageFacts, staticSeoForPage, stripDisabledLinks, sitemapXml, templateFor, tierCap, applyPageToBase64, pageIdForFile } from "../supabase/functions/_shared/multi-page.mjs";
+import { PAGE_FILES, PAGE_LABELS, TIER_PAGE_CAPS, choosePages, pagesConfig, enabledIds, filesFor, pageFacts, staticSeoForPage, stripDisabledLinks, templateFor, tierCap, applyPageToBase64, pageIdForFile } from "../supabase/functions/_shared/multi-page.mjs";
 
 let failures = 0;
 function check(name, ok, detail = "") { if (ok) console.log(`PASS  ${name}`); else { failures += 1; console.log(`FAIL  ${name}${detail ? ` - ${detail}` : ""}`); } }
@@ -90,13 +90,6 @@ const unb64 = (text) => Buffer.from(text, "base64").toString("utf8");
   check("the right page id is found from a file name, and unknown names give null", pageIdForFile("services.html") === "services" && pageIdForFile("app.js") === null && pageIdForFile("../index.html") === null);
 }
 
-// ---- sitemap ----
-const sm = sitemapXml("https://maple.example.com/", ["home", "services", "contact"]);
-check("the Starter sitemap lists exactly the three pages (home as the bare address)", sm !== null && same([...sm.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]), ["https://maple.example.com/", "https://maple.example.com/services.html", "https://maple.example.com/contact.html"]) && !sm.includes("about.html"));
-check("the Growth sitemap also lists About", sitemapXml("https://maple.example.com", pagesConfig(["home", "services", "about", "contact"]).filter((p) => p.enabled).map((p) => p.id)).includes("https://maple.example.com/about.html"));
-check("no sitemap (null) for an address that is not a plain https origin", ["http://maple.example.com", "https://maple.example.com/path", "https://user:pw@maple.example.com", "https://maple.example.com?x=1", "ftp://x", "", null, "https://", "https://a b.com", "javascript:alert(1)", "https://x.com/<script>"].every((o) => sitemapXml(o, ["home"]) === null));
-check("a sitemap is valid XML text with no unescaped characters from the address", !/[<>&"']/.test(sm.replace(/<[^>]+>/g, "")));
-
 // ---- the parked builder patch (or, once adopted, the builder itself) ----
 const builderPath = "supabase/functions/build-business-website/index.ts";
 const patchPath = "docs/drafts/function-patches/build-business-website.multi-page.patch";
@@ -108,7 +101,7 @@ if (adopted) {
   check("ADOPTED: v1 stays the default and the v1 path keeps its old code (existing clients are not changed)", /template: string = TEMPLATES\.v1/.test(builderText) && /: blueprintFiles;/.test(builderText) && /\} else if \(file === "index\.html"\) \{/.test(builderText) && /applyStaticSeoToBase64\(applyStaticOptionsToBase64\(fetched, pageOptions\), staticFacts\)/.test(builderText));
   check("ADOPTED: only the two named template folders can be fetched (any other name throws)", /Unknown website template/.test(builderText) && /template !== TEMPLATES\.v1 && template !== TEMPLATES\.v2/.test(builderText));
   check("ADOPTED: the home page's static-SEO report keeps the shape the proof step reads, and the other pages are reported beside it", /if \(pageId === "home"\) staticSeoReport = \{ applied: page\.seo\.applied, skipped: page\.seo\.skipped \}/.test(builderText) && /page_reports: pageReports/.test(builderText));
-  check("ADOPTED: a site also gets the font files of its own lettering, and only those", /\.\.\.filesFor\(pageIds\)\.shared, \.\.\.fontFilesFor\(pageOptions\.design\), \.\.\.sceneFilesFor\(pageOptions\.design\)\]/.test(builderText));
+  check("ADOPTED: a site also gets the font files of its own lettering, and only those", /\.\.\.filesFor\(pageIds\)\.shared, \.\.\.fontFilesFor\(pageOptions\.design\), \.\.\.sceneFilesFor\(pageOptions\.design\)/.test(builderText));
   check("ADOPTED: every page gets the static options (hide from search, light mode) and the design mix before its own title", /applyPageToBase64\(applyDesignToBase64\(applyStaticOptionsToBase64\(fetched, pageOptions\), pageOptions, pageId\), staticFacts, pageId, pageIds\)/.test(builderText));
   check("ADOPTED: the page list written into the config comes from the helper, for both the written config and the quality check", /const withPages = /.test(builderText) && (builderText.match(/withPages\(applyBrandConfig/g) || []).length === 2 && /pagesConfig\(pageIds\)/.test(builderText));
 } else {

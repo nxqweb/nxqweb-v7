@@ -13,10 +13,14 @@ import { PLAIN_PAGES, PLAIN_SHARED, plainPageBase64 } from "../_shared/plain-pag
 import { reviewsConfigExtra } from "../_shared/reviews.mjs";
 import { creatorLinksConfigExtra } from "../_shared/creator-links.mjs";
 import { applyPageCopyToBase64, pageCopyConfigExtra } from "../_shared/page-copy.mjs";
+import { applySectionsToBase64, sectionFilesFor } from "../_shared/site-sections.mjs";
+import { finishPageBase64 } from "../_shared/page-text.mjs";
+import { originFromNetlifySite, pagePath, robotsText, siteMap, sitePaths } from "../_shared/search-files.mjs";
 import { buildGalleryConfig, bytesToBase64, galleryFileName, imageKindFromBytes, isMissingPhotoFunction, MAX_PUBLISH_BYTES, selectGalleryPhotos, sha256Hex, staleGalleryFiles } from "../_shared/site-photos.mjs";
 import { MAX_BRAND_PUBLISH_BYTES, applyBrandConfig, brandFileName, buildBrandConfig, isMissingBrandFunction, selectBrandFiles, staleBrandFiles } from "../_shared/site-brand.mjs";
 import { withTwoStep } from "../_shared/two-step.ts";
 import { oneSiteKey, PUBLIC_ONLY_KEY } from "../_shared/one-site-key.mjs";
+import { removePhotoDetails } from "../_shared/photo-privacy.mjs";
 
 type AutomationJob = {
   id: string;
@@ -481,6 +485,14 @@ async function triggerBranchBuild(siteId: string, branch: string) {
   return body;
 }
 
+// The website's own address, from Netlify's record of the site: the client's domain once it is attached, the free address before that. A hiccup fails the build so it retries;
+// guessing would drop the main address from pages that already have one.
+async function websiteOrigin(siteId: string) {
+  const res = await timedFetch(`https://api.netlify.com/api/v1/sites/${encodeURIComponent(siteId)}`, { headers: netlifyHeaders(requiredSecret("NETLIFY_ACCESS_TOKEN")) });
+  if (!res.ok) throw new Error(`Netlify website lookup failed (${res.status}).`);
+  return originFromNetlifySite(await readJson(res));
+}
+
 async function reserveNetlifyBuild(admin: AdminClient, job: AutomationJob, runId: string, commitSha: string) {
   const reservation = await admin.rpc("nxq_reserve_netlify_build", {
     target_client_id: job.client_id,
@@ -604,8 +616,11 @@ async function publishGalleryPhotos(admin: AdminClient, job: AutomationJob, owne
     const kind = imageKindFromBytes(bytes);
     if (!kind || kind !== String(row.file_type).toLowerCase()) { notes.push({ file_id: row.file_id, reason: "the file is not the image type it claims" }); continue; }
     if (await sha256Hex(bytes) !== String(row.content_sha256).toLowerCase()) { notes.push({ file_id: row.file_id, reason: "the file changed after its safety check" }); continue; }
+    // Taken out at upload already; done again here because files from before that rule, or any other way in, end up in a public folder too.
+    const safe = removePhotoDetails(bytes);
+    if (!safe) { notes.push({ file_id: row.file_id, reason: "its hidden details (such as the place it was taken) could not be removed" }); continue; }
     const name = galleryFileName(published.length, kind);
-    await upsertRepoFile(owner, repo, branch, `gallery/${name}`, bytesToBase64(bytes), token, `Terium Business v1: sync website photo ${name}`);
+    await upsertRepoFile(owner, repo, branch, `gallery/${name}`, bytesToBase64(safe.bytes), token, `Terium Business v1: sync website photo ${name}`);
     published.push({ name, alt: String(row.alt_text || ""), caption: String(row.caption || "") });
   }
   // Remove gallery files this build did not write (removed, flagged or re-typed photos) so nothing stale stays public. A failure here fails the build on purpose.
@@ -642,8 +657,11 @@ async function publishBrandPictures(admin: AdminClient, job: AutomationJob, owne
     const kind = imageKindFromBytes(bytes);
     if (!kind || kind !== String(row.file_type).toLowerCase()) { notes.push({ file_id: row.file_id, reason: "the file is not the image type it claims" }); continue; }
     if (await sha256Hex(bytes) !== String(row.content_sha256).toLowerCase()) { notes.push({ file_id: row.file_id, reason: "the file changed after its safety check" }); continue; }
+    // Taken out at upload already; done again here because files from before that rule, or any other way in, end up in a public folder too.
+    const safe = removePhotoDetails(bytes);
+    if (!safe) { notes.push({ file_id: row.file_id, reason: "its hidden details (such as the place it was taken) could not be removed" }); continue; }
     const name = brandFileName(role, kind);
-    await upsertRepoFile(owner, repo, branch, `brand/${name}`, bytesToBase64(bytes), token, `Terium Business v1: sync website ${role} ${name}`);
+    await upsertRepoFile(owner, repo, branch, `brand/${name}`, bytesToBase64(safe.bytes), token, `Terium Business v1: sync website ${role} ${name}`);
     published[role] = name;
   }
   // Remove brand files this build did not write (removed, hidden, flagged or re-typed pictures) so nothing stale stays public. A failure here fails the build on purpose.
@@ -732,8 +750,17 @@ async function processBuild(admin: AdminClient, job: AutomationJob) {
   const template: string = templateFor(buildPlanRecord);
   const multiPage = template === TEMPLATES.v2;
   const pageIds: string[] = multiPage ? choosePages(record(buildPlanRecord.information_architecture).pages, String(buildPlanRecord.product_tier_key ?? "")) : [];
-  const plannedFiles: string[] = multiPage ? [...filesFor(pageIds).pages, ...filesFor(pageIds).shared, ...fontFilesFor(pageOptions.design), ...sceneFilesFor(pageOptions.design)] : blueprintFiles;
+  const plannedFiles: string[] = multiPage ? [...filesFor(pageIds).pages, ...filesFor(pageIds).shared, ...fontFilesFor(pageOptions.design), ...sceneFilesFor(pageOptions.design), ...sectionFilesFor(buildPlanRecord.custom_sections)] : blueprintFiles;
   const pageReports: JsonRecord = {};
+  // Search engines and AI assistants: every page carries its own words in the saved file, and the site has a site map and robots.txt (search-files.mjs has the rules).
+  const listed = siteConfig.seo.enabled !== false;
+  const origin = await websiteOrigin(configRes.data.netlify_site_id);
+  const wordsReport: JsonRecord = {};
+  const finishPage = (base64: string, pageId: string) => {
+    const page = finishPageBase64(base64, siteConfig, { origin, path: pagePath(pageId), listed });
+    wordsReport[pageId] = { applied: page.applied.length, skipped: page.skipped };
+    return page.base64;
+  };
   for (const file of plannedFiles) {
     const fetched = await fetchBlueprintFile(file, templateToken, template);
     let content = fetched;
@@ -743,12 +770,13 @@ async function processBuild(admin: AdminClient, job: AutomationJob) {
       const page = applyPageToBase64(applyDesignToBase64(applyStaticOptionsToBase64(fetched, pageOptions), pageOptions, pageId), staticFacts, pageId, pageIds);
       // Per-site heading wording goes into the saved page too (no flash of the default words); a missing anchor is skipped and reported, never a failed build.
       const wording = applyPageCopyToBase64(page.base64, pageId, buildPlanRecord.page_copy);
-      content = wording.base64;
+      // Sections made for this business (only when the plan has them) go in after the page's own order is set; then the finished page gets its words.
+      content = finishPage(applySectionsToBase64(wording.base64, pageId, buildPlanRecord.custom_sections), pageId);
       pageReports[pageId] = { applied: page.seo.applied, skipped: page.seo.skipped, links_removed: page.links.removed, links_skipped: page.links.skipped, copy_applied: wording.applied, copy_skipped: wording.skipped };
       if (pageId === "home") staticSeoReport = { applied: page.seo.applied, skipped: page.seo.skipped };
     } else if (file === "index.html") {
       const page = applyStaticSeoToBase64(applyStaticOptionsToBase64(fetched, pageOptions), staticFacts);
-      content = page.base64;
+      content = finishPage(page.base64, "home");
       staticSeoReport = { applied: page.seo.applied, skipped: page.seo.skipped }; // a part whose placeholder is missing is skipped and reported, never a failed build
     }
     await assertProviderMutationAllowed(admin, job);
@@ -768,6 +796,18 @@ async function processBuild(admin: AdminClient, job: AutomationJob) {
     await assertProviderMutationAllowed(admin, job);
     await upsertRepoFile(configRes.data.github_owner, configRes.data.github_repo, sourceBranch, file, content, token, `Terium Business ${multiPage ? "v2" : "v1"}: sync ${file}`);
   }
+  const locationPages = await admin.from("client_location_pages").select("canonical_path").eq("project_id", job.project_id).in("status", ["ready", "published"]);
+  if (locationPages.error) throw new Error(`Location pages could not be read: ${locationPages.error.message}`);
+  const paths = sitePaths(multiPage ? pageIds : ["home"], (locationPages.data || []).map((row) => row.canonical_path));
+  const map = listed ? siteMap(origin, paths) : null;
+  await assertProviderMutationAllowed(admin, job);
+  await upsertRepoFile(configRes.data.github_owner, configRes.data.github_repo, sourceBranch, "robots.txt", encodeBase64(robotsText(map ? origin : "")), token, "Terium: refresh robots.txt");
+  if (map) await upsertRepoFile(configRes.data.github_owner, configRes.data.github_repo, sourceBranch, "sitemap.xml", encodeBase64(map), token, "Terium: refresh site map");
+  else {
+    const old = (await listRepoDirectory(configRes.data.github_owner, configRes.data.github_repo, sourceBranch, "", token)).find((file) => file.name === "sitemap.xml");
+    if (old) await deleteRepoFile(configRes.data.github_owner, configRes.data.github_repo, sourceBranch, "sitemap.xml", old.sha, token, "Terium: remove site map");
+  }
+
   const gallery = await publishGalleryPhotos(admin, job, configRes.data.github_owner, configRes.data.github_repo, sourceBranch, token);
   const brand = await publishBrandPictures(admin, job, configRes.data.github_owner, configRes.data.github_repo, sourceBranch, token);
   const withPages = <T extends JsonRecord>(config: T): T => (multiPage ? { ...config, schemaVersion: "nxq-business-v2", pages: pagesConfig(pageIds) } as T : config);
@@ -776,7 +816,7 @@ async function processBuild(admin: AdminClient, job: AutomationJob) {
   await upsertRepoFile(configRes.data.github_owner, configRes.data.github_repo, sourceBranch, "site.config.js", encodeBase64(generatedConfig), token, "Terium: generate client website config");
   const expectedPreviewCommitSha = await getBranchSha(configRes.data.github_owner, configRes.data.github_repo, sourceBranch, token);
   if (!expectedPreviewCommitSha) throw new Error("Generated preview branch commit could not be resolved.");
-  await updateStep(admin, runId, "generate_website_draft", "completed", { blueprint: template, legal_pages: legalPages, ...(multiPage ? { pages: pageIds, page_reports: pageReports } : {}), expected_preview_commit_sha: expectedPreviewCommitSha, gallery_photos: gallery.published, gallery_skipped: gallery.skipped, brand_pictures: brand.published, brand_skipped: brand.skipped });
+  await updateStep(admin, runId, "generate_website_draft", "completed", { blueprint: template, legal_pages: legalPages, page_words: wordsReport, search_files: { address: origin, listed, site_map_pages: map ? paths.length : 0 }, ...(multiPage ? { pages: pageIds, page_reports: pageReports } : {}), expected_preview_commit_sha: expectedPreviewCommitSha, gallery_photos: gallery.published, gallery_skipped: gallery.skipped, brand_pictures: brand.published, brand_skipped: brand.skipped });
 
   await updateStep(admin, runId, "run_quality_checks", "running");
   const generated = withPages(applyBrandConfig(buildSiteConfig(projectRes.data.build_plan as JsonRecord, runtimeConfig, { gallery: gallery.config }), brand.config));

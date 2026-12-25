@@ -90,7 +90,8 @@ for (const [secretName, functionName] of vaultRuntimeRoutes) {
 }
 if (!process.exitCode) pass(`All ${vaultRuntimeRoutes.length} Vault routes target captured Edge functions`);
 
-const allFunctionSource = [...sourceByName.values()].join("\n");
+// The upload check reads its settings in a shared file, because two functions use it.
+const allFunctionSource = [...sourceByName.values(), fs.readFileSync(path.join(root, "supabase", "functions", "_shared", "file-check.ts"), "utf8")].join("\n");
 const referencedSecretNames = new Set();
 for (const regex of [
   /Deno\.env\.get\(["']([A-Z0-9_]+)["']\)/g,

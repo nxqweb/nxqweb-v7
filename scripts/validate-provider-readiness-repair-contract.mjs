@@ -4,7 +4,7 @@ const read = (file) => fs.readFileSync(file, "utf8").replaceAll("\r\n", "\n");
 const notificationAdapter = read("supabase/functions/notification-provider-adapter/index.ts");
 const malwareAdapter = read("supabase/functions/malware-scan-provider-adapter/index.ts");
 const notifications = read("supabase/functions/dispatch-notifications/index.ts");
-const scanner = read("supabase/functions/scan-client-file/index.ts");
+const scanner = read("supabase/functions/scan-client-file/index.ts") + read("supabase/functions/_shared/file-check.ts");
 const providerHealth = read("supabase/functions/check-provider-health/index.ts");
 const bootstrap = read("supabase/functions/bootstrap-runtime-vault/index.ts");
 const migration = read("supabase/migrations/238_truthful_provider_readiness_adapters.sql");
@@ -25,7 +25,7 @@ const checks = [
   ["Malware adapter fails closed on missing or malformed evidence", malwareAdapter.includes("NXQ_CLOUDMERSIVE_API_KEY") && malwareAdapter.includes('typeof providerBody.CleanResult !== "boolean"') && malwareAdapter.includes("secret_values_returned: false")],
   ["Provider calls have bounded timeouts and payloads", notificationAdapter.includes("12_000") && malwareAdapter.includes("20_000") && notificationAdapter.includes("Request body is too large") && malwareAdapter.includes("NXQ_MALWARE_ADAPTER_MAX_BYTES")],
   ["Successful notification activity owns notification health", notifications.includes("recordNotificationProviderHealth") && notifications.includes('recordNotificationProviderHealth(admin, "healthy", null)') && notifications.includes('recordNotificationProviderHealth(admin, "error", message)')],
-  ["Successful malware activity owns malware health", scanner.includes("recordMalwareProviderHealth") && scanner.includes('recordMalwareProviderHealth(admin, "healthy", null)') && scanner.includes('recordMalwareProviderHealth(admin, "error", message)')],
+  ["Successful malware activity owns malware health", scanner.includes("await recordVirusCheckHealth(admin, null);") && scanner.includes("if (asked && !answered) await recordVirusCheckHealth(admin, message);") && scanner.includes('.eq("provider_key", "malware_scan")')],
   ["Generic health checks preserve worker-owned activity evidence", providerHealth.includes('connection.config?.health_check_mode === "activity_evidence"') && providerHealth.includes("activity_evidence_connections_skipped")],
   ["Final provider-health heartbeat preserves adapter configuration", providerHealth.includes("adapter_configured: true") && providerHealth.includes("checked,") && providerHealth.includes("activity_evidence_connections_skipped")],
   ["Runtime bootstrap requires upstream provider secret names", upstreamProviderSecretNames.every((name) => bootstrap.includes(name))],

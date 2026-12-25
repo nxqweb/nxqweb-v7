@@ -55,7 +55,7 @@ A locked copy of the whole database (logins too) and of every uploaded file, eve
 1. Make the key on the owner's computer: `node scripts/backup/make-backup-key.mjs <a folder outside this repository>`. The private file goes into the password manager and is then deleted from the computer.
 2. Make a private storage bucket (Cloudflare R2 or any S3-compatible one) with a **30-day lock**, so that a stolen key cannot delete backups, and automatic deletion after **90 days**. Make an access key for that bucket only.
 3. The owner enters five function settings in Supabase: `NXQ_BACKUP_S3_ENDPOINT`, `NXQ_BACKUP_S3_BUCKET`, `NXQ_BACKUP_S3_KEY_ID`, `NXQ_BACKUP_S3_SECRET`, `NXQ_BACKUP_PUBLIC_KEY`.
-4. Deploy the functions, then apply draft 62 (the timer, and a notice when no backup worked for 26 hours).
+4. Deploy the functions, then apply draft 65 (the timer, and a notice when no backup worked for 26 hours).
 5. The next morning: open the first backup with `restore-backup.mjs` (it only looks), then do one real restore into an empty spare project. Only then call it a working backup.
 
 ### Bringing it back

@@ -33,7 +33,22 @@ const storeUsage: UsageReader = {
   },
 };
 
-export const usageReaders: UsageReader[] = [storeUsage];
+// How much of the plan's AI is used, in percent only: a client never sees what it costs us. No line before draft 54 is applied, or for a client without an allowance.
+const aiUsage: UsageReader = {
+  label: "AI help",
+  async read(db) {
+    const { data, error } = await db.rpc("get_my_ai_allowance");
+    if (error) return (error as { code?: string }).code === "PGRST202" ? null : "unread";
+    const d = (data ?? {}) as Record<string, unknown>;
+    if (d.on !== true || d.paid !== true) return null;
+    if (typeof d.used_percent !== "number" || !Number.isFinite(d.used_percent)) return "unread";
+    const percent = Math.min(100, Math.max(0, Math.round(d.used_percent)));
+    const again = typeof d.starts_again === "string" && !Number.isNaN(Date.parse(d.starts_again)) ? `Starts again on ${new Date(d.starts_again).toLocaleDateString(undefined, { month: "long", day: "numeric", timeZone: "UTC" })}.` : "";
+    return { key: "ai", label: "AI help in your plan", value: `${percent}% used`, percent, ...(again ? { note: again } : {}) };
+  },
+};
+
+export const usageReaders: UsageReader[] = [storeUsage, aiUsage];
 
 export async function readUsage(db: UsageDb, has: PortalHas, readers = usageReaders): Promise<{ lines: UsageLine[]; unread: string[] }> {
   const answers = await Promise.all(readers.map(async (reader) => { try { return { reader, answer: await reader.read(db, has) }; } catch { return { reader, answer: "unread" as const }; } }));

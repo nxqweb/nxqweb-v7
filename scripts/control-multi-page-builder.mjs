@@ -21,8 +21,6 @@ const mutants = [
   ["inner pages report the hero parts they never have as skipped", helper, 'const skipped = id === "home" ? result.skipped : result.skipped.filter((item) => !HERO_ONLY.has(item.part));', "const skipped = result.skipped;"],
   ["links to pages that are off are never removed", helper, "if (matches.length === 1) {", "if (matches.length === 99) {"],
   ["the home 'View Services' button snippet no longer matches the template", helper, `id="secondary-cta" href="./services.html">View Services</a>`, `id="secondary-cta" href="./services.html">View services</a>`],
-  ["the sitemap lists pages that are off", helper, "const urls = Object.keys(PAGE_FILES).filter((id) => on.has(id))", "const urls = Object.keys(PAGE_FILES).filter(() => true)"],
-  ["the sitemap accepts a plain http address", helper, String.raw`/^https:\/\/[a-z0-9]`, String.raw`/^https?:\/\/[a-z0-9]`],
   ["the base64 wrapper forgets the menu cleanup", helper, "const links = stripDisabledLinks(seo.html, ids, id);", "const links = { html: seo.html, removed: [], skipped: [] };"],
   ["the base64 wrapper mangles non-English text", helper, "const bytes = new TextEncoder().encode(text);", "const bytes = Uint8Array.from(text, (ch) => ch.charCodeAt(0) & 255);"],
   ["the builder lets any template folder be fetched", builder, "Unknown website template.", "Unknown template."],

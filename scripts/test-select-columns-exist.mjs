@@ -4,11 +4,12 @@
 // Embedded resources (`other(...)`), `*`, aliases and casts are skipped, so a PASS is necessary, not sufficient.
 import fs from "node:fs";
 import path from "node:path";
-import { COLUMNS_WAITING_FOR_DRAFT } from "./lib/waiting-for-draft.mjs";
+import { COLUMNS_WAITING_FOR_DRAFT, DRAFTS_WITH_TABLES_IN_USE } from "./lib/waiting-for-draft.mjs";
 
 const migrationsDir = "supabase/migrations";
 const sql = fs.readdirSync(migrationsDir).filter((f) => f.endsWith(".sql")).sort().map((f) => fs.readFileSync(path.join(migrationsDir, f), "utf8")).join("\n");
-const lower = sql.toLowerCase();
+const waiting = DRAFTS_WITH_TABLES_IN_USE.filter((file) => fs.existsSync(file)).map((file) => fs.readFileSync(file, "utf8")).join("\n");
+const lower = `${sql}\n${waiting}`.toLowerCase();
 
 const columns = new Map(); // table -> Set
 const views = new Set();

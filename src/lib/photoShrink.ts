@@ -1,7 +1,9 @@
 // Makes a phone photo a sensible size before it is uploaded. A modern phone photo is 3 to 12 MB and 4000+ pixels wide; a store page
 // shows it at a few hundred pixels. Uploading the original made uploads slow or refused ("up to 8 MB"), and made every shopper's phone
 // download the full picture. Shrinking happens in the owner's browser; nothing is sent anywhere else.
-// Safety rules: any failure, an animated GIF, an unknown type, or a result that is not smaller returns the ORIGINAL file untouched.
+// The hidden details of the photo (place, phone, date) are taken out too, whatever its size: see src/lib/photoPrivacy.ts.
+// Safety rules: any failure, an animated GIF, an unknown type, or a result that is not smaller returns the ORIGINAL picture.
+import { cleanPhoto } from "./photoPrivacy.ts";
 
 export const shrinkMaxSide = 1600; // longest side in pixels: sharp on a large phone and a product page, small to download
 export const shrinkSkipBelowBytes = 500 * 1024; // already small: leave it alone
@@ -35,8 +37,12 @@ export function shrunkName(name: string, type: string): string {
   return `${base}.${extension}`;
 }
 
-// Returns a smaller copy of the photo, or the original file when shrinking is not possible or not worth it. Never throws.
+// Returns a smaller copy of the photo, or the original picture when shrinking is not possible or not worth it, always without its hidden details. Never throws.
 export async function shrinkPhoto(file: File): Promise<File> {
+  return cleanPhoto(await smallerPhoto(file));
+}
+
+async function smallerPhoto(file: File): Promise<File> {
   try {
     const target = shrinkTarget(file.type, file.size);
     if (!target || typeof createImageBitmap !== "function" || typeof document === "undefined") return file;
