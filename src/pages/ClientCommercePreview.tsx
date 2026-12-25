@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, Eye, ImageOff, PackageOpen, ShoppingBag, X } from "lucide-react";
 import { CommerceNav } from "../components/CommerceNav";
+import { ListFinder, ListMore } from "../components/ListFinder";
+import { useShortList } from "../lib/shortList";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
 
 type PreviewProduct = {
@@ -32,6 +34,8 @@ const productGridStyle = {
   gridTemplateColumns: "repeat(auto-fill, minmax(230px, 320px))",
   justifyContent: "center",
 } as const;
+
+const productText = (product: PreviewProduct) => product.name;
 
 export function ClientCommercePreview() {
   const [storeName, setStoreName] = useState("Commerce storefront");
@@ -76,15 +80,14 @@ export function ClientCommercePreview() {
 
     const data = (result.data as PreviewResult) || {};
     const loadedProducts = data.products || [];
-    const withImages = await Promise.all(
-      loadedProducts.map(async (product) => {
-        if (!product.primary_image_path) return product;
-        const signed = await configuredClient.storage
-          .from("commerce-product-media")
-          .createSignedUrl(product.primary_image_path, 3600);
-        return { ...product, signed_url: signed.data?.signedUrl || "" };
-      })
-    );
+    // One request per 500 photos instead of one per photo, so a store with thousands of products opens too.
+    const paths = [...new Set(loadedProducts.flatMap((product) => product.primary_image_path ? [product.primary_image_path] : []))];
+    const links = new Map<string, string>();
+    for (let at = 0; at < paths.length; at += 500) {
+      const signed = await configuredClient.storage.from("commerce-product-media").createSignedUrls(paths.slice(at, at + 500), 3600);
+      for (const link of signed.data ?? []) if (link.path && link.signedUrl) links.set(link.path, link.signedUrl);
+    }
+    const withImages = loadedProducts.map((product) => product.primary_image_path ? { ...product, signed_url: links.get(product.primary_image_path) || "" } : product);
 
     setStoreName(data.storefront?.store_name || "Commerce storefront");
     setProducts(withImages);
@@ -103,7 +106,8 @@ export function ClientCommercePreview() {
   );
 
   const featuredProducts = visibleProducts.filter((product) => product.featured);
-  const regularProducts = visibleProducts.filter((product) => !product.featured);
+  const regularProducts = useMemo(() => visibleProducts.filter((product) => !product.featured), [visibleProducts]);
+  const list = useShortList(regularProducts, productText);
 
   function ProductCard({ product }: { product: PreviewProduct }) {
     const validCompareAt = Number(product.compare_at_price || 0) > Number(product.base_price || 0);
@@ -237,9 +241,11 @@ export function ClientCommercePreview() {
                       <h3 style={{ marginBottom: "0.25rem" }}>All products</h3>
                       <p className="subtle" style={{ margin: 0 }}>{visibleProducts.length} product{visibleProducts.length === 1 ? "" : "s"} in this view.</p>
                     </div>
+                    <ListFinder label="Find a product" list={list} />
                     <div style={productGridStyle}>
-                      {regularProducts.map((product) => <ProductCard key={product.id} product={product} />)}
+                      {list.shown.map((product) => <ProductCard key={product.id} product={product} />)}
                     </div>
+                    <ListMore list={list} />
                   </section>
                 ) : null}
               </>

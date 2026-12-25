@@ -8,7 +8,8 @@ export const commerceReasonMessages: Record<string, string> = {
   "Every product image must be an existing image owned by this client workspace.":
     "That image is not one of your uploaded photos. Upload your photos on the Photos page.",
   "Product price is invalid.": "Product price is invalid.",
-  "This workspace has reached its live product limit.": "This workspace has reached its live product limit.",
+  "This workspace has reached its live product limit.":
+    "Your store shows as many products as your plan allows. Hide a few you do not sell now, or ask your team in Messages for more room.",
   "Store name is required.": "Store name is required.",
   "Enter a public Stripe Payment Link beginning with https://buy.stripe.com/.": "Enter a public Stripe Payment Link beginning with https://buy.stripe.com/.",
   "Enter a valid legacy PayPal link.": "Enter a valid legacy PayPal link.",

@@ -18,18 +18,19 @@ export const sortLabels: Record<StoreSort, string> = {
 
 // ---------- categories: only what the products themselves carry (the owner's visible categories), in the owner's order. A main category counts and shows the
 // products of everything under it. `parents` arrives with draft migration 51; without it every category is a main one.
-const categoryPath = (product: StoreProduct) => [product.category, ...(product.category?.parents ?? [])].filter((item): item is NonNullable<typeof item> => Boolean(item?.slug && item.name)); // nearest first
+const categoryPath = (product: Pick<StoreProduct, "category">) => [product.category, ...(product.category?.parents ?? [])].filter((item): item is NonNullable<typeof item> => Boolean(item?.slug && item.name)); // nearest first
 export const inCategory = (product: StoreProduct, slug: string): boolean => categoryPath(product).some((item) => item.slug === slug);
-export function storeCategories(products: StoreProduct[]): StoreCategory[] {
+export const storeCategories = (products: StoreProduct[]): StoreCategory[] => countCategories(products.map((product) => ({ category: product.category, count: 1 })));
+export function countCategories(items: { category: StoreProduct["category"]; count: number }[]): StoreCategory[] {
   const found = new Map<string, StoreCategory & { order: number }>();
-  for (const product of products) {
-    if (!product.category?.slug || !product.category.name) continue;
-    const path = categoryPath(product);
+  for (const { category, count } of items) {
+    if (!category?.slug || !category.name) continue;
+    const path = categoryPath({ category });
     const top = path[path.length - 1].slug;
     for (const item of path) {
       const known = found.get(item.slug);
-      if (known) known.count += 1;
-      else found.set(item.slug, { slug: item.slug, name: item.name, count: 1, top: item.slug === top ? "" : top, order: Number(item.sort_order) || 0 });
+      if (known) known.count += count;
+      else found.set(item.slug, { slug: item.slug, name: item.name, count, top: item.slug === top ? "" : top, order: Number(item.sort_order) || 0 });
     }
   }
   return [...found.values()].sort((a, b) => a.order - b.order || a.name.localeCompare(b.name)).map(({ slug, name, count, top }) => ({ slug, name, count, top }));
@@ -44,13 +45,13 @@ const niceStep = (value: number): number => {
 };
 const roundEdge = (value: number): number => { const step = Math.max(1, Math.round(niceStep(value / 4))); return Math.max(step, Math.round(value / step) * step); };
 export const rangeKey = (min: number, max: number | null): string => `${min}-${max ?? ""}`;
-export function priceRanges(products: StoreProduct[]): PriceRange[] {
-  const prices = products.map((product) => priceSummary(product).from).filter((price) => price > 0).sort((a, b) => a - b);
+export const priceRanges = (products: StoreProduct[]): PriceRange[] => rangesFor(products.map((product) => priceSummary(product).from).filter((price) => price > 0).sort((a, b) => a - b));
+export function rangesFor(prices: number[], every = true): PriceRange[] { // lowest first; every = false: only a few marks of a big store, so an empty step cannot be told
   if (prices.length < minProductsForFilters || prices[0] === prices[prices.length - 1]) return [];
   const at = (share: number) => prices[Math.min(prices.length - 1, Math.floor(prices.length * share))];
   const edges = [...new Set([0.25, 0.5, 0.75].map((share) => roundEdge(at(share))))].sort((a, b) => a - b);
   const bounds: PriceRange[] = [0, ...edges].map((min, index, all) => { const max = index < all.length - 1 ? all[index + 1] : null; return { key: rangeKey(min, max), min, max }; });
-  const filled = bounds.filter((range) => prices.some((price) => inRange(price, range)));
+  const filled = every ? bounds.filter((range) => prices.some((price) => inRange(price, range))) : bounds;
   return filled.length > 1 ? filled : [];
 }
 const inRange = (price: number, range: { min: number; max: number | null }) => price >= range.min && (range.max === null || price < range.max);
@@ -101,10 +102,11 @@ export function requestLabel(request: StoreRequest, money: (value: number) => st
 }
 
 // Only choices that would do something are offered: no "On sale" in a store with no sale, no "In stock only" when nothing is sold out.
-export function filterChoices(products: StoreProduct[]) {
+export type FilterChoices = { categories: StoreCategory[]; ranges: PriceRange[]; onSale: boolean; inStock: boolean; sorts: StoreSort[] };
+export const usefulSorts = (onSale: boolean, dated: boolean): StoreSort[] => (Object.keys(sortLabels) as StoreSort[]).filter((sort) => (sort !== "savings" || onSale) && (sort !== "newest" || dated));
+export function filterChoices(products: StoreProduct[]): FilterChoices {
   const onSale = products.some((product) => saleInfo(product).onSale);
-  const dated = products.some((product) => added(product) > 0);
-  const sorts = (Object.keys(sortLabels) as StoreSort[]).filter((sort) => (sort !== "savings" || onSale) && (sort !== "newest" || dated));
+  const sorts = usefulSorts(onSale, products.some((product) => added(product) > 0));
   return { categories: storeCategories(products), ranges: priceRanges(products), onSale, inStock: products.some((product) => !productInStock(product)), sorts };
 }
 export const activeFilterCount = (filters: StoreFilters): number =>

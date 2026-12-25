@@ -24,14 +24,19 @@ export const emptyPage = (kind: "store" | "book", known: boolean): PageWords => 
   title: kind === "store" ? "Store" : "Book an appointment", description: "", words: "", head: known ? `<meta name="robots" content="noindex" />` : "",
 });
 
-export function storeWords(storeRow: unknown, profileRow: unknown, contentRow: unknown, address: string): PageWords | null {
+export function storeWords(storeRow: unknown, profileRow: unknown, contentRow: unknown, address: string, moreRows: unknown = null): PageWords | null {
   const store = record(record(storeRow).store);
   const name = text(store.name, 200);
   if (!name) return null;
   const currency = /^[A-Za-z]{3}$/.test(text(store.currency)) ? text(store.currency).toUpperCase() : "USD";
-  const rows = record(storeRow).products;
-  const products = (Array.isArray(rows) ? rows : []).filter((row) => text(record(row).name)).slice(0, maxProductsInWords)
+  // A big store sends its first products in full; more of them come in short form (moreRows), and shelf.total is how many there really are.
+  const first = record(storeRow).products;
+  const rows = Array.isArray(first) ? first : [];
+  const seen = new Set(rows.map((row) => record(row).id));
+  const more = (Array.isArray(moreRows) ? moreRows : []).map(record).filter((row) => row.id && !seen.has(row.id)).map((row) => ({ ...row, short_description: row.text }));
+  const products = [...rows, ...more].filter((row) => text(record(row).name)).slice(0, maxProductsInWords)
     .map((row) => ({ ...(row as StoreProduct), variants: Array.isArray(record(row).variants) ? (row as StoreProduct).variants : [] }));
+  const total = Math.max(products.length, Math.trunc(Number(record(record(storeRow).shelf).total)) || 0);
   const website = websiteFromRow(contentRow);
   const profile = dedupeProfile(profileFromRow(profileRow), website);
   const phone = website.phone || (telHref(profile.contactPhone) ? profile.contactPhone.trim() : "");
@@ -52,7 +57,7 @@ export function storeWords(storeRow: unknown, profileRow: unknown, contentRow: u
     paragraphs(website.announcement),
     website.message ? `${website.message.heading ? `<h2>${safe(website.message.heading)}</h2>` : ""}${paragraphs(website.message.body)}` : "",
     website.verse ? `<p>${safe(website.verse.text)} ${safe(website.verse.reference)}</p>${paragraphs(website.verse.note)}` : "",
-    part("Products", list),
+    part("Products", list && total > products.length ? `${list}<p>And ${total - products.length} more products in the store.</p>` : list),
     part(website.story?.heading || (website.story ? "Our story" : "About us"), paragraphs(about)),
     part("Hours", paragraphs(website.hours)),
     part("Pickup", paragraphs(website.pickup)),
@@ -71,7 +76,7 @@ export function storeWords(storeRow: unknown, profileRow: unknown, contentRow: u
       "@graph": [
         { "@type": "OnlineStore", name, ...(address ? { url: address } : {}), ...(about ? { description: metaDescription(about, 300) } : {}), ...(phone ? { telephone: phone } : {}), ...(email ? { email } : {}), ...(social.length ? { sameAs: social.map((item) => item.href) } : {}) },
         ...(products.length ? [{
-          "@type": "ItemList", name: "Products", numberOfItems: products.length,
+          "@type": "ItemList", name: "Products", numberOfItems: total,
           itemListElement: products.slice(0, maxProductsInFacts).map((product, index) => ({
             "@type": "ListItem", position: index + 1,
             item: {
