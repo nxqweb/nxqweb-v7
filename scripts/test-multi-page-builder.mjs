@@ -1,9 +1,9 @@
 // Offline test for supabase/functions/_shared/multi-page.mjs (2026-12-03), the builder-side rules for the PARKED multi-page template templates/business-v2.
 // It runs the helper against the REAL v2 pages, so the template and the builder cannot drift apart: which pages a client gets, which files are copied, each page's own title and description in the
-// saved HTML, the menu links removed for pages that are off, and the sitemap.
+// saved HTML, the menu links removed for pages that are off. The site map has its own test (test-search-ready.mjs).
 import fs from "node:fs";
 import { spawnSync } from "node:child_process";
-import { PAGE_FILES, PAGE_LABELS, TIER_PAGE_CAPS, choosePages, pagesConfig, enabledIds, filesFor, pageFacts, staticSeoForPage, stripDisabledLinks, sitemapXml, templateFor, tierCap, applyPageToBase64, pageIdForFile } from "../supabase/functions/_shared/multi-page.mjs";
+import { PAGE_FILES, PAGE_LABELS, TIER_PAGE_CAPS, choosePages, pagesConfig, enabledIds, filesFor, pageFacts, staticSeoForPage, stripDisabledLinks, templateFor, tierCap, applyPageToBase64, pageIdForFile } from "../supabase/functions/_shared/multi-page.mjs";
 
 let failures = 0;
 function check(name, ok, detail = "") { if (ok) console.log(`PASS  ${name}`); else { failures += 1; console.log(`FAIL  ${name}${detail ? ` - ${detail}` : ""}`); } }
@@ -89,13 +89,6 @@ const unb64 = (text) => Buffer.from(text, "base64").toString("utf8");
   check("with no facts at all an inner page still gets its own name as the title, never the placeholder", unb64(applyPageToBase64(b64(allPages.contact), {}, "contact", ["home", "services", "about", "contact"]).base64).includes("<title>Contact</title>"));
   check("the right page id is found from a file name, and unknown names give null", pageIdForFile("services.html") === "services" && pageIdForFile("app.js") === null && pageIdForFile("../index.html") === null);
 }
-
-// ---- sitemap ----
-const sm = sitemapXml("https://maple.example.com/", ["home", "services", "contact"]);
-check("the Starter sitemap lists exactly the three pages (home as the bare address)", sm !== null && same([...sm.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]), ["https://maple.example.com/", "https://maple.example.com/services.html", "https://maple.example.com/contact.html"]) && !sm.includes("about.html"));
-check("the Growth sitemap also lists About", sitemapXml("https://maple.example.com", pagesConfig(["home", "services", "about", "contact"]).filter((p) => p.enabled).map((p) => p.id)).includes("https://maple.example.com/about.html"));
-check("no sitemap (null) for an address that is not a plain https origin", ["http://maple.example.com", "https://maple.example.com/path", "https://user:pw@maple.example.com", "https://maple.example.com?x=1", "ftp://x", "", null, "https://", "https://a b.com", "javascript:alert(1)", "https://x.com/<script>"].every((o) => sitemapXml(o, ["home"]) === null));
-check("a sitemap is valid XML text with no unescaped characters from the address", !/[<>&"']/.test(sm.replace(/<[^>]+>/g, "")));
 
 // ---- the parked builder patch (or, once adopted, the builder itself) ----
 const builderPath = "supabase/functions/build-business-website/index.ts";
