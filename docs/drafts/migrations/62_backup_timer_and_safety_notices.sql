@@ -1,4 +1,4 @@
--- DRAFT 56 (2026-12-25, NOT applied): the timer for the nightly backup, and a notice to the owner when something about safety needs them. No table or column changes.
+-- DRAFT 62 (2026-12-25, NOT applied): the timer for the nightly backup, and a notice to the owner when something about safety needs them. No table or column changes.
 -- 1. Every night between 08:00 and 10:00 UTC (midnight to 2 AM Pacific in winter) the function run-nightly-backup is called eight times. The first call saves the
 --    database, the next ones only finish files that did not fit. Without its settings the function answers "not set up", so this can be applied before or after them.
 -- 2. When a backup once worked and then none worked for 26 hours, the owner gets one notice a day.

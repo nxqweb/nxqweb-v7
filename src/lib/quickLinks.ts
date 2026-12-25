@@ -3,6 +3,7 @@
 export type QuickLinkIcon =
   | "business" | "leads" | "changes" | "analytics" | "reports" | "funnel" | "seo" | "locations" | "health" | "domain" | "files" | "billing" | "journey" | "history"
   | "shield" | "notifications" | "privacy" | "rewards" | "reviews" | "settings" | "assistant" | "attention" | "booking" | "members"
+  | "account"
   | "dashboard" | "tutorial" | "products" | "photos" | "store" | "orders" | "setup" | "inventory" | "categories" | "catalog" | "preview" | "content" | "requests" | "usage" | "readiness";
 
 export type QuickLinkItem = { href: string; label: string; hint: string; icon: QuickLinkIcon };
@@ -20,6 +21,7 @@ export const portalQuickLinks: QuickLinkItem[] = [
   { href: "/client/health", label: "Website health", hint: "Uptime, SSL and every recent check", icon: "health" },
   { href: "/client/domain", label: "Domain", hint: "Connect your own web address", icon: "domain" },
   { href: "/client/files", label: "Files", hint: "Logos, photos and documents", icon: "files" },
+  { href: "/client/account", label: "Account", hint: "Your plan, usage, payments and details", icon: "account" },
   { href: "/client/billing", label: "Billing", hint: "Your plan and payments", icon: "billing" },
   { href: "/client/journey", label: "Journey", hint: "Every step from setup to launch", icon: "journey" },
   { href: "/client/history", label: "What we did", hint: "A record of the work done for you", icon: "history" },
@@ -63,7 +65,7 @@ export type QuickLinkSet = { id: string; title: string; intro: string; links: Qu
 // Which set (if any) belongs on a page. Only the portal home and the Commerce pages get one.
 export function quickLinksForPath(pathname: string, options: { assistant?: boolean; attention?: boolean; booking?: boolean; members?: boolean } = {}): QuickLinkSet | null {
   const path = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
-  if (path === "/client") return { id: "portal", title: "Everything in your portal", intro: "Tap any card to go straight there.", links: [...portalQuickLinks.slice(0, 16), ...(options.assistant ? [assistantQuickLink] : []), ...(options.attention ? [attentionQuickLink] : []), ...(options.booking ? [bookingQuickLink] : []), ...(options.members ? [membersQuickLink] : []), ...portalQuickLinks.slice(16)] };
+  if (path === "/client") return { id: "portal", title: "Everything in your portal", intro: "Tap any card to go straight there.", links: [...portalQuickLinks.slice(0, 17), ...(options.assistant ? [assistantQuickLink] : []), ...(options.attention ? [attentionQuickLink] : []), ...(options.booking ? [bookingQuickLink] : []), ...(options.members ? [membersQuickLink] : []), ...portalQuickLinks.slice(17)] };
   if (path === "/client/commerce" || path.startsWith("/client/commerce/")) return { id: "commerce", title: "Everything in your store", intro: "Tap any card to go straight there.", links: commerceQuickLinks };
   return null;
 }

@@ -2,7 +2,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { authBotCheck } from "./botCheck";
 import { supabase } from "./supabaseClient";
 
-// Two-step login with an authenticator app. The database and the server functions refuse a session that skipped the second step (draft migration 57,
+// Two-step login with an authenticator app. The database and the server functions refuse a session that skipped the second step (draft migration 63,
 // supabase/functions/_shared/two-step.ts); this file only asks for the code at the right moment.
 export type Step = { id: string; name: string; since: string };
 type FactorRow = { id: string; status: string; factor_type: string; friendly_name?: string; created_at: string };

@@ -1,14 +1,24 @@
-// Does this client have a store? The portal home already asks the database once; the answer is kept for this browser tab so the bar can show "Store" on every page
-// without asking again. Until it is known, the bar shows "Reports" instead, so nobody is sent to a store they do not have.
-const storeKey = "nxq-has-store";
-export const storeKnownEvent = "nxq-store-known";
+// What this client has, kept for this browser tab, so the tabs of the portal are right from the first moment on every page and the database is not asked again each time.
+// It is tied to the signed-in person: somebody else signing in on the same screen never gets the tabs of the one before.
+import { hasUntilKnown, type PortalHas } from "./portalTabs";
 
-export function knowsStore(): boolean {
-  if (window.location.pathname.startsWith("/client/commerce")) return true;
-  try { return window.sessionStorage.getItem(storeKey) === "1"; } catch { return false; }
+const hasKey = "nxq-portal-has";
+export type KnownHas = { user: string; at: number; has: PortalHas };
+
+export function readKnownHas(): KnownHas | null {
+  try {
+    const value = JSON.parse(window.sessionStorage.getItem(hasKey) || "null") as KnownHas | null;
+    if (!value || typeof value.user !== "string" || typeof value.at !== "number" || !value.has || typeof value.has !== "object") return null;
+    const has = { ...hasUntilKnown };
+    for (const key of Object.keys(has) as (keyof PortalHas)[]) has[key] = value.has[key] === true;
+    return { user: value.user, at: value.at, has };
+  } catch { return null; }
 }
 
-export function rememberStore(allowed: boolean) {
-  try { window.sessionStorage.setItem(storeKey, allowed ? "1" : "0"); } catch { /* private browsing: the bar keeps showing Reports */ }
-  window.dispatchEvent(new Event(storeKnownEvent));
+export function rememberHas(user: string, has: PortalHas) {
+  try { window.sessionStorage.setItem(hasKey, JSON.stringify({ user, at: Date.now(), has } satisfies KnownHas)); } catch { /* private browsing: the bar asks again on the next page */ }
+}
+
+export function forgetHas() {
+  try { window.sessionStorage.removeItem(hasKey); } catch { /* nothing was kept */ }
 }

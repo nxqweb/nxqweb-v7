@@ -10,6 +10,7 @@ import "../../../src/styles/plan-forms.css";
 import "../../../src/styles/nxqx-neural-glass.css";
 import "../../../src/styles/premium-v2.css";
 import { ClientAssistant } from "../../../src/pages/ClientAssistant";
+import type { AssistantAiGateway, AssistantAiState } from "../../../src/lib/siteAssistantAi";
 import type { AssistantState, SiteAssistantGateway } from "../../../src/lib/siteAssistant";
 
 const params = new URLSearchParams(window.location.search);
@@ -67,4 +68,11 @@ const gateway: SiteAssistantGateway = {
   async dismissQuestion(id) { sim.calls.push(`dismiss:${id}`); state.unanswered = state.unanswered.filter((item) => item.id !== id); },
 };
 
-createRoot(document.getElementById("root")!).render(<ClientAssistant gateway={params.get("gateway") === "none" ? null : gateway} />);
+// ?ai=1 adds the "Let AI answer the rest" part; ?ai=fail makes it fail to load.
+const ai: AssistantAiState = { enabled: false, rules: "", counts: { answered: 41, notSure: 6, wantsPerson: 1, stopped: 3 } };
+const aiGateway: AssistantAiGateway = {
+  async load() { if (params.get("ai") === "fail" && !sim.calls.includes("ai-load")) { sim.calls.push("ai-load"); throw new Error("boom"); } return clone(ai); },
+  async save(input) { sim.calls.push(`ai:${input.enabled}:${input.rules}`); if (/</.test(input.rules)) throw new Error("What the AI should not talk about must be plain text."); Object.assign(ai, input); return clone(ai); },
+};
+
+createRoot(document.getElementById("root")!).render(<ClientAssistant aiGateway={params.get("ai") ? aiGateway : null} gateway={params.get("gateway") === "none" ? null : gateway} />);

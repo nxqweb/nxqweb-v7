@@ -1,4 +1,4 @@
--- Sidecar test for draft 57 (a password alone opens nothing once a second step exists). Rolled back. Must end by selecting DRAFT_TEST_OK.
+-- Sidecar test for draft 63 (a password alone opens nothing once a second step exists). Rolled back. Must end by selecting DRAFT_TEST_OK.
 begin;
 select set_config('request.jwt.claim.role', 'service_role', true);
 insert into auth.users(id,instance_id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data) values

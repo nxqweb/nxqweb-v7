@@ -20,6 +20,7 @@ const OwnerCommandCenter = named(ownerParts, "OwnerCommandCenter");
 
 const CheckEmail = named(() => import("./pages/CheckEmail"), "CheckEmail");
 const ForgotPassword = named(() => import("./pages/ForgotPassword"), "ForgotPassword");
+const ClientAccount = named(() => import("./pages/ClientAccount"), "ClientAccount");
 const ClientBillingStatus = named(() => import("./pages/ClientBillingStatus"), "ClientBillingStatus");
 const ClientBusinessAnalytics = named(() => import("./pages/ClientBusinessAnalytics"), "ClientBusinessAnalytics");
 const ClientBusinessFunnel = named(() => import("./pages/ClientBusinessFunnel"), "ClientBusinessFunnel");
@@ -141,6 +142,7 @@ function AppRoutes() {
   if (path === "/owner") return <OwnerProtectedRoute><><OwnerCommandCenter /><OwnerPortal /></></OwnerProtectedRoute>;
   if (path.startsWith("/owner/")) { window.location.replace("/owner"); return null; }
 
+  if (path === "/client/account") return <ClientAccount />;
   if (path === "/client/billing") return <ClientBillingStatus />;
   if (path === "/client/health") return <ClientWebsiteHealth />;
   if (path === "/client/shield") return <ClientShield />;

@@ -1,6 +1,6 @@
 // Two-step login on the server. Whoever set up a second step must have used it in this session: a stolen password alone then opens nothing.
 // Nobody is locked out by it: an account without a second step works as before.
-// Wrapped around auth.getUser in every function that acts for a signed-in person, so such a session looks like "not signed in". The database side is draft migration 57.
+// Wrapped around auth.getUser in every function that acts for a signed-in person, so such a session looks like "not signed in". The database side is draft migration 63.
 type Factor = { status?: string };
 type UserAnswer<U> = { data: { user: U | null }; error: unknown };
 

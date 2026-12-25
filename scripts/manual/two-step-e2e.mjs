@@ -33,7 +33,7 @@ async function visitor({ who = "owner", factors = [], aal = null }) {
     if (path === "/user" && request.method() === "PUT") { state.changedAt = request.headers().authorization.includes(part({ sub: `id-${who}`, role: "authenticated", aal: "aal2", amr: [{ method: "password", timestamp: 1 }], exp: 4102444800 })) ? "aal2" : "aal1"; return send(route, user()); }
     return send(route, path === "/user" ? user() : {});
   });
-  // The pretend data API refuses like draft migration 57 does.
+  // The pretend data API refuses like draft migration 63 does.
   await page.route("**/rest/v1/**", (route) => {
     const request = route.request(); if (request.method() === "OPTIONS") return send(route, {});
     if (state.factors.some((item) => item.status === "verified") && !request.headers().authorization?.includes(part({ sub: `id-${who}`, role: "authenticated", aal: "aal2", amr: [{ method: "password", timestamp: 1 }], exp: 4102444800 }))) { state.refused += 1; return send(route, { code: "42501", message: "Two-step code needed." }, 403); }

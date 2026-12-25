@@ -34,7 +34,9 @@ export function PortalFindBar() {
   }, []);
 
   const hasBooking = Boolean(ownerBookingGateway) && showsProduct(products, "booking");
-  const hasMembers = Boolean(ownerMembershipGateway) && showsProduct(products, "members");
+  const hasMembers = Boolean(ownerMembershipGateway) && showsProduct(products, "membership");
+
+  const hasStore = showsProduct(products, "commerce");
 
   useEffect(() => {
     if (!hasBooking || !ownerBookingGateway) return;
@@ -48,8 +50,8 @@ export function PortalFindBar() {
     ...(siteAssistantGateway ? [assistantQuickLink] : []),
     ...(hasBooking ? [bookingQuickLink, todayQuickLink] : []),
     ...(hasMembers ? [membersQuickLink] : []),
-    ...commerceQuickLinks,
-  ], [hasBooking, hasMembers]);
+    ...(hasStore ? commerceQuickLinks : []),
+  ], [hasBooking, hasMembers, hasStore]);
 
   const results = useMemo(() => searchPortal(query, links, 6), [query, links]);
   const needs = useMemo(() => buildNeedsYou({ newBookingRequests: newRequests, newLeads: counts.newLeads, newCustomerRequests: counts.newCustomerRequests, unpaidOrders: counts.unpaidOrders }), [newRequests, counts]);

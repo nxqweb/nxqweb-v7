@@ -1,4 +1,4 @@
--- DRAFT 57 (2026-12-25, NOT applied): two-step login, enforced by the database. No table or column changes.
+-- DRAFT 63 (2026-12-25, NOT applied): two-step login, enforced by the database. No table or column changes.
 -- Whoever has set up a second step (an authenticator app) must have used it in this session. With a stolen password alone every request is refused.
 -- An account without a second step works exactly as before, so applying this locks nobody out.
 -- Three layers: (1) a check in front of every request to the data API (Supabase documents this as "pre-request function"; it covers tables and functions),

@@ -8,6 +8,7 @@ import { normalizeGithubPrivateKey } from "../_shared/github-private-key.ts";
 import { requirePublicHttpsUrl, validatedRedirectTarget } from "../_shared/outbound-security.ts";
 import { fingerprint, ownAssets, watchPage } from "../_shared/page-watch.mjs";
 import { constantTimeEqual } from "../_shared/constant-time-equal.ts";
+import { houseBackupResult, liveCommit } from "../_shared/house-site.mjs";
 
 type JsonRecord = Record<string, unknown>;
 type MaintenanceTask = {
@@ -254,7 +255,13 @@ async function seoCheck(urlText: string) {
   };
 }
 
-async function backupCheck(admin: ReturnType<typeof createClient<DynamicDatabase>>, projectId: string) {
+// Only the company's own site has this mark. Before draft 57 is applied the column does not exist, the read fails, and every site is checked as a client site.
+async function isHouseSite(admin: ReturnType<typeof createClient<DynamicDatabase>>, clientId: string) {
+  const row = await admin.from("clients").select("house_account").eq("id", clientId).maybeSingle();
+  return !row.error && row.data?.house_account === true;
+}
+
+async function backupCheck(admin: ReturnType<typeof createClient<DynamicDatabase>>, projectId: string, clientId: string, siteUrl: string) {
   const config = await admin.from("project_deployment_configs")
     .select("github_owner,github_repo,production_branch,last_deployed_commit,last_deployment_status")
     .eq("project_id", projectId).maybeSingle();
@@ -263,17 +270,31 @@ async function backupCheck(admin: ReturnType<typeof createClient<DynamicDatabase
   }
   const branch = clean(config.data.production_branch) || "main";
   const token = await githubInstallationToken();
-  const { res: repoRes } = await timedFetch(`https://api.github.com/repos/${encodeURIComponent(config.data.github_owner)}/${encodeURIComponent(config.data.github_repo)}/branches/${encodeURIComponent(branch)}`, {
-    headers: {
-      Accept: "application/vnd.github+json",
-      Authorization: `Bearer ${token}`,
-      "X-GitHub-Api-Version": "2022-11-28",
-    },
-  }, 15_000);
+  const repository = `https://api.github.com/repos/${encodeURIComponent(config.data.github_owner)}/${encodeURIComponent(config.data.github_repo)}`;
+  const githubHeaders = {
+    Accept: "application/vnd.github+json",
+    Authorization: `Bearer ${token}`,
+    "X-GitHub-Api-Version": "2022-11-28",
+  };
+  const { res: repoRes } = await timedFetch(`${repository}/branches/${encodeURIComponent(branch)}`, { headers: githubHeaders }, 15_000);
   const body = await repoRes.json();
   if (!repoRes.ok || !body?.commit?.sha) throw new Error(`GitHub production branch verification failed (${repoRes.status}).`);
   const expected = clean(config.data.last_deployed_commit);
   const actual = clean(body.commit.sha);
+  if (await isHouseSite(admin, clientId)) {
+    const { res: versionRes } = await timedFetch(new URL("/version.json", requireHttpsUrl(siteUrl)).toString());
+    const live = liveCommit(versionRes.ok ? await versionRes.text() : "") || expected;
+    const { res: compareRes } = await timedFetch(`${repository}/compare/${encodeURIComponent(live)}...${encodeURIComponent(branch)}?per_page=1`, { headers: githubHeaders }, 15_000);
+    if (!compareRes.ok && compareRes.status !== 404) throw new Error(`GitHub history check failed (${compareRes.status}).`);
+    const comparison = compareRes.ok ? clean((await compareRes.json())?.status) : "";
+    const result = houseBackupResult({ branch, live, head: actual, comparison });
+    // The next saved version must describe what is live now, not what was live when the watching started.
+    if (result.healthy && live !== expected) {
+      const saved = await admin.from("project_deployment_configs").update({ last_deployed_commit: live }).eq("project_id", projectId);
+      if (saved.error) throw new Error(saved.error.message);
+    }
+    return { ...result, checked_at: new Date().toISOString() };
+  }
   return {
     healthy: Boolean(actual) && (!expected || expected === actual),
     repository_verified: true,
@@ -467,7 +488,7 @@ Deno.serve(async (request) => {
       case "broken_link_scan": result = await brokenLinkCheck(url); break;
       case "security_scan": result = await securityBaselineCheck(url); break;
       case "seo_check": result = await seoCheck(url); break;
-      case "backup_check": result = await backupCheck(admin, task.project_id); break;
+      case "backup_check": result = await backupCheck(admin, task.project_id, task.client_id, url); break;
       case "monthly_report": result = await monthlyReport(admin, task); break;
       default: throw new Error(`Maintenance task type ${task.task_type} is not supported by the internal worker.`);
     }
