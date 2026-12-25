@@ -16,11 +16,18 @@ built behind a provider-neutral adapter so the owner's provider choice (plan sec
 |---|---|
 | `provider.ts` | The adapter interface, the PRETEND provider (HMAC signature, replay window) and the registry (only `pretend` can be selected today) |
 | `core.ts` | All the rules, pure, with every outside call passed in |
+| `guard.ts` | Stops inside a call (2026-12-25): silence, the same words again and again, too many turns, another machine on the line, one hand-off per call. The vendor adapter must call it on every turn |
 | `knowledge.ts` | What the receptionist knows: the website plan, the business's own answers and (only when open) Booking, as one capped fact list; prices cut out (2026-12-15) |
 | `index.ts` | The thin Edge handler. 503 unless `NXQ_RECEPTIONIST_ENABLED` is `true` |
 | `docs/drafts/migrations/14_ai_receptionist.sql` (+ `.test.sql`) | Settings, numbers, calls, append-only minute ledger and the service-role, owner and client functions |
 
 Tests: `npm run test:receptionist` (`scripts/test-receptionist.mjs`, also in `npm run test:store`), the control run `npm run test:receptionist-control`, and the database test inside `npm run test:local-full-schema`.
+
+## Added 2026-12-25 (needs draft 60 in the database)
+- A call the phone company marks as spam is recorded and refused before anything is spent (`spamLikely` in the event, `nxq_receptionist_note_spam`).
+- A caller who comes round again is answered but never passed on a second time; the assistant is told that nobody can be reached.
+- Extra questions from a fixed list (`ASK_FOR`), and a rule never to ask for card numbers, passwords or ID numbers.
+- For the real adapter: set the provider's own silence and length limits as well (a second stop that does not depend on our code), and switch the provider's recording and data keeping off.
 
 ## Decisions made while building (change any of them)
 - **Plan gate for now:** `client_feature_access(client, 'lead_capture')`, the same gate the site assistant uses. A real `ai_receptionist` entitlement needs its own migration and a plan decision (plan section 11, item 5).
@@ -39,4 +46,4 @@ Tests: `npm run test:receptionist` (`scripts/test-receptionist.mjs`, also in `np
 6. Demo-minutes test on a non-QA staging client; read the call record, the ledger and the cost reconciliation. Roll back by switching the code switch or the owner switch off.
 
 ## NOT built
-The owner and client portal screens ("My calls", health row; they would call functions that exist only in the draft, so they wait as a parked patch), the real vendor adapter, outbound calls, texting, transcripts. Nothing here is deployed or switched on.
+The real vendor adapter, outbound calls, texting, transcripts. Nothing here is deployed or switched on.

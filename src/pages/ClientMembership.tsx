@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, Trash2, Users } from "lucide-react";
+import { downloadFile } from "../lib/csv";
 import { dueSoon, emptyMembership, friendlyMembershipError, maxMembers, maxTiers, memberProblem, memberStatusLabel, membersToCsv, renewalLabel, todayLocal, type MemberInput, type MemberRow, type MemberStatus, type MembershipData, type OwnerMembershipGateway, type TierInput } from "../lib/membershipGateway";
 
 const blankMember: MemberInput = { id: null, email: "", fullName: "", phone: "", tierId: "", status: "active", renewsOn: "", notes: "" };
@@ -49,11 +50,7 @@ export function ClientMembership({ gateway }: { gateway: OwnerMembershipGateway 
   const due = dueSoon(countedMembers, today);
 
   function downloadCsv() {
-    const url = URL.createObjectURL(new Blob([membersToCsv(data.members, data.tiers)], { type: "text/csv;charset=utf-8" }));
-    const link = document.createElement("a");
-    link.href = url; link.download = `members-${today}.csv`;
-    document.body.appendChild(link); link.click(); link.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    downloadFile(`members-${today}.csv`, membersToCsv(data.members, data.tiers));
   }
   function saveTier() {
     const name = tier.name.trim();

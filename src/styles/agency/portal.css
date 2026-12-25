@@ -439,6 +439,64 @@ dialog::backdrop { background: rgba(0, 0, 0, .35); -webkit-backdrop-filter: blur
 .report-problem-dialog .wide-btn { margin: 0; }
 .receptionist-page .usage-meter progress { height: 10px; }
 
+/* ---------- the Receptionist tab and the summary ---------- */
+.receptionist-parts, .receptionist-choices, .receptionist-call-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.receptionist-parts { margin: 0 0 16px; padding: 8px; border-radius: 30px; background: var(--card); }
+.receptionist-choices { margin: 12px 0; }
+.receptionist-call-actions { margin-top: 12px; }
+.receptionist-page :is(.receptionist-parts, .receptionist-choices, .receptionist-call-actions) :is(.icon-btn, .wide-btn) { width: auto; min-height: 44px; margin: 0; }
+.receptionist-page .icon-btn.danger { background: var(--red-soft); color: var(--red-ink); }
+.receptionist-page .assistant-list { display: grid; gap: 10px; margin: 12px 0 0; padding: 0; list-style: none; }
+.receptionist-search { display: flex; gap: 8px; }
+.receptionist-search .auth-input { flex: 1 1 auto; min-width: 0; margin: 0; }
+.receptionist-search .icon-btn { flex: none; width: auto; margin: 0; white-space: nowrap; }
+.receptionist-page .panel > :is(h2, h3) + p { margin-top: 6px; }
+.receptionist-page .panel > h3 { margin-top: 24px; }
+.receptionist-page .panel > :is(.assistant-switch, .usage-meter, .icon-btn), .receptionist-page fieldset > .settings-card { margin-top: 14px; }
+.receptionist-call-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.receptionist-call-head strong { color: var(--ink); font-size: 1.05rem; }
+.receptionist-call[data-done] > p { color: var(--ink-3); }
+.receptionist-mark { padding: 3px 10px; border-radius: 999px; font-size: .82rem; font-weight: 600; }
+.receptionist-mark[data-tone="red"] { background: var(--red-soft); color: var(--red-ink); }
+.receptionist-mark[data-tone="green"] { background: var(--green-soft); color: var(--green-ink); }
+.receptionist-note-body { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink); }
+.receptionist-numbers { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 10px; margin: 16px 0 0; }
+.receptionist-numbers > div { display: flex; flex-direction: column-reverse; justify-content: flex-end; padding: 14px 16px; border-radius: var(--radius-m); background: var(--card-2); }
+.receptionist-numbers dt { color: var(--ink-2); font-size: .88rem; }
+.receptionist-numbers dd { margin: 0; font-size: 1.8rem; font-weight: 700; letter-spacing: -.02em; }
+.receptionist-calendar-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.receptionist-calendar-head > * { margin: 0; }
+.receptionist-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; margin: 16px 0; padding: 0; list-style: none; }
+.receptionist-day { display: grid; align-content: start; gap: 6px; min-height: 150px; padding: 10px; border-radius: var(--radius-m); background: var(--card-2); }
+.receptionist-day[data-today] { box-shadow: inset 0 0 0 2px var(--ink); }
+.receptionist-day-head { display: flex; align-items: center; justify-content: space-between; gap: 4px; min-height: 44px; }
+.receptionist-day-head strong { font-size: .88rem; }
+.receptionist-add { flex: none; width: 44px; height: 44px; margin: -4px -8px -4px 0; border: 0; border-radius: 50%; background: none; color: var(--link); font-size: 1.4rem; cursor: pointer; }
+.receptionist-add:hover { background: var(--fill); }
+.receptionist-day-list { display: grid; gap: 8px; margin: 12px 0; }
+.receptionist-item { display: grid; gap: 1px; width: 100%; min-height: 44px; padding: 8px 10px; border: 0; border-left: 4px solid var(--green); border-radius: var(--radius-s); background: var(--card); color: var(--ink); font: inherit; font-size: .88rem; text-align: left; text-decoration: none; overflow-wrap: anywhere; }
+.receptionist-item small { color: var(--ink-2); font-size: .8rem; }
+.receptionist-item[data-kind="waiting"] { border-left: 4px dashed var(--orange); }
+.receptionist-item[data-kind="busy"] { border-left-color: var(--gray); }
+.receptionist-item[data-kind="event"] { border-left-color: var(--indigo); }
+button.receptionist-item { cursor: pointer; }
+.receptionist-event-form { display: grid; gap: 10px; }
+.receptionist-times { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.receptionist-asks { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 0 12px; margin: 12px 0; padding: 0; border: 0; }
+.receptionist-asks > legend { padding: 0; }
+.receptionist-asks > label { display: flex; align-items: center; gap: 10px; min-height: 44px; color: var(--ink); }
+.receptionist-asks input { width: 20px; height: 20px; }
+.summary-page #summary-day { width: auto; margin: 0; }
+.summary-blocks { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 24px; margin: 16px 0 24px; }
+.summary-sheet dl { margin: 8px 0 12px; }
+.summary-sheet dl > div { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+.summary-sheet dt { min-width: 0; color: var(--ink-2); overflow-wrap: anywhere; }
+.summary-sheet dd { margin: 0; color: var(--ink); font-weight: 700; }
+@media (max-width: 900px) {
+  .receptionist-week { grid-template-columns: minmax(0, 1fr); }
+  .receptionist-day { min-height: 0; }
+}
+
 /* ---------- pieces with their own style files ---------- */
 :root[data-ui="agency"] .setup-wizard-step.done { border-top-color: var(--green); }
 :root[data-ui="agency"] .setup-wizard-step { border-radius: 0; }

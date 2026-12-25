@@ -8,10 +8,13 @@ export type CollectedDetails = {
   reason: string | null;
   urgency: string | null;
   requestedStartIso: string | null;
+  // Answers to the extra questions the business picked (askFor in core.ts), by question key.
+  extra?: Record<string, string>;
 };
 
 export type CallEvent =
-  | { type: "call_started"; providerCallId: string; dialedNumber: string; callerNumber: string | null }
+  // spamLikely: the phone company itself marked the call as spam (true only when it says so).
+  | { type: "call_started"; providerCallId: string; dialedNumber: string; callerNumber: string | null; spamLikely?: boolean }
   | {
     type: "call_ended"; providerCallId: string; durationSeconds: number; costCents: number | null;
     outcome: string; summary: string | null; collected: CollectedDetails;
@@ -69,10 +72,12 @@ export const pretendProvider: VoiceProvider = {
     if (!providerCallId) return null;
     if (body.type === "call_started") {
       const dialed = text(body.dialed_number, 20);
-      return dialed ? { type: "call_started", providerCallId, dialedNumber: dialed, callerNumber: text(body.caller_number, 40) } : null;
+      return dialed ? { type: "call_started", providerCallId, dialedNumber: dialed, callerNumber: text(body.caller_number, 40), spamLikely: body.spam_likely === true } : null;
     }
     if (body.type === "call_ended") {
       const c = (body.collected && typeof body.collected === "object" ? body.collected : {}) as Record<string, unknown>;
+      const extraIn = (c.extra && typeof c.extra === "object" && !Array.isArray(c.extra) ? c.extra : {}) as Record<string, unknown>;
+      const extra = Object.fromEntries(Object.entries(extraIn).slice(0, 10).flatMap(([key, value]) => { const kept = text(value, 500); return kept ? [[key, kept]] : []; }));
       const duration = Number(body.duration_seconds);
       const cost = body.cost_cents === null || body.cost_cents === undefined ? null : Number(body.cost_cents);
       return {
@@ -81,7 +86,7 @@ export const pretendProvider: VoiceProvider = {
         costCents: cost !== null && Number.isFinite(cost) && cost >= 0 ? Math.trunc(cost) : null,
         outcome: text(body.outcome, 40) || "error",
         summary: text(body.summary, 2000),
-        collected: { callerName: text(c.name, 300), callerNumber: text(c.number, 60), reason: text(c.reason, 3000), urgency: text(c.urgency, 20), requestedStartIso: text(c.requested_start, 40) },
+        collected: { callerName: text(c.name, 300), callerNumber: text(c.number, 60), reason: text(c.reason, 3000), urgency: text(c.urgency, 20), requestedStartIso: text(c.requested_start, 40), extra },
       };
     }
     return null;

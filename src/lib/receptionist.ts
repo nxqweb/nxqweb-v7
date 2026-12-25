@@ -1,5 +1,6 @@
-// Logic for the client "My calls" page (the AI receptionist, plan: docs/AI_RECEPTIONIST_PLAN.md). Plain functions, no React, so a test can check every rule.
-// The page is HIDDEN until migration 306 is applied (the one switch is src/lib/receptionistConfig.ts). It never places a call and never talks to a phone provider.
+// Logic for the client's Receptionist tab (the AI receptionist, plan: docs/AI_RECEPTIONIST_PLAN.md). Plain functions, no React, so a test can check every rule.
+// The tab is HIDDEN until draft 60 is applied (the one switch is src/lib/receptionistConfig.ts). It never places a call and never talks to a phone provider.
+import type { CalendarData, CalendarEventInput, ClientNote } from "./receptionistTab";
 
 export type ReceptionistSettings = {
   exists: boolean;          // false until the owner has set the receptionist up for this business
@@ -10,23 +11,55 @@ export type ReceptionistSettings = {
   urgentKeywords: string[];
   monthlyMinuteCap: number; // 0 means "not set by the owner yet"
   perCallSeconds: number;
+  businessLine: string;       // the number customers dial, so the assistant never passes a call back to it
+  askFor: AskKey[];
+  minuteLimit: number | null; // the business's own lower limit; null means "use all my minutes"
+  retentionDays: number;
+  blockSpam: boolean;
 };
-export type ReceptionistUsage = { minutesUsed: number; monthlyMinuteCap: number; callsThisMonth: number };
+export type ReceptionistUsage = { minutesUsed: number; monthlyMinuteCap: number; planMinutes: number; callsThisMonth: number };
 export type ReceptionistCall = {
   id: string; startedAt: string; status: "active" | "finished" | "blocked" | "unknown_end"; outcome: string | null;
   durationSeconds: number | null; billedMinutes: number | null; summary: string | null; hasLead: boolean; hasBookingRequest: boolean;
+  blockedReason: string; callerName: string; callerPhone: string; message: string; urgency: string; done: boolean; loopStopped: boolean; callerBlocked: boolean; callerHidden: boolean;
 };
 export type ReceptionistState = { settings: ReceptionistSettings; usage: ReceptionistUsage; calls: ReceptionistCall[] };
 export type SettingsInput = { enabled: boolean | null; greetingName: string | null; handoffNumber: string | null; urgentKeywords: string[] | null };
+export type OptionsInput = { businessLine: string; askFor: AskKey[]; minuteLimit: number | null; retentionDays: number; blockSpam: boolean };
+export type CallFilter = "all" | "todo" | "messages" | "bookings" | "blocked";
+export type CallQuery = { filter: CallFilter; search: string; before: string | null };
+export type SaveAnswer = { ok: boolean; reason?: string };
 export interface ReceptionistGateway {
   load(): Promise<ReceptionistState>;
-  save(input: SettingsInput): Promise<{ ok: boolean; reason?: string }>;
+  save(input: SettingsInput): Promise<SaveAnswer>;
+  saveOptions(input: OptionsInput): Promise<SaveAnswer>;
+  calls(query: CallQuery): Promise<ReceptionistCall[]>;
+  markDone(callId: string, done: boolean): Promise<void>;
+  blockCaller(callId: string, blocked: boolean): Promise<SaveAnswer>;
+  notes(): Promise<ClientNote[]>;
+  saveNote(input: { id: string | null; body: string; pinned: boolean }): Promise<void>;
+  deleteNote(id: string): Promise<void>;
+  calendar(fromIso: string, toIso: string): Promise<CalendarData>;
+  saveEvent(input: CalendarEventInput): Promise<void>;
+  deleteEvent(id: string): Promise<void>;
+  // null while the calendar link is not switched on (receptionistConfig.ts); since() is null when there is no link.
+  calendarLink: null | { since(): Promise<string | null>; create(): Promise<string>; end(): Promise<void> };
 }
+
+// The same fixed list as the database and the assistant's own rules (ASK_FOR in the webhook): nothing here can make it ask for card numbers or passwords.
+export const ASK_CHOICES = [
+  { key: "address", label: "Address" }, { key: "email", label: "Email" }, { key: "best_time", label: "Best time to call back" },
+  { key: "how_heard", label: "How they heard about you" }, { key: "order_number", label: "Order number" }, { key: "party_size", label: "How many people" },
+] as const;
+export type AskKey = (typeof ASK_CHOICES)[number]["key"];
+export const isAskKey = (value: unknown): value is AskKey => ASK_CHOICES.some((choice) => choice.key === value);
+export const RETENTION_CHOICES = [30, 60, 90] as const;
+export const CALLS_PER_PAGE = 25;
 
 export const RECEPTIONIST_LIMITS = { greetingName: 80, keywords: 20, keywordLength: 40 } as const;
 export const emptyReceptionistState: ReceptionistState = {
-  settings: { exists: false, ownerAllowed: false, enabled: false, greetingName: "", handoffNumber: "", urgentKeywords: [], monthlyMinuteCap: 0, perCallSeconds: 300 },
-  usage: { minutesUsed: 0, monthlyMinuteCap: 0, callsThisMonth: 0 },
+  settings: { exists: false, ownerAllowed: false, enabled: false, greetingName: "", handoffNumber: "", urgentKeywords: [], monthlyMinuteCap: 0, perCallSeconds: 300, businessLine: "", askFor: [], minuteLimit: null, retentionDays: 90, blockSpam: true },
+  usage: { minutesUsed: 0, monthlyMinuteCap: 0, planMinutes: 0, callsThisMonth: 0 },
   calls: [],
 };
 
@@ -48,6 +81,12 @@ export function normalizePhone(input: string): string {
   else if (digits.length === 11 && digits.startsWith("1")) candidate = `+${digits}`;
   else return "";
   return /^\+[1-9][0-9]{6,14}$/.test(candidate) ? candidate : "";
+}
+
+// +15551234567 reads as (555) 123-4567; a number from another country stays as it is.
+export function formatPhone(number: string): string {
+  const us = /^\+1(\d{3})(\d{3})(\d{4})$/.exec(number);
+  return us ? `(${us[1]}) ${us[2]}-${us[3]}` : number;
 }
 
 export function parseKeywords(text: string): string[] {
@@ -78,9 +117,13 @@ export const OUTCOME_LABELS: Record<string, string> = {
   lead_created: "Took a message", booking_requested: "Booking requested", handed_off: "Passed to a person",
   message_left: "Message left", no_answer: "No details given", error: "Something went wrong",
 };
-export function outcomeLabel(call: Pick<ReceptionistCall, "status" | "outcome">): string {
+const BLOCKED_LABELS: Record<string, string> = {
+  spam_likely: "Spam, not answered", caller_blocked: "Blocked caller", caller_rate_limited: "Too many calls from one number",
+  busy: "All lines were busy", minute_cap_reached: "No minutes left",
+};
+export function outcomeLabel(call: Pick<ReceptionistCall, "status" | "outcome"> & { blockedReason?: string }): string {
   if (call.status === "active") return "In progress";
-  if (call.status === "blocked") return "Not answered";
+  if (call.status === "blocked") return (call.blockedReason && BLOCKED_LABELS[call.blockedReason]) || "Not answered";
   if (call.status === "unknown_end") return "Ended unexpectedly";
   return (call.outcome && OUTCOME_LABELS[call.outcome]) || "Finished";
 }
@@ -109,6 +152,13 @@ export function statusSentence(settings: ReceptionistSettings, usage: Receptioni
 export const canTurnOn = (settings: ReceptionistSettings) => settings.exists && settings.ownerAllowed && settings.monthlyMinuteCap > 0;
 
 const REASONS: Record<string, string> = {
+  handoff_number_loops: "That number rings the assistant again, so callers would go round in circles. Use a different number, such as a mobile phone.",
+  business_line_invalid: "Your business number does not look right. Use digits or start with + and your country code.",
+  minute_limit_invalid: "Your own limit must be a whole number from 1 to 99999, or empty.",
+  retention_invalid: "Choose 30, 60 or 90 days.",
+  ask_for_invalid: "One of those questions cannot be used.",
+  caller_hidden: "This caller hid their number. Blocking it would block everyone who hides their number.",
+  too_many_blocked: "You have blocked 1000 callers already. Unblock some first.",
   not_set_up_by_owner: "Your phone assistant has not been set up for your business yet.",
   handoff_number_invalid: "That forwarding number does not look right. Use digits or start with + and your country code.",
   owner_has_not_allowed_it: "Your Terium team has not switched this on for your business yet, so it cannot be turned on from here.",
@@ -116,4 +166,23 @@ const REASONS: Record<string, string> = {
 export function friendlyReceptionistError(failure: unknown): string {
   if (typeof failure === "string" && REASONS[failure]) return REASONS[failure];
   return "That did not work. Please try again in a moment.";
+}
+
+export function checkOptionsInput(input: { businessLine: string; handoffNumber: string; minuteLimit: string }): string[] {
+  const problems: string[] = [];
+  const line = normalizePhone(input.businessLine);
+  if (input.businessLine.trim() && !line) problems.push(REASONS.business_line_invalid);
+  if (line && line === normalizePhone(input.handoffNumber)) problems.push(REASONS.handoff_number_loops);
+  if (input.minuteLimit.trim() && !/^[1-9][0-9]{0,4}$/.test(input.minuteLimit.trim())) problems.push(REASONS.minute_limit_invalid);
+  return problems;
+}
+// Whole minutes left this month, with a plain guess of when they run out at the pace so far (only once there is enough to go on: 5 days and 10 minutes).
+export function paceSentence(usage: ReceptionistUsage, now: Date): string {
+  if (usage.monthlyMinuteCap <= 0) return "";
+  const left = Math.max(0, usage.monthlyMinuteCap - usage.minutesUsed);
+  if (left === 0) return "No minutes left this month. Calls go to your own number until next month.";
+  const day = now.getUTCDate(); const days = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0)).getUTCDate();
+  if (day < 5 || usage.minutesUsed < 10) return `${left} minutes left this month.`;
+  const lastDay = Math.ceil((usage.monthlyMinuteCap / usage.minutesUsed) * day);
+  return lastDay < days ? `${left} minutes left. At this pace they run out around day ${lastDay} of the month.` : `${left} minutes left. At this pace they last the whole month.`;
 }
