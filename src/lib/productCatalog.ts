@@ -46,7 +46,7 @@ export const productFamilyCatalog: ProductFamilyDefinition[] = [
   {
     slug: "business",
     name: "Terium-Business",
-    description: "Premium managed websites for service businesses, contractors, local companies, and growing brands.",
+    description: "Premium managed websites for businesses of every size: shops, services, trades, professional firms, and established brands.",
     status: "available",
     eyebrow: "Available now",
     outcome: "Look premium, get found, capture leads, and keep improving without babysitting your website.",
@@ -400,7 +400,7 @@ export const productTiers: ProductTierDefinition[] = [
     key: "enterprise",
     name: "Enterprise",
     priceLabel: "$300+/mo",
-    description: "Custom systems for multi-location companies, larger teams, and advanced operational requirements. One local business that wants hands-on help should look at Web Pro below.",
+    description: "Custom systems for bigger companies: many locations, larger teams, and advanced operational requirements. We agree the scope with you before anything starts. A single business that wants hands-on help should look at Web Pro below.",
     badge: "Custom",
     outcome: "Custom scale",
     features: [
@@ -466,7 +466,7 @@ export const byRequestTiers: ByRequestTierDefinition[] = [
     badge: "By request",
     priceLabel: "From $300/mo",
     priceNote: "Set with you per business. Not a checkout price.",
-    description: "A done-with-you growth package for ONE local business that wants leads, reviews and reporting handled in one place. It is separate from Enterprise, which is for multi-location companies and teams. Version 1 starts today; the phone features arrive later.",
+    description: "A done-with-you growth package for ONE business that wants leads, reviews and reporting handled in one place. It is separate from Enterprise, which is for multi-location companies and teams. Version 1 starts today; the phone features arrive later.",
     availableNow: [
       "Everything in Intelligence",
       "Lead dashboard and monthly report",

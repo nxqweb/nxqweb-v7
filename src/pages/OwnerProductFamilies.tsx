@@ -36,7 +36,7 @@ type FamilyFoundation = {
 type FamilyResponse = { families: FamilyFoundation[]; generated_at: string };
 
 const fallbackFamilies: FamilyFoundation[] = [
-  ["business", "Terium-Business", "Premium managed websites for service businesses and growing brands.", "available", "qa", "safe/family/business", "business-v1", "build-business-website", ["website", "leads", "locations", "changes", "analytics", "seo", "reports"]],
+  ["business", "Terium-Business", "Premium managed websites for businesses of every size.", "available", "qa", "safe/family/business", "business-v1", "build-business-website", ["website", "leads", "locations", "changes", "analytics", "seo", "reports"]],
   ["booking", "Terium-Booking", "Appointments, availability, reminders, cancellations, and scheduling workflows.", "planned", "schema_design", "safe/family/booking", "booking-v1-blueprint", null, ["booking_setup", "services", "staff", "availability", "appointment_requests", "reminders"]],
   ["commerce", "Terium-Commerce", "Storefronts, catalogs, inventory, protected checkout, orders, and usage controls.", "planned", "qa", "safe/family/commerce", "commerce-v1", "provision-storefront", ["setup", "catalog", "products", "images", "inventory", "orders", "requests", "preview", "usage"]],
   ["menu", "Terium-Menu", "Digital menus, specials, hours, locations, and ordering integrations.", "planned", "scaffolded", "safe/family/menu", null, null, ["menu_setup", "sections", "items", "specials", "hours", "locations"]],

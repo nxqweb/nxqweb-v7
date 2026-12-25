@@ -327,8 +327,8 @@ function buildSiteConfig(buildPlan: JsonRecord, runtime: JsonRecord = {}, extras
     ? contentStrategy.service_descriptions.map(record)
     : [];
   const serviceCopyLookup = new Map(serviceCopy.map((item) => [clean(item.service).toLowerCase(), clean(item.description)]));
-  const businessName = clean(business.name) || "Local Business";
-  const businessType = clean(business.type) || "local service business";
+  const businessName = clean(business.name) || "Our Business";
+  const businessType = clean(business.type) || "service business";
   const serviceArea = realAnswer(business.service_area);
   const industryPreset = getBusinessIndustryPreset(businessType);
   const goals = realLines(buildPlan.goals);

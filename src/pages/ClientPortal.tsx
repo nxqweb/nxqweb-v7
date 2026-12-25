@@ -134,7 +134,7 @@ const packageOptions: Record<
     description: catalogTier("starter").description,
     capabilities: [...catalogTier("starter").features],
     serviceRules: [
-      "Best for simple local businesses and solo owners",
+      "Best for businesses that need one clear, polished page",
       "AI may help organize setup details and draft basic website copy",
       "No click tracking, behavior reporting, or advanced SEO campaign included",
       "Owner approval is required before launch",
@@ -147,7 +147,7 @@ const packageOptions: Record<
     description: catalogTier("growth").description,
     capabilities: [...catalogTier("growth").features],
     serviceRules: [
-      "Best for contractors, home-service companies, clinics, restaurants, and other local service teams",
+      "Best for businesses that want to be found and bring in more inquiries, such as service companies, clinics, restaurants, and professional firms",
       "AI may suggest SEO sections, service-area copy, and monthly content improvements",
       "Page, click and scroll summaries are included; heat-point (mouse) tracking and consent-based behavior insights are not included unless upgraded",
       "Owner approval is required before major changes and launch",

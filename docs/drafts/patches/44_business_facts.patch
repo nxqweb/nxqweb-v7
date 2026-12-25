@@ -84,8 +84,8 @@ index ce76c8a..cd77bd2 100644
    const enrichmentValidated = enrichment.status === "validated"
 @@ -328,7 +331,7 @@ function buildSiteConfig(buildPlan: JsonRecord, runtime: JsonRecord = {}, extras
    const serviceCopyLookup = new Map(serviceCopy.map((item) => [clean(item.service).toLowerCase(), clean(item.description)]));
-   const businessName = clean(business.name) || "Local Business";
-   const businessType = clean(business.type) || "local service business";
+   const businessName = clean(business.name) || "Our Business";
+   const businessType = clean(business.type) || "service business";
 -  const serviceArea = realAnswer(business.service_area);
 +  const serviceArea = clean(confirmed.serviceArea) || realAnswer(business.service_area);
    const industryPreset = getBusinessIndustryPreset(businessType);

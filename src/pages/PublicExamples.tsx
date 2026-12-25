@@ -7,7 +7,7 @@ import { PublicFooterLinks } from "../components/PublicFooterLinks";
 
 const groups = [
   { audience: "creator", title: "For creators", note: "Video, podcast, music, photo and streaming sites with links to where people watch, shop, book and follow." },
-  { audience: "local", title: "For local businesses", note: "Services, areas, hours and quote or appointment requests." },
+  { audience: "local", title: "For shops, services and trades", note: "Services, areas, hours and quote or appointment requests." },
 ] as const;
 
 // "See what a site could look like": fictional businesses built from the real client-site template. Labelled as examples everywhere; never presented as client work.

@@ -58,7 +58,7 @@ const backgroundLabel = (background: BackgroundStyle) => backgroundOptions.find(
 
 export function previewConfig(answers: PreviewAnswers): PreviewConfig {
   const businessName = clean(answers.businessName) || "Your business";
-  const businessType = clean(answers.industry) || "local service business";
+  const businessType = clean(answers.industry) || "service business";
   const serviceArea = clean(answers.locations).replace(/\s+/g, " ");
   const goals = clean(answers.brandNotes);
   const services = servicesFromAnswer(answers.services).slice(0, 8);

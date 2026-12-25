@@ -107,7 +107,7 @@ export function PublicHome() {
             Your website should work <em>as hard as your business.</em>
           </h1>
           <p className="px-lede px-rise px-d2">
-            Terium Web builds, manages, improves, and grows premium websites for businesses that do not want to babysit technology. Your site, client portal, updates, growth work, and ongoing care stay connected in one managed system.
+            Terium Web builds, manages, improves, and grows premium websites for businesses of every size that do not want to babysit technology. Your site, client portal, updates, growth work, and ongoing care stay connected in one managed system.
           </p>
           <div className="px-btns px-rise px-d3">
             <a className="px-btn px-gold" data-px-wipe href="/portal/signup?family=business&tier=growth">
@@ -347,6 +347,7 @@ export function PublicHome() {
             <details><summary>Can I ask for changes after launch?</summary><p>Yes. The client portal includes update requests, so changes stay connected to your project instead of getting lost in email.</p></details>
             <details><summary>Is advanced tracking always on?</summary><p>No. Behavior analytics such as click and scroll insight are tier-gated and consent-gated rather than silently enabled for every client.</p></details>
             <details><summary>When will the other Terium Web systems open?</summary><p>Terium-Business is open now. The others are planned, and signup stays closed for each one until its experience is ready for clients.</p></details>
+            <details><summary>Is Terium Web only for small businesses?</summary><p>No. Any business can start with a managed website, whether it is one person or an established company. If you have many locations, a large team, or special requirements, talk to us about Enterprise: we go through what you need and tell you plainly what we can do before anything starts.</p></details>
             <details><summary>Which plan should I start with?</summary><p>Starter is a polished managed site. Growth adds visibility and lead generation and is the most popular. Intelligence adds deeper insight and an automatic monthly report with suggestions. Enterprise is custom for multi-location and larger teams.</p></details>
           </div>
         </div>

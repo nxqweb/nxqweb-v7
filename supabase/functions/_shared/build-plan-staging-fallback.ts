@@ -26,9 +26,9 @@ export function stagingFallback(request: FallbackRequest) {
     const clipped = boundary >= Math.floor(max * 0.7) ? candidate.slice(0, boundary) : normalized.slice(0, max);
     return clipped.replace(/[-,:;/]+$/g, "").trim();
   };
-  const shortType = clip(t, 48) || "local service";
-  const shortName = clip(n, 52) || "Local Business";
-  const areaText = a ? ` across ${clip(a, 102)}` : " in the local service area";
+  const shortType = clip(t, 48) || "service";
+  const shortName = clip(n, 52) || "Our Business";
+  const areaText = a ? ` across ${clip(a, 102)}` : "";
 
   return {
     schema_version: FALLBACK_SCHEMA_VERSION,
@@ -36,12 +36,12 @@ export function stagingFallback(request: FallbackRequest) {
     confidence: 0.9,
     risk_flags: [],
     strategy: {
-      positioning: clip(`${shortName} is a ${shortType} business focused on clear service information, clear communication, and local enquiries.`, 300),
-      audiences: ["Local customers", "Property owners and managers", "Businesses looking for service"],
+      positioning: clip(`${shortName} is a ${shortType} business focused on clear service information, clear communication, and customer enquiries.`, 300),
+      audiences: ["New customers", "Returning customers", "Businesses looking for service"],
       value_proposition: clip(`${shortName} presents its approved services with a clear path to request help, with a modern, easy-to-use customer experience.`, 320),
       voice: "Clear, confident, direct, and helpful without exaggerated claims.",
       hero: {
-        eyebrow: clip(`${shortName} Local Service`, 80),
+        eyebrow: a ? clip(`Serving ${a}`, 80) : "Welcome",
         headline: clip(`${shortName}: Clear Services, Simple Next Steps`, 110),
         subheadline: clip(`${shortName} makes it simple to understand available services, request a quote, and get in touch with the team.`, 260),
       },
@@ -56,9 +56,9 @@ export function stagingFallback(request: FallbackRequest) {
       ],
       about_summary: clip(`${shortName} serves customers looking for ${shortType} support${areaText}. The website explains services clearly and makes inquiries easy to route, without unsupported claims.`, 600),
       seo: {
-        title: clip(`${shortName} Local Service`, 60),
+        title: clip(`${shortName}: Services and Contact`, 60),
         description: clip(`${shortName} provides ${shortType} services with clear information, simple contact options, and an easy quote request process.`, 160),
-        keywords: [shortType, ...services.slice(0, 4), "local service"].map((value) => clip(value, 80)).slice(0, 10),
+        keywords: [shortType, ...services.slice(0, 4), ...(a ? [clip(a, 80)] : ["services"])].map((value) => clip(value, 80)).slice(0, 10),
       },
       page_strategy: pages.map((page) => ({
         page,
@@ -67,7 +67,7 @@ export function stagingFallback(request: FallbackRequest) {
       })),
       design: {
         theme_key: request.contract.allowed_theme_keys.includes(theme) ? theme : request.contract.allowed_theme_keys[0],
-        mood: "Modern, polished, confident, high-contrast, and appropriate for a local-service business.",
+        mood: "Modern, polished, confident, high-contrast, and appropriate for the kind of business.",
         palette_guidance: ["Use a dark foundation", "Keep accent contrast strong and restrained", "Preserve excellent text readability"],
         typography_guidance: "Use large confident headings, readable body type, and a disciplined hierarchy that feels polished rather than flashy.",
         motion_guidance: "Use subtle purposeful transitions and restrained motion that supports clarity without distracting from calls to action.",

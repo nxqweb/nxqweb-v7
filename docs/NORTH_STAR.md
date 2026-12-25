@@ -4,11 +4,13 @@ This repository is public. This page says where the product is going and how dec
 Status and numbers live in `docs/NXQ_RUNTIME_HANDOFF.md` (see "Canonical launch checklist"). This page does not repeat them.
 
 ## The goal
-NXQX runs a small business's whole digital life as one connected system: the website first, then the tools around it (leads, bookings, an online shop, a phone-answering assistant, reports), all under one login and one portal.
+NXQX runs a business's whole digital life as one connected system: the website first, then the tools around it (leads, bookings, an online shop, a phone-answering assistant, reports), all under one login and one portal.
 The business owner should not have to manage servers, plugins or five different dashboards. They tell NXQX what the business does; the system builds, checks and keeps the site up to date; the owner stays in control of anything that matters.
 
 ## Who it is for
-Small and growing businesses and creators anywhere in the world: trades, cleaning, salons, cafes, shops, studios, coaches, bands and similar. They need a real site that looks like theirs, brings in enquiries and stays maintained, without hiring an agency. The launch focus is local businesses and creators in the United States; more languages and regions follow in the order set in `docs/MASTER_PLAN.md` (owner decision D1, 2026-12-09: worldwide, local first).
+**Owner decision, 2026-12-24 (Pacific): Terium is for businesses of every size, up to very large ones someday, not only small or local ones.** Public wording says so. It never claims a size, customer or capacity the product cannot back up; bigger companies go through Enterprise, agreed by hand. The first launch steps below stay the same.
+
+Businesses and creators anywhere in the world: trades, cleaning, salons, cafes, shops, studios, coaches, bands and similar. They need a real site that looks like theirs, brings in enquiries and stays maintained, without hiring an agency. The launch focus is local businesses and creators in the United States; more languages and regions follow in the order set in `docs/MASTER_PLAN.md` (owner decision D1, 2026-12-09: worldwide, local first).
 
 ## What it must feel like
 - **A real site, not a template stamp.** The client's own name, services, logo and look. Honest copy: it never invents licences, awards, years in business, prices or guarantees.

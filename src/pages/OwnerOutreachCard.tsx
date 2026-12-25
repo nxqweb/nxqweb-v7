@@ -45,7 +45,7 @@ export function OwnerOutreachCard() {
           {Array.from({ length: 6 }, (_, index) => (
             <article className="outreach-card" key={index} aria-hidden={index === 0 ? undefined : true} data-testid="outreach-card">
               <h3>{result.name}</h3>
-              <p className="outreach-lead">Simple, good-looking websites for local businesses, set up and looked after for you.</p>
+              <p className="outreach-lead">Simple, good-looking websites for businesses of every size, set up and looked after for you.</p>
               <p className="outreach-offer"><strong>First month free.</strong> After that $50 to $150 a month. Cancel any time.</p>
               <ReviewQr value={result.plansUrl} label={`Scan to see the plans at ${result.siteHost}`} />
               <p className="outreach-scan">Scan to see plans, or visit <strong>{result.siteHost}/plans</strong></p>
