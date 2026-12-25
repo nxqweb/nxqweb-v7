@@ -1,5 +1,5 @@
 import {
-  Activity, Bot, BarChart3, CalendarClock, Users, Bell, Boxes, Building2, CircleHelp, ClipboardCheck, ClipboardList, CreditCard, Eye, FileClock, FileText, Filter, Folder, Gauge, Gift, Globe, History, Images,
+  Activity, CircleUserRound, Bot, BarChart3, CalendarClock, Users, Bell, Boxes, Building2, CircleHelp, ClipboardCheck, ClipboardList, CreditCard, Eye, FileClock, FileText, Filter, Folder, Gauge, Gift, Globe, History, Images,
   LayoutDashboard, Lock, MapPin, MessageSquareText, PackagePlus, Route, Search, Settings, ShieldCheck, ShoppingBag, Star, Store, Tags, Target,
 } from "lucide-react";
 import { useEffect, useState, type ComponentType } from "react";
@@ -15,7 +15,7 @@ import { readMyProducts } from "../lib/myProductsRead";
 const icons: Record<QuickLinkIcon, ComponentType<{ size?: number; "aria-hidden"?: boolean; style?: React.CSSProperties }>> = {
   business: Building2, leads: Target, changes: MessageSquareText, analytics: BarChart3, reports: FileClock, funnel: Filter, seo: Search, locations: MapPin, health: Activity, domain: Globe,
   files: Folder, billing: CreditCard, journey: Route, history: History, notifications: Bell, privacy: Lock, shield: ShieldCheck, rewards: Gift, reviews: Star, settings: Settings,
-  dashboard: LayoutDashboard, tutorial: CircleHelp, products: PackagePlus, photos: Images, store: Store, orders: ShoppingBag, setup: ClipboardList, inventory: Boxes, categories: Tags,
+  account: CircleUserRound, dashboard: LayoutDashboard, tutorial: CircleHelp, products: PackagePlus, photos: Images, store: Store, orders: ShoppingBag, setup: ClipboardList, inventory: Boxes, categories: Tags,
   catalog: Images, preview: Eye, content: FileText, requests: MessageSquareText, usage: Gauge, readiness: ClipboardCheck, assistant: Bot, attention: BarChart3, booking: CalendarClock, members: Users,
 };
 

@@ -1,19 +1,17 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { BrandLogo } from "./BrandLogo";
-import { BarChart3, Ellipsis, Globe, House, Activity, Settings, ShoppingBag, Target, X, type LucideIcon } from "lucide-react";
-import { commerceQuickLinks, portalQuickLinks } from "../lib/quickLinks";
+import { Activity, CalendarClock, CircleUserRound, Ellipsis, Globe, House, Phone, ShieldCheck, ShoppingBag, Target, Users, X, type LucideIcon } from "lucide-react";
+import { assistantQuickLink, bookingQuickLink, commerceQuickLinks, membersQuickLink, portalQuickLinks, todayQuickLink } from "../lib/quickLinks";
 import { ownerLinks } from "../lib/ownerLinks";
 import { appConfig } from "../lib/appConfig";
-import { knowsStore, storeKnownEvent } from "../lib/portalStoreTab";
+import { readPortalHas, switchesOn } from "../lib/portalHas";
+import { readKnownHas } from "../lib/portalStoreTab";
+import { hasUntilKnown, phoneTabKeys, tabForPath, tabsFor, type PortalHas, type PortalPage, type PortalTabKey } from "../lib/portalTabs";
 
-type Tab = { href: string; label: string; icon: LucideIcon };
+type Tab = { href: string; label: string; icon: LucideIcon; onPhone?: boolean };
 type SheetLink = { href: string; label: string; hint: string };
 
-const home: Tab = { href: "/client", label: "Home", icon: House };
-const website: Tab = { href: "/client/business", label: "Website", icon: Globe };
-const store: Tab = { href: "/client/commerce", label: "Store", icon: ShoppingBag };
-const reports: Tab = { href: "/client/business/reports", label: "Reports", icon: BarChart3 };
-const settings: Tab = { href: "/client/settings", label: "Settings", icon: Settings };
+const clientIcons: Record<PortalTabKey, LucideIcon> = { home: House, website: Globe, store: ShoppingBag, booking: CalendarClock, members: Users, receptionist: Phone, shield: ShieldCheck, account: CircleUserRound };
 const ownerTabs: Tab[] = [
   { href: "/owner", label: "Home", icon: House },
   { href: "/owner/sales", label: "Sales", icon: Target },
@@ -28,38 +26,70 @@ function currentTab(tabs: Tab[], path: string): string {
     .sort((a, b) => b.href.length - a.href.length)[0]?.href ?? "";
 }
 
-// One bar for every signed-in page: along the top on a computer, a tab bar along the bottom on a phone. "Guide me" and "Report a problem" place themselves in
-// #portal-bar-actions, so they no longer float over the page.
+// The pages of the tab you are on, in one row under the tabs. On a phone the row slides sideways, so the current page is brought into view.
+function TabPages({ label, pages, path }: { label: string; pages: PortalPage[]; path: string }) {
+  const row = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    const box = row.current;
+    const link = box?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (box && link) box.scrollLeft = link.offsetLeft - (box.clientWidth - link.offsetWidth) / 2;
+  }, [pages]);
+  return (
+    <nav aria-label={`${label} pages`} className="portal-pages" data-testid="portal-pages" ref={row}>
+      {pages.map((page) => <a aria-current={path === page.href ? "page" : undefined} className="portal-page" href={page.href} key={page.href}>{page.label}</a>)}
+    </nav>
+  );
+}
+
+// One bar for every signed-in page: along the top on a computer, a tab bar along the bottom on a phone. A client gets one tab for each thing they have (src/lib/portalTabs.ts).
+// "Guide me" and "Report a problem" place themselves in #portal-bar-actions, so they no longer float over the page.
 export function PortalBar({ area }: { area: "client" | "owner" }) {
   const path = window.location.pathname.replace(/(.)\/+$/, "$1");
-  const [hasStore, setHasStore] = useState(knowsStore);
+  const isClient = area === "client";
+  const [has, setHas] = useState<PortalHas>(() => (isClient ? readKnownHas()?.has : null) ?? hasUntilKnown);
   const [open, setOpen] = useState(false);
   const sheetRef = useRef<HTMLDialogElement | null>(null);
 
   useEffect(() => {
-    const update = () => setHasStore(knowsStore());
-    window.addEventListener(storeKnownEvent, update);
-    return () => window.removeEventListener(storeKnownEvent, update);
-  }, []);
+    if (!isClient) return;
+    let live = true;
+    void readPortalHas(path).then((next) => { if (live) setHas(next); }, () => undefined);
+    return () => { live = false; };
+  }, [isClient, path]);
   useEffect(() => { if (open && !sheetRef.current?.open) sheetRef.current?.showModal(); }, [open]);
 
-  const tabs = area === "owner" ? ownerTabs : [home, website, hasStore ? store : reports, settings];
-  const links: SheetLink[] = area === "owner" ? ownerLinks : [...portalQuickLinks, ...(hasStore ? commerceQuickLinks.map((link) => (link.label === "Dashboard" ? { ...link, label: "Store dashboard" } : link)) : [])];
-  const here = currentTab(tabs, path);
+  const clientTabs = useMemo(() => tabsFor(has, switchesOn), [has]);
+  const hereKey = isClient ? tabForPath(path) : null;
+  const phone = phoneTabKeys(clientTabs, hereKey);
+  const tabs: Tab[] = isClient ? clientTabs.map((tab) => ({ href: tab.href, label: tab.label, icon: clientIcons[tab.key], onPhone: phone.includes(tab.key) })) : ownerTabs;
+  const hereTab = clientTabs.find((tab) => tab.key === hereKey);
+  const here = isClient ? hereTab?.href ?? "" : currentTab(tabs, path);
+  const pages = isClient ? hereTab?.pages ?? [] : [];
+  const shows = (key: PortalTabKey) => clientTabs.some((tab) => tab.key === key);
+  const links: SheetLink[] = isClient ? [
+    ...portalQuickLinks,
+    ...(switchesOn.assistant ? [assistantQuickLink] : []),
+    ...(shows("booking") ? [bookingQuickLink, todayQuickLink] : []),
+    ...(shows("members") ? [membersQuickLink] : []),
+    ...(shows("store") ? commerceQuickLinks.map((link) => (link.label === "Dashboard" ? { ...link, label: "Store dashboard" } : link)) : []),
+  ] : ownerLinks;
+  const restOnPhone = tabs.filter((tab) => tab.onPhone === false);
 
   return (
-    <header className="portal-bar">
+    <header className={isClient ? "portal-bar portal-bar-client" : "portal-bar"}>
       <div className="portal-bar-inner">
-        <a className="portal-bar-brand" href={area === "owner" ? "/owner" : "/client"}><span aria-hidden="true" className="brand-mark"><BrandLogo /></span>{appConfig.companyName}</a>
-        <nav aria-label={area === "owner" ? "Owner pages" : "Portal pages"} className="portal-tabs">
-          {tabs.map(({ href, label, icon: Icon }) => <a aria-current={here === href ? "page" : undefined} className="portal-tab" href={href} key={href}><Icon aria-hidden="true" />{label}</a>)}
+        <a className="portal-bar-brand" href={isClient ? "/client" : "/owner"}><span aria-hidden="true" className="brand-mark"><BrandLogo /></span>{appConfig.companyName}</a>
+        <nav aria-label={isClient ? "Your tabs" : "Owner pages"} className="portal-tabs">
+          {tabs.map(({ href, label, icon: Icon, onPhone }) => <a aria-current={here === href ? "page" : undefined} className={onPhone === false ? "portal-tab portal-tab-rest" : "portal-tab"} href={href} key={href}><Icon aria-hidden="true" />{label}</a>)}
           <button aria-haspopup="dialog" className="portal-tab" data-testid="portal-more-open" onClick={() => setOpen(true)} type="button"><Ellipsis aria-hidden="true" />More</button>
         </nav>
         <div className="portal-bar-actions" id="portal-bar-actions" />
       </div>
+      {hereTab && pages.length > 1 ? <TabPages label={hereTab.label} pages={pages} path={path} /> : null}
       {open ? (
         <dialog aria-labelledby="portal-more-title" className="portal-more" onClose={() => setOpen(false)} ref={sheetRef}>
           <div className="portal-more-head"><h2 id="portal-more-title">All pages</h2><button aria-label="Close" className="icon-btn" onClick={() => sheetRef.current?.close()} type="button"><X aria-hidden="true" size={18} /></button></div>
+          {restOnPhone.length ? <nav aria-label="More tabs" className="portal-more-tabs">{restOnPhone.map(({ href, label, icon: Icon }) => <a className="icon-btn" href={href} key={href}><Icon aria-hidden="true" size={18} />{label}</a>)}</nav> : null}
           <ul className="portal-more-list">
             {links.map(({ href, label, hint }) => <li key={href}><a aria-current={path === href ? "page" : undefined} href={href}>{label}<small>{hint}</small></a></li>)}
           </ul>
