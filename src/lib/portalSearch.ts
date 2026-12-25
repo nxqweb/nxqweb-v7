@@ -9,6 +9,7 @@ export const portalSearchPhrases: SearchPhrase[] = [
   { href: "/client/booking", phrases: ["change my hours", "opening hours", "appointments", "bookings", "book a time", "cancel appointment"] },
   { href: "/client/today", phrases: ["today", "who is coming", "todays requests", "my day"] },
   { href: "/client/files", phrases: ["upload logo", "upload photo", "add a picture", "documents"] },
+  { href: "/client/account", phrases: ["my plan", "my account", "subscription", "what do i pay for", "whats included", "usage", "my details", "sign out", "log out"] },
   { href: "/client/billing", phrases: ["invoice", "receipt", "pay", "payment", "cancel plan", "change plan", "upgrade"] },
   { href: "/client/business/leads", phrases: ["contacts", "messages", "who contacted me", "enquiries"] },
   { href: "/client/business/changes", phrases: ["edit my website", "change my site", "update text", "redesign"] },
