@@ -1,9 +1,10 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { BadgeDollarSign } from "lucide-react";
 import { supabase } from "../lib/supabaseClient";
 import { formatUsd as formatMoney } from "../lib/format";
+import { longDay } from "../lib/paymentDates";
 import { checkTax } from "../lib/planPayment";
-import { canMarkFirstPayment, checkFirstPayment, FIRST_PAYMENT_METHODS } from "../lib/firstPayment";
+import { canMarkFirstPayment, checkFirstPayment, PAYMENT_METHODS, STRIPE_LINK_METHOD } from "../lib/firstPayment";
 
 type WaitingClient = { id: string; business_name: string; monthly_price: number; billing_status: string; qa_only: boolean | null };
 type PaymentForm = { amount: string; method: string; reference: string; tax: string };
@@ -15,6 +16,7 @@ export function OwnerFirstPayment({ clients, onDone }: { clients: WaitingClient[
   const [forms, setForms] = useState<Record<string, PaymentForm>>({});
   const [busyId, setBusyId] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const keys = useRef<Record<string, string>>({}); // one key per client, so a second try after a lost answer never saves the money twice
 
   if (waiting.length === 0) return null;
   const formFor = (c: WaitingClient): PaymentForm => forms[c.id] ?? { amount: Number(c.monthly_price) > 0 ? String(Number(c.monthly_price)) : "", method: "", reference: "", tax: "" };
@@ -36,12 +38,21 @@ export function OwnerFirstPayment({ clients, onDone }: { clients: WaitingClient[
     ].join("\n"));
     if (!sure) return;
     setBusyId(client.id);
-    let result = await supabase.rpc("owner_record_first_payment", {
-      target_client_id: client.id,
-      payment_amount: checked.amount,
-      payment_method: checked.method,
-      payment_reference: checked.reference || null,
+    keys.current[client.id] ??= crypto.randomUUID();
+    let result = await supabase.rpc("owner_record_payment", {
+      target_client_id: client.id, payment_key: keys.current[client.id], payment_amount: checked.amount, payment_method: checked.method, payment_tax: tax.tax, payment_months: 1,
+      payment_reference: checked.reference || null, one_time_for_plan_change: null,
     });
+    const taxSaved = !result.error;
+    // Until draft 69 is applied: the function that only knows a first payment, without the next payment date.
+    if (result.error?.code === "PGRST202") {
+      result = await supabase.rpc("owner_record_first_payment", {
+        target_client_id: client.id,
+        payment_amount: checked.amount,
+        payment_method: checked.method === STRIPE_LINK_METHOD ? "Other" : checked.method,
+        payment_reference: checked.reference || null,
+      });
+    }
     // Until migration 333 is applied that function does not exist: switch billing on with a note, as before.
     if (result.error?.code === "PGRST202") {
       result = await supabase.rpc("owner_set_client_billing_state", {
@@ -52,13 +63,13 @@ export function OwnerFirstPayment({ clients, onDone }: { clients: WaitingClient[
       });
     }
     // The tax only changes what the receipt shows, so a problem here never undoes the payment.
-    const saved = result.data as { already_applied?: boolean; payment_record_id?: string } | null;
-    const taxMissing = tax.tax > 0 && !result.error && saved?.already_applied !== true
+    const saved = result.data as { already_applied?: boolean; payment_record_id?: string; next_payment_at?: string } | null;
+    const taxMissing = tax.tax > 0 && !taxSaved && !result.error && saved?.already_applied !== true
       && (!saved?.payment_record_id || Boolean((await supabase.rpc("owner_set_payment_tax", { target_payment_id: saved.payment_record_id, target_tax_amount: tax.tax })).error));
     setBusyId(null);
     if (result.error) { setErrors((e) => ({ ...e, [client.id]: "Billing could not be switched on. Nothing changed. Refresh and try again." })); return; }
     const repeated = saved?.already_applied === true;
-    await onDone(repeated ? `${client.business_name}: billing was already Active, so nothing was added.` : `${client.business_name}: first payment recorded, billing is Active.${taxMissing ? " The sales tax could not be saved, so the receipt shows only the total." : ""}`);
+    await onDone(repeated ? `${client.business_name}: billing was already Active, so nothing was added.` : `${client.business_name}: first payment recorded, billing is Active.${saved?.next_payment_at ? ` Next payment: ${longDay(saved.next_payment_at)}.` : ""}${taxMissing ? " The sales tax could not be saved, so the receipt shows only the total." : ""}`);
   }
 
   return (
@@ -83,7 +94,7 @@ export function OwnerFirstPayment({ clients, onDone }: { clients: WaitingClient[
               <div className="setup-form-grid">
                 <label><span>Amount received</span><input className="auth-input" inputMode="decimal" maxLength={12} value={form.amount} disabled={busy} onChange={(e) => setForm(client, { amount: e.target.value })} /></label>
                 <label><span>Of that, sales tax (optional)</span><input className="auth-input" inputMode="decimal" maxLength={12} value={form.tax} disabled={busy} onChange={(e) => setForm(client, { tax: e.target.value })} /></label>
-                <label><span>How it arrived</span><select className="auth-input" value={form.method} disabled={busy} onChange={(e) => setForm(client, { method: e.target.value })}><option value="">Choose...</option>{FIRST_PAYMENT_METHODS.map((m) => <option key={m}>{m}</option>)}</select></label>
+                <label><span>How it arrived</span><select className="auth-input" value={form.method} disabled={busy} onChange={(e) => setForm(client, { method: e.target.value })}><option value="">Choose...</option>{PAYMENT_METHODS.map((m) => <option key={m}>{m}</option>)}</select></label>
                 <label><span>Reference (optional)</span><input className="auth-input" maxLength={80} value={form.reference} disabled={busy} onChange={(e) => setForm(client, { reference: e.target.value })} /></label>
               </div>
               {errors[client.id] ? <p className="auth-error" role="alert">{errors[client.id]}</p> : null}

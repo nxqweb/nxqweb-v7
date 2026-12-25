@@ -6,8 +6,11 @@ import { CLIENT_EMAIL_TEMPLATES, ensureEmailCopies, OWNER_EMAIL_TEMPLATES } from
 let n = 0;
 const ok = async (name, fn) => { await fn(); n++; console.log("PASS", name); };
 const read = (file) => fs.readFileSync(file, "utf8");
-const sqlFile = [...fs.readdirSync("supabase/migrations").map((f) => `supabase/migrations/${f}`), ...fs.readdirSync("docs/drafts/migrations").map((f) => `docs/drafts/migrations/${f}`)].find((f) => /\d_client_basics\.sql$/.test(f));
-const sql = read(sqlFile);
+const sqlFiles = [...fs.readdirSync("supabase/migrations").map((f) => `supabase/migrations/${f}`), ...fs.readdirSync("docs/drafts/migrations").map((f) => `docs/drafts/migrations/${f}`)];
+const sqlOf = (name) => read(sqlFiles.find((f) => new RegExp(`\\d_${name}\\.sql$`).test(f)));
+const sql = sqlOf("client_basics");
+// Everything that writes an account_ notice: the basics, plan changes, payment dates and change requests.
+const noticeSql = ["client_basics", "plan_change_reaches_the_website", "payment_dates", "change_requests_get_an_answer", "report_and_cancel_notices"].map(sqlOf).join("\n");
 
 await ok("only a real Stripe payment link counts, and a test link is recognized", () => {
   for (const good of ["https://buy.stripe.com/abc123", " https://buy.stripe.com/test_9AQ_x12 "]) assert.ok(isPlanPaymentLink(good), good);
@@ -44,7 +47,7 @@ await ok("a question about a setup that was already sent keeps its answer box", 
   assert.ok(page.includes("notes.split(/NXQ (?:TARGETED )?MORE INFO REQUEST/)[0]"));
 });
 await ok("every notice the database writes for the owner or the client can become an email", () => {
-  const written = new Set([...sql.matchAll(/'(account_[a-z_]+)'/g)].map((m) => m[1]).filter((key) => key !== "account_notice"));
+  const written = new Set([...noticeSql.matchAll(/'(account_[a-z_]+)'/g)].map((m) => m[1]).filter((key) => key !== "account_notice"));
   assert.ok(written.size >= 10, [...written].join());
   for (const key of written) assert.ok(OWNER_EMAIL_TEMPLATES.has(key) || CLIENT_EMAIL_TEMPLATES.has(key), key);
   for (const key of [...OWNER_EMAIL_TEMPLATES, ...CLIENT_EMAIL_TEMPLATES].filter((k) => k.startsWith("account_"))) assert.ok(written.has(key), `${key} is never written`);

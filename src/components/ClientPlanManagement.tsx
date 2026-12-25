@@ -8,7 +8,7 @@ import {
   type ProductTierKey,
 } from "../lib/productCatalog";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
-import { formatStatus } from "../lib/format";
+import { formatStatus, formatUsd } from "../lib/format";
 
 type CurrentPlan = {
   clientId: string;
@@ -369,7 +369,7 @@ export function ClientPlanManagement() {
               </div>
               <div className="plan-review-boundary">
                 <ShieldCheck size={18} />
-                <p>Submitting this does not change billing, features, or your website. Terium reviews pricing, scope, and any one-time website change fee first.</p>
+                <p>Submitting this does not change billing, features, or your website. Terium reviews pricing, scope, and any one-time amount first.</p>
               </div>
             </article>
 
@@ -430,7 +430,7 @@ export function ClientPlanManagement() {
                       <p>Monthly price: {formatMoney(Number(request.requested_monthly_price))}/month</p>
                     ) : null}
                     {request.one_time_change_fee !== null ? (
-                      <p>One-time website change fee: {formatMoney(Number(request.one_time_change_fee))}</p>
+                      <p>One-time amount: {formatUsd(Number(request.one_time_change_fee))}</p>
                     ) : null}
                     {request.client_note ? <p>Client request: {request.client_note}</p> : null}
                     {request.owner_note ? <p className="recommendation">Terium response: {request.owner_note}</p> : null}

@@ -3,6 +3,7 @@
 import { formatStatus } from "./format.ts";
 import { productFamilyCatalog, productTiers } from "./productCatalog.ts";
 import type { MyProduct } from "./myProducts.ts";
+import { paymentIsNear } from "./paymentDates.ts";
 
 export type AccountTone = "good" | "waiting" | "problem";
 
@@ -64,9 +65,11 @@ export function productLines(items: MyProduct[], mainFamily: string): ProductLin
   });
 }
 
-// Same rule as the Billing page: the pay card shows only while a payment can be due.
-export function payCardFor(client: AccountClient): { show: boolean; first: boolean } {
-  return { show: !client.cancelledAt && !["active", "cancelled", "complimentary"].includes(client.billingStatus), first: ["not_configured", "activation_pending"].includes(client.billingStatus) };
+// Used by the Account and the Billing page: the pay card shows only while a payment can be due. For an active plan that is from a week before the date; the card itself then asks the
+// database, which hides it again for a client whose card is charged by itself.
+export function payCardFor(client: Pick<AccountClient, "billingStatus" | "cancelledAt" | "dueAt">): { show: boolean; first: boolean } {
+  const due = client.billingStatus === "active" ? paymentIsNear(client.dueAt) : !["cancelled", "complimentary"].includes(client.billingStatus);
+  return { show: !client.cancelledAt && due, first: ["not_configured", "activation_pending"].includes(client.billingStatus) };
 }
 
 export function nextPayment(client: AccountClient): { date: string | null; sentence: string } {

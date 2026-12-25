@@ -3,7 +3,10 @@
 // complimentary: the client counts as a paying customer from here on.
 
 export const FIRST_PAYMENT_METHODS = ["Bank transfer", "Zelle", "Venmo", "PayPal", "Cash", "Check", "Card (taken by hand)", "Other"] as const;
-export type FirstPaymentMethod = (typeof FIRST_PAYMENT_METHODS)[number];
+// A plan's Stripe link keeps charging the client's card every month, so the client is never reminded to pay (draft 69 knows this way, migration 333 does not).
+export const STRIPE_LINK_METHOD = "Stripe payment link";
+export const PAYMENT_METHODS = [STRIPE_LINK_METHOD, ...FIRST_PAYMENT_METHODS] as const;
+export type FirstPaymentMethod = (typeof PAYMENT_METHODS)[number];
 
 export type FirstPaymentClient = { billing_status: string; qa_only: boolean | null };
 
@@ -25,7 +28,7 @@ export function checkFirstPayment(input: FirstPaymentInput): FirstPaymentCheck {
   if (!/^\d{1,6}(\.\d{1,2})?$/.test(raw)) return { ok: false, error: "Enter the amount you received, for example 49 or 49.00." };
   const amount = Number(raw);
   if (!(amount > 0) || amount > 100000) return { ok: false, error: "The amount must be more than 0 and at most 100,000." };
-  const method = FIRST_PAYMENT_METHODS.find((m) => m === input.method);
+  const method = PAYMENT_METHODS.find((m) => m === input.method);
   if (!method) return { ok: false, error: "Choose how the money arrived." };
   const reference = cleanReference(input.reference);
   const note = `First payment received by hand: $${amount.toFixed(2)} via ${method}${reference ? ` (ref: ${reference})` : ""}. No online charge was processed.`;

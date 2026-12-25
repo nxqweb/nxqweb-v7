@@ -3,8 +3,11 @@ import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, CheckCircle2, Clock3, MessageCircle, Snowflake } from "lucide-react";
 import { appConfig } from "../lib/appConfig";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
+import { OneTimeAmounts } from "../components/OneTimeAmounts";
 import { PaymentReceipts } from "../components/PaymentReceipts";
 import { PlanPayCard } from "../components/PlanPayCard";
+import { payCardFor } from "../lib/accountView";
+import { longDay } from "../lib/paymentDates";
 import { paymentRequestMessage } from "../lib/planPayment";
 import { formatStatus, formatUsd as formatMoney } from "../lib/format";
 
@@ -135,7 +138,7 @@ export function ClientBillingStatus() {
         tone: "success",
         icon: <CheckCircle2 size={22} />,
         title: "Billing is active",
-        body: "Your billing status is active and no billing action is currently required.",
+        body: client?.billing_due_at ? `Your next payment is on ${longDay(client.billing_due_at)}.` : "Nothing to do right now.",
       };
     }
 
@@ -155,6 +158,8 @@ export function ClientBillingStatus() {
       body: "Your plan switches on when your first payment arrives. If you have already paid, press \"I have paid\" in your client portal and a person will check it.",
     };
   }, [client]);
+
+  const pay = payCardFor({ billingStatus: client?.billing_status ?? "", cancelledAt: null, dueAt: client?.billing_due_at ?? null });
 
   return (
     <main className="nxq-page">
@@ -186,7 +191,8 @@ export function ClientBillingStatus() {
               </div>
             </section>
 
-            {["active", "cancelled", "complimentary"].includes(client.billing_status) ? null : <PlanPayCard firstPayment={["not_configured", "activation_pending"].includes(client.billing_status)} onAskForLink={askForPaymentLink} price={Number(client.monthly_price) || 0} />}
+            {pay.show ? <PlanPayCard firstPayment={pay.first} onAskForLink={askForPaymentLink} price={Number(client.monthly_price) || 0} /> : null}
+            <OneTimeAmounts onAskForLink={askForPaymentLink} />
 
             <PaymentReceipts businessName={client.business_name} />
 
@@ -219,9 +225,9 @@ export function ClientBillingStatus() {
                   <p>Only set after the owner confirms a freeze.</p>
                 </article>
                 <article className="settings-card">
-                  <span>Next due date</span>
-                  <strong>{formatDate(client.billing_due_at)}</strong>
-                  <p>May remain unset until billing is fully configured.</p>
+                  <span>Next payment</span>
+                  <strong>{client.billing_due_at ? longDay(client.billing_due_at) : "Not set"}</strong>
+                  <p>Moves on by itself each time a payment arrives.</p>
                 </article>
               </div>
             </section>

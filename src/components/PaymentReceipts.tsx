@@ -55,7 +55,8 @@ export function PaymentReceipts({ businessName }: { businessName: string }) {
             <div><dt>From</dt><dd>{appConfig.companyName}</dd></div>
             <div><dt>Paid by</dt><dd>{businessName}</dd></div>
             <div><dt>Date</dt><dd>{day(open.paidAt)}</dd></div>
-            <div><dt>For</dt><dd>Website plan</dd></div>
+            <div><dt>For</dt><dd>{open.oneTime ? "One-time amount for a plan change" : "Your plan"}</dd></div>
+            {open.paidUntil ? <div><dt>Paid until</dt><dd>{day(open.paidUntil)}</dd></div> : null}
             {open.tax > 0 ? <div><dt>Before tax</dt><dd>{money(open.amount - open.tax, open.currency)}</dd></div> : null}
             {open.tax > 0 ? <div><dt>Sales tax</dt><dd>{money(open.tax, open.currency)}</dd></div> : null}
             <div><dt>Total paid</dt><dd><strong>{money(open.amount, open.currency)}</strong></dd></div>

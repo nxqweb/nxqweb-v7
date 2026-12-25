@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Bell, Check, CircleUserRound, Gauge, KeyRound, LayoutGrid, LockKeyhole, LogOut, ReceiptText, RefreshCcw } from "lucide-react";
 import { AccountDetails } from "../components/AccountDetails";
+import { OneTimeAmounts } from "../components/OneTimeAmounts";
 import { PaymentReceipts } from "../components/PaymentReceipts";
 import { PlanPayCard } from "../components/PlanPayCard";
 import { readAccount, type Account } from "../lib/accountRead";
@@ -41,8 +42,9 @@ function PlanCard({ account }: { account: Account }) {
         {title ? <span className={`account-pill ${status.tone}`}>{status.label}</span> : null}
       </div>
       {title ? <p className="subtle">{status.detail}</p> : null}
-      {next.date || next.sentence ? <p className="account-next" data-testid="account-next">{next.date ? <>{pay.show ? "Payment due" : "Next payment"}: <strong>{new Date(next.date).toLocaleDateString("en-US", { dateStyle: "long" })}</strong></> : next.sentence}</p> : null}
+      {next.date || next.sentence ? <p className="account-next" data-testid="account-next">{next.date ? <>{pay.show && client.billingStatus !== "active" ? "Payment due" : "Next payment"}: <strong>{new Date(next.date).toLocaleDateString("en-US", { dateStyle: "long" })}</strong></> : next.sentence}</p> : null}
       {title && pay.show ? <PlanPayCard firstPayment={pay.first} onAskForLink={askForPaymentLink} price={client.monthlyPrice ?? 0} /> : null}
+      {title ? <OneTimeAmounts onAskForLink={askForPaymentLink} /> : null}
       {includes.length ? <><h3>What is included</h3><ul className="account-includes">{includes.map((line) => <li key={line}><Check size={16} aria-hidden /><span>{line}</span></li>)}</ul></> : null}
       <div className="account-actions"><a className="wide-btn" href="/client/settings">Change plan</a></div>
     </section>

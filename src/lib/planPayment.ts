@@ -4,7 +4,7 @@ import { orderPaymentHref } from "./paymentLinks.ts";
 // Not to be confused with paymentLinks.ts callers in a client's store: that money goes to the client, this money goes to Terium.
 
 export type PlanPaymentOptions = { due: boolean; amount: number; planName: string; payUrl: string | null; payNote: string; reference: string };
-export type PaymentReceipt = { id: string; amount: number; tax: number; currency: string; provider: string; paidAt: string };
+export type PaymentReceipt = { id: string; amount: number; tax: number; currency: string; provider: string; paidAt: string; oneTime: boolean; paidUntil: string | null };
 
 const planLink = /^https:\/\/buy\.stripe\.com\/[A-Za-z0-9_]{6,120}$/;
 export const isPlanPaymentLink = (value: string) => planLink.test(value.trim());
@@ -43,7 +43,7 @@ export function receiptsFromRows(rows: unknown): PaymentReceipt[] {
     if (!value || typeof value.id !== "string" || !(amount > 0) || typeof paidAt !== "string") return [];
     if (typeof value.status === "string" && value.status.toLowerCase() !== "active") return [];
     const tax = Number(value.tax_amount);
-    return [{ id: value.id, amount, tax: tax > 0 && tax < amount ? tax : 0, currency: words(value.currency, 3).toUpperCase() || "USD", provider: words(value.provider, 40), paidAt }];
+    return [{ id: value.id, amount, tax: tax > 0 && tax < amount ? tax : 0, currency: words(value.currency, 3).toUpperCase() || "USD", provider: words(value.provider, 40), paidAt, oneTime: value.kind === "one_time", paidUntil: typeof value.paid_until === "string" ? value.paid_until : null }];
   });
 }
 

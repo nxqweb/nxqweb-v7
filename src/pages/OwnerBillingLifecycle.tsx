@@ -1,10 +1,11 @@
 import { plainError } from "../lib/plainError";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowLeft, CheckCircle2, Clock3, RefreshCcw, Snowflake } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
 import { formatStatus, formatUsd as formatMoney } from "../lib/format";
 import { OwnerStripeCustomerLinks } from "../components/OwnerStripeCustomerLinks";
 import { OwnerFirstPayment } from "../components/OwnerFirstPayment";
+import { OwnerPaymentDates } from "../components/OwnerPaymentDates";
 import { OwnerAiAllowances } from "../components/OwnerAiAllowances";
 import { OwnerPlanPaymentSettings } from "../components/OwnerPlanPaymentSettings";
 
@@ -96,6 +97,8 @@ export function OwnerBillingLifecycle() {
   const [addonClients, setAddonClients] = useState<LocationAddonClientRow[]>([]);
   const [overEntitlement, setOverEntitlement] = useState<LocationOverEntitlementRow[]>([]);
   const [addonEvents, setAddonEvents] = useState<LocationAddonEventRow[]>([]);
+  const [paymentDatesReady, setPaymentDatesReady] = useState(false);
+  const onPaymentDates = useCallback((ready: boolean) => setPaymentDatesReady(ready), []);
   const [billingNotifications, setBillingNotifications] = useState<BillingNotificationRow[]>([]);
 
   async function loadClients() {
@@ -301,6 +304,8 @@ export function OwnerBillingLifecycle() {
 
         {!loading ? <OwnerFirstPayment clients={clients} onDone={async (message) => { await loadClients(); setNotice(message); }} /> : null}
 
+        <OwnerPaymentDates onLoaded={onPaymentDates} onSaved={loadClients} />
+
         {!loading ? <OwnerPlanPaymentSettings /> : null}
         {!loading ? <OwnerAiAllowances /> : null}
 
@@ -346,9 +351,11 @@ export function OwnerBillingLifecycle() {
                     </button>
                   ) : null}
 
-                  <button disabled={workingClientId === client.id} onClick={() => void recordPayment(client)} type="button">
-                    {workingClientId === client.id ? "Recording…" : "Record Payment + Restore"}
-                  </button>
+                  {paymentDatesReady ? <a className="icon-btn" href="#payment-dates-title">Record a payment under "Who pays when"</a> : (
+                    <button disabled={workingClientId === client.id} onClick={() => void recordPayment(client)} type="button">
+                      {workingClientId === client.id ? "Recording…" : "Record Payment + Restore"}
+                    </button>
+                  )}
                 </div>
               </article>
             ))}

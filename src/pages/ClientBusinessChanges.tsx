@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
 import { ArrowLeft, CheckCircle2, MessageSquarePlus } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
+import { ChangeQuestion } from "../components/ChangeQuestion";
 import { ClientSitePhotos } from "../components/ClientSitePhotos";
 import { ClientSiteBrand } from "../components/ClientSiteBrand";
 import { brandPreviewUrl, siteBrandGateway } from "../lib/siteBrandConfig";
 import { sitePhotosGateway } from "../lib/sitePhotosConfig";
 import { createPhotoUploader } from "../lib/sitePhotoUpload";
+import { answersFrom, clientChangeState } from "../lib/changeRequests";
 import { colourModeOptions, defaultBriefOptions, redesignDescription, redesignProblem, type ColourMode } from "../lib/websiteBrief";
 
 type RequestRow = {
@@ -14,11 +16,10 @@ type RequestRow = {
   request_type: string;
   title: string;
   priority: string;
-  risk_level: string;
+  automation_plan: Record<string, unknown> | null;
   status: string;
   preview_url: string | null;
   published_url: string | null;
-  last_error: string | null;
   created_at: string;
 };
 
@@ -91,7 +92,7 @@ export function ClientBusinessChanges() {
 
     const req = await supabase
       .from("website_change_requests")
-      .select("id,request_code,request_type,title,priority,risk_level,status,preview_url,published_url,last_error,created_at")
+      .select("id,request_code,request_type,title,priority,status,automation_plan,preview_url,published_url,created_at")
       .eq("project_id", project.data.id)
       .order("created_at", { ascending: false })
       .limit(100);
@@ -148,6 +149,17 @@ export function ClientBusinessChanges() {
     await load();
   }
 
+  async function answer(row: RequestRow, text: string): Promise<string> {
+    if (!supabase) return "Your answer could not be sent. Please try again.";
+    let result = await supabase.rpc("answer_current_client_change_request", { target_request_id: row.id, answer_text: text });
+    const byMessage = result.error?.code === "PGRST202"; // until migration draft 70 is applied the answer goes to the team as a message
+    if (byMessage) result = await supabase.rpc("send_client_portal_message", { message_text: `Answer about my website change ${row.request_code}: ${text}` });
+    if (result.error) return "Your answer could not be sent. Please try again.";
+    setMessage(byMessage ? "Thank you. Your answer is with our team, in your messages." : "Thank you. We go on with your change.");
+    await load();
+    return "";
+  }
+
   async function submitRedesign() {
     const input = { whatToChange: rdChange, styleDirection: rdStyle, pagesNeeded: rdPages, options: { colourMode: rdColour, seo: rdSeo, smoothScroll: rdSmooth, colourTheme: defaultBriefOptions.colourTheme, background: defaultBriefOptions.background, colourNotes: defaultBriefOptions.colourNotes }, extra: rdExtra };
     const problem = redesignProblem(input);
@@ -180,7 +192,7 @@ export function ClientBusinessChanges() {
             <MessageSquarePlus size={22} />
             <div>
               <h1>Website changes</h1>
-              <p className="subtle">Request updates without emailing back and forth. Terium routes changes through a protected build, review, and preview path.</p>
+              <p className="subtle">Ask for a change here and see how far it is.</p>
             </div>
           </div>
           <a className="icon-btn" href="/client/business"><ArrowLeft size={16} /> Business</a>
@@ -188,6 +200,13 @@ export function ClientBusinessChanges() {
 
         {error ? <div className="auth-error" role="alert">{error}</div> : null}
         {message ? <div className="auth-success"><CheckCircle2 size={16} /> {message}</div> : null}
+
+        {rows.filter((row) => row.status === "needs_info").map((row) => (
+          <section className="panel panel-wide" key={row.id}>
+            <h2>A question about "{row.title}"</h2>
+            <ChangeQuestion id={row.id} onAnswer={(text) => answer(row, text)} question={typeof row.automation_plan?.question === "string" ? row.automation_plan.question : ""} />
+          </section>
+        ))}
 
         {redesignOpen ? (
           <section className="panel panel-wide" data-testid="redesign-panel">
@@ -225,15 +244,15 @@ export function ClientBusinessChanges() {
 
         <section className="panel panel-wide">
           <h2>New request</h2>
-          <div className="notice-card">Submitting a request does not publish changes directly. Existing approval, preview, risk, and production gates still apply.</div>
+          <div className="notice-card">Tell us what should be different. Nothing on your website changes right away: we check it first, and you see here how far it is.</div>
           <div className="setup-form-grid">
             <label><span>Type</span><select className="auth-input" disabled={sending || loading} value={type} onChange={(event) => setType(event.target.value)}>{["content", "image", "service", "pricing", "new_page", "domain", "seo", "design", "location", "other"].map((value) => <option key={value} value={value}>{value.replaceAll("_", " ")}</option>)}</select></label>
             <label><span>Priority</span><select className="auth-input" disabled={sending || loading} value={priority} onChange={(event) => setPriority(event.target.value)}>{["low", "normal", "high", "urgent"].map((value) => <option key={value}>{value}</option>)}</select></label>
             <label><span>Title</span><input className="auth-input" disabled={sending || loading} value={title} maxLength={160} onChange={(event) => setTitle(event.target.value)} /></label>
             <label><span>Description</span><textarea className="auth-input" disabled={sending || loading} value={description} maxLength={6000} rows={5} onChange={(event) => setDescription(event.target.value)} /></label>
-            <label><span>New phone (optional structured change)</span><input className="auth-input" disabled={sending || loading} value={phone} onChange={(event) => setPhone(event.target.value)} /></label>
-            <label><span>New email (optional structured change)</span><input className="auth-input" disabled={sending || loading} type="email" value={email} onChange={(event) => setEmail(event.target.value)} /></label>
-            <label><span>Add services (comma separated)</span><input className="auth-input" disabled={sending || loading} value={service} onChange={(event) => setService(event.target.value)} /></label>
+            <label><span>New phone number (optional)</span><input className="auth-input" disabled={sending || loading} value={phone} onChange={(event) => setPhone(event.target.value)} /></label>
+            <label><span>New email address (optional)</span><input className="auth-input" disabled={sending || loading} type="email" value={email} onChange={(event) => setEmail(event.target.value)} /></label>
+            <label><span>Services to add, with commas between (optional)</span><input className="auth-input" disabled={sending || loading} value={service} onChange={(event) => setService(event.target.value)} /></label>
           </div>
           <button className="wide-btn" disabled={sending || loading || !projectId || title.trim().length < 3 || description.trim().length < 5} onClick={() => void submit()} type="button">{sending ? "Submitting…" : "Submit change request"}</button>
         </section>
@@ -242,7 +261,19 @@ export function ClientBusinessChanges() {
           <h2>Request history</h2>
           {loading ? <div className="empty-state">Loading change requests...</div> : null}
           {!loading && historyVerified && rows.length === 0 ? <div className="empty-state">No change requests yet.</div> : null}
-          {!loading && historyVerified && rows.length > 0 ? <div style={{ display: "grid", gap: ".8rem" }}>{rows.map((row) => <article className="owner-message-card" key={row.id}><div className="panel-title panel-title-row"><div><strong>{row.title}</strong><p className="subtle">{row.request_code} · {row.request_type} · {row.risk_level} risk · {new Date(row.created_at).toLocaleString()}</p></div><span className="status-summary">{row.status.replaceAll("_", " ")}</span></div>{row.last_error ? <p className="auth-error">This request needs attention before it can continue. Internal error details are hidden for security.</p> : null}{row.preview_url ? <a className="icon-btn" href={row.preview_url} target="_blank" rel="noreferrer">Preview</a> : null}{row.published_url ? <a className="icon-btn" href={row.published_url} target="_blank" rel="noreferrer">Published site</a> : null}</article>)}</div> : null}
+          {!loading && historyVerified && rows.length > 0 ? <div style={{ display: "grid", gap: ".8rem" }}>{rows.map((row) => {
+            const state = clientChangeState(row.status, row.automation_plan);
+            const answered = answersFrom(row.automation_plan?.client_answers);
+            return (
+              <article className="owner-message-card" key={row.id}>
+                <div className="panel-title panel-title-row"><div><strong>{row.title}</strong><p className="subtle">{row.request_code} · {row.request_type.replaceAll("_", " ")} · {new Date(row.created_at).toLocaleDateString("en-US", { dateStyle: "long" })}</p></div><span className="status-summary">{state.label}</span></div>
+                {state.detail ? <p>{state.detail}</p> : null}
+                {answered.map((entry, index) => <p className="subtle" key={index}>{entry.question ? `${entry.question} ` : ""}You answered: {entry.answer}</p>)}
+                {row.preview_url ? <a className="icon-btn" href={row.preview_url} target="_blank" rel="noreferrer">Preview</a> : null}
+                {row.published_url ? <a className="icon-btn" href={row.published_url} target="_blank" rel="noreferrer">Published site</a> : null}
+              </article>
+            );
+          })}</div> : null}
         </section>
       </section>
     </main>

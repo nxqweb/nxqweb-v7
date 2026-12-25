@@ -81,6 +81,7 @@ a.panel:hover { text-decoration: none; transform: translateY(-2px); box-shadow: 
 .owner-message-list > .owner-message-card + .owner-message-card { margin-top: 0; }
 .owner-message-top span, .message-card-top span { color: var(--ink-2); font-size: .88rem; }
 .chat-feed, .client-list { max-height: none; padding-right: 0; }
+.owner-message-list.open-list { max-height: none; overflow: visible; padding-right: 0; } /* a list whose cards open a form: no small scroll window inside the page */
 
 /* Breathing room between a heading and what follows it. No weight, so any rule that names a piece still decides. */
 :where(.portal-shell .panel) > :where(h2, h3, .subtle) + :where(div, form, label, article, ul, ol, section, table, details) { margin-top: 14px; }

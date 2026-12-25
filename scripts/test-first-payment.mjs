@@ -2,7 +2,7 @@
 // test helper: the owner records a payment that arrived by hand and switches a NEW client's billing on. Pure rules plus source checks. No network.
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { canMarkFirstPayment, checkFirstPayment, FIRST_PAYMENT_METHODS } from "../src/lib/firstPayment.ts";
+import { canMarkFirstPayment, checkFirstPayment, FIRST_PAYMENT_METHODS, PAYMENT_METHODS } from "../src/lib/firstPayment.ts";
 let n = 0;
 const ok = (name, fn) => { fn(); n++; console.log("PASS", name); };
 
@@ -21,7 +21,7 @@ ok("amounts: zero, negative, junk, too many decimals and too large are refused",
 ok("the method must be one from the list", () => {
   assert.equal(checkFirstPayment({ amount: "49", method: "", reference: "" }).ok, false);
   assert.equal(checkFirstPayment({ amount: "49", method: "Bitcoin", reference: "" }).ok, false);
-  for (const m of FIRST_PAYMENT_METHODS) assert.ok(checkFirstPayment({ amount: "49", method: m, reference: "" }).ok, m);
+  for (const m of PAYMENT_METHODS) assert.ok(checkFirstPayment({ amount: "49", method: m, reference: "" }).ok, m);
 });
 ok("the note says what arrived and that nothing was charged; the reference is cleaned and capped", () => {
   const r = checkFirstPayment({ amount: "49", method: "Bank transfer", reference: "  INV-42 <script>\n\tx  " });
@@ -31,11 +31,11 @@ ok("the note says what arrived and that nothing was charged; the reference is cl
   assert.ok(long.ok && long.note.length < 220);
   assert.doesNotMatch(checkFirstPayment({ amount: "1", method: "Cash", reference: "" }).note, /ref:/);
 });
-ok("the card uses only the three guarded owner billing functions, switches to active with provider manual, and never complimentary", () => {
+ok("the card uses only the four guarded owner billing functions, switches to active with provider manual, and never complimentary", () => {
   const card = fs.readFileSync("src/components/OwnerFirstPayment.tsx", "utf8");
   const rpcs = [...card.matchAll(/\.rpc\("(\w+)"/g)].map((m) => m[1]);
-  assert.deepEqual(rpcs, ["owner_record_first_payment", "owner_set_client_billing_state", "owner_set_payment_tax"]);
-  assert.match(card, /payment_amount: checked\.amount,\s*payment_method: checked\.method,\s*payment_reference: checked\.reference \|\| null,/);
+  assert.deepEqual(rpcs, ["owner_record_payment", "owner_record_first_payment", "owner_set_client_billing_state", "owner_set_payment_tax"]);
+  assert.match(card, /payment_amount: checked\.amount,\s*payment_method: checked\.method === STRIPE_LINK_METHOD \? "Other" : checked\.method,\s*payment_reference: checked\.reference \|\| null,/);
   assert.match(card, /next_billing_status: "active",\s*next_billing_provider: "manual",\s*billing_note: checked\.note,/);
   assert.doesNotMatch(card, /complimentary"/);
   assert.doesNotMatch(card, /\.from\(|dangerouslySetInnerHTML|fetch\(|functions\.invoke/);
@@ -43,6 +43,7 @@ ok("the card uses only the three guarded owner billing functions, switches to ac
 ok("the old way is used only when the database does not have the new function yet, never after another error", () => {
   const card = fs.readFileSync("src/components/OwnerFirstPayment.tsx", "utf8");
   assert.match(card, /if \(result\.error\?\.code === "PGRST202"\) \{\s*result = await supabase\.rpc\("owner_set_client_billing_state"/);
+  assert.match(card, /if \(result\.error\?\.code === "PGRST202"\) \{\s*result = await supabase\.rpc\("owner_record_first_payment"/);
   assert.equal(card.match(/owner_set_client_billing_state/g).length, 1);
 });
 ok("the database function knows the same ways to pay, writes the same note, and accepts every cleaned reference", () => {

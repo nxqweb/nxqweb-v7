@@ -2,6 +2,7 @@ import { plainError } from "../lib/plainError";
 import { useEffect, useMemo, useState } from "react";
 import { AlertTriangle, ArrowLeft, CheckCircle2, RefreshCcw, RotateCcw, ShieldAlert } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
+import { OwnerChangeRequests } from "../components/OwnerChangeRequests";
 import { OwnerRedesignRequests } from "../components/OwnerRedesignRequests";
 
 type ExceptionItem = {
@@ -230,7 +231,7 @@ export function OwnerExceptionCenter() {
               </section>
             </div>
 
-            <OwnerRedesignRequests />
+            <OwnerChangeRequests fallback={<OwnerRedesignRequests />} />
 
             <section className="panel panel-wide" style={{ marginTop: "1rem" }}>
               <div className="panel-title">

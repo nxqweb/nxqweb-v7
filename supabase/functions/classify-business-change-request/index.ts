@@ -11,7 +11,7 @@ type ProviderProtocol = "openai_responses" | "openai_chat_completions" | typeof 
 type ClassifierResult = { route: "safe_patch" | "needs_info" | "owner_review"; confidence: number; patch?: JsonRecord; question?: string; reason?: string };
 
 const workerName = "classify-business-change-request";
-const workerVersion = "v4-staging-owner-review-fallback";
+const workerVersion = "v5-owner-review-without-provider";
 const headers = { "Content-Type": "application/json" };
 const supportedPatchKeys = new Set(["contact_phone", "contact_email", "service_area", "goals", "desired_style", "about", "add_services", "remove_services"]);
 
@@ -233,8 +233,6 @@ Deno.serve(async (request) => {
   const providerModel = optionalSecret("NXQ_AI_MODEL_PROVIDER_MODEL");
   const protocolRaw = optionalSecret("NXQ_AI_MODEL_PROVIDER_PROTOCOL");
   const providerConfigured = Boolean(providerUrl && providerToken && providerModel && protocolRaw);
-  const runtimeEnvironment = optionalSecret("NXQ_RUNTIME_ENVIRONMENT").toLowerCase();
-  const stagingOnlyFallbackAllowed = new Set(["staging", "stage", "development", "dev", "test", "qa"]).has(runtimeEnvironment);
   let providerCallAttempted = false;
   let providerCallSucceeded = false;
   let job: Job | null = null;
@@ -274,12 +272,9 @@ Deno.serve(async (request) => {
       };
     }
     else if (deterministic) result = deterministic;
-    else if (!providerConfigured && stagingOnlyFallbackAllowed) {
-      result = {
-        route: "owner_review",
-        confidence: 1,
-        reason: "External AI classification is unavailable in staging, so Terium safely routed this request to owner review.",
-      };
+    else if (!providerConfigured) {
+      // Without an AI nothing is guessed: a person decides, in every environment. (Before, this was only so on staging, and elsewhere a request stayed "classifying" for good.)
+      result = { route: "owner_review", confidence: 1, reason: "No AI sorts requests right now, so a person decides." };
     }
     else {
       providerCallAttempted = true;
@@ -299,15 +294,15 @@ Deno.serve(async (request) => {
       ? "capability-policy-v1"
       : deterministic
         ? "deterministic-v1"
-        : !providerConfigured && stagingOnlyFallbackAllowed
-          ? "staging-owner-review-v1"
+        : !providerConfigured
+          ? "no-provider-owner-review-v1"
           : "model-provider-v3";
     const evidence = {
       classifier,
       confidence: result.confidence,
       reason: result.reason || null,
       provider_configured: providerConfigured,
-      staging_fallback: classifier === "staging-owner-review-v1",
+      no_provider_fallback: classifier === "no-provider-owner-review-v1",
       capability_decision: capabilityCheck.decision,
       capability_matched_features: capabilityCheck.matchedFeatures,
       classified_at: new Date().toISOString(),

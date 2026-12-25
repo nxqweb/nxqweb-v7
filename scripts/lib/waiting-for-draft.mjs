@@ -13,7 +13,11 @@ export const WAITING_FOR_DRAFT = {
   "src/components/PlanPayCard.tsx": ["current_client_payment_options"], // draft 55
   "src/components/PaymentReceipts.tsx": ["current_client_payment_receipts"], // draft 55
   "src/components/OwnerPlanPaymentSettings.tsx": ["owner_plan_payment_settings"], // draft 55
-  "src/components/OwnerFirstPayment.tsx": ["owner_set_payment_tax"], // draft 55
+  "src/components/OwnerFirstPayment.tsx": ["owner_set_payment_tax", "owner_record_payment"], // drafts 55 and 69
+  "src/components/OwnerPaymentDates.tsx": ["owner_payment_dates", "owner_set_next_payment", "owner_record_payment"], // draft 69
+  "src/components/OneTimeAmounts.tsx": ["current_client_next_payment"], // draft 69
+  "src/components/OwnerChangeRequests.tsx": ["owner_waiting_change_requests", "owner_decide_change_request"], // draft 70
+  "src/pages/ClientBusinessChanges.tsx": ["answer_current_client_change_request"], // draft 70
   "src/lib/receptionistSupabaseGateway.ts": [ // draft 60
     "client_block_my_receptionist_caller", "client_delete_my_calendar_event", "client_delete_my_note", "client_end_my_calendar_link", "client_mark_my_receptionist_call", "client_my_calendar_link_since",
     "client_my_receptionist_calls", "client_my_summary", "client_new_my_calendar_link", "client_save_my_calendar_event", "client_save_my_note", "client_save_my_receptionist_options",
