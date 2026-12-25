@@ -57,3 +57,6 @@
 .setup-wizard .website-look-modes > .subtle { grid-column: 1 / -1; margin: 8px 0 0; }
 /* The pale gold "(required)" cannot be read on the light portal. */
 body[data-nxq-theme="light"] .setup-wizard .required-mark { color: #7a5200; opacity: 1; }
+
+/* How to pay, inside the plan step and the wizard's last step. */
+.plan-pay-card { margin-top: 12px; }

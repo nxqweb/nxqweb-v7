@@ -34,6 +34,8 @@ import { createPhotoUploader } from "../lib/sitePhotoUpload";
 import { authorizeStorageUpload, cancelStorageUpload, completeStorageUpload } from "../lib/storageUploadAuthorization";
 import { parseLaunchJourney, type ClientLaunchJourney } from "../lib/clientJourney";
 import { AssistantChat } from "../components/AssistantChat";
+import { PlanPayCard } from "../components/PlanPayCard";
+import { paymentRequestMessage } from "../lib/planPayment";
 import { activationRequestMessage } from "../lib/assistantAnswers";
 import { HelpTerm } from "../components/HelpTerm";
 import { clearPendingReferral } from "../lib/referralCode";
@@ -231,7 +233,7 @@ function parseClientSetupReport(notes: string | null | undefined) {
     return new Map<string, string>();
   }
 
-  const reportOnly = notes.split("NXQ MORE INFO REQUEST")[0] || notes;
+  const reportOnly = notes.split(/NXQ (?:TARGETED )?MORE INFO REQUEST/)[0] || notes;
   const lines = reportOnly.split("\n");
   const fields = new Map<string, string>();
   let activeLabel = "";
@@ -1106,6 +1108,8 @@ export function ClientPortal() {
     <span className="client-control-row" data-testid="activation-request"><button className="icon-btn" type="button" disabled={!client || activationAsk === "sending" || activationAsk === "sent"} onClick={() => void askForActivation()}>{activationAsk === "sent" ? "Sent to the team" : activationAsk === "sending" ? "Sending..." : "I have paid: switch my plan on"}</button>{activationAsk === "sent" ? <small role="status">A person will check your payment and reply in your message history below.</small> : activationAsk === "failed" ? <small role="alert">That did not send. Nothing was sent. Please try again.</small> : null}</span>
   );
 
+  const planPayCard = <PlanPayCard onAskForLink={() => sendToTeam(paymentRequestMessage())} paidButton={activationButton} price={Number(client?.monthly_price) || 0} />;
+
   // Used by the assistant chat: only runs when the client presses "Send this to the Terium team". Returns whether the message was sent.
   async function sendToTeam(text: string): Promise<boolean> {
     if (!supabase || !client) return false;
@@ -1294,6 +1298,8 @@ export function ClientPortal() {
   const latestMoreInfoRequest = getLatestMoreInfoRequest(client?.notes);
   const targetedMoreInfoRequest = getLatestTargetedMoreInfoRequest(client?.notes);
   const targetedMoreInfoField = targetedMoreInfoRequest ? getTargetedFieldControl(targetedMoreInfoRequest) : null;
+  // The team asked one question about a setup that was already sent in. The setup counts as complete, so without this the question had no place to be answered.
+  const answeringMoreInfo = clientDecisionStatus === "needs_owner_review" && Boolean(targetedMoreInfoRequest);
   const projectDecisionStatus = (rawProjectStage || "").toLowerCase();
   const portalDecisionNotice = (() => {
     if (clientDecisionStatus === "denied") return { tone: "danger", title: "Project not approved", body: `Your website setup was reviewed, but we are not able to approve this project at this time. If you believe this was a mistake or want to ask a follow-up question, contact ${supportEmail}.` };
@@ -1302,6 +1308,7 @@ export function ClientPortal() {
       if (setupWasReopenedForMoreInfo) return { tone: "warning", title: "More information needed", body: latestMoreInfoRequest ? `We requested: ${latestMoreInfoRequest}` : "Your setup sheet was reopened so you can update missing details before the project continues. Review the setup sheet below, add the requested information, and submit it again." };
       return { tone: "warning", title: "Website setup needed", body: "Complete your website setup sheet so we can review your project and prepare the build plan." };
     }
+    if (answeringMoreInfo) return { tone: "warning", title: "One more detail needed", body: "We have your website setup and need one more answer before we can go on. Answer it in the box below and send it." };
     if (projectDecisionStatus === "frozen") return { tone: "danger", title: "Website service paused", body: `This project is currently paused. Ask the assistant below or contact ${supportEmail} for help.` };
     if (projectDecisionStatus === "cancelled") return { tone: "danger", title: "Project cancelled", body: `This website project is marked cancelled. Contact ${supportEmail} if you believe this needs to be reviewed.` };
     if (projectDecisionStatus === "in_review") return { tone: "info", title: "Website is in review", body: "Your website is currently in review. We will message you if anything else is needed." };
@@ -1356,7 +1363,7 @@ export function ClientPortal() {
         ) : null}
 
         <div className="client-grid">
-          {!setupComplete && targetedMoreInfoRequest && targetedMoreInfoField ? (
+          {(!setupComplete || answeringMoreInfo) && targetedMoreInfoRequest && targetedMoreInfoField ? (
             <section className="panel panel-wide">
               <div className="panel-title"><Send size={20} /><h2>{targetedMoreInfoField.label}</h2></div>
               <p className="subtle">{targetedMoreInfoRequest.requestedInfo}</p>
@@ -1369,7 +1376,7 @@ export function ClientPortal() {
               <div className="panel-title"><Send size={20} /><h2>{flow.title}</h2></div>
               <ol className="request-steps">
                 <li className="done"><strong>1. Account</strong><span>Done. We kept everything you told us at signup.</span></li>
-                <li className={planActive ? "done" : ""}><strong>2. Plan</strong><span>{planActive ? "Active." : "Not active yet. Terium confirms payment by hand for now. Paid already? Press the button and a person will switch it on."}</span>{!planActive ? activationButton : null}</li>
+                <li className={planActive ? "done" : ""}><strong>2. Plan</strong><span>{planActive ? "Active." : "Not active yet. Paid already? Press the button and a person will switch it on."}</span>{!planActive ? planPayCard : null}</li>
                 <li><strong>3. {flow.title}</strong><span>{flow.requestStep}</span></li>
               </ol>
               {flow.setupHref
@@ -1489,8 +1496,8 @@ export function ClientPortal() {
                     {!planActive ? (
                       <div className="notice-card warning" data-testid="plan-not-active-notice">
                         <strong>Like what you see? Your plan switches the build on.</strong>
-                        <p>Your answers and your preview are saved, so there is no rush. {appConfig.companyName} confirms payment by hand for now, and the send button unlocks once your plan is active. Already paid? Press the button and a person will switch it on.</p>
-                        {activationButton}
+                        <p>Your answers and your preview are saved, so there is no rush. The send button unlocks once your plan is active. Already paid? Press the button and a person will switch it on.</p>
+                        {planPayCard}
                       </div>
                     ) : null}
                     <div className="agreement-box">

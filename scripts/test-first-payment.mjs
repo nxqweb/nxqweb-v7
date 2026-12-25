@@ -31,10 +31,10 @@ ok("the note says what arrived and that nothing was charged; the reference is cl
   assert.ok(long.ok && long.note.length < 220);
   assert.doesNotMatch(checkFirstPayment({ amount: "1", method: "Cash", reference: "" }).note, /ref:/);
 });
-ok("the card uses only the two guarded owner billing functions, switches to active with provider manual, and never complimentary", () => {
+ok("the card uses only the three guarded owner billing functions, switches to active with provider manual, and never complimentary", () => {
   const card = fs.readFileSync("src/components/OwnerFirstPayment.tsx", "utf8");
   const rpcs = [...card.matchAll(/\.rpc\("(\w+)"/g)].map((m) => m[1]);
-  assert.deepEqual(rpcs, ["owner_record_first_payment", "owner_set_client_billing_state"]);
+  assert.deepEqual(rpcs, ["owner_record_first_payment", "owner_set_client_billing_state", "owner_set_payment_tax"]);
   assert.match(card, /payment_amount: checked\.amount,\s*payment_method: checked\.method,\s*payment_reference: checked\.reference \|\| null,/);
   assert.match(card, /next_billing_status: "active",\s*next_billing_provider: "manual",\s*billing_note: checked\.note,/);
   assert.doesNotMatch(card, /complimentary"/);
