@@ -7,7 +7,7 @@ import { PAGE_COPY_KEYS, normalizePageCopy } from "./page-copy.mjs";
 import { FINISH_NOTES, GROUND_NOTES, LOGO_NOTES, normalizeRecipe, RECIPE_RANGES, SHAPE_NOTES, WAY_NOTES } from "./site-background.mjs";
 import { normalizeSections, SECTION_KINDS, SECTION_PAGES, SECTION_SPOTS, SECTION_TONES } from "./site-sections.mjs";
 
-export const LIMITS = Object.freeze({ words: 6000, likes: 1500, answer: 600, change: 800, questions: 3, designs: 3, rounds: 3, tries: 2 }); // tries: how often one design may be asked for before it is given up
+export const LIMITS = Object.freeze({ words: 6000, likes: 1500, answer: 600, change: 800, questions: 3, designs: 3, rounds: 3, tries: 2, calls: 20 }); // tries: how often one design may be asked for before it is given up; calls: the most AI calls one client's whole design may ever take (13 when everything is sent back once)
 // Which Claude does what. Design work needs the strong one; a few short questions and small word changes do not. Prices in millionths of a dollar per token (Anthropic's price list, checked 2026-12-25).
 export const MODELS = Object.freeze({
   small: { model: "claude-haiku-5-5", input: 0.1, output: 0.5 },

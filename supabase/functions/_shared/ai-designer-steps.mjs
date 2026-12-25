@@ -5,6 +5,7 @@
 // What must stay true:
 //  * One request makes at most ONE AI call, because a function may only run for about two and a half minutes. A design that was sent back is asked for again by the next request.
 //  * A number goes up and is saved BEFORE the AI is asked. So nothing is asked twice under the same key, and a page that is closed half way loses at most one answer.
+//  * One client's design takes LIMITS.calls AI calls at most, ever, whatever the page or the client does. The money limit comes on top of that.
 //  * Asking again with the same words costs nothing: what is there already is handed back.
 //  * A design is shown only when it stands apart from every other client's site and from this client's other designs, and when nothing in it was made up. That is checked again when it is picked and when it is finished.
 //  * Nothing here builds or publishes. A finished design is only used by the planner, and the owner still approves the site.
@@ -27,7 +28,7 @@ export async function designStep(body, deps) {
   const save = async (change, mark) => { work = { ...work, ...change }; await deps.save(work, mark); };
   const answer = (extra = {}) => ({ ok: true, ...publicView(work, business), ...extra });
   const no = (reason) => ({ ok: false, reason, ...publicView(work, business) });
-  const ask = async (request) => { await save({ calls: work.calls + 1 }); try { return await deps.ask(request, `design-${work.calls}`); } catch { return { state: "failed" }; } };
+  const ask = async (request) => { if (work.calls >= LIMITS.calls) return { state: "stopped", reason: "calls_used" }; await save({ calls: work.calls + 1 }); try { return await deps.ask(request, `design-${work.calls}`); } catch { return { state: "failed" }; } };
   const action = body?.action;
 
   if (action === "state") return answer();

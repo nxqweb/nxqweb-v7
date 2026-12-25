@@ -1,9 +1,10 @@
-// Website Q&A assistant widget (no AI) for client sites. Self-contained on purpose (one file, its own styles, no libraries). It only starts when the builder wrote
+// Website Q&A assistant widget for client sites. Self-contained on purpose (one file, its own styles, no libraries). It only starts when the builder wrote
 // `assistant: { enabled: true, ... }` into the client's site.config.js, which it does only for a client who turned "My assistant" on (docs/SITE_ASSISTANT_PLAN.md).
 // Every other client site shows nothing and makes no request.
 //
 // What it does: a small "Ask a question" button; the panel sends the visitor's question to the answer function and shows the business's own answer, or says
-// it is not sure and points to the contact form. Answers are shown with textContent only, so nothing a server returns can inject markup. The site's strict
+// it is not sure and points to the contact form. For a business that switched AI answers on, the server says so when the panel opens: the panel then tells the visitor it is an
+// AI helper, marks each AI answer, and sends the visitor's own last two questions along so "how much is that?" can be understood. Nothing is kept in the browser. Answers are shown with textContent only, so nothing a server returns can inject markup. The site's strict
 // Content-Security-Policy (script-src 'self') is respected: no inline scripts, no third-party code.
 
 const DEFAULT_GREETING = "Hi! Ask me a question about our business.";
@@ -12,26 +13,34 @@ const UNAVAILABLE = "Sorry, the assistant is not available right now.";
 const SWITCHED_OFF = "The assistant is not available at the moment. Please use the contact form and we will get back to you.";
 const LOOKING = "Looking for an answer";
 const TOO_MANY = "That is a lot of questions for now. Please try again later.";
-const TIMEOUT_MS = 12000;
+const NOTE = "Please do not type phone numbers or email addresses here.";
+const AI_NOTE = "This is an AI helper, not a person, and it can be wrong. Please do not type phone numbers or email addresses here.";
+const TIMEOUT_MS = 25000; // an AI answer can take a while
+const PASS_WAIT_MS = 2200; // a new chat pass counts after two seconds
 
 const STYLE = `
-.nxq-ask-launch{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));z-index:60;min-height:48px;padding:0 18px;border-radius:999px;border:1px solid var(--line,rgba(255,255,255,.2));background:linear-gradient(135deg,var(--button-start,#94ebc7),var(--button-end,#9dc9ff));color:var(--on-button,#06101a);font:inherit;font-weight:750;cursor:pointer;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.nxq-ask-launch{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));z-index:60;min-height:48px;padding:0 18px;border-radius:var(--r-button,999px);border:1px solid var(--line,rgba(255,255,255,.2));background:linear-gradient(135deg,var(--button-start,#94ebc7),var(--button-end,#9dc9ff));color:var(--on-button,#06101a);font:inherit;font-weight:750;cursor:pointer;box-shadow:0 10px 30px rgba(0,0,0,.35)}
 .nxq-ask-launch:focus-visible,.nxq-ask-panel button:focus-visible,.nxq-ask-panel input:focus-visible,.nxq-ask-panel a:focus-visible{outline:3px solid var(--text,#fff);outline-offset:2px}
-.nxq-ask-panel{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:calc(max(16px,env(safe-area-inset-bottom)) + 60px);z-index:61;width:min(380px,calc(100vw - 32px));max-height:min(560px,calc(100vh - 110px));display:flex;flex-direction:column;border-radius:20px;border:1px solid var(--line,rgba(255,255,255,.2));background:var(--surface,#10151c);color:var(--text,#f3f6fa);box-shadow:0 20px 50px rgba(0,0,0,.45)}
+.nxq-ask-panel{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:calc(max(16px,env(safe-area-inset-bottom)) + 60px);z-index:61;width:min(380px,calc(100vw - 32px));max-height:min(560px,calc(100vh - 110px));display:flex;flex-direction:column;overflow:hidden;border-radius:min(var(--r-card,20px),26px);border:1px solid var(--line,rgba(255,255,255,.2));background:var(--surface,#10151c);color:var(--text,#f3f6fa);box-shadow:0 20px 50px rgba(0,0,0,.45)}
 .nxq-ask-panel[hidden]{display:none}
+@media (prefers-reduced-motion:no-preference){.nxq-ask-panel:not([hidden]){animation:nxq-ask-in .22s ease-out}@keyframes nxq-ask-in{from{opacity:0;transform:translateY(10px)}}}
 .nxq-ask-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;border-bottom:1px solid var(--line,rgba(255,255,255,.2))}
-.nxq-ask-head h2{margin:0;font-size:1rem}
+.nxq-ask-head h2{margin:0;font-size:1.05rem;font-family:var(--display,inherit);letter-spacing:normal;line-height:1.3;text-align:start}
 .nxq-ask-close{min-width:44px;min-height:44px;border:0;background:transparent;color:inherit;font:inherit;font-size:1.3rem;cursor:pointer;border-radius:12px}
 .nxq-ask-log{flex:1;overflow-y:auto;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
-.nxq-ask-msg{margin:0;padding:10px 12px;border-radius:14px;max-width:92%;line-height:1.45;overflow-wrap:anywhere}
+.nxq-ask-msg{margin:0;padding:10px 12px;border-radius:min(var(--r-small,14px),14px);max-width:92%;line-height:1.45;overflow-wrap:anywhere}
 .nxq-ask-msg.bot{background:var(--tint,rgba(255,255,255,.07));align-self:flex-start}
 .nxq-ask-msg.you{background:linear-gradient(135deg,var(--button-start,#94ebc7),var(--button-end,#9dc9ff));color:var(--on-button,#06101a);align-self:flex-end}
+.nxq-ask-by{display:block;margin-top:6px;font-size:.78rem;color:var(--text,#f3f6fa)}
+.nxq-ask-ideas{display:flex;flex-wrap:wrap;gap:8px}
+.nxq-ask-ideas button{min-height:44px;padding:8px 14px;border-radius:min(var(--r-button,22px),22px);border:1px solid var(--line,rgba(255,255,255,.3));background:transparent;color:inherit;font:inherit;font-size:.92rem;text-align:start;cursor:pointer}
+.nxq-ask-ideas button:hover{background:var(--tint,rgba(255,255,255,.07))}
 .nxq-ask-contact{display:inline-block;margin-top:8px;font-weight:700;color:inherit}
 .nxq-ask-form{display:flex;gap:8px;padding:12px 16px 16px;border-top:1px solid var(--line,rgba(255,255,255,.2))}
-.nxq-ask-form input[type=text]{flex:1;min-width:0;min-height:44px;padding:0 12px;border-radius:12px;border:1px solid var(--line,rgba(255,255,255,.3));background:var(--bg,#0b0f14);color:var(--text,#f3f6fa);font:inherit}
-.nxq-ask-form button{min-height:44px;padding:0 16px;border-radius:12px;border:0;background:linear-gradient(135deg,var(--button-start,#94ebc7),var(--button-end,#9dc9ff));color:var(--on-button,#06101a);font:inherit;font-weight:750;cursor:pointer}
+.nxq-ask-form input[type=text]{flex:1;min-width:0;min-height:44px;padding:0 12px;border-radius:min(var(--r-small,12px),12px);border:1px solid var(--line,rgba(255,255,255,.3));background:var(--bg,#0b0f14);color:var(--text,#f3f6fa);font:inherit}
+.nxq-ask-form button{min-height:44px;padding:0 16px;border-radius:min(var(--r-button,12px),22px);border:0;background:linear-gradient(135deg,var(--button-start,#94ebc7),var(--button-end,#9dc9ff));color:var(--on-button,#06101a);font:inherit;font-weight:750;cursor:pointer}
 .nxq-ask-form button[disabled]{opacity:.6;cursor:progress}
-.nxq-ask-note{margin:0;padding:0 16px 12px;font-size:.8rem;opacity:.75}
+.nxq-ask-note{margin:0;padding:0 16px 12px;font-size:.8rem;text-align:start}
 .nxq-ask-hp{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}
 .nxq-ask-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 @media (max-width:480px){.nxq-ask-panel{right:8px;left:8px;width:auto;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 60px)}}
@@ -71,7 +80,7 @@ export function mountAssistant(options = {}) {
   const trap = el("input", { name: "company_website", class: "nxq-ask-hp", tabindex: "-1", autocomplete: "off", "aria-hidden": "true" });
   const send = el("button", { type: "submit" }, "Ask");
   form.append(label, input, trap, send);
-  const note = el("p", { class: "nxq-ask-note" }, "Please do not type phone numbers or email addresses here.");
+  const note = el("p", { class: "nxq-ask-note" }, NOTE);
   panel.append(head, log, form, note);
   root.append(style, launcher, panel);
 
@@ -79,16 +88,23 @@ export function mountAssistant(options = {}) {
   let greeted = false;
   let busy = false;
   let unavailable = false;
+  let pass; // only set while the business has AI answers on
+  const asked = []; // the visitor's own questions in this chat, never stored
 
-  function contactLink() {
+  function contactLink(question = "") {
     const link = el("a", { class: "nxq-ask-contact", href: contactHref }, "Go to the contact form");
-    link.addEventListener("click", () => close(false));
+    link.addEventListener("click", () => {
+      // The question comes along, so the visitor does not have to type it twice. Whatever they already wrote in the form stays.
+      const box = doc.querySelector('#nxq-lead-form textarea[name="message"]');
+      if (box && !box.value.trim() && question) box.value = question;
+      close(false);
+    });
     return link;
   }
 
-  function add(kind, text, withContact = false) {
+  function add(kind, text, withContact = false, question = "") {
     const message = el("p", { class: `nxq-ask-msg ${kind}` }, text);
-    if (withContact) message.append(doc.createElement("br"), contactLink());
+    if (withContact) message.append(doc.createElement("br"), contactLink(question));
     log.append(message);
     log.scrollTop = log.scrollHeight;
     return message;
@@ -105,6 +121,17 @@ export function mountAssistant(options = {}) {
     } finally { clearTimeout(timer); }
   }
 
+  // Questions the business has an answer for, one tap each.
+  function showIdeas(ideas) {
+    const row = el("div", { class: "nxq-ask-ideas" });
+    for (const idea of ideas.filter((item) => typeof item === "string" && item.trim()).slice(0, 3)) {
+      const button = el("button", { type: "button" }, idea.trim().slice(0, 160));
+      button.addEventListener("click", () => { if (!busy) void ask(button.textContent); });
+      row.append(button);
+    }
+    if (row.childElementCount) log.append(row);
+  }
+
   // The default greeting shows at once; the business's own greeting replaces it when it arrives. If the site says the assistant is switched off (or the form is gone),
   // the panel says so and the box is disabled, instead of inviting a question it cannot answer. A network problem is not "off": the default greeting stays.
   async function greetOnce() {
@@ -114,7 +141,9 @@ export function mountAssistant(options = {}) {
     try {
       const result = await post({ action: "config" });
       if (result.data?.ok === true && typeof result.data.greeting === "string" && result.data.greeting.trim()) first.textContent = result.data.greeting.trim().slice(0, 200);
-      else if (result.status === 404 || result.data?.ok === false) {
+      if (result.data?.ok === true && result.data.ai === true && typeof result.data.pass === "string") { pass = result.data.pass; note.textContent = AI_NOTE; }
+      if (result.data?.ok === true && Array.isArray(result.data.ideas) && !asked.length) showIdeas(result.data.ideas);
+      if (result.status === 404 || result.data?.ok === false) {
         first.textContent = SWITCHED_OFF;
         first.append(doc.createElement("br"), contactLink());
         input.disabled = true;
@@ -144,33 +173,51 @@ export function mountAssistant(options = {}) {
   closeButton.addEventListener("click", () => close());
   panel.addEventListener("keydown", (event) => { if (event.key === "Escape") { event.stopPropagation(); close(); } });
 
-  form.addEventListener("submit", async (event) => {
-    event.preventDefault();
-    if (busy) return;
-    const question = input.value.trim();
-    if (!question || unavailable) return;
+  async function sendQuestion(question, retry = true) {
+    const earlier = asked.slice(-2);
+    const result = await post({ action: "ask", question, company_website: trap.value, ...(pass ? { pass, ...(earlier.length ? { earlier } : {}) } : {}) });
+    // The chat was open for hours or the connection changed: the server hands out a new pass, and the question goes out once more.
+    if (!retry || !pass || typeof result.data?.new_pass !== "string") return result;
+    pass = result.data.new_pass;
+    await new Promise((resolve) => setTimeout(resolve, PASS_WAIT_MS));
+    return sendQuestion(question, false);
+  }
+
+  async function ask(question) {
+    if (busy || unavailable || !question) return;
     busy = true;
     send.disabled = true;
-    input.value = "";
+    log.querySelector(".nxq-ask-ideas")?.remove();
     add("you", question);
     const waiting = add("bot", LOOKING);
     waiting.setAttribute("aria-busy", "true");
     try {
-      const result = await post({ action: "ask", question, company_website: trap.value });
+      const { status, data } = await sendQuestion(question);
       waiting.remove();
-      if (result.status === 429) add("bot", TOO_MANY, true);
-      else if (result.data?.ok === true && result.data.matched === true && typeof result.data.answer === "string") add("bot", result.data.answer.slice(0, 600));
-      else if (result.data?.ok === true && typeof result.data.message === "string") add("bot", result.data.message, true);
-      else add("bot", UNAVAILABLE, true);
+      if (status === 429) add("bot", TOO_MANY, true, question);
+      else if (data?.ok === true && data.matched === true && typeof data.answer === "string") {
+        const answer = add("bot", data.answer.slice(0, 600));
+        if (data.ai === true) answer.append(el("small", { class: "nxq-ask-by" }, "Answered by AI"));
+      } else if (data?.ok === true && typeof data.message === "string") add("bot", data.message, true, question);
+      else add("bot", UNAVAILABLE, true, question);
     } catch {
       waiting.remove();
-      add("bot", UNAVAILABLE, true);
+      add("bot", UNAVAILABLE, true, question);
     } finally {
+      asked.push(question);
       busy = false;
       if (!unavailable) send.disabled = false;
       const active = doc.activeElement;
       if (opened && !unavailable && (active === doc.body || active === input || panel.contains(active))) input.focus();
     }
+  }
+
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const question = input.value.trim();
+    if (busy || unavailable || !question) return;
+    input.value = "";
+    void ask(question);
   });
 
   return { open, close, destroy() { style.remove(); launcher.remove(); panel.remove(); } };
