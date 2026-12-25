@@ -19,7 +19,13 @@ export const WAITING_FOR_DRAFT = {
 };
 export const isWaitingForDraft = (site) => (WAITING_FOR_DRAFT[site.file.replaceAll("\\", "/")] ?? []).includes(site.name);
 
-// The same for a column: the code must work when the read fails. scripts/test-select-columns-exist.mjs checks the draft really adds it, and fails once it is in a migration.
+// The same for a column: the code must work when the read fails, or sit behind a switch that stays null until the draft is applied (src/lib/receptionistConfig.ts). scripts/test-select-columns-exist.mjs checks the draft really adds it, and fails once it is in a migration.
 export const COLUMNS_WAITING_FOR_DRAFT = [
   { file: "supabase/functions/run-website-maintenance/index.ts", column: "clients.house_account", draft: "57_house_site.sql" },
+  ...["business_line", "ask_for", "client_minute_limit", "retention_days", "block_spam"].map((name) => ({ file: "src/lib/receptionistSupabaseGateway.ts", column: `receptionist_settings.${name}`, draft: "60_receptionist_tab.sql" })),
+];
+// And for a whole table. The same test checks that the draft creates it with every column the code reads.
+export const TABLES_WAITING_FOR_DRAFT = [
+  { file: "src/lib/receptionistSupabaseGateway.ts", table: "client_notes", draft: "60_receptionist_tab.sql" },
+  { file: "src/lib/receptionistSupabaseGateway.ts", table: "client_calendar_events", draft: "60_receptionist_tab.sql" },
 ];

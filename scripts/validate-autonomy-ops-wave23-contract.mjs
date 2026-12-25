@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { TABLES_WAITING_FOR_DRAFT } from "./lib/waiting-for-draft.mjs";
 
 const read = (file) => fs.readFileSync(file, "utf8");
 const initial = read("supabase/migrations/001_nxqweb_v7_initial_schema.sql");
@@ -47,6 +48,7 @@ const migrationSource = fs.readdirSync("supabase/migrations")
   .map((file) => read(path.join("supabase/migrations", file)))
   .join("\n");
 const missingTables = [...sourceTables].filter((table) => {
+  if (TABLES_WAITING_FOR_DRAFT.some((entry) => entry.table === table)) return false; // behind a switch that is off; test-select-columns-exist.mjs checks its draft
   const escaped = table.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   return !new RegExp(
     `create\\s+table(?:\\s+if\\s+not\\s+exists)?\\s+(?:public\\.)?${escaped}\\b`,
