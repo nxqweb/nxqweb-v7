@@ -27,7 +27,10 @@ const booking = fs.readFileSync("src/pages/PublicBooking.tsx", "utf8");
 // Since 2026-12-22 the open page sits in BookingFrame, whose outer element is the page's <main> (with or without the client's own look).
 const frameRoots = [...fs.readFileSync("src/components/BookingFrame.tsx", "utf8").matchAll(/<Root className="([^"]*)"/g)].map((m) => m[1]);
 check("every main element on the public Booking request page uses the theme (customer-facing page, same warm look as the store)", mains(booking).length >= 2 && mains(booking).every((c) => c.includes("store-theme")) && booking.includes("<BookingFrame") && frameRoots.length === 2 && frameRoots.every((c) => c.includes("store-theme")));
-check("no other page opts into the store theme", fs.readdirSync("src/pages").filter((f) => f.endsWith(".tsx") && !["PublicCommerceStorefront.tsx", "PublicShopperAccount.tsx", "PublicBooking.tsx"].includes(f)).every((f) => !fs.readFileSync(`src/pages/${f}`, "utf8").includes("store-theme")));
+// The request form keeps its own look on our address; on a client's own website it wears that website's (src/lib/sitePlace.ts).
+const requestPage = fs.readFileSync("src/pages/PublicCommerceRequest.tsx", "utf8");
+check("the request form wears the store theme only on a client's own website", requestPage.split("store-theme").length === 2 && requestPage.includes('<main className={sitePlace() ? "nxq-page store-theme" : "nxq-page"}>'));
+check("no other page opts into the store theme", fs.readdirSync("src/pages").filter((f) => f.endsWith(".tsx") && !["PublicCommerceStorefront.tsx", "PublicShopperAccount.tsx", "PublicBooking.tsx", "PublicCommerceRequest.tsx"].includes(f)).every((f) => !fs.readFileSync(`src/pages/${f}`, "utf8").includes("store-theme")));
 
 // ---- layout
 check("products sit in an equal-card responsive grid", /store-product-grid/.test(store) && /grid-template-columns: repeat\(auto-fill, minmax\(260px, 1fr\)\)/.test(css));

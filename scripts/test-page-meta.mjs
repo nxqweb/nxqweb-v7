@@ -22,7 +22,7 @@ check("index.html no longer points every page at an old host as its canonical ad
 check("the canonical address is written at run time from the host that served the page", read("src/lib/pageMeta.ts").includes("link.href = `${location.origin}"));
 check("main.tsx applies the page meta before rendering, with the brand from appConfig", main.indexOf("applyPageMeta(") > 0 && main.indexOf("applyPageMeta(") < main.indexOf("createRoot(") && main.includes("appConfig.productName"));
 check("an unknown address shows a not-found page instead of the home page", app.includes('return <NotFound />;') && app.includes('if (path === "/" || path === "/index.html") return <PublicHome />;'));
-check("routes compare a normalized path (a trailing slash no longer falls through)", app.includes("const path = normalizePath(window.location.pathname);"));
+check("routes compare a normalized path (a trailing slash no longer falls through)", app.includes("const path = innerPath(normalizePath(window.location.pathname));"));
 const notFound = read("src/pages/NotFound.tsx");
 check("the not-found page has a main landmark, one heading, links onward and a noindex hint", notFound.includes("<main") && (notFound.match(/<h1>/g) || []).length === 1 && notFound.includes('href="/plans"') && notFound.includes("setNoIndex(true)"));
 check("the missing-store page has a heading (audit C3)", read("src/pages/PublicCommerceStorefront.tsx").includes("<h1>Store unavailable</h1>"));

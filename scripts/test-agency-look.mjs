@@ -21,7 +21,7 @@ const all = files.map((f) => read(`src/styles/${f}`)).join("\n");
 
 // One style set per page.
 const clientSite = new RegExp(main.match(/const clientSite = \/(.+)\/\.test/)?.[1] ?? "$^");
-check("stores and booking pages load their own styles, every other page the agency's, and never both", /clientSite \? import\('\.\/styles\/storeStyles'\) : import\('\.\/styles\/agencyStyles'\)/.test(main) && !/import "\.\/styles\//.test(app));
+check("stores and booking pages load their own styles, every other page the agency's, and never both", main.includes("const styles = clientSite ? storeStyles() : place ? place.then((found) => (found ? storeStyles() : ownStyles())) : ownStyles()") && (main.match(/\/styles\/(store|agency)Styles'/g) || []).length === 2 && /const ownStyles = \(\) => \{ startTheme\(\); return import\('\.\/styles\/agencyStyles'\) \}/.test(main) && !/import "\.\/styles\//.test(app));
 check("the split is by address: /store/x, /store/x/checkout and /book/x are client sites; the agency's pages are not", ["/store/x", "/store/x/checkout", "/store/checkout", "/book/x"].every((p) => clientSite.test(p)) && ["/", "/plans", "/portal/login", "/client", "/client/commerce", "/owner/store-look", "/owner/commerce"].every((p) => !clientSite.test(p)));
 check("a style file that cannot load still leaves a working page", /styles\.then\(start, start\)/.test(main));
 check("every agency style file listed exists, and none is left out", files.length === 6 && fs.readdirSync("src/styles/agency").filter((f) => f.endsWith(".css")).every((f) => files.includes(`agency/${f}`)));

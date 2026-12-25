@@ -35,7 +35,12 @@ for (const file of files) {
 }
 // links built from a base path plus a suffix are checked by their literal base only
 const internal = found.filter(({ href }) => !href.startsWith("//") && !/\.(png|svg|webp|jpg|ico|json|txt|xml|css|js)$/.test(href));
-const broken = internal.filter(({ href }) => !exists(href));
+// The menu around a store or booking page on a client's own website leads to that website's pages, not to ours: those are the template's files plus /shop and /book.
+const websiteMenu = path.join("src", "components", "WebsiteAround.tsx");
+const onWebsite = (href) => ["/", "/shop", "/book"].includes(href) || ["business-v1", "business-v2"].every((name) => fs.existsSync(`templates/${name}${href}`));
+const menuLinks = internal.filter(({ file }) => file === websiteMenu);
+check("the menu around a client's store and booking page leads only to pages of that website", menuLinks.length >= 5 && menuLinks.every(({ href }) => onWebsite(href)), menuLinks.map(({ href }) => href).join(", "));
+const broken = internal.filter(({ file, href }) => file !== websiteMenu && !exists(href));
 const uniq = [...new Set(broken.map((b) => `${b.href}  (${b.file})`))];
 
 check("the route table was read (sanity: dozens of exact routes and the store matchers)", exact.size > 50 && regexes.length >= 2, `exact=${exact.size} regex=${regexes.length}`);
