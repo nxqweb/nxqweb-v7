@@ -75,7 +75,7 @@ export function PortalJoin() {
             <label className="auth-label" htmlFor="join-password">Choose a password</label>
             <input autoComplete="new-password" className="auth-input" id="join-password" minLength={10} onChange={(event) => setPassword(event.target.value)} placeholder="At least 10 characters" type="password" value={password} />
             <button className="primary-btn auth-submit" disabled={busy} type="submit">{busy ? "Creating your login..." : "Create my login"}<ArrowRight size={18} /></button>
-            <p className="auth-note">Already have a login? <a href="/portal/login">Log in</a>, and the invitation is used by itself.</p>
+            <p className="auth-note">Already have a login? <a href="/portal/login">Log in</a>, and you join the team right away.</p>
           </form>
         )}
       </section>

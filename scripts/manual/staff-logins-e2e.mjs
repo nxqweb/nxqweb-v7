@@ -150,8 +150,8 @@ const parts = {
     await page.getByText("ORD-1042 updated").waitFor(); ok("orders: an update goes through the door", seen.did.includes("update_my_commerce_order"));
     ok("orders: this role cannot choose Refunded or confirm money", !(await page.getByLabel("Fulfillment status").first().innerText()).includes("Refunded") && (await page.getByText(/Confirm payment/).count()) === 0);
     await page.goto(`${base}/client`); await button(page, "Leave this team").click(); await button(page, "Yes, leave").click(); await page.waitForURL("**/portal/login"); ok("leaving the team logs out", (await page.evaluate(() => localStorage.getItem("nxq-staff-login"))) === null); await context.close();
-    const swapped = await open(browser, { who: "staff", mark: false }); await swapped.page.goto(`${base}/portal/login`); await swapped.page.evaluate(() => localStorage.setItem("nxq-staff-login", "somebody-else")); await swapped.page.goto(`${base}/client`); await swapped.page.waitForTimeout(1500);
-    ok("a mark of somebody else is dropped", (await swapped.page.evaluate(() => localStorage.getItem("nxq-staff-login"))) === null); await swapped.context.close();
+    const swapped = await open(browser, { who: "staff", mark: false }); await swapped.page.goto(`${base}/portal/login`); await swapped.page.evaluate(() => localStorage.setItem("nxq-staff-login", "somebody-else")); await swapped.page.goto(`${base}/client`); const gone = await swapped.page.waitForFunction(() => localStorage.getItem("nxq-staff-login") === null).then(() => true, () => false);
+    ok("a mark of somebody else is dropped", gone); await swapped.context.close();
   },
 };
 for (const role of Object.keys(roles)) parts[role] = async (browser) => {
