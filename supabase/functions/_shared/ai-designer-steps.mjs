@@ -19,7 +19,7 @@ export const factsFor = (business, work) => normalizeFacts({ ...business, words:
 // What the client's page gets to see. Never costs, keys, reasons a design was sent back, or anything about other clients.
 export function publicView(work, business) {
   const facts = factsFor(business, work); const read = (d) => normalizeDesign(d, facts);
-  return { step: work.step, words: work.words, likes: work.likes, questions: work.questions, answers: work.answers, designs: work.designs.map(read), picked: work.picked, offer: work.offer ? { said: work.offer.said, design: read(work.offer.design) } : null, rounds_left: Math.max(0, LIMITS.rounds - work.rounds), making: work.step === "designing" ? work.designs.length + work.gave_up + 1 : 0 };
+  return { step: work.step, business: { name: facts.name, type: facts.type, area: facts.area, pages: facts.pages }, words: work.words, likes: work.likes, questions: work.questions, answers: work.answers, designs: work.designs.map(read), picked: work.picked, offer: work.offer ? { said: work.offer.said, design: read(work.offer.design) } : null, rounds_left: Math.max(0, LIMITS.rounds - work.rounds), making: work.step === "designing" ? work.designs.length + work.gave_up + 1 : 0 };
 }
 
 // deps: business (name, type, area, services, goals, brandColor), work, save(work, mark?) , ask(request, key) -> { state: "answered", output } | { state: "stopped", reason } | { state: "failed" }, others() -> marks

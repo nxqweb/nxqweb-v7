@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Camera, Check, Merge, Mic, Plus, Save, Sparkles, Square, Trash2 } from "lucide-react";
-import { addSpoken, dictationSupport, startDictation, type Dictation, type DictationProblem } from "../lib/dictation";
+import { addSpoken, dictationSupport, problemWords, startDictation, type Dictation } from "../lib/dictation";
 import { countIsMissing, emptyTalkedProduct, joinProducts, maxTalkLength, maxTalkProducts, missingFrom, productsFromTalk, type TalkedProduct } from "../lib/productTalk";
 import type { SmartSorter } from "../lib/talkSorter";
 import { sameName, saveTalkedProduct, type TalkCategory, type TalkGateway } from "../lib/talkToAdd";
@@ -15,14 +15,6 @@ type Props = { gateway: TalkGateway; existingNames: string[]; renderPhotos: (pro
 const keptWords = "nxq-talk-products";
 const readKept = () => { try { return sessionStorage.getItem(keptWords) ?? ""; } catch { return ""; } };
 const keep = (text: string) => { try { if (text) sessionStorage.setItem(keptWords, text); else sessionStorage.removeItem(keptWords); } catch { /* private browsing: the words live on this page only */ } };
-
-const problemWords: Record<DictationProblem, string> = {
-  blocked: "The microphone is blocked for this page. Allow it in your browser's address bar, or use the microphone key on your keyboard.",
-  no_microphone: "No microphone was found. Plug one in, or type instead.",
-  no_internet: "Your browser needs the internet to turn speech into words, and it could not connect. Everything you said so far is in the box. You can also use the microphone key on your keyboard.",
-  language: "Your browser cannot write down this language yet. Use the microphone key on your keyboard, or type instead.",
-  stopped: "It got quiet, so the microphone switched itself off. Press Start talking to go on.",
-};
 
 const amount = (value: string): number | null => { if (!value.trim()) return null; const number = Number(value); return Number.isFinite(number) && number >= 0 ? number : null; };
 const count = (value: string): number | null => { const number = amount(value); return number === null ? null : Math.floor(number); };

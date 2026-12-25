@@ -107,3 +107,12 @@ export function addSpoken(box: string, spoken: string): string {
   if (!words) return box;
   return box && !/\s$/.test(box) ? `${box} ${words}` : box + words;
 }
+
+// What the page says when the microphone stops by itself.
+export const problemWords: Record<DictationProblem, string> = {
+  blocked: "The microphone is blocked for this page. Allow it in your browser's address bar, or use the microphone key on your keyboard.",
+  no_microphone: "No microphone was found. Plug one in, or type instead.",
+  no_internet: "Your browser needs the internet to turn speech into words, and it could not connect. Everything you said so far is in the box. You can also use the microphone key on your keyboard.",
+  language: "Your browser cannot write down this language yet. Use the microphone key on your keyboard, or type instead.",
+  stopped: "It got quiet, so the microphone switched itself off. Press Start talking to go on.",
+};

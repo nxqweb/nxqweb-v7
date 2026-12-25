@@ -5,7 +5,7 @@ import type { MyProducts } from "./myProducts";
 
 export type PortalTabKey = "home" | "website" | "store" | "booking" | "members" | "receptionist" | "shield" | "account";
 // `needs`: the page exists only while that switch is on (see switchesOn in portalHas.ts).
-export type PortalSwitch = "assistant" | "attention" | "google" | "bookingLive" | "membersLive" | "receptionistLive";
+export type PortalSwitch = "designer" | "assistant" | "attention" | "google" | "bookingLive" | "membersLive" | "receptionistLive";
 export type PortalPage = { href: string; label: string; needs?: PortalSwitch };
 export type PortalTab = { key: PortalTabKey; href: string; label: string; pages: PortalPage[]; alsoHere?: string[] };
 
@@ -13,6 +13,7 @@ export const portalTabs: PortalTab[] = [
   { key: "home", href: "/client", label: "Home", pages: [] },
   { key: "website", href: "/client/business", label: "Website", pages: [
     { href: "/client/business", label: "Overview" },
+    { href: "/client/design", label: "Design", needs: "designer" },
     { href: "/client/business/leads", label: "Leads" },
     { href: "/client/business/changes", label: "Changes" },
     { href: "/client/business/reports", label: "Reports" },

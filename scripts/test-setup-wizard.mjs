@@ -140,7 +140,7 @@ plant("a step that is taken off the page is noticed", "steps are hidden, not rem
 plant("forgetting to save the step is noticed", "the step is saved with the answers and restored", "step: setupStep,", "");
 plant("an unlocked send button is noticed", "sending stays locked until the plan is active, and only the last step sends", "|| !client || !planActive}", "|| !client}");
 plant("a preview for every product line is noticed", "the preview is only offered where the site is built from this template", 'flow.family === "business"', "true");
-const frame = read("src/components/SitePreview.tsx");
+const frame = read("src/components/SiteFrame.tsx");
 check("the preview frame may not run scripts, open windows or send forms", same(frame.match(/sandbox=\S+/g), ['sandbox="allow-same-origin"']) && !/dangerouslySetInnerHTML|innerHTML\s*=/.test(frame));
 check("the preview code never calls the network, storage or a price", [read("src/lib/sitePreview.ts"), wizardSource, frame].every((src) => !/\bfetch\(|localStorage|supabase\.|\.rpc\(|price/i.test(src.replace(/^import .*$/gm, ""))));
 

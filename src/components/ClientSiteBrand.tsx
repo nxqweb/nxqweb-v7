@@ -3,6 +3,7 @@ import {
   BACKGROUND_CHOICES, brandErrorMessage, brandProblem, canSave, fitPlan, fitsBuilder, pictureKindOf, pictureStatus, savedMessage, sizeAdvice,
   type BackgroundMode, type BrandKind, type BrandPicture, type Picked, type SiteBrand, type SiteBrandGateway,
 } from "../lib/siteBrand";
+import { logoTone } from "../lib/savedLook";
 import type { PhotoUploader } from "../lib/sitePhotos";
 import type { PreviewBrand } from "../lib/sitePreview";
 
@@ -64,33 +65,6 @@ const swatch: Record<BackgroundMode, string> = {
   spotlight: "radial-gradient(70% 90% at 50% -10%, rgba(143,211,255,.8), transparent 70%), #0a0f18",
   image: "repeating-linear-gradient(45deg, #1b2332 0 6px, #232d40 6px 12px)",
 };
-
-// Whether a logo needs a light or a dark backing to stay readable: the same rule as the website template's script (chooseTone in templates/business-v2/app.js). "" when it cannot be read.
-async function logoTone(url: string): Promise<PreviewBrand["logoTone"]> {
-  try {
-    const image = new Image();
-    image.crossOrigin = "anonymous";
-    image.src = url;
-    await image.decode();
-    const size = 24;
-    const canvas = document.createElement("canvas");
-    canvas.width = size;
-    canvas.height = size;
-    const context = canvas.getContext("2d", { willReadFrequently: true });
-    if (!context) return "";
-    context.drawImage(image, 0, 0, size, size);
-    const { data } = context.getImageData(0, 0, size, size);
-    let solid = 0;
-    let light = 0;
-    for (let index = 0; index < data.length; index += 4) {
-      if (data[index + 3] < 128) continue;
-      solid += 1;
-      light += 0.2126 * data[index] + 0.7152 * data[index + 1] + 0.0722 * data[index + 2];
-    }
-    if (solid === 0) return "";
-    return solid / (size * size) > 0.95 || light / solid / 255 < 0.5 ? "light" : "dark";
-  } catch { return ""; }
-}
 
 export function ClientSiteBrand({ gateway, upload, previewUrl, onLook }: Props) {
   const [brand, setBrand] = useState<SiteBrand | null>(null);

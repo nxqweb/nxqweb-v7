@@ -2,12 +2,13 @@
 // This file holds what the AI is asked and how its answers are read; the steps are in ai-designer-steps.mjs. The AI never writes page code: it answers with names from fixed
 // lists and plain words, and every answer goes through a normalizer, the "too close to another site" check and the "off the shelf" check (design-check.mjs) before anyone sees it.
 import { fingerprint, moveAway, shelfProblems, tooClose } from "./design-check.mjs";
+import { LIMITS, planSections, siteOptionsFrom } from "./design-parts.mjs";
 import { DESIGN_FIELDS, LOGO_SPOT_CHOICES, SECTION_CHOICES } from "./design-mixer.mjs";
 import { PAGE_COPY_KEYS, normalizePageCopy } from "./page-copy.mjs";
 import { FINISH_NOTES, GROUND_NOTES, LOGO_NOTES, normalizeRecipe, RECIPE_RANGES, SHAPE_NOTES, WAY_NOTES } from "./site-background.mjs";
 import { normalizeSections, SECTION_KINDS, SECTION_PAGES, SECTION_SPOTS, SECTION_TONES } from "./site-sections.mjs";
 
-export const LIMITS = Object.freeze({ words: 6000, likes: 1500, answer: 600, change: 800, questions: 3, designs: 3, rounds: 3, tries: 2, calls: 20 }); // tries: how often one design may be asked for before it is given up; calls: the most AI calls one client's whole design may ever take (13 when everything is sent back once)
+export { LIMITS, planSections, siteOptionsFrom };
 // Which Claude does what. Design work needs the strong one; a few short questions and small word changes do not. Prices in millionths of a dollar per token (Anthropic's price list, checked 2026-12-25).
 export const MODELS = Object.freeze({
   small: { model: "claude-haiku-5-5", input: 0.1, output: 0.5 },
@@ -32,14 +33,14 @@ const values = (options) => options.map((o) => o.value);
 export function normalizeFacts(raw) {
   const r = raw && typeof raw === "object" ? raw : {};
   return {
-    name: tidy(r.name, 120), type: tidy(r.type, 120), area: tidy(r.area, 200), services: (Array.isArray(r.services) ? r.services : []).map((s) => tidy(s, 120)).filter(Boolean).slice(0, 8), goals: tidy(r.goals, 1500),
+    name: tidy(r.name, 120), type: tidy(r.type, 120), area: tidy(r.area, 200), services: (Array.isArray(r.services) ? r.services : []).map((s) => tidy(s, 120)).filter(Boolean).slice(0, 8), goals: tidy(r.goals, 1500), pages: ["home", "services", "about", "contact"].filter((id) => !Array.isArray(r.pages) || r.pages.includes(id)),
     words: tidy(r.words, LIMITS.words), likes: tidy(r.likes, LIMITS.likes), brandColor: /^#[0-9a-f]{6}$/i.test(r.brandColor ?? "") ? r.brandColor.toLowerCase() : "",
     answers: (Array.isArray(r.answers) ? r.answers : []).map((a) => ({ question: tidy(a?.question, 200), answer: tidy(a?.answer, LIMITS.answer) })).filter((a) => a.question && a.answer).slice(0, LIMITS.questions),
   };
 }
 export const factText = (f) => [f.name, f.type, f.area, ...f.services, f.goals, f.words, ...f.answers.map((a) => a.answer)].filter(Boolean).join("\n");
 const block = (name, text) => (text ? `<${name}>\n${text.replaceAll("<", "‹")}\n</${name}>\n` : "");
-export const factBlock = (f) => block("business", [`Name: ${f.name}`, `Kind: ${f.type}`, f.area && `Area: ${f.area}`, `Services, exact names: ${f.services.join(" | ")}`, f.brandColor && `Brand color: ${f.brandColor}`].filter(Boolean).join("\n")) + block("goals", f.goals) + block("in_their_words", f.words) + block("sites_they_like", f.likes) + block("their_answers", f.answers.map((a) => `Q: ${a.question}\nA: ${a.answer}`).join("\n"));
+export const factBlock = (f) => block("business", [`Name: ${f.name}`, `Kind: ${f.type}`, f.area && `Area: ${f.area}`, `Services, exact names: ${f.services.join(" | ")}`, `Pages of this site: ${f.pages.join(", ")}`, f.brandColor && `Brand color: ${f.brandColor}`].filter(Boolean).join("\n")) + block("goals", f.goals) + block("in_their_words", f.words) + block("sites_they_like", f.likes) + block("their_answers", f.answers.map((a) => `Q: ${a.question}\nA: ${a.answer}`).join("\n"));
 
 // ---- step 1: at most three questions ----
 const text = { type: "string" }; const object = (properties) => ({ type: "object", properties, required: Object.keys(properties), additionalProperties: false }); const listOf = (items) => ({ type: "array", items }); const oneOf = (list) => ({ type: "string", enum: list });
@@ -109,14 +110,9 @@ export function normalizeDesign(raw, facts) {
     sections: normalizeSections(raw.sections),
   };
 }
-export const planSections = (design) => [...design.sections, { kind: "closing", title: design.copy.closing_heading, text: design.copy.closing_text, button: design.copy.button }];
 export const designMark = (d) => fingerprint({ ...d, order: [...d.look.order.flatMap((b) => [b, ...d.sections.filter((s) => s.page === "home" && s.after === b).map((s) => `${s.kind}/${s.look}`)]), ...d.sections.filter((s) => s.after === "opening").map((s) => `top/${s.kind}/${s.look}`)] });
 
 // ---- the design in the website plan ----
-export function siteOptionsFrom(design) {
-  const { recipe, order, logo_spot: spot, ...fields } = design.look;
-  return { color_mode: recipe.mode, logo_spot: spot, site_style: "modern", design: { ...fields, sections: order, brand_color: "", recipe } };
-}
 // The same shape the plan writer returns, so the planner checks it with its own rules and never pays for a second set of words.
 export function strategyFrom(design, facts, pages) {
   const where = facts.area ? ` in ${facts.area}` : ""; const { copy } = design; const cut = (t, max) => (t.length <= max ? t : `${t.slice(0, max - 1).replace(/\s+\S*$/, "")}.`);

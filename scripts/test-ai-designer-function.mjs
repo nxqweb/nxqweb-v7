@@ -20,6 +20,7 @@ const scenarios = [
   { name: "no setup yet", intake: null, body: { action: "state" } }, { name: "busy", busy: true, work: designing, body: { action: "design" } },
   { name: "questions", ai: { questions: [{ question: "How far do you drive to pick people up?", hint: "Ten minutes." }] }, body: { action: "describe", words: facts.words } },
   { name: "design", work: designing, ai: driving.designs[0], body: { action: "design" } },
+  { name: "about page plan", tier: "growth", client: { product_tier_id: "t1" }, body: { action: "state" } },
   { name: "refusal", work: designing, ai: {}, stop: "refusal", body: { action: "design" } }, { name: "cut off", work: designing, ai: {}, stop: "max_tokens", body: { action: "design" } },
   { name: "line lost", work: designing, ai: "down", body: { action: "design" } }, { name: "turned down", work: designing, ai: 529, body: { action: "design" } },
   { name: "no key", work: designing, noKey: true, body: { action: "design" } }, { name: "used up", work: designing, hold: { allowed: false, reason: "allowance_used" }, body: { action: "design" } }, { name: "held before", work: designing, hold: { allowed: true, repeated: true, status: "settled" }, body: { action: "design" } },
@@ -41,12 +42,14 @@ if (results.size === scenarios.length) {
   const q = get("questions"); check("the questions come from the cheap model at low effort", q.body.step === "questions" && q.sent[0].model === MODELS.small.model && q.sent[0].output_config.effort === "low" && q.sent[0].max_tokens === STEPS.questions.maxTokens);
   const d = get("design"); const [hold] = calls(d, "nxq_ai_hold"); const [settle] = calls(d, "nxq_ai_settle");
   check("a design: the most it can cost is held first, the real cost is settled after", d.body.designs.length === 1 && d.sent[0].model === MODELS.strong.model && hold.target_feature === "site_designer" && hold.target_max_micros > settle.target_actual_micros && settle.target_actual_micros === 3000 * 4 + 2000 * 20 && settle.target_hold_key === hold.target_hold_key, [d.body, hold, settle]);
+  const pagesOf = (name) => get(name).body.business.pages.join();
+  check("the designer knows which pages the client's plan has", pagesOf("design") === "home,services,contact" && pagesOf("about page plan") === "home,services,about,contact" && d.sent[0].messages[0].content.includes("Pages of this site: home, services, contact"), [pagesOf("design"), pagesOf("about page plan")]);
   check("the request has none of the settings the current models refuse", !["temperature", "top_p", "top_k", "tool_choice", "thinking"].some((k) => k in d.sent[0]) && d.sent[0].messages.length === 1);
   check("a refusal or a cut-off answer is paid at its real cost and shown to nobody", ["refusal", "cut off"].every((n) => get(n).body.designs.length === 0 && get(n).body.again && calls(get(n), "nxq_ai_settle")[0].target_actual_micros === 52000));
   check("a lost line counts as the whole hold, a request that was turned down as nothing", calls(get("line lost"), "nxq_ai_settle")[0].target_actual_micros === calls(get("line lost"), "nxq_ai_hold")[0].target_max_micros && calls(get("turned down"), "nxq_ai_settle")[0].target_actual_micros === null);
   check("no key: nothing is held; allowance used up or held before: the AI is not asked", calls(get("no key"), "nxq_ai_hold").length === 0 && get("no key").body.reason === "switched_off" && get("used up").body.reason === "allowance_used" && ["no key", "used up", "held before"].every((n) => get(n).sent.length === 0));
   const locked = [...results.values()].filter((r) => calls(r, "nxq_site_design_take").length && r.name !== "busy");
-  check("the lock is always let go at the end", locked.length === 9 && locked.every((r) => r.calls.at(-1).name === "nxq_site_design_save" && r.calls.at(-1).args.finished === true && r.calls.at(-1).args.new_work === null), locked.map((r) => r.name));
+  check("the lock is always let go at the end", locked.length === 10 && locked.every((r) => r.calls.at(-1).name === "nxq_site_design_save" && r.calls.at(-1).args.finished === true && r.calls.at(-1).args.new_work === null), locked.map((r) => r.name));
   check("the client's own id is in every key, so two clients never share one", locked.every((r) => calls(r, "nxq_ai_hold").every((h) => h.target_hold_key.startsWith("11111111-") && h.target_hold_key.length <= 120)));
 }
 

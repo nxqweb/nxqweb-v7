@@ -8,10 +8,12 @@ import { forgetHas, readKnownHas, rememberHas } from "./portalStoreTab";
 import { hasUntilKnown, whatClientHas, type PortalHas, type PortalSwitch } from "./portalTabs";
 import { receptionistGateway } from "./receptionistConfig";
 import { screenAttentionGateway } from "./screenAttentionMapConfig";
+import { siteDesignerOn } from "./siteDesignerConfig";
 import { siteAssistantGateway } from "./siteAssistantConfig";
 import { supabase } from "./supabaseClient";
 
 export const switchesOn: Record<PortalSwitch, boolean> = {
+  designer: siteDesignerOn,
   assistant: Boolean(siteAssistantGateway),
   attention: Boolean(screenAttentionGateway),
   google: Boolean(businessFactsApi),

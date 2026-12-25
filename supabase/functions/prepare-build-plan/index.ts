@@ -647,7 +647,7 @@ Deno.serve(async (request) => {
     // Heading wording that fits the kind of business (creators get creator wording; everyone else gets none, so the default words stay). No AI is involved.
     buildPlan = { ...buildPlan, page_copy: pageCopyFor({ businessType, industry: setupField(setupFields, "Industry") }) };
     // A design the client made with the AI designer replaces the look and the headings, and brings its own sections. A plan without one has no "custom_sections" line at all.
-    if (made) buildPlan = { ...buildPlan, site_options: finishDesign({ ...buildPlan.site_options as JsonRecord, ...siteOptionsFrom(made.design) }, { businessName, businessType }), page_copy: normalizePageCopy(made.design.copy), custom_sections: planSections(made.design), information_architecture: { ...record(buildPlan.information_architecture), primary_cta: made.design.copy.button } };
+    if (made) buildPlan = { ...buildPlan, site_options: finishDesign({ ...buildPlan.site_options as JsonRecord, ...siteOptionsFrom(made.design) }, { businessName, businessType }), page_copy: normalizePageCopy(made.design.copy), custom_sections: planSections(made.design, choosePages(pages, tierKey)), information_architecture: { ...record(buildPlan.information_architecture), primary_cta: made.design.copy.button } };
 
     const projectSave = await admin.from("projects").update({
       build_plan: buildPlan,

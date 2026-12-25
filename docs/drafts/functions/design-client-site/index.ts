@@ -7,6 +7,8 @@ import { requirePublicHttpsUrl } from "../_shared/outbound-security.ts";
 import { readBusiness, setupField } from "../_shared/client-brief-facts.mjs";
 import { COLOR_REPORT_LABEL } from "../_shared/design-mixer.mjs";
 import { maxMicros, MODELS, realMicros, STEPS } from "../_shared/ai-designer.mjs";
+import { choosePages } from "../_shared/multi-page.mjs";
+import { suggestedPages } from "../_shared/page-plan.mjs";
 import { designStep, publicView, readWork } from "../_shared/ai-designer-steps.mjs";
 
 type Request_ = { step: keyof typeof STEPS; system: string; user: string; schema: Record<string, unknown> };
@@ -66,7 +68,7 @@ Deno.serve(async (req) => {
     const admin = adminClient();
     const signedIn = await admin.auth.getUser(req.headers.get("authorization")?.replace(/^Bearer\s+/i, "") || "");
     if (signedIn.error || !signedIn.data.user) return reply({ ok: false, reason: "sign_in" }, 401);
-    const client = await admin.from("clients").select("id,status,business_name,business_type,service_area,notes").eq("auth_user_id", signedIn.data.user.id).order("created_at", { ascending: false }).limit(1).maybeSingle();
+    const client = await admin.from("clients").select("id,status,business_name,business_type,service_area,notes,product_tier_id").eq("auth_user_id", signedIn.data.user.id).order("created_at", { ascending: false }).limit(1).maybeSingle();
     if (client.error || !client.data?.id || ["denied", "archived", "dormant"].includes(String(client.data.status))) return reply({ ok: false, reason: "client_not_allowed" }, 403);
     const text = await req.text(); let body: Record<string, unknown> | null = null;
     if (text.length <= 40_000) { try { const parsed = JSON.parse(text); if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) body = parsed; } catch { /* turned down below */ } }
@@ -75,8 +77,10 @@ Deno.serve(async (req) => {
     const clientId = String(client.data.id);
     const intake = await admin.from("client_intakes").select("business_name,business_type,service_area,services,goals").eq("client_id", clientId).order("created_at", { ascending: false }).limit(1).maybeSingle();
     if (intake.error) throw new Error("database call failed");
+    const tier = client.data.product_tier_id ? await admin.from("product_family_tiers").select("tier_key").eq("id", client.data.product_tier_id).maybeSingle() : null;
+    if (tier?.error) throw new Error("database call failed");
     const read = readBusiness(client.data, intake.data);
-    const business = { name: read.businessName, type: read.businessType, area: read.serviceArea, services: read.services, goals: read.goals, brandColor: setupField(read.setupFields, COLOR_REPORT_LABEL) };
+    const business = { name: read.businessName, type: read.businessType, area: read.serviceArea, services: read.services, goals: read.goals, brandColor: setupField(read.setupFields, COLOR_REPORT_LABEL), pages: choosePages(suggestedPages(read.services, read.businessType), String(tier?.data?.tier_key || "starter")) }; // the same pages the planner picks
     if (!business.name || !business.type || !business.services.length) return reply({ ok: false, reason: "setup_first" });
 
     const taken = await call(admin, "nxq_site_design_take", { target_client_id: clientId });

@@ -265,7 +265,8 @@ export function renderPreviewPage(template: PreviewTemplate, config: PreviewConf
     .replace(/[ \t]*<link rel="stylesheet"[^>]*>\n?/g, "")
     .replace(/(<a\b[^>]*?)\shref="[^"]*"/g, "$1")
     .replace(/(<a\b[^>]*?)\sdata-page="([a-z]+)"/g, (_all, start: string, id: string) => `${start} data-page="${id}"${id === pageId ? ' aria-current="page"' : ""}`)
+    // (The moving background plays here as a silent video, and Chrome shows play buttons on any video in a frame without scripts.)
     // The style sheets go in front of the own-color palette, in the same order as on the real page.
-    .replace(/(?=[ \t]*<style id="own-(?:background|color)">|<\/head>)/, () => `<style>${template.styles}\n${fonts}\n${template.a11y}\n${config.sections ? template.sections ?? "" : ""}\n${design.mix.scene ? template.scene ?? "" : ""}\n${background}</style>`);
+    .replace(/(?=[ \t]*<style id="own-(?:background|color)">|<\/head>)/, () => `<style>${template.styles}\n${fonts}\n${template.a11y}\n${config.sections ? template.sections ?? "" : ""}\n${design.mix.scene ? `${template.scene ?? ""}\n.scene-canvas::-webkit-media-controls{display:none!important}` : ""}\n${background}</style>`);
   return { html, missing };
 }

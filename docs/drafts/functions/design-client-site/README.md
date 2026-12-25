@@ -22,7 +22,7 @@ The models are fixed in `ai-designer.mjs` together with their prices, because th
 2. The owner sets the allowances on /owner/billing.
 3. Functions deploy with this function and the changed `prepare-build-plan` and `build-business-website`, still switched off.
 4. The settings above, then two or three real test clients.
-5. `siteDesignerOn = true` in `src/lib/siteDesigner.ts`, then a site deploy.
+5. `siteDesignerOn = true` in `src/lib/siteDesignerConfig.ts`, then a site deploy.
 
 ## Known limits
 - One request makes one AI call, because a function may only run for 150 seconds. The page asks again until three designs are there.

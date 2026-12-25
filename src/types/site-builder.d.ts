@@ -8,6 +8,7 @@ declare module "*/page-plan.mjs" {
 }
 declare module "*/page-copy.mjs" {
   export function pageCopyFor(input: { businessType?: string; industry?: string }): Record<string, string>;
+  export function normalizePageCopy(value: unknown): Record<string, string>;
   export function pageCopyConfigExtra(value: unknown): { pageCopy?: Record<string, string> };
   export function applyPageCopyToHtml(html: string, pageId: string, pageCopy: unknown): { html: string };
 }
@@ -60,4 +61,10 @@ declare module "*/site-sections.mjs" {
   export type SiteSection = { kind: string; look: string; tone: string; page: string; after: string; title: string; intro?: string; [field: string]: unknown };
   export function normalizeSections(value: unknown): SiteSection[];
   export function applySections(html: string, pageId: string, sections: unknown): string;
+}
+
+declare module "*/design-parts.mjs" {
+  export const LIMITS: Readonly<Record<"words" | "likes" | "answer" | "change" | "questions" | "designs" | "rounds" | "tries" | "calls", number>>;
+  export function planSections(design: { sections: import("*/site-sections.mjs").SiteSection[]; copy: Record<string, unknown> }, pages?: string[] | null): import("*/site-sections.mjs").SiteSection[];
+  export function siteOptionsFrom(design: { look: Record<string, unknown> }): { color_mode: string; logo_spot: string; site_style: string; design: import("*/design-mixer.mjs").SiteDesign };
 }
