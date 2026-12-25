@@ -26,7 +26,7 @@ Deno.serve(async (req) => {
     });
     if (room.error || (room.data as { allowed?: boolean } | null)?.allowed !== true) return reply(req, { ok: false, reason: "too_many", message: "Too many tries. Please wait a little and try again.", retry: false }, 429);
     const deps = realDeps(admin);
-    if (action === "start") return reply(req, await startCardOrder({ slug, items: body.items, customer: body.customer }, deps, config()));
+    if (action === "start") return reply(req, await startCardOrder({ slug, items: body.items, customer: body.customer, from: req.headers.get("origin") ?? "" }, deps, config()));
     const input = { slug, sessionId: typeof body.session_id === "string" ? body.session_id : "" };
     return reply(req, action === "check" ? await checkCardOrder(input, deps, config()) : await leaveCardOrder(input, deps, config()));
   } catch {

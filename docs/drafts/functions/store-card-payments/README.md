@@ -21,7 +21,7 @@ The source moved to `supabase/functions` on 2026-12-22 (UTC): `store-card-checko
 | `STORE_CARD_LIVE_MODE_ENABLED` | switch | anything but `true` = real-money keys are refused |
 | `STORE_CARD_STRIPE_SECRET_KEY` | secret | the platform's Stripe key for connected accounts |
 | `STORE_CARD_STRIPE_WEBHOOK_SECRET` | secret | signing secret of the **connected accounts** endpoint, not the billing one |
-| `NXQ_CHECKOUT_RETURN_BASE_URL` | setting, add it if missing (no deployed function used it before these) | the https site address shoppers and clients come back to |
+| `NXQ_CHECKOUT_RETURN_BASE_URL` | setting, add it if missing (no deployed function used it before these) | the https site address shoppers and clients come back to. A shopper who pays on the client's own published website comes back to `/shop` there instead (`docs/ONE_SITE_PARTS.md`) |
 
 ## Adopting (every step is gated)
 1. DONE on staging 2026-12-22 (UTC): migration 325 applied (run #352). Repeat for production. Nothing changes for any store until a client connects Stripe.

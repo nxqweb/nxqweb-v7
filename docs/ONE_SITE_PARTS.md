@@ -33,12 +33,25 @@ A client's website shows their store at `/shop` and their booking page at `/book
 - **App:** `src/lib/sitePlace.ts` translates the addresses, `src/components/WebsiteAround.tsx` draws the menu, `src/lib/siteLook.ts` reads the look. A shop with a look of its own (such as the glass bubble store) keeps it; only the menu around it follows the website.
 - **Kept apart:** only `/shop`, `/book` and the app's script and picture folders are passed on. Portal, owner and sign-in pages do not exist on a client's address, and shoppers never sign in there: "My account" opens on our own address.
 - **Search:** on a client's address our own address is never named as the main one (`on-site` in `netlify/edge-functions/public-words.ts`).
+- **Paying by card:** the shopper comes back to `/shop` on the website they paid from (owner's yes, 2026-12-25). Only to an address that our own functions saved for this store's client (`project_deployment_configs.production_url`), compared as a whole; any other address leads to the store on our own address, as before. The browser cannot choose. Code: `shopAddress` in `supabase/functions/_shared/store-card/core.ts`.
+
+## The ticket (built 2026-12-25, not live)
+
+On a client's website with both a shop and a booking page the cart is one ticket. A visitor picks a time, presses "Add to my ticket", puts products next to it and gives their details once. "Send request" on the booking page still works by itself.
+
+- **Two halves, nothing new in the database.** Products are the shop's normal cart and order. A time is a normal booking request, sent with the same function as the booking page. Rules: `src/lib/siteTicket.ts`, sending and remembering: `src/lib/useSiteTicket.ts`.
+- **Order of steps:** the times are asked for first, then the shopper pays. A time that was just taken is said before any payment. Trying again never asks twice. Appointments stay requests and are never paid online.
+- **"Keep it for me at my appointment"** shows only when the shop offers pickup. The order's note then starts with the appointment and its code, and the request names the products, so the business can match the two.
+- **Up to three times on one ticket**, because the database takes three requests a day from one person. The browser remembers services and times on that website, never a name or an email.
 
 Needs: a functions deploy, a site publish, the setting `NXQ_CHECKOUT_RETURN_BASE_URL` (already used by card payments), then a rebuild of the client's website. No database change.
 
 Known limits:
 - Opening or closing a store or booking page changes the menu only at the next build of the website. Until then a closed page says in plain words that it is not available.
-- After paying by card the shopper comes back to the store on our own address. Bringing them back to the client's address changes the payment code and waits for the owner's decision.
+- A website that is not published yet has no address on file, so a test payment from its preview comes back to the store on our own address.
+- A shopper who asks for a time and then does not pay has still asked for the time. They can cancel it on the booking page with their code.
+- When the business declines an appointment an order was waiting at, nothing happens to the order by itself: the business arranges it with the shopper.
+- The order and the appointment are matched by their notes, not linked in the database, and "keep it for me" cannot be chosen while the shop has pickup switched off.
 - A moving background of the website is not drawn behind the shop and booking pages; they use its light or dark and its colors.
 - Forwarding was tested with a stand-in for Netlify, not on Netlify itself.
 
@@ -46,7 +59,6 @@ Known limits:
 
 1. A price for each part and one bill. A database change of its own, after the owner decides the prices. Today a client has one price, and sending the website form sets it back to the plan's price.
 2. A client can ask for a part in the portal.
-3. The ticket: products and appointments together, one checkout. Appointments stay requests that the business confirms, as today.
-4. Every page of every part is ready right after sign-up.
+3. Every page of every part is ready right after sign-up.
 
-Test: `docs/drafts/migrations/66_parts_of_one_site.test.sql`, run by `node scripts/test-local-full-schema.mjs`. Shop and Book: `npm run test:site-parts`, and in a real browser `node scripts/manual/site-parts-e2e.mjs`.
+Test: `docs/drafts/migrations/66_parts_of_one_site.test.sql`, run by `node scripts/test-local-full-schema.mjs`. Shop, Book and the ticket: `npm run test:site-parts`, `npm run test:site-ticket`, and in a real browser `node scripts/manual/site-parts-e2e.mjs`.

@@ -1,5 +1,6 @@
 // The real outside world for core.ts: settings, database calls and the call to Stripe. Shared by the three functions in this folder.
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { websitesOnFile } from "./core.ts";
 import type { AccountRow, CardOrder, Config, Deps, RefundRow } from "./core.ts";
 
 const STRIPE_TIMEOUT_MS = 20_000;
@@ -34,6 +35,14 @@ export function realDeps(admin: Admin): Deps {
       // P0001 is our own "raise exception" with words written for people. Any other database error stays private.
       if (result.error) { if (result.error.code === "P0001") return { ok: false as const, message: String(result.error.message).slice(0, 300) }; throw new Error("database call failed"); }
       return { ok: true as const, order: result.data as CardOrder };
+    },
+    async websites(slug) {
+      const store = await admin.from("commerce_storefronts").select("client_id").eq("store_slug", slug).maybeSingle();
+      if (store.error) throw new Error("database call failed");
+      if (!store.data) return [];
+      const sites = await admin.from("project_deployment_configs").select("production_url,github_repo").eq("client_id", store.data.client_id).not("production_url", "is", null).limit(20);
+      if (sites.error) throw new Error("database call failed");
+      return websitesOnFile(sites.data);
     },
     sessionOpened: async (paymentId, sessionId) => await call("store_card_session_opened", { payment_uuid: paymentId, session_value: sessionId }) === true,
     paid: async (session, accountId) => await call("store_card_paid", {

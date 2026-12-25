@@ -25,7 +25,11 @@ import { activeFilterCount, findProducts, filtersFromSearch, filtersToSearch, mi
 import { mailtoHref, metaDescription, profileFromRow, profileHasContent, socialHref, telHref, type StoreProfile } from "../lib/storeProfile";
 import { dedupeProfile, emptyWebsite, websiteFromRow, websiteHasInfo, websiteHasTop, type StoreWebsite } from "../lib/storeWebsiteContent";
 import { StoreAnnouncement, StoreInfo, StoreMessageAndVerse } from "../components/StoreWebsiteSections";
-import { innerPath, shownPath, sitePlace } from "../lib/sitePlace";
+import { TicketAsked, TicketTimes } from "../components/store/TicketTimes";
+import { checkBookingRequest } from "../lib/bookingForm";
+import { orderNote, type TicketTime } from "../lib/siteTicket";
+import { useSiteTicket } from "../lib/useSiteTicket";
+import { innerPath, shownPath, siteBookingPage, sitePlace } from "../lib/sitePlace";
 import { mergeCheckoutAutofill, normalizeProfileInput, profileToCheckoutFields, shopperAccountPath, type ShopperProfileRow } from "../lib/shopperAccount";
 import {
   addLine, cartCount, cartNeedsShipping, cartStorageKey, cartTotal, changeLine, firstSentence, formatMoney, friendlyCheckoutError, isStockRefusal, newCheckoutKey, productHash, refitCart, restoreCart, serializeCart, slugFromHash,
@@ -49,7 +53,12 @@ export function PublicCommerceStorefront() {
   const [cartReady, setCartReady] = useState(false);
   // The key for this checkout attempt. It stays the same for a retry of the same cart and is dropped when the cart changes or an order goes through.
   const checkoutKeyRef = useRef("");
-  useEffect(() => { checkoutKeyRef.current = ""; }, [cart]);
+  // On a client's website with a booking page the cart is one ticket: these are the times on it. Everywhere else it is always empty.
+  const ticket = useSiteTicket();
+  const times = ticket.ticket.times;
+  const [askedFor, setAskedFor] = useState<TicketTime[]>([]); // the times that went out with the finished checkout, for the last page
+  const [requestSent, setRequestSent] = useState(false); // a ticket with only times on it was sent
+  useEffect(() => { checkoutKeyRef.current = ""; }, [cart, ticket.signature]);
   // The shop and its checkout are two addresses of the same page, so the cart and the typed details simply stay.
   const [view, setView] = useState<StoreView>(() => viewFromPath(window.location.pathname));
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -148,12 +157,13 @@ export function PublicCommerceStorefront() {
   const delivery: DeliveryMethod = shippingOn && shippingRule.pickupAllowed && deliveryChoice === "pickup" ? "pickup" : "ship";
   const shippingFee = shippingOn ? shippingFor(shippingRule, total, needsShipping, delivery) : 0;
   const addressNeeded = needsShipping && delivery !== "pickup";
+  const waiting = needsShipping && delivery === "pickup" && Boolean(ticket.ticket.waitAt); // the order waits at one of the appointments
   const typingAddress = changingAddress || !form.address;
   const shipTo = addressNeeded ? (typingAddress ? composeAddress(place) : form.address) : "";
-  useEffect(() => { basketNow.current = { cents: Math.round((total + shippingFee) * 100), bought: { name: firstName(form.name), lines: cart, address: shipTo, pickup: needsShipping && delivery === "pickup" } }; });
+  useEffect(() => { basketNow.current = { cents: Math.round((total + shippingFee) * 100), bought: { name: firstName(form.name), lines: cart, address: shipTo, pickup: needsShipping && delivery === "pickup", waitAt: ticket.ticket.waitAt } }; });
   // Below the line that keeps basketNow fresh on purpose: it must read this render's cart.
   useEffect(() => {
-    if (cardPaid && cartReady) { setCart([]); forgetDetails(); window.scrollTo?.({ top: 0 });
+    if (cardPaid && cartReady) { setCart([]); finishTicket(); forgetDetails(); window.scrollTo?.({ top: 0 });
       // The cart is only shown as "what you ordered" when it adds up to exactly what was paid (another tab may have changed it).
       setBought(basketNow.current?.cents === Math.round(cardPaid.total * 100) ? basketNow.current.bought : null); }
   }, [cardPaid, cartReady]); // eslint-disable-line react-hooks/exhaustive-deps -- runs once per confirmed payment
@@ -165,7 +175,7 @@ export function PublicCommerceStorefront() {
   const cannotPay = Boolean(data) && orderMode.mode === "online" && cardMode === "off" && !otherWays;
   const closed = paused || cannotPay;
   // A changed cart, address or delivery choice is a new checkout, so an earlier card page can never be reused for it.
-  useEffect(() => { resetCard(); }, [resetCard, cart, form, place, changingAddress, note, delivery]);
+  useEffect(() => { resetCard(); }, [resetCard, cart, form, place, changingAddress, note, delivery, ticket.signature]);
 
   const typed = useRef(false);
   useEffect(() => {
@@ -175,6 +185,35 @@ export function PublicCommerceStorefront() {
   function forgetDetails() {
     typed.current = false;
     try { window.sessionStorage.removeItem(keptDetailsKey(slug)); } catch { /* nothing stored */ }
+  }
+
+  function finishTicket() {
+    setAskedFor(times.filter((time) => time.code));
+    ticket.clear();
+  }
+  // Asks for the times first, so a time that was just taken is known before anybody pays. True when there is nothing in the way of going on.
+  async function askForTimes(lines: CartLine[]): Promise<{ ok: boolean; note: string; times: TicketTime[] }> {
+    if (times.length === 0) return { ok: true, note, times };
+    if (times.some((time) => !time.code)) {
+      const problems = checkBookingRequest({ serviceKey: times[0].serviceKey, startIso: times[0].startIso, ...form, notes: note });
+      const problem = Object.values(problems)[0];
+      if (problem) { setError(problem); return { ok: false, note, times }; }
+    }
+    const sent = await ticket.send({ name: form.name, email: form.email, phone: form.phone, note }, lines.map((line) => ({ name: line.product.name, quantity: line.quantity })), waiting);
+    if (sent.problem) { setError(`${sent.problem} Nothing was charged. You can take it off your ticket and pick another time on the booking page.`); return { ok: false, note, times }; }
+    return { ok: true, note: orderNote(sent.ticket, waiting, note), times: sent.ticket.times };
+  }
+  async function sendOnlyTimes() {
+    if (!detailsComplete(false)) return;
+    setBusy(true); setError("");
+    const asked = await askForTimes([]);
+    setBusy(false);
+    if (!asked.ok) return;
+    setAskedFor(asked.times); // from the answer: this render still has the times without their codes
+    ticket.clear();
+    forgetDetails();
+    setRequestSent(true);
+    goTo("shop");
   }
 
   function goTo(next: StoreView, replace = false) {
@@ -267,8 +306,8 @@ export function PublicCommerceStorefront() {
   }
 
   // Takes the customer straight to the first box that needs attention.
-  function detailsComplete(): boolean {
-    const problems = checkoutProblems(form, typingAddress ? place : null, addressNeeded);
+  function detailsComplete(withAddress = addressNeeded): boolean {
+    const problems = checkoutProblems(form, typingAddress ? place : null, withAddress);
     setFieldErrors(problems);
     const first = problemOrder.find((key) => problems[key]);
     if (!first) return true;
@@ -277,11 +316,15 @@ export function PublicCommerceStorefront() {
     return false;
   }
 
-  function sendEmailOrder() {
+  async function sendEmailOrder() {
     if (cart.length === 0) return;
     if (!detailsComplete()) return;
     setError("");
-    const built = buildEmailOrder({ storeName: data?.store.name || "the shop", lines: cart, currency: data?.store.currency || "USD", customer: { ...form, address: shipTo }, note, needsShipping });
+    setBusy(true);
+    const asked = await askForTimes(cart);
+    setBusy(false);
+    if (!asked.ok) return;
+    const built = buildEmailOrder({ storeName: data?.store.name || "the shop", lines: cart, currency: data?.store.currency || "USD", customer: { ...form, address: shipTo }, note: asked.note, needsShipping });
     const { href, shortened } = emailOrderLink(orderMode.email, built.subject, built.body);
     if (!href) { setError("This store cannot take email orders right now. Please contact the shop."); return; }
     setEmailOrder({ href, shortened, text: `To: ${orderMode.email}\nSubject: ${built.subject}\n\n${built.body}` });
@@ -296,6 +339,7 @@ export function PublicCommerceStorefront() {
 
   function finishEmailOrder() {
     setCart([]);
+    if (times.length > 0) { finishTicket(); setRequestSent(true); } // the last page keeps the codes of the times
     setEmailOrder(null);
     forgetDetails();
     goTo("shop");
@@ -384,7 +428,7 @@ export function PublicCommerceStorefront() {
   }, [cart, cartReady, slug]);
 
   // An email order built from an older cart would be wrong, so any cart change removes it and the shopper presses the button again.
-  useEffect(() => { setEmailOrder(null); }, [cart]);
+  useEffect(() => { setEmailOrder(null); }, [cart, ticket.signature]);
 
   // A product link (#product-name) opens that product, and the browser's back button closes it.
   useEffect(() => {
@@ -404,7 +448,7 @@ export function PublicCommerceStorefront() {
   function add(product: StoreProduct, variant: StoreVariant, count = 1) {
     const result = addLine(cart, product, variant, count);
     setCart(result.cart);
-    showToast(result.capped ? "That is all we have in stock right now." : `Added ${product.name} to your cart.`);
+    showToast(result.capped ? "That is all we have in stock right now." : `Added ${product.name} to your ${ticket.on ? "ticket" : "cart"}.`);
     setDrawerOpen(true);
   }
 
@@ -445,12 +489,14 @@ export function PublicCommerceStorefront() {
     if (!supabase || cart.length === 0) return;
     if (!detailsComplete()) return;
     setBusy(true); setError("");
+    const asked = await askForTimes(cart);
+    if (!asked.ok) { setBusy(false); return; }
     const items = cart.map((item) => ({ variant_id: item.variant.id, quantity: item.quantity }));
     const customer = {
       name: form.name,
       email: form.email,
       phone: form.phone,
-      note,
+      note: asked.note,
       shipping_address: { address: shipTo },
       ...(shippingOn ? { delivery_method: delivery } : {}),
     };
@@ -476,9 +522,11 @@ export function PublicCommerceStorefront() {
       setError(message);
     } else {
       setOrder(result.data as OrderResult);
+      setAskedFor(asked.times);
       try { window.localStorage.setItem(recentOrderKey(slug), serializeRecentOrder(result.data as OrderResult, Date.now())); } catch { /* the steps stay on screen */ }
       setRecentOrder(null);
       setCart([]);
+      ticket.clear();
       setToast("");
       forgetDetails();
       goTo("shop");
@@ -518,8 +566,12 @@ export function PublicCommerceStorefront() {
 
   const canOrder = orderMode.mode !== "menu" && !closed;
   const thanks = cardPaid && !thanksClosed ? cardPaid : null;
-  const checkingOut = view === "checkout" && canOrder && !order && !thanks;
-  const browsing = !order && !checkingOut && !thanks;
+  // Times can still be asked for while the shop itself takes no orders; then only they are on the ticket.
+  const buying = canOrder ? cart : [];
+  const onlyTimes = buying.length === 0 && times.length > 0;
+  const onTicket = (canOrder ? itemCount : 0) + times.length;
+  const checkingOut = view === "checkout" && (canOrder || onlyTimes) && !order && !thanks && !requestSent;
+  const browsing = !order && !checkingOut && !thanks && !requestSent;
   const hint = shippingOn ? shippingHint(shippingRule, total, needsShipping, delivery, (amount) => formatMoney(amount, currency)) : "";
   const errorBox = error ? <div className="auth-error" role="alert" ref={errorRef}>{error}</div> : null; // at the checkout it sits right above the pay button
   const infoShown = Boolean(website && websiteHasInfo(website));
@@ -549,14 +601,15 @@ export function PublicCommerceStorefront() {
       {branding?.logo ? <div className="store-bg-logo" aria-hidden="true"><img src={logoCut && logoCut.source === branding.logo ? logoCut.url : branding.logo} data-cutout={logoCut && logoCut.source === branding.logo ? "true" : undefined} alt="" /></div> : null}
       <section className="portal-shell">
       <StoreAnnouncement website={website} />
-      <div className="panel-title panel-title-row store-header"><div className="panel-title">{branding?.logo ? <img className="store-logo" src={logoCut && logoCut.source === branding.logo && logoCut.mark ? logoCut.mark : branding.logo} data-mark={logoCut && logoCut.source === branding.logo && logoCut.mark ? "true" : undefined} alt="" width={64} height={64} /> : <Store size={24} />}<div><h1>{data.store.name}</h1><p className="subtle">{orderMode.mode === "menu" ? "Menu · call or email to order" : orderMode.mode === "email" ? "Order by email · the shop replies with how to pay" : cardMode !== "off" ? "Secure checkout · your payment goes straight to this shop" : "Secure order request · payment goes directly to this business"}</p></div></div>{branding?.logo ? <nav className="store-nav" aria-label="Store sections">{sitePlace() ? null : <a href="#top">Home</a>}<a href="#products">Shop</a>{aboutShown ? <><a href="#store-about">About</a><a href="#store-about">Contact</a></> : null}</nav> : null}<div>{branding?.logo ? <button className="icon-btn store-search-btn" type="button" aria-label="Search products" aria-expanded={filterBar ? undefined : searchOpen} onClick={() => { if (filterBar) document.getElementById("store-find")?.focus(); else setSearchOpen((open) => !open); }}><Search size={18} /></button> : null}{accountsEnabled ? <a className="icon-btn" href={shownPath(shopperAccountPath(slug))}>{signedIn || sitePlace() ? "My account" : "Sign in"}</a> : null} <button className="icon-btn" type="button" onClick={() => void shareStore()} aria-label="Share this store"><Share2 size={16} /> Share</button> {browsing && canOrder ? <button className="store-cart-link" type="button" onClick={() => setDrawerOpen(true)} aria-label={`Cart, ${itemCount} ${itemCount === 1 ? "item" : "items"}`}><ShoppingCart size={22} /> <span className="store-cart-count">{itemCount}</span></button> : null}</div></div>
+      <div className="panel-title panel-title-row store-header"><div className="panel-title">{branding?.logo ? <img className="store-logo" src={logoCut && logoCut.source === branding.logo && logoCut.mark ? logoCut.mark : branding.logo} data-mark={logoCut && logoCut.source === branding.logo && logoCut.mark ? "true" : undefined} alt="" width={64} height={64} /> : <Store size={24} />}<div><h1>{data.store.name}</h1><p className="subtle">{orderMode.mode === "menu" ? "Menu · call or email to order" : orderMode.mode === "email" ? "Order by email · the shop replies with how to pay" : cardMode !== "off" ? "Secure checkout · your payment goes straight to this shop" : "Secure order request · payment goes directly to this business"}</p></div></div>{branding?.logo ? <nav className="store-nav" aria-label="Store sections">{sitePlace() ? null : <a href="#top">Home</a>}<a href="#products">Shop</a>{aboutShown ? <><a href="#store-about">About</a><a href="#store-about">Contact</a></> : null}</nav> : null}<div>{branding?.logo ? <button className="icon-btn store-search-btn" type="button" aria-label="Search products" aria-expanded={filterBar ? undefined : searchOpen} onClick={() => { if (filterBar) document.getElementById("store-find")?.focus(); else setSearchOpen((open) => !open); }}><Search size={18} /></button> : null}{accountsEnabled ? <a className="icon-btn" href={shownPath(shopperAccountPath(slug))}>{signedIn || sitePlace() ? "My account" : "Sign in"}</a> : null} <button className="icon-btn" type="button" onClick={() => void shareStore()} aria-label="Share this store"><Share2 size={16} /> Share</button> {browsing && (canOrder || times.length > 0) ? <button className="store-cart-link" type="button" onClick={() => setDrawerOpen(true)} aria-label={`${ticket.on ? "Ticket" : "Cart"}, ${onTicket} ${onTicket === 1 ? "item" : "items"}`}><ShoppingCart size={22} /> <span className="store-cart-count">{onTicket}</span></button> : null}</div></div>
       {branding?.logo && searchOpen && browsing ? <div className="store-search" role="search"><StoreSearchBox id="store-search-input" query={filters.query} onQuery={(query) => changeFilters({ ...filters, query })} onDone={() => document.getElementById("products")?.scrollIntoView({ block: "start" })} autoFocus /></div> : null}
       {checkingOut ? null : errorBox}
       {bubbles ? null : customRequestCard}
       {card.checking ? <section className="notice-card" role="status" data-testid="card-checking"><strong>Checking your payment...</strong><p>This takes a few seconds. Please keep this page open.</p></section> : null}
       {card.left && browsing ? <section className="notice-card" role="status" data-testid="card-left"><p>{card.left}</p>{itemCount > 0 ? <button className="icon-btn" type="button" onClick={() => goTo("checkout")}>Back to checkout</button> : null}</section> : null}
       {card.waiting ? <section className="notice-card" role="status" data-testid="card-waiting"><strong>Your payment is still being confirmed.</strong><p>Please do not pay again. If it went through, Stripe emails you a receipt.</p><button className="icon-btn" type="button" onClick={() => void card.checkAgain()}>Check again</button></section> : null}
-      {thanks ? <StoreThankYou paid={thanks} bought={bought} storeName={data.store.name} pickupNote={shippingRule.pickupNote} onKeepShopping={() => { setThanksClosed(true); goTo("shop"); }} /> : null}
+      {thanks ? <StoreThankYou times={askedFor} paid={thanks} bought={bought} storeName={data.store.name} pickupNote={shippingRule.pickupNote} onKeepShopping={() => { setThanksClosed(true); goTo("shop"); }} /> : null}
+      {requestSent && !checkingOut ? <TicketAsked times={askedFor} businessName={data.store.name} onKeepShopping={() => { setRequestSent(false); goTo("shop"); }} /> : null}
       {browsing && recentOrder ? <section className="notice-card" data-testid="recent-order-card" aria-label="Your recent order">
         <strong>You placed order {recentOrder.order.order_number} for {formatMoney(recentOrder.order.total, recentOrder.order.currency)}.</strong>
         <p>Not paid yet? The shop is holding your items{recentOrder.minutesLeft > 0 ? ` for about ${recentOrder.minutesLeft} more ${recentOrder.minutesLeft === 1 ? "minute" : "minutes"}` : ""}. You do not need to order again.</p>
@@ -584,6 +637,7 @@ export function PublicCommerceStorefront() {
             {stripeHref ? <p className="subtle">On the payment page, please pay exactly {formatMoney(order.total, order.currency)} for order {order.order_number}.</p> : null}
           </>;
         })()}
+        {askedFor.length > 0 ? <><TicketTimes times={askedFor} /><p className="subtle">Keep the code of your time. <a href={siteBookingPage}>Check or cancel it on the booking page.</a></p></> : null}
         <div className="notice-card"><strong>Payment step</strong><p>{order.payment_note || "Include your order number in the payment note."}</p><p>Use order number: <strong>{order.order_number}</strong></p></div>
         <ol className="store-next-steps" data-testid="store-next-steps">
           <li>Pay with a button above and put order number <strong>{order.order_number}</strong> in the payment note.</li>
@@ -593,16 +647,17 @@ export function PublicCommerceStorefront() {
         </ol>
         <button className="icon-btn" type="button" onClick={() => void copyOrderNumber()}>{orderCopied ? "Order number copied" : "Copy order number"}</button>
         <p className="subtle">The business will confirm the payment after it arrives in their account.</p>
-      </section> : thanks ? null : checkingOut ? <StoreCheckout
-        storeName={data.store.name} currency={currency} cart={cart} subtotal={total}
-        shipping={{ on: shippingOn && needsShipping, fee: shippingFee, hint, pickupAllowed: shippingOn && needsShipping && shippingRule.pickupAllowed, pickupNote: shippingRule.pickupNote, delivery }}
-        form={form} place={place} typingAddress={typingAddress} addressNeeded={addressNeeded} note={note} problems={fieldErrors} error={errorBox}
+      </section> : thanks || requestSent ? null : checkingOut ? <StoreCheckout
+        storeName={data.store.name} currency={currency} cart={buying} subtotal={total}
+        shipping={{ on: shippingOn && needsShipping, fee: shippingFee, hint, pickupAllowed: buying.length > 0 && shippingOn && needsShipping && shippingRule.pickupAllowed, pickupNote: shippingRule.pickupNote, delivery }}
+        form={form} place={place} typingAddress={typingAddress} addressNeeded={addressNeeded && buying.length > 0} note={note} problems={fieldErrors} error={errorBox}
         notice={<>{card.left ? <p className="notice-card" role="status" data-testid="card-left">{card.left}</p> : null}{emailPanel}</>}
         way={orderMode.mode === "email" ? "email" : cardMode === "test" ? "test-card" : cardMode === "live" ? "card" : "link"} otherWays={otherWays} busy={busy} waiting={card.checking}
         signedIn={signedIn} saveToAccount={saveToAccount} onSaveToAccount={setSaveToAccount}
         onField={setField} onPlace={setPlacePart} onNote={(value) => { typed.current = true; setNote(value); }}
         onDelivery={(value) => { typed.current = true; setDeliveryChoice(value); setFieldErrors({}); }} onChangeAddress={() => { typed.current = true; setChangingAddress(true); }}
-        onSubmit={() => { if (orderMode.mode === "email") sendEmailOrder(); else void placeOrder(); }} onOtherWay={() => void placeOrder(true)}
+        ticket={ticket.on ? { value: ticket.ticket, waiting, onKeepAt: ticket.keep, onRemove: ticket.remove } : undefined}
+        onSubmit={() => { if (onlyTimes) void sendOnlyTimes(); else if (orderMode.mode === "email") void sendEmailOrder(); else void placeOrder(); }} onOtherWay={() => void placeOrder(true)}
         onBack={() => goTo("shop")} onEditCart={() => setDrawerOpen(true)}
       /> : <>
         {closed ? <section className="notice-card" role="status" data-testid="store-paused"><strong>{paused ? "This shop is not taking new orders right now." : "This shop cannot take online orders right now."}</strong><p>You can still look around. {paused || !profile || !profileHasContent(profile) ? "Please check back soon." : "Please check back soon, or contact the shop below."}</p></section> : null}
@@ -639,7 +694,8 @@ export function PublicCommerceStorefront() {
 
       </>}
       {bubbles ? <>{customRequestCard}{browsing ? <StoreMessageAndVerse website={website} /> : null}</> : null}
-      {browsing && canOrder && itemCount > 0 ? <button className="store-cart-bar" type="button" onClick={() => setDrawerOpen(true)} data-testid="store-cart-bar">View cart · {itemCount} {itemCount === 1 ? "item" : "items"} · {formatMoney(total, currency)}</button> : null}
+      {browsing && onlyTimes ? <button className="store-cart-bar" type="button" onClick={() => setDrawerOpen(true)} data-testid="store-cart-bar">View ticket · {times.length} {times.length === 1 ? "time" : "times"}</button> : null}
+      {browsing && canOrder && itemCount > 0 ? <button className="store-cart-bar" type="button" onClick={() => setDrawerOpen(true)} data-testid="store-cart-bar">View {ticket.on ? "ticket" : "cart"} · {itemCount} {itemCount === 1 ? "item" : "items"}{times.length > 0 ? ` · ${times.length} ${times.length === 1 ? "time" : "times"}` : ""} · {formatMoney(total, currency)}</button> : null}
       {browsing ? <StoreInfo website={website} storeName={data.store.name} /> : null}
       {(() => { const shownProfile = profile ? dedupeProfile(profile, website ?? emptyWebsite) : null; return !checkingOut && !thanks && shownProfile && profileHasContent(shownProfile) ? <section className="store-about" id={infoShown ? undefined : "store-about"} data-testid="store-about" aria-label={`About ${data.store.name}`}>
         {shownProfile.about ? <><h2>About us</h2><p className="store-about-text">{shownProfile.about}</p></> : null}
@@ -651,7 +707,7 @@ export function PublicCommerceStorefront() {
       </section> : null; })()}
       {openProduct && browsing ? <StoreProductDialog key={openProduct.id} product={openProduct} currency={currency} onClose={closeProductView} onAdd={add} viewOnly={orderMode.mode === "menu" || closed} related={relatedProducts(openProduct, data.products)} onOpen={openProductView} /> : null}
       <div className="store-toast" role="status" aria-live="polite" data-testid="store-toast">{drawerOpen ? "" : toast}</div>
-      {drawerOpen && canOrder && !order && !thanks ? <StoreCartDrawer cart={cart} currency={currency} message={toast} shippingNote={hint} checkoutLabel={checkingOut ? "Back to checkout" : "Checkout"} onQuantity={changeQuantity} onCheckout={() => { if (!checkingOut) goTo("checkout"); }} onClose={() => { setDrawerOpen(false); setToast(""); }} /> : null}
+      {drawerOpen && (canOrder || times.length > 0) && !order && !thanks && !requestSent ? <StoreCartDrawer cart={buying} timeCount={times.length} times={ticket.on ? <TicketTimes times={times} waitAt={waiting ? ticket.ticket.waitAt : ""} waiting="Your order waits for you here." onRemove={ticket.remove} /> : undefined} currency={currency} message={toast} shippingNote={hint} checkoutLabel={checkingOut ? "Back to checkout" : "Checkout"} onQuantity={changeQuantity} onCheckout={() => { if (!checkingOut) goTo("checkout"); }} onClose={() => { setDrawerOpen(false); setToast(""); }} /> : null}
       <StoreCredit />
     </section></main>
   );

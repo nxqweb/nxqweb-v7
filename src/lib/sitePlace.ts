@@ -68,3 +68,6 @@ export function shownPath(path: string): string {
   if (slug === place.shop && page === "account") return `${place.home}${path}`;
   return slug === place.shop ? `/shop${page ? `/${page}` : ""}${search ? `?${search}` : ""}` : path;
 }
+
+// The booking page on a client's website. Only for things that exist there alone (the ticket): our own address has no /book without a name.
+export const siteBookingPage = "/book";
