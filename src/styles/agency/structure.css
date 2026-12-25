@@ -102,6 +102,17 @@ textarea { width: 100%; min-height: 140px; margin-top: 18px; resize: vertical; p
 .domain-provider-path p { margin: 0; }
 .domain-exact-instructions { display: grid; gap: 0.6rem; }
 .domain-exact-instructions pre { margin: 0; padding: 1rem; overflow-x: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+.domain-record-table { width: 100%; border-collapse: collapse; }
+.domain-record-table :is(th, td) { padding: 0.6rem 0.75rem 0.6rem 0; text-align: left; overflow-wrap: anywhere; }
+@media (max-width: 760px) { .domain-record-table td[data-label]::before { content: attr(data-label) ": "; font-weight: 700; } }
+.domain-finder { margin-top: 1rem; }
+.domain-finder-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 18px 0; }
+.domain-finder-form > .wide-btn { grid-column: 1 / -1; }
+.domain-finder-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 8px; margin: 16px 0; padding: 0; list-style: none; }
+.domain-finder-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 10px 10px 16px; }
+.domain-finder-list strong { min-width: 0; overflow-wrap: anywhere; }
+.domain-finder-list .icon-btn { flex: none; min-height: 44px; }
+@media (max-width: 760px) { .domain-finder-form { grid-template-columns: 1fr; } .domain-finder-list { grid-template-columns: 1fr; } }
 .domain-safety-details { padding-top: 0.9rem; }
 .domain-safety-details summary { display: flex; gap: 0.55rem; align-items: center; }
 .domain-safety-details ul { display: grid; gap: 0.55rem; margin: 0.85rem 0 0; padding: 0; list-style: none; }

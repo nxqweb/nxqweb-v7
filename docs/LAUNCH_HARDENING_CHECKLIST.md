@@ -5,7 +5,7 @@ This checklist is evidence-based. A missing external provider, credential, brows
 ## Permanent operating rules
 
 - Clients purchase, own, and renew their domains through a registrar they choose.
-- NXQ never purchases, registers, owns, renews, transfers, or collects registrar passwords for client domains.
+- Terium never owns a client's domain and never collects registrar passwords. Today it also does not buy, renew or transfer one. Owner decision 2026-12-25: buying one for a client, in the client's name and after the client paid, is planned; until that is built and approved, nothing on the site may offer it.
 - NXQ may provide exact DNS records, verify ownership/control, reconcile DNS, verify SSL, and monitor connection health.
 - Preview sites may run without a client domain. Production launch requires a client-owned domain when a custom domain is desired.
 - No live email, outreach, billing, provider mutation, or production deployment occurs without the applicable configured gate.

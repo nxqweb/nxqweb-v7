@@ -95,6 +95,9 @@ a.panel:hover { text-decoration: none; transform: translateY(-2px); box-shadow: 
 .portal-shell .panel .optional-section > .optional-summary { padding: 14px 16px; }
 .domain-guide-list > * { background: var(--card); box-shadow: var(--shadow); border-radius: var(--radius-l); }
 .domain-guide-list .domain-meta-grid span { background: var(--card-2); }
+.domain-finder-list li { background: var(--card-2); border-radius: var(--radius-m); }
+.domain-record-table :is(th, td) { border-bottom: 1px solid var(--line); }
+.domain-record-table th { color: var(--ink-2); font-weight: 500; }
 
 /* Number cards: a quiet label with the number in large type. */
 .portal-grid > .panel :is(h2, .panel-title strong) { color: var(--ink-2); font-size: .97rem; font-weight: 500; }
