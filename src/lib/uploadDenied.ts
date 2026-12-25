@@ -6,6 +6,8 @@
 const reasons: Array<[RegExp, string]> = [
   [/Upload denied by account, tier, or billing state/i, "Uploads are not switched on for your account yet. Your account needs to be approved with billing active. Please message Terium and we will sort it out."],
   [/Commerce storage requires a Commerce subscription/i, "Product photos are part of the Commerce plan, and this account is not on it yet. Please message Terium."],
+  [/Store pictures go through the safety check first/i, "This page is out of date. Refresh it, then upload the picture again."],
+  [/Upload denied by the limit on new files/i, "You have uploaded a lot of files in a short time, so new ones are paused for now. Try again tomorrow, or message Terium if you need more today."],
   [/Upload denied by monthly storage limit/i, "You have used all the photo space in your plan this month. Remove a photo you no longer need, or message Terium about more space."],
   [/Upload size or type is invalid/i, "That photo was not accepted. Use a JPG, PNG, WEBP or GIF picture under 8 MB."],
   [/Authenticated client access required/i, "Please sign in again, then try the upload."],

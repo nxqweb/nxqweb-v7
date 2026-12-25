@@ -18,6 +18,7 @@ import { finishPageBase64 } from "../_shared/page-text.mjs";
 import { originFromNetlifySite, pagePath, robotsText, siteMap, sitePaths } from "../_shared/search-files.mjs";
 import { buildGalleryConfig, bytesToBase64, galleryFileName, imageKindFromBytes, isMissingPhotoFunction, MAX_PUBLISH_BYTES, selectGalleryPhotos, sha256Hex, staleGalleryFiles } from "../_shared/site-photos.mjs";
 import { MAX_BRAND_PUBLISH_BYTES, applyBrandConfig, brandFileName, buildBrandConfig, isMissingBrandFunction, selectBrandFiles, staleBrandFiles } from "../_shared/site-brand.mjs";
+import { removePhotoDetails } from "../_shared/photo-privacy.mjs";
 
 type AutomationJob = {
   id: string;
@@ -613,8 +614,11 @@ async function publishGalleryPhotos(admin: AdminClient, job: AutomationJob, owne
     const kind = imageKindFromBytes(bytes);
     if (!kind || kind !== String(row.file_type).toLowerCase()) { notes.push({ file_id: row.file_id, reason: "the file is not the image type it claims" }); continue; }
     if (await sha256Hex(bytes) !== String(row.content_sha256).toLowerCase()) { notes.push({ file_id: row.file_id, reason: "the file changed after its safety check" }); continue; }
+    // Taken out at upload already; done again here because files from before that rule, or any other way in, end up in a public folder too.
+    const safe = removePhotoDetails(bytes);
+    if (!safe) { notes.push({ file_id: row.file_id, reason: "its hidden details (such as the place it was taken) could not be removed" }); continue; }
     const name = galleryFileName(published.length, kind);
-    await upsertRepoFile(owner, repo, branch, `gallery/${name}`, bytesToBase64(bytes), token, `Terium Business v1: sync website photo ${name}`);
+    await upsertRepoFile(owner, repo, branch, `gallery/${name}`, bytesToBase64(safe.bytes), token, `Terium Business v1: sync website photo ${name}`);
     published.push({ name, alt: String(row.alt_text || ""), caption: String(row.caption || "") });
   }
   // Remove gallery files this build did not write (removed, flagged or re-typed photos) so nothing stale stays public. A failure here fails the build on purpose.
@@ -651,8 +655,11 @@ async function publishBrandPictures(admin: AdminClient, job: AutomationJob, owne
     const kind = imageKindFromBytes(bytes);
     if (!kind || kind !== String(row.file_type).toLowerCase()) { notes.push({ file_id: row.file_id, reason: "the file is not the image type it claims" }); continue; }
     if (await sha256Hex(bytes) !== String(row.content_sha256).toLowerCase()) { notes.push({ file_id: row.file_id, reason: "the file changed after its safety check" }); continue; }
+    // Taken out at upload already; done again here because files from before that rule, or any other way in, end up in a public folder too.
+    const safe = removePhotoDetails(bytes);
+    if (!safe) { notes.push({ file_id: row.file_id, reason: "its hidden details (such as the place it was taken) could not be removed" }); continue; }
     const name = brandFileName(role, kind);
-    await upsertRepoFile(owner, repo, branch, `brand/${name}`, bytesToBase64(bytes), token, `Terium Business v1: sync website ${role} ${name}`);
+    await upsertRepoFile(owner, repo, branch, `brand/${name}`, bytesToBase64(safe.bytes), token, `Terium Business v1: sync website ${role} ${name}`);
     published[role] = name;
   }
   // Remove brand files this build did not write (removed, hidden, flagged or re-typed pictures) so nothing stale stays public. A failure here fails the build on purpose.

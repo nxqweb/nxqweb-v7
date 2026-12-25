@@ -12,15 +12,17 @@ export const WAITING_FOR_DRAFT = {
   "src/components/OwnerPlanPaymentSettings.tsx": ["owner_plan_payment_settings"], // draft 55
   "src/components/OwnerFirstPayment.tsx": ["owner_set_payment_tax"], // draft 55
   "src/components/OwnerHouseSite.tsx": ["owner_house_site_overview", "owner_watch_house_site"], // draft 57
+  "src/components/OwnerCaughtFiles.tsx": ["owner_caught_files", "owner_retry_file_checks"], // draft 59
+  "src/lib/storePhotoUpload.ts": ["current_client_register_store_photo", "list_my_store_photos", "hide_my_store_photo_notice"], // draft 59
+  "supabase/functions/_shared/file-check.ts": ["finish_client_file_check", "nxq_leftover_upload_copies"], // draft 59
+  "supabase/functions/check-my-upload/index.ts": ["claim_client_file_check"], // draft 59
+  "supabase/functions/remove-locked-file/index.ts": ["finish_locked_file_removal"], // draft 59
 };
+// Draft files whose NEW tables are already read by code that refuses to run without them, or that goes on as if they were empty (scripts/test-select-columns-exist.mjs and validate-autonomy-ops-wave23-contract.mjs read them).
+export const DRAFTS_WITH_TABLES_IN_USE = ["docs/drafts/migrations/59_photo_safety_gate.sql", "docs/drafts/migrations/62_site_designs.sql"];
 export const isWaitingForDraft = (site) => (WAITING_FOR_DRAFT[site.file.replaceAll("\\", "/")] ?? []).includes(site.name);
 
 // The same for a column: the code must work when the read fails. scripts/test-select-columns-exist.mjs checks the draft really adds it, and fails once it is in a migration.
 export const COLUMNS_WAITING_FOR_DRAFT = [
   { file: "supabase/functions/run-website-maintenance/index.ts", column: "clients.house_account", draft: "57_house_site.sql" },
-];
-
-// The same for a whole table that only a function reads. scripts/test-select-columns-exist.mjs checks the draft really creates it, and fails once it is in a migration.
-export const TABLES_WAITING_FOR_DRAFT = [
-  { file: "supabase/functions/prepare-build-plan/index.ts", table: "nxq_site_designs", draft: "59_site_designs.sql" },
 ];

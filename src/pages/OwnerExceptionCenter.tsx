@@ -259,7 +259,8 @@ export function OwnerExceptionCenter() {
                         {item.source === "automation" ? "Next step: retry through the normal worker lane; every approval, tenant, provider, and publication check runs again." : null}
                         {item.source === "maintenance" ? "Next step: requeue the original check. The alert stays acknowledged until a worker completes the task successfully." : null}
                         {item.source === "runtime" ? "Terium detected an internal dispatch transport outage. Client jobs stay queued without burning retry attempts; use the external staging dispatcher until database networking recovers." : null}
-                        {item.source === "escalation" ? "Next step: resolve the underlying billing, file-security or infrastructure cause. This view is read-only; the escalation record is unchanged." : null}
+                        {item.source === "escalation" && item.type.startsWith("client_file_") ? <>Next step: <a href="/owner/files">open Client files</a>. The file is locked, so nothing is urgent.</> : null}
+                        {item.source === "escalation" && !item.type.startsWith("client_file_") ? "Next step: resolve the underlying billing, file-security or infrastructure cause. This view is read-only; the escalation record is unchanged." : null}
                         {item.source === "seo_publish" ? "Next step: check Automation Health for its matching SEO worker job. Production remains unchanged while this run is blocked." : null}
                         {item.source === "change_request" ? "Next step: review the requested risk and missing information. Unsafe or ambiguous changes are never force-published." : null}
                       </p>

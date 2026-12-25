@@ -127,7 +127,7 @@ export function ClientFiles() {
 
     // Keep these explicit checks aligned with the protected file-access contract.
     if (file.scan_status!=="clean" || file.quarantine_status!=="released") {
-      setError("This file is still restricted by Terium file security and cannot be opened or downloaded yet.");
+      setError("This file has not passed the safety check, so it cannot be opened or downloaded.");
       return null;
     }
 
@@ -181,7 +181,7 @@ export function ClientFiles() {
             <div>
               <h1>Your files</h1>
               <p className="subtle">
-                Private client files. Terium keeps new uploads restricted until file-security scanning releases them.
+                Only you and Terium can see these. A new file gets a safety check first, and nobody can open it before that.
               </p>
             </div>
           </div>
@@ -211,6 +211,7 @@ export function ClientFiles() {
             <div className="owner-message-list">
               {files.map((file) => {
                 const released = file.scan_status === "clean" && file.quarantine_status === "released";
+                const blocked = file.quarantine_status === "quarantined";
                 return (
                   <article className="owner-message-card" key={file.id}>
                     <div className="panel-title panel-title-row">
@@ -225,20 +226,14 @@ export function ClientFiles() {
                         </div>
                       </div>
                       <span className="status-summary">
-                        {released ? "security cleared" : (file.scan_status || "scan pending").replaceAll("_", " ")}
+                        {released ? "Safe to open" : blocked ? "Blocked" : "Being checked"}
                       </span>
                     </div>
 
-                    {file.scan_last_error ? (
-                      <div className="auth-error">
-                        File security could not complete its latest scan. The file remains restricted while it is reviewed or retried.
-                      </div>
-                    ) : null}
-
-                    <div className="client-control-row" style={{ marginTop: ".75rem" }}>
+                    {released ? <div className="client-control-row" style={{ marginTop: ".75rem" }}>
                       <button
                         className="icon-btn"
-                        disabled={!released || Boolean(busy)}
+                        disabled={Boolean(busy)}
                         onClick={() => void open(file, false)}
                         type="button"
                       >
@@ -246,19 +241,21 @@ export function ClientFiles() {
                       </button>
                       <button
                         className="icon-btn"
-                        disabled={!released || Boolean(busy)}
+                        disabled={Boolean(busy)}
                         onClick={() => void open(file, true)}
                         type="button"
                       >
                         <Download size={16} /> Download
                       </button>
-                    </div>
-
-                    {!released ? (
+                    </div> : (
                       <p className="subtle" style={{ marginTop: ".65rem" }}>
-                        Open/download stays disabled until Terium receives a clean scanner result.
+                        {blocked
+                          ? "Our safety check stopped this file, so it is locked and used nowhere. Your notifications say why and what to do."
+                          : file.scan_last_error
+                            ? "The safety check is taking longer than usual. We keep trying by ourselves; no need to upload it again."
+                            : "It can be opened once the safety check is done, most of the time within a minute or two."}
                       </p>
-                    ) : null}
+                    )}
                   </article>
                 );
               })}

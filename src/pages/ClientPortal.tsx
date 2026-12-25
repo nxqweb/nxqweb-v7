@@ -30,7 +30,9 @@ import { ClientSitePhotos } from "../components/ClientSitePhotos";
 import { ClientSiteBrand } from "../components/ClientSiteBrand";
 import { brandPreviewUrl, siteBrandGateway } from "../lib/siteBrandConfig";
 import { sitePhotosGateway } from "../lib/sitePhotosConfig";
+import { cleanPhoto } from "../lib/photoPrivacy";
 import { createPhotoUploader } from "../lib/sitePhotoUpload";
+import { checkUpload } from "../lib/storePhotoUpload";
 import { authorizeStorageUpload, cancelStorageUpload, completeStorageUpload } from "../lib/storageUploadAuthorization";
 import { parseLaunchJourney, type ClientLaunchJourney } from "../lib/clientJourney";
 import { AssistantChat } from "../components/AssistantChat";
@@ -1143,21 +1145,22 @@ export function ClientPortal() {
 
     setIsUploadingFile(true);
     try {
-      const safeFileName = selectedFile.name.replace(/[^a-zA-Z0-9._-]/g, "-");
+      const file = await cleanPhoto(selectedFile); // a photo leaves this device without its hidden place, phone and date
+      const safeFileName = file.name.replace(/[^a-zA-Z0-9._-]/g, "-");
       const filePath = `${client.id}/${Date.now()}-${safeFileName}`;
       let uploadTicketId: string | null = null;
       try {
-        uploadTicketId = await authorizeStorageUpload(supabase, "client-files", filePath, selectedFile);
+        uploadTicketId = await authorizeStorageUpload(supabase, "client-files", filePath, file);
       } catch (caught) {
         setUploadStatus({ tone: "error", text: uploadDeniedFromError(caught) ?? "The file upload is not available under the current account limits or billing state." });
         return;
       }
       const uploadResult = await supabase.storage
         .from("client-files")
-        .upload(filePath, selectedFile, {
+        .upload(filePath, file, {
           cacheControl: "3600",
           upsert: false,
-          contentType: selectedFile.type || undefined,
+          contentType: file.type || undefined,
         });
 
       if (uploadResult.error) {
@@ -1177,9 +1180,9 @@ export function ClientPortal() {
 
       const fileRecordResult = await supabase.rpc("current_client_register_uploaded_file", {
         target_storage_path: filePath,
-        target_file_name: selectedFile.name,
-        target_file_type: selectedFile.type,
-        target_file_size: selectedFile.size,
+        target_file_name: file.name,
+        target_file_type: file.type,
+        target_file_size: file.size,
       });
 
       if (fileRecordResult.error) {
@@ -1193,8 +1196,11 @@ export function ClientPortal() {
         return;
       }
 
+      const fileId = (fileRecordResult.data as { file?: { id?: unknown } } | null)?.file?.id;
+      if (typeof fileId === "string") void checkUpload(supabase, fileId); // asks for the safety check now instead of at the next round
+
       setSelectedFile(null);
-      setUploadStatus({ tone: "success", text: "File uploaded securely. Terium file security is scanning it before anyone can open it." });
+      setUploadStatus({ tone: "success", text: "File uploaded. It gets a safety check first; nobody can open it before that." });
       await loadClientPortalData();
     } catch {
       setUploadStatus({ tone: "error", text: "The file upload could not be completed. No client-facing file access was granted." });

@@ -1,4 +1,4 @@
--- DRAFT 59 (not applied). Where the AI designer keeps a client's designs, and the marks that keep two client sites from looking alike.
+-- DRAFT 62 (not applied). Where the AI designer keeps a client's designs, and the marks that keep two client sites from looking alike.
 --
 -- Why: a client describes their site, gets three designs, picks one and asks for changes (supabase/functions/design-client-site, switched off). That takes several visits and several AI calls, so what is there
 -- already has to be kept: nothing is paid twice. Needs draft 54 for the AI allowance; this file itself does not depend on it.

@@ -62,7 +62,7 @@ check("owner alerts are capped", MAX_OWNER_RECIPIENTS === 5 && (await ensureEmai
 check("an owner alert about a QA-only client stays in-app", (await ensureEmailCopies(makeStore({ clients: { c1: { ...real, qa_only: true } }, owners: ["boss@gmail.com"] }), ownerAlert(), true)).skipped === "qa_only_client");
 check("no valid owner address means nothing is created", (await ensureEmailCopies(makeStore({ clients: { c1: real }, owners: ["nope"] }), ownerAlert(), true)).skipped === "no_deliverable_owner_email");
 check("a client template is not emailed to an owner row and vice versa", (await ensureEmailCopies(makeStore({ clients: { c1: real }, owners: ["boss@gmail.com"] }), ownerAlert({ template_key: "billing_payment_failed" }), true)).skipped === "template_not_emailed" && (await ensureEmailCopies(makeStore({ clients: { c1: real } }), inApp({ template_key: "billing_freeze_review_owner_attention" }), true)).skipped === "template_not_emailed");
-check("allow-lists are small and explicit", CLIENT_EMAIL_TEMPLATES.size === 16 && OWNER_EMAIL_TEMPLATES.size === 10);
+check("allow-lists are small and explicit", CLIENT_EMAIL_TEMPLATES.size === 16 && OWNER_EMAIL_TEMPLATES.size === 11 && OWNER_EMAIL_TEMPLATES.has("client_file_caught_owner"));
 check("a denied-setup notice is never emailed (the billing guard would always refuse it)", !CLIENT_EMAIL_TEMPLATES.has("business_setup_denied") && (await ensureEmailCopies(makeStore({ clients: { c1: real } }), inApp({ template_key: "business_setup_denied" }), true)).skipped === "template_not_emailed");
 
 // ---- new store order emails use fixed wording too

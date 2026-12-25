@@ -3,6 +3,7 @@ import { requirePublicHttpsUrl } from "../_shared/outbound-security.ts";
 import { classifyCapabilityRequest } from "../_shared/capability-rules.ts";
 import { constantTimeEqual } from "../_shared/constant-time-equal.ts";
 import { ANTHROPIC_PROTOCOL, anthropicHeaders, anthropicOutput, anthropicPayload } from "../_shared/anthropic-messages.ts";
+import { AI_DATA_RULE } from "../_shared/hidden-instructions.mjs";
 
 type Job = { id: string; client_id: string; project_id: string; job_type: string; payload?: Record<string, unknown> | null };
 type JsonRecord = Record<string, unknown>;
@@ -134,6 +135,7 @@ function providerInstructions() {
     "Use needs_info when required details are missing or ambiguous. Put one concise question in question and set patch_json to {}.",
     "Use owner_review for legal, financial, medical, guarantee, pricing, payment, tier, provider, infrastructure, domain, approval, or production changes. Set patch_json to {}.",
     "Never invent facts, claims, contact data, services, or business details. Use empty strings for question or reason when they do not apply.",
+    AI_DATA_RULE,
   ].join("\n");
 }
 

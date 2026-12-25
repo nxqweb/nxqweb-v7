@@ -31,9 +31,10 @@ check("nothing is sent anywhere by the shrinker", !/fetch\(|supabase|XMLHttpRequ
 
 const manager = fs.readFileSync("src/components/ProductImageManager.tsx", "utf8");
 const upload = manager.slice(manager.indexOf("async function uploadFiles"), manager.indexOf("} finally {", manager.indexOf("async function uploadFiles")));
-check("every picked photo goes through the shrinker before anything is uploaded", upload.includes("for (const original of selectedFiles) preparedFiles.push(await shrinkPhoto(original));") && upload.indexOf("shrinkPhoto(original)") < upload.indexOf("authorizeStorageUpload("));
-check("the upload, its size check and the size told to the server all use the smaller file", upload.includes("for (const file of preparedFiles) {") && !/for \(const file of selectedFiles\)/.test(upload) && upload.includes("preparedFiles.some((file) => file.size > maxFileSize)") && /authorizeStorageUpload\(storageClient, bucketName, filePath, file\)/.test(upload) && /\.upload\(filePath, file, \{/.test(upload));
-check("the stored size limit is unchanged (8 MB) and a refused batch frees the page again", manager.includes("const maxFileSize = 8 * 1024 * 1024;") && /still too large after it was made smaller\."\);\s*setBusy\(false\);\s*return;/.test(upload));
+check("every picked photo goes through the shrinker before anything is uploaded", upload.includes("for (const original of selectedFiles) preparedFiles.push(await shrinkPhoto(original));") && upload.indexOf("shrinkPhoto(original)") < upload.indexOf("sendStorePhoto("));
+check("the upload and its size check use the smaller file", upload.includes("of preparedFiles.entries()") && !/for \(const file of selectedFiles\)/.test(upload) && upload.includes("preparedFiles.some((file) => file.size > MAX_STORE_PHOTO_BYTES)") && /sendStorePhoto\(supabase, clientId, file, /.test(upload));
+const helper = fs.readFileSync("src/lib/storePhotoUpload.ts", "utf8");
+check("the stored size limit is unchanged (8 MB), a refused batch frees the page again, and the server is told the real size", helper.includes("MAX_STORE_PHOTO_BYTES = 8 * 1024 * 1024") && /authorizeStorageUpload\(client, "client-files", path, file\)/.test(helper) && /still too large after it was made smaller\."\);\s*setBusy\(false\);\s*return;/.test(upload));
 
 console.log(failures ? `\n${failures} check(s) failed.` : "\nAll photo shrink checks passed (offline).");
 process.exit(failures ? 1 : 0);

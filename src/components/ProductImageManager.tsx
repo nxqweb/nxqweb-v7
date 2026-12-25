@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { ArrowDown, ArrowUp, ImagePlus, Trash2 } from "lucide-react";
 import { supabase } from "../lib/supabaseClient";
-import { authorizeStorageUpload, cancelStorageUpload, completeStorageUpload } from "../lib/storageUploadAuthorization";
 import { shrinkPhoto } from "../lib/photoShrink";
-import { uploadDeniedFromError } from "../lib/uploadDenied";
+import { checkUpload, MAX_STORE_PHOTO_BYTES, sendStorePhoto, storePhotoWords } from "../lib/storePhotoUpload";
+import { StorePhotoChecks } from "./StorePhotoChecks";
 
 type ProductImageManagerProps = {
   productId: string;
@@ -17,8 +17,7 @@ type ProductImageResult = {
 
 const bucketName = "commerce-product-images";
 const maxImages = 8;
-const maxFileSize = 8 * 1024 * 1024;
-const maxPickSize = 40 * 1024 * 1024; // what may be picked; a photo this big is shrunk before upload and must then fit maxFileSize
+const maxPickSize = 40 * 1024 * 1024; // what may be picked; a photo this big is shrunk before upload and must then fit MAX_STORE_PHOTO_BYTES
 
 function getStoragePath(url: string) {
   const marker = `/storage/v1/object/public/${bucketName}/`;
@@ -34,6 +33,21 @@ export function ProductImageManager({ productId }: ProductImageManagerProps) {
   const [verified, setVerified] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [checkRound, setCheckRound] = useState(0); // a new number makes the list of pictures being checked look again
+
+  // A picture that passed its check is added by the server, so the list can grow while this page is open. Everything that saves the list starts from the newest one.
+  async function newestImages(): Promise<string[] | null> {
+    if (!supabase) return null;
+    const result = await supabase.rpc("get_my_commerce_product_images", { product_uuid: productId });
+    if (result.error) return null;
+    const urls = (result.data as ProductImageResult | null)?.image_urls;
+    return Array.isArray(urls) ? urls : [];
+  }
+
+  async function refreshImages() {
+    const newest = await newestImages();
+    if (newest) setImages(newest);
+  }
 
   async function loadImages() {
     if (!supabase) {
@@ -86,7 +100,6 @@ export function ProductImageManager({ productId }: ProductImageManagerProps) {
 
   async function uploadFiles(fileList: FileList | null) {
     if (!supabase || !fileList || !clientId || !verified || busy) return;
-    const storageClient = supabase;
     const selectedFiles = Array.from(fileList);
 
     if (images.length + selectedFiles.length > maxImages) {
@@ -108,58 +121,39 @@ export function ProductImageManager({ productId }: ProductImageManagerProps) {
     setMessage("");
     const preparedFiles: File[] = [];
     for (const original of selectedFiles) preparedFiles.push(await shrinkPhoto(original));
-    if (preparedFiles.some((file) => file.size > maxFileSize)) {
+    if (preparedFiles.some((file) => file.size > MAX_STORE_PHOTO_BYTES)) {
       setError("Use JPG, PNG, WEBP, or GIF images up to 8 MB each. One of these is still too large after it was made smaller.");
       setBusy(false);
       return;
     }
-    const uploadedUrls: string[] = [];
-    const uploadedPaths: string[] = [];
-    const uploadTickets: string[] = [];
-
     try {
-      for (const file of preparedFiles) {
-        const extension = file.name.split(".").pop()?.toLowerCase() || "jpg";
-        const filePath = `${clientId}/${productId}/${crypto.randomUUID()}.${extension}`;
-        const uploadTicketId = await authorizeStorageUpload(storageClient, bucketName, filePath, file);
-        uploadTickets.push(uploadTicketId);
-        const upload = await storageClient.storage.from(bucketName).upload(filePath, file, {
-          cacheControl: "3600",
-          upsert: false,
-          contentType: file.type,
-        });
-
-        if (upload.error) throw upload.error;
-        uploadedPaths.push(filePath);
-        await completeStorageUpload(storageClient, uploadTicketId);
-        const publicUrl = storageClient.storage.from(bucketName).getPublicUrl(filePath).data.publicUrl;
-        uploadedUrls.push(publicUrl);
+      // First everything is sent, then checked one by one so the pictures keep the order they were picked in.
+      const sent: string[] = [];
+      let problem = "";
+      for (const [index, file] of preparedFiles.entries()) {
+        setMessage(preparedFiles.length > 1 ? `Uploading ${index + 1} of ${preparedFiles.length}...` : "Uploading...");
+        const result = await sendStorePhoto(supabase, clientId, file, { purpose: "product", productId });
+        if (!result.ok) { problem = result.message; break; }
+        sent.push(result.fileId);
       }
-
-      const nextImages = [...images, ...uploadedUrls];
-      const saved = await persist(nextImages);
-      if (!saved) {
-        const cleanup = await storageClient.storage.from(bucketName).remove(uploadedPaths);
-        await Promise.all(uploadTickets.map((ticketId) => cancelStorageUpload(storageClient, ticketId)));
-        if (cleanup.error) {
-          setError("Product photo changes were not saved, and temporary storage cleanup still needs attention. The catalog image list was not changed.");
-        }
-        return;
+      let live = 0, blocked = 0;
+      for (const [index, fileId] of sent.entries()) {
+        setMessage(sent.length > 1 ? `Checking ${index + 1} of ${sent.length}...` : "Checking your picture...");
+        const state = await checkUpload(supabase, fileId);
+        if (state === "live") { live += 1; await refreshImages(); }
+        if (state === "caught" || state === "unusable") blocked += 1;
       }
-
-      setMessage(`${uploadedUrls.length} image${uploadedUrls.length === 1 ? "" : "s"} uploaded. This does not publish or activate the storefront.`);
-    } catch (caught) {
-      const plainReason = uploadDeniedFromError(caught);
-      if (uploadedPaths.length) {
-        const cleanup = await storageClient.storage.from(bucketName).remove(uploadedPaths);
-        if (cleanup.error) {
-          setError("Images could not be uploaded and temporary storage cleanup still needs attention. No storefront publish was triggered.");
-          return;
-        }
-      }
-      await Promise.all(uploadTickets.map((ticketId) => cancelStorageUpload(storageClient, ticketId)));
-      setError(plainReason ?? "Images could not be uploaded. No storefront publish was triggered.");
+      const waiting = sent.length - live - blocked;
+      setMessage([
+        live ? `${live} picture${live === 1 ? "" : "s"} added.` : "",
+        waiting ? `${waiting} still being checked. ${storePhotoWords({ state: "checking", delayed: false }).text}` : "",
+      ].filter(Boolean).join(" "));
+      if (problem) setError(sent.length ? `${problem} ${preparedFiles.length - sent.length} of ${preparedFiles.length} pictures were not sent.` : problem);
+    } catch {
+      setMessage("");
+      setError("Something went wrong while uploading. Refresh the page to see which pictures arrived.");
     } finally {
+      setCheckRound((round) => round + 1);
       setBusy(false);
     }
   }
@@ -167,14 +161,15 @@ export function ProductImageManager({ productId }: ProductImageManagerProps) {
   async function removeImage(index: number) {
     if (!supabase || !verified || busy) return;
     const imageUrl = images[index];
-    const nextImages = images.filter((_, imageIndex) => imageIndex !== index);
     const confirmed = window.confirm("Remove this product image? This does not publish or activate the storefront.");
     if (!confirmed) return;
 
     setBusy(true);
     setError("");
     setMessage("");
-    const saved = await persist(nextImages);
+    const newest = await newestImages();
+    if (!newest) { setError("The newest picture list could not be loaded, so nothing was changed. Please try again."); setBusy(false); return; }
+    const saved = await persist(newest.filter((url) => url !== imageUrl));
     if (saved) {
       const storagePath = getStoragePath(imageUrl);
       if (storagePath) {
@@ -194,12 +189,13 @@ export function ProductImageManager({ productId }: ProductImageManagerProps) {
     if (!verified || busy) return;
     const destination = index + direction;
     if (destination < 0 || destination >= images.length) return;
-    const nextImages = [...images];
-    [nextImages[index], nextImages[destination]] = [nextImages[destination], nextImages[index]];
-
     setBusy(true);
     setError("");
     setMessage("");
+    const nextImages = await newestImages();
+    const from = nextImages?.indexOf(images[index]) ?? -1, to = nextImages?.indexOf(images[destination]) ?? -1;
+    if (!nextImages || from < 0 || to < 0) { if (nextImages) setImages(nextImages); setError("The picture list changed or could not be loaded. Please try the move again."); setBusy(false); return; }
+    [nextImages[from], nextImages[to]] = [nextImages[to], nextImages[from]];
     if (await persist(nextImages)) setMessage("Image order saved. No storefront publish was triggered.");
     setBusy(false);
   }
@@ -231,7 +227,8 @@ export function ProductImageManager({ productId }: ProductImageManagerProps) {
       </div>
 
       {error ? <div className="auth-error" role="alert">{error}</div> : null}
-      {message ? <div className="auth-success">{message}</div> : null}
+      {message ? <div className="auth-success" role="status">{message}</div> : null}
+      <StorePhotoChecks purpose="product" productId={productId} refresh={checkRound} onFinished={() => void refreshImages()} />
       {loading ? <div className="empty-state">Loading product photos...</div> : null}
 
       {!loading && verified && images.length === 0 ? (

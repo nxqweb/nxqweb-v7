@@ -4,11 +4,12 @@
 // Embedded resources (`other(...)`), `*`, aliases and casts are skipped, so a PASS is necessary, not sufficient.
 import fs from "node:fs";
 import path from "node:path";
-import { COLUMNS_WAITING_FOR_DRAFT, TABLES_WAITING_FOR_DRAFT } from "./lib/waiting-for-draft.mjs";
+import { COLUMNS_WAITING_FOR_DRAFT, DRAFTS_WITH_TABLES_IN_USE } from "./lib/waiting-for-draft.mjs";
 
 const migrationsDir = "supabase/migrations";
 const sql = fs.readdirSync(migrationsDir).filter((f) => f.endsWith(".sql")).sort().map((f) => fs.readFileSync(path.join(migrationsDir, f), "utf8")).join("\n");
-const lower = sql.toLowerCase();
+const waiting = DRAFTS_WITH_TABLES_IN_USE.filter((file) => fs.existsSync(file)).map((file) => fs.readFileSync(file, "utf8")).join("\n");
+const lower = `${sql}\n${waiting}`.toLowerCase();
 
 const columns = new Map(); // table -> Set
 const views = new Set();
@@ -53,19 +54,13 @@ for (const { file, column, draft } of COLUMNS_WAITING_FOR_DRAFT) {
   if (columns.get(table)?.has(name)) problems.push(`${file}: ${column} is in a real migration now, take it out of scripts/lib/waiting-for-draft.mjs`);
   else if (!fs.existsSync(draftFile) || !new RegExp(`alter table public\\.${table} add column if not exists ${name}\\b`).test(fs.readFileSync(draftFile, "utf8"))) problems.push(`${file}: ${draft} does not add ${column}`);
 }
-for (const { file, table, draft } of TABLES_WAITING_FOR_DRAFT) {
-  const draftFile = `docs/drafts/migrations/${draft}`;
-  if (columns.has(table)) problems.push(`${file}: ${table} is in a real migration now, take it out of scripts/lib/waiting-for-draft.mjs`);
-  else if (!fs.existsSync(draftFile) || !new RegExp(`create table (?:if not exists )?public\\.${table}\\b`).test(fs.readFileSync(draftFile, "utf8"))) problems.push(`${file}: ${draft} does not create ${table}`);
-}
-const tableWaits = (file, table) => TABLES_WAITING_FOR_DRAFT.some((entry) => entry.file === file.replaceAll("\\", "/") && entry.table === table);
 const waits = (file, column) => COLUMNS_WAITING_FOR_DRAFT.some((entry) => entry.file === file.replaceAll("\\", "/") && entry.column === column);
 for (const file of files) {
   const text = fs.readFileSync(file, "utf8");
   for (const q of text.matchAll(/\.from\(\s*["'`]([a-z0-9_]+)["'`]\s*\)\s*\.select\(\s*["'`]([^"'`]*)["'`]/g)) {
     const table = q[1], list = q[2];
     if (views.has(table) || list.includes("(") || list.trim() === "*" ) continue;
-    if (!columns.has(table)) { if (!tableWaits(file, table)) problems.push(`${file}: table "${table}" not found in migrations`); continue; }
+    if (!columns.has(table)) { problems.push(`${file}: table "${table}" not found in migrations`); continue; }
     for (let col of list.split(",").map((c) => c.trim()).filter(Boolean)) {
       if (col.includes(":") || col.includes("->") || col.includes("::") || col === "*") continue;
       checked++;
