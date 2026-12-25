@@ -17,3 +17,8 @@ export const isWaitingForDraft = (site) => (WAITING_FOR_DRAFT[site.file.replaceA
 export const COLUMNS_WAITING_FOR_DRAFT = [
   { file: "supabase/functions/run-website-maintenance/index.ts", column: "clients.house_account", draft: "57_house_site.sql" },
 ];
+
+// The same for a whole table that only a function reads. scripts/test-select-columns-exist.mjs checks the draft really creates it, and fails once it is in a migration.
+export const TABLES_WAITING_FOR_DRAFT = [
+  { file: "supabase/functions/prepare-build-plan/index.ts", table: "nxq_site_designs", draft: "59_site_designs.sql" },
+];

@@ -23,7 +23,6 @@ export const STEPS = Object.freeze({
 export const maxMicros = (step, system, user) => { const s = STEPS[step]; const price = MODELS[s.who]; return Math.ceil((system.length + user.length) / 2 * price.input + s.maxTokens * price.output); };
 export const realMicros = (step, usage) => { const price = MODELS[STEPS[step].who]; const n = (v) => (Number.isFinite(v) && v > 0 ? v : 0); return Math.ceil((n(usage?.input_tokens) + n(usage?.cache_creation_input_tokens) * 1.25 + n(usage?.cache_read_input_tokens) * 0.1) * price.input + n(usage?.output_tokens) * price.output); };
 
-// eslint-disable-next-line no-control-regex
 const tidy = (value, max) => (typeof value === "string" ? value : "").replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, "").replace(/[ \t]+/g, " ").trim().slice(0, max);
 const plain = (value, min, max) => { const text = tidy(value, max + 1).replace(/\s*\n\s*/g, " "); return text.length < min || text.length > max || /[<>]|https?:|www\./i.test(text) ? "" : text; };
 const values = (options) => options.map((o) => o.value);

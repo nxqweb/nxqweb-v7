@@ -6,7 +6,7 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 import { MODELS, STEPS } from "../supabase/functions/_shared/ai-designer.mjs";
-import { parseSignedSetupReport, readBusiness } from "../supabase/functions/_shared/business-facts.mjs";
+import { parseSignedSetupReport, readBusiness } from "../supabase/functions/_shared/client-brief-facts.mjs";
 import { stripTypeScriptTypes } from "node:module";
 import { SAMPLES } from "./fixtures/ai-designer/samples.mjs";
 

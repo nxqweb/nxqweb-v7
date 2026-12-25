@@ -4,7 +4,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { ANTHROPIC_PROTOCOL, anthropicHeaders, anthropicOutput, anthropicPayload } from "../_shared/anthropic-messages.ts";
 import { requirePublicHttpsUrl } from "../_shared/outbound-security.ts";
-import { readBusiness, setupField } from "../_shared/business-facts.mjs";
+import { readBusiness, setupField } from "../_shared/client-brief-facts.mjs";
 import { COLOR_REPORT_LABEL } from "../_shared/design-mixer.mjs";
 import { maxMicros, MODELS, realMicros, STEPS } from "../_shared/ai-designer.mjs";
 import { designStep, publicView, readWork } from "../_shared/ai-designer-steps.mjs";

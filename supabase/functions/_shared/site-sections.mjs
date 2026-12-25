@@ -24,7 +24,6 @@ const HOME_BLOCKS = Object.freeze({ trust: "trust-points", services: "services",
 export const SECTION_SPOTS = Object.freeze(["opening", ...Object.keys(HOME_BLOCKS)]);
 
 const UNSAFE = /[<>]|(?:https?:\/\/|www\.|javascript:|data:|mailto:|tel:)/i;
-// eslint-disable-next-line no-control-regex
 const clean = (value, max) => { const text = (typeof value === "number" ? String(value) : typeof value === "string" ? value : "").replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, " ").replace(/\s+/g, " ").trim(); return UNSAFE.test(text) || text.length > max ? "" : text; };
 function read(rule, value) {
   if (rule.type === "line") return clean(value, rule.max);
