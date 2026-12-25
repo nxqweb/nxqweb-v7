@@ -68,7 +68,7 @@ check("one broken line never takes the page down", crash.unread.join() === "New"
 check("a client without a store has no store lines and no question to the database", (await readUsage({ rpc: async (fn) => { if (fn !== "get_my_ai_allowance") throw new Error("asked"); return { data: { on: false }, error: null }; } }, hasUntilKnown)).unread.length === 0);
 const ai = (data, error = null) => readUsage(db(data, error), hasUntilKnown);
 const aiLine = (await ai({ on: true, paid: true, first_month: false, used_percent: 41.6, starts_again: "2027-01-09T00:00:00Z", extra_left: false, pack_price_cents: null })).lines;
-check("the plan's AI shows as a share, with the day it starts again, and never as money", aiLine.length === 1 && aiLine[0].value === "42% used" && aiLine[0].percent === 42 && /January 9/.test(aiLine[0].note) && !/[$]|cent/.test(JSON.stringify(aiLine)));
+check("the plan's AI shows as a share, with the day it starts again, and never as money", aiLine.length === 1 && aiLine[0].value === "42% used" && aiLine[0].percent === 42 && /January 9/.test(aiLine[0].note) && !/[$]|cents/.test(JSON.stringify(aiLine)));
 const noAi = await Promise.all([ai({ on: false }), ai({ on: true, paid: false, used_percent: 0 }), ai(null, { code: "PGRST202" })]);
 check("no line for a client without an allowance or a payment, or before the database update", noAi.every((r) => r.lines.length === 0 && r.unread.length === 0));
 check("an AI number that is missing is not shown as zero", (await ai({ on: true, paid: true })).unread.join() === "AI help");
