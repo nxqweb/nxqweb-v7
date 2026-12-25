@@ -8,7 +8,10 @@ import { StoreQrCard } from "../components/StoreQrCard";
 import { StoreShippingCard } from "../components/StoreShippingCard";
 import { StoreCardPaymentsCard } from "../components/StoreCardPaymentsCard";
 import { cardAccountFromSettings } from "../lib/storeCardAccount";
-import { withCommerceReason } from "../lib/commerceRpcReason";
+import { fourAtATime } from "../lib/fourAtATime";
+import { useShortList } from "../lib/shortList";
+import { ListFinder, ListMore } from "../components/ListFinder";
+import { commerceRpcReason, withCommerceReason } from "../lib/commerceRpcReason";
 import { emptyStoreProfile, normalizeStoreProfile, profileFromRow, storeProfileLimits, type StoreProfile } from "../lib/storeProfile";
 
 type LiveProduct = {
@@ -33,6 +36,9 @@ type LiveSettings = {
 };
 
 import { StoreMediaCard } from "../components/StoreMediaCard";
+
+const noProducts: LiveProduct[] = [];
+const productText = (product: LiveProduct) => product.name;
 
 // A store that takes cards needs no payment link.
 function takesCards(data: LiveSettings | null): boolean { const account = cardAccountFromSettings(data?.card_checkout); return account?.status === "ready" && account.on; }
@@ -59,6 +65,9 @@ export function ClientCommerceLiveStore() {
   const modeFetched = useRef(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+
+  const [many, setMany] = useState<{ done: number; of: number } | null>(null); // showing or hiding a whole list
+  const list = useShortList(data?.products ?? noProducts, productText);
 
   useEffect(() => { void load({ initial: true, resetFields: true }); }, []);
 
@@ -297,6 +306,47 @@ export function ClientCommerceLiveStore() {
     setBusy("");
   }
 
+  // Everything in the list on screen (all products, or the ones found by typing) at once, so nobody has to press a thousand buttons after bringing in a spreadsheet.
+  async function toggleMany(makingLive: boolean) {
+    if (!supabase || !verified || busy) return;
+    const matching = list.found.filter((product) => (product.status === "active") !== makingLive);
+    const free = makingLive ? matching.filter((product) => !(Number(product.base_price) > 0)) : [];
+    const chosen = matching.filter((product) => !free.includes(product));
+    const noPrice = free.length ? `${free.length} ${free.length === 1 ? "product has" : "products have"} no price and ${free.length === 1 ? "stays" : "stay"} hidden: ${free.slice(0, 5).map((product) => product.name).join(", ")}${free.length > 5 ? " and more" : ""}.` : "";
+    if (chosen.length === 0) { setMessage(""); setError(noPrice || "There is nothing to change in this list."); return; }
+    const noPhoto = makingLive ? chosen.filter((product) => !product.image_url).length : 0;
+    const count = `${chosen.length} ${chosen.length === 1 ? "product" : "products"}`;
+    if (!window.confirm(makingLive
+      ? `Make ${count} visible in your store?${noPhoto ? ` ${noPhoto} of them ${noPhoto === 1 ? "has" : "have"} no photo yet.` : ""}${noPrice ? ` ${noPrice}` : ""}`
+      : `Hide ${count} from your store? Customers cannot see or buy them until you show them again.`)) return;
+
+    setBusy("many");
+    setError("");
+    setMessage("");
+    setMany({ done: 0, of: chosen.length });
+    let done = 0;
+    let changed = 0;
+    let reason = "";
+    await fourAtATime(chosen, async (product) => {
+      const result = await supabase!.rpc("set_my_commerce_product_live", { product_uuid: product.id, make_active: makingLive });
+      if (!result.error) changed += 1;
+      else {
+        const known = commerceRpcReason(result.error);
+        if (known) reason = known;
+        if (result.error.message.trim() === "This workspace has reached its live product limit.") return false; // the rest would fail too
+      }
+      done += 1;
+      setMany({ done, of: chosen.length });
+      return true;
+    });
+    await load({ initial: false, resetFields: false });
+    const missed = chosen.length - changed;
+    if (changed) setMessage(`${changed} ${changed === 1 ? "product is" : "products are"} now ${makingLive ? "visible" : "hidden"}.${noPrice ? ` ${noPrice}` : ""}`);
+    if (missed) setError(`${missed} ${missed === 1 ? "product" : "products"} could not be changed. ${reason || "Press the button again to try the rest."}`);
+    setMany(null);
+    setBusy("");
+  }
+
   const cardAccount = data ? cardAccountFromSettings(data.card_checkout) : null; // null: this database has no card payments yet
   const liveUrl = data ? `${window.location.origin}${data.public_url}` : "";
 
@@ -374,7 +424,14 @@ export function ClientCommerceLiveStore() {
         <section className="panel panel-wide" data-tour="live-visibility">
           <div className="panel-title"><Store size={20} /><div><h2>Product visibility</h2><p className="subtle">Choose which products customers can see. A product stays hidden until you press Make visible.</p></div></div>
           <p className="subtle">Photos are added on the <a href="/client/commerce/images">Photos page</a>, not here.</p>
-          {(data.products || []).length === 0 ? <div className="empty-state" data-testid="empty-live-products">No products yet. Add your first product, then come back here to show it in your store. <a className="icon-btn" href="/client/commerce/products">Add a product</a></div> : data.products.map((product) => (
+          {(data.products || []).length === 0 ? <div className="empty-state" data-testid="empty-live-products">No products yet. Add your first product, then come back here to show it in your store. <a className="icon-btn" href="/client/commerce/products">Add a product</a></div> : <>
+          <ListFinder label="Find a product" list={list} />
+          {data.products.length > 1 ? <div className="list-many">
+            <button className="icon-btn" disabled={Boolean(busy) || list.found.every((product) => product.status === "active")} onClick={() => void toggleMany(true)} type="button"><ToggleRight size={18} /> {list.query.trim() ? "Make these visible" : "Make all visible"}</button>
+            <button className="icon-btn" disabled={Boolean(busy) || !list.found.some((product) => product.status === "active")} onClick={() => void toggleMany(false)} type="button"><ToggleLeft size={18} /> {list.query.trim() ? "Hide these" : "Hide all"}</button>
+          </div> : null}
+          {many ? <p role="status">{many.done.toLocaleString()} of {many.of.toLocaleString()} done. Please keep this page open.</p> : null}
+          {list.shown.map((product) => (
             <article className="settings-card" key={product.id} style={{ marginBottom: ".75rem" }}>
               <div className="panel-title panel-title-row">
                 <div><strong>{product.name}</strong><p>${Number(product.base_price || 0).toFixed(2)} · {product.status}</p></div>
@@ -385,6 +442,8 @@ export function ClientCommerceLiveStore() {
               </div>
             </article>
           ))}
+          <ListMore list={list} />
+          </>}
         </section>
 
         <StoreBackgroundRequestCard />

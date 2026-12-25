@@ -18,7 +18,41 @@ type UsageSummary = {
   images_remaining: number;
   resets_at: string;
   has_override: boolean;
+  // Only there once draft migration 77 is applied.
+  products_total?: number;
+  products_live?: number;
+  live_product_limit?: number;
+  live_product_override?: number | null;
+  monthly_product_override?: number | null;
 };
+
+// How many products this store may show, and how many new ones a month. Empty = the normal number. Nothing is charged from here.
+function StoreLimits({ row, onSaved }: { row: UsageSummary; onSaved: () => void }) {
+  const [live, setLive] = useState(row.live_product_override?.toString() ?? "");
+  const [monthly, setMonthly] = useState(row.monthly_product_override?.toString() ?? "");
+  const [state, setState] = useState<"" | "saving" | "saved">("");
+  const [error, setError] = useState("");
+  async function save() {
+    if (!supabase || state === "saving") return;
+    const numbers = [live, monthly].map((value) => (value.trim() === "" ? null : Number(value)));
+    if (numbers.some((value) => value !== null && (!Number.isInteger(value) || value < 1 || value > 10_000))) { setState(""); setError("Type a whole number from 1 to 10,000, or leave it empty for the normal number."); return; }
+    setState("saving"); setError("");
+    const result = await supabase.rpc("owner_set_store_limits", { target_client_id: row.client_id, live_products: numbers[0], monthly_products: numbers[1] });
+    if (result.error) { setState(""); setError(`Not saved: ${plainError(result.error.message)}`); return; }
+    setState("saved");
+    onSaved();
+  }
+  return (
+    <details className="status-summary">
+      <summary>Give this store more room</summary>
+      <label className="auth-label"><span>Products shown in the store (normally 500)</span><input className="auth-input" inputMode="numeric" onChange={(event) => setLive(event.target.value)} placeholder="500" value={live} /></label>
+      <label className="auth-label"><span>New products a month (empty: what the plan gives)</span><input className="auth-input" inputMode="numeric" onChange={(event) => setMonthly(event.target.value)} placeholder="From the plan" value={monthly} /></label>
+      <p className="subtle">Up to 10,000. This does not change what the client pays.</p>
+      {error ? <div className="auth-error" role="alert">{error}</div> : null}
+      <button className="icon-btn" disabled={state === "saving"} onClick={() => void save()} type="button">{state === "saving" ? "Saving..." : "Save limits"}</button> {state === "saved" ? <span role="status">Saved.</span> : null}
+    </details>
+  );
+}
 
 function percent(used: number, limit: number) {
   if (limit <= 0) return 100;
@@ -68,8 +102,8 @@ export function OwnerCommerceUsage() {
     void loadUsage();
   }, []);
 
-  async function loadUsage() {
-    setLoading(true);
+  async function loadUsage(quiet = false) {
+    if (!quiet) setLoading(true);
     setError("");
 
     if (!isSupabaseConfigured || !supabase) {
@@ -131,6 +165,14 @@ export function OwnerCommerceUsage() {
                 {row.images_used} of {row.monthly_image_limit} used · {row.images_remaining} remaining · {percent(row.images_used, row.monthly_image_limit)}%
                 <UsageBar used={row.images_used} limit={row.monthly_image_limit} />
               </div>
+              {typeof row.live_product_limit === "number" ? <>
+                <div className="status-summary">
+                  <strong>Products in the store</strong><br />
+                  {(row.products_live ?? 0).toLocaleString()} of {row.live_product_limit.toLocaleString()} shown · {(row.products_total ?? 0).toLocaleString()} in total. The first 500 do not count as new products.
+                  <UsageBar used={row.products_live ?? 0} limit={row.live_product_limit} />
+                </div>
+                <StoreLimits onSaved={() => void loadUsage(true)} row={row} />
+              </> : null}
               <p className="subtle">Maximum image size: {Math.round(row.max_image_bytes / 1048576)} MB{row.has_override ? " · Owner override active" : ""}</p>
             </article>
           ))}

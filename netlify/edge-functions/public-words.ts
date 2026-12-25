@@ -11,7 +11,7 @@ type Context = { next: () => Promise<Response> };
 type Reading = { page: PageWords; keep: boolean };
 const settings = (name: string) => (globalThis as unknown as { Netlify?: { env: { get: (name: string) => string | undefined } } }).Netlify?.env.get(name)?.trim() ?? "";
 
-async function ask(name: string, body: Record<string, string>, signal: AbortSignal): Promise<unknown> {
+async function ask(name: string, body: Record<string, string | number>, signal: AbortSignal): Promise<unknown> {
   const key = settings("VITE_SUPABASE_ANON_KEY");
   const base = settings("VITE_SUPABASE_URL").replace(/\/+$/, "");
   if (!key || !/^https?:\/\//.test(base)) throw new Error("The public database address is not set.");
@@ -32,7 +32,10 @@ async function read(kind: "store" | "book", slug: string, address: string): Prom
     let whole = true;
     const extra = (name: string) => ask(name, store, signal).catch(() => { whole = false; return null; });
     const [row, profile, content] = await Promise.all([ask("get_public_stripe_ready_commerce_storefront", store, signal), extra("get_public_store_profile"), extra("get_public_commerce_website_content")]);
-    return { page: storeWords(row, profile, content, address) ?? emptyPage(kind, true), keep: whole };
+    // A big store answers with its first 48 products; one more read brings about 200 to 500 others in short form, still within the same 1.5 seconds.
+    const total = Number((row as { shelf?: { total?: number } } | null)?.shelf?.total) || 0;
+    const more = total ? await ask("get_public_store_shelf_part", { ...store, part_number: 1, part_count: Math.min(10, Math.max(1, Math.floor(total / 200))) }, signal).catch(() => { whole = false; return null; }) : null;
+    return { page: storeWords(row, profile, content, address, more) ?? emptyPage(kind, true), keep: whole };
   } catch (error) {
     console.warn(`public-words: ${error instanceof Error ? error.message : "failed"}`);
     return { page: emptyPage(kind, false), keep: false };

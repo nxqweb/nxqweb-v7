@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, Boxes, PackagePlus, Plus, Save, Trash2 } from "lucide-react";
+import { ArrowLeft, Boxes, FileSpreadsheet, PackagePlus, Plus, Save, Trash2 } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
 import { isMainLogin, mayChange } from "../lib/staffAccess";
 import { OptionalSection } from "../components/OptionalSection";
 import { ProductImageManager } from "../components/ProductImageManager";
+import { ListFinder, ListMore } from "../components/ListFinder";
 import { ProductTalkBox } from "../components/ProductTalkBox";
+import { useShortList } from "../lib/shortList";
 import { createSmartSorter } from "../lib/talkSorter";
 import { createTalkGateway, smartSortOn, talkToAddOn } from "../lib/talkToAdd";
 
@@ -105,6 +107,8 @@ const emptyDraft: ProductDraft = {
   variants: [{ ...emptyVariant }],
 };
 
+const productText = (product: ProductRow) => [product.name, product.sku, ...(product.variants || []).map((variant) => variant.sku)].filter(Boolean).join(" ");
+
 function toNumber(value: string) {
   const number = Number(value);
   return Number.isFinite(number) ? number : 0;
@@ -123,6 +127,7 @@ export function ClientCommerceProducts() {
     void loadProducts();
   }, []);
 
+  const list = useShortList(products, productText);
   const editing = Boolean(draft.id);
   const availableInventory = useMemo(
     () => draft.variants.reduce((total, variant) => total + Math.max(variant.inventory_quantity - variant.reserved_quantity, 0), 0),
@@ -280,6 +285,9 @@ export function ClientCommerceProducts() {
               <p className="subtle">Add a product with a name, a price and how many you have. Everything else is optional.</p>
             </div>
           </div>
+          {isMainLogin() ? <a className="icon-btn" href="/client/commerce/import">
+            <FileSpreadsheet size={16} /> Bring in a spreadsheet
+          </a> : null}
           {isMainLogin() ? <a className="icon-btn" href="/client/commerce">
             <ArrowLeft size={16} /> Commerce dashboard
           </a> : null}
@@ -377,8 +385,10 @@ export function ClientCommerceProducts() {
         <section className="panel panel-wide">
           <div className="panel-title"><PackagePlus size={20} /><div><h2>Product drafts</h2><p className="subtle">{products.length} verified product{products.length === 1 ? "" : "s"}</p></div></div>
           {products.length === 0 ? <div className="empty-state" data-testid="empty-products">You have no products yet. Fill in the form above and press Save product draft to add your first one.</div> : (
+            <>
+            <ListFinder label="Find a product" list={list} />
             <div className="settings-grid">
-              {products.map((product) => {
+              {list.shown.map((product) => {
                 const variants = product.variants || [];
                 const onHand = variants.reduce((total, variant) => total + Number(variant.inventory_quantity || 0), 0);
                 const available = variants.reduce((total, variant) => total + Math.max(Number(variant.inventory_quantity || 0) - Number(variant.reserved_quantity || 0), 0), 0);
@@ -393,6 +403,8 @@ export function ClientCommerceProducts() {
                 );
               })}
             </div>
+            <ListMore list={list} />
+            </>
           )}
         </section>
         </> : null}

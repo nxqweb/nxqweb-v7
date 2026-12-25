@@ -41,6 +41,7 @@ const ClientCommerceLiveStore = named(() => import("./pages/ClientCommerceLiveSt
 const ClientCommerceOrders = named(() => import("./pages/ClientCommerceOrders"), "ClientCommerceOrders");
 const ClientCommercePreview = named(() => import("./pages/ClientCommercePreview"), "ClientCommercePreview");
 const ClientCommerceProductImages = named(() => import("./pages/ClientCommerceProductImages"), "ClientCommerceProductImages");
+const ClientCommerceImport = named(() => import("./pages/ClientCommerceImport"), "ClientCommerceImport");
 const ClientCommerceProducts = named(() => import("./pages/ClientCommerceProducts"), "ClientCommerceProducts");
 const ClientCommerceReadiness = named(() => import("./pages/ClientCommerceReadiness"), "ClientCommerceReadiness");
 const ClientCommerceRequests = named(() => import("./pages/ClientCommerceRequests"), "ClientCommerceRequests");
@@ -196,6 +197,7 @@ function PageRoutes() {
   if (path === "/client/commerce/requests") return <ClientCommerceRequests />;
   if (path === "/client/commerce/images") return <ClientCommerceProductImages />;
   if (path === "/client/commerce/content") return <ClientCommerceWebsiteContent />;
+  if (path === "/client/commerce/import") return <ClientCommerceImport />;
   if (path === "/client/commerce/products") return <ClientCommerceProducts />;
   if (path === "/client/commerce/usage") return <ClientCommerceUsage />;
   if (path === "/client/commerce/setup") return <ClientCommerceSetup />;

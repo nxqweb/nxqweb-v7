@@ -17,6 +17,7 @@ export type StoreProduct = {
   requires_shipping?: boolean | null;
   category?: { slug: string; name: string; sort_order?: number | null; parents?: { slug: string; name: string; sort_order?: number | null }[] | null } | null; // sent once migration 324 is live; without it the store simply has no category chips
   created_at?: string | null;
+  short?: boolean; // from the short list of a big store (storeShelf.ts): only the first photo and the first words
   variants: StoreVariant[];
 };
 export type CartLine = { product: StoreProduct; variant: StoreVariant; quantity: number };
@@ -107,6 +108,13 @@ export function changeLine(cart: CartLine[], variantId: string, delta: number): 
 // What is stored in the browser: only ids and quantities, never prices (prices always come fresh from the store).
 export function serializeCart(cart: CartLine[]): string {
   return JSON.stringify(cart.map((line) => ({ v: line.variant.id, q: line.quantity })));
+}
+// The options a remembered cart asks for, so a store with many products can fetch just those.
+export function cartOptionIds(raw: string | null): string[] {
+  try {
+    const parsed: unknown = JSON.parse(raw || "[]");
+    return Array.isArray(parsed) ? [...new Set(parsed.slice(0, maxCartLines).map((item) => (item as { v?: unknown } | null)?.v).filter((id): id is string => typeof id === "string" && /^[0-9a-f-]{36}$/i.test(id)))] : [];
+  } catch { return []; }
 }
 export function restoreCart(raw: string | null, products: StoreProduct[]): CartLine[] {
   if (!raw) return [];

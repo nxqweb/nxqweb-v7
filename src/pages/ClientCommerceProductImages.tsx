@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import { ArrowLeft, Images } from "lucide-react";
 import { CommerceNav } from "../components/CommerceNav";
+import { ListFinder } from "../components/ListFinder";
 import { ProductImageManager } from "../components/ProductImageManager";
+import { useShortList } from "../lib/shortList";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
 import { isMainLogin } from "../lib/staffAccess";
 
@@ -16,8 +18,11 @@ type CatalogResult = {
   products?: ProductRow[];
 };
 
+const productText = (product: ProductRow) => product.name;
+
 export function ClientCommerceProductImages() {
   const [products, setProducts] = useState<ProductRow[]>([]);
+  const list = useShortList(products, productText);
   const [selectedProductId, setSelectedProductId] = useState("");
   const [loading, setLoading] = useState(true);
   const [loaded, setLoaded] = useState(false);
@@ -64,6 +69,8 @@ export function ClientCommerceProductImages() {
   }, []);
 
   const selectedProduct = products.find((product) => product.id === selectedProductId);
+  // While someone is searching, the product they are on stays in the list, so its photos never swap away by themselves.
+  const choices = selectedProduct && !list.found.includes(selectedProduct) ? [selectedProduct, ...list.found] : list.found;
 
   return (
     <main className="nxq-page">
@@ -98,10 +105,11 @@ export function ClientCommerceProductImages() {
 
         {!loading && loaded && products.length > 0 ? (
           <section className="panel panel-wide">
+            <ListFinder label="Find a product" list={list} />
             <label className="auth-label">
               <span>Choose product</span>
               <select className="auth-input" value={selectedProductId} onChange={(event) => setSelectedProductId(event.target.value)}>
-                {products.map((product) => (
+                {choices.map((product) => (
                   <option key={product.id} value={product.id}>
                     {product.name} · ${Number(product.base_price || 0).toFixed(2)} · {product.status.replaceAll("_", " ")}
                   </option>

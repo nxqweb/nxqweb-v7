@@ -48,6 +48,7 @@ export const commerceQuickLinks: QuickLinkItem[] = [
   { href: "/client/commerce", label: "Dashboard", hint: "Your store at a glance", icon: "dashboard" },
   { href: "/client/commerce/tutorial", label: "Tutorial", hint: "Launch your store step by step", icon: "tutorial" },
   { href: "/client/commerce/products", label: "Products", hint: "Add and edit what you sell", icon: "products" },
+  { href: "/client/commerce/import", label: "Bring in a spreadsheet", hint: "Add your whole product list at once", icon: "files" },
   { href: "/client/commerce/images", label: "Photos", hint: "Add pictures to your products", icon: "photos" },
   { href: "/client/commerce/live", label: "Live store", hint: "Open your store and copy its link", icon: "store" },
   { href: "/client/commerce/orders", label: "Orders", hint: "See orders and confirm payments", icon: "orders" },

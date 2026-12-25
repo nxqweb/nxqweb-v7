@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { CircleCheck, Search, Share2, ShoppingCart, Store, MessageSquareText } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
 import { safePaymentUrl } from "../lib/safeUrl";
@@ -29,10 +29,12 @@ import { TicketAsked, TicketTimes } from "../components/store/TicketTimes";
 import { checkBookingRequest } from "../lib/bookingForm";
 import { orderNote, type TicketTime } from "../lib/siteTicket";
 import { useSiteTicket } from "../lib/useSiteTicket";
+import { readStoreProducts, shelfFrom, withFresh, type StoreShelf } from "../lib/storeShelf";
+import { useStoreShelf } from "../lib/useStoreShelf";
 import { innerPath, shownPath, siteBookingPage, sitePlace } from "../lib/sitePlace";
 import { mergeCheckoutAutofill, normalizeProfileInput, profileToCheckoutFields, shopperAccountPath, type ShopperProfileRow } from "../lib/shopperAccount";
 import {
-  addLine, cartCount, cartNeedsShipping, cartStorageKey, cartTotal, changeLine, firstSentence, formatMoney, friendlyCheckoutError, isStockRefusal, newCheckoutKey, productHash, refitCart, restoreCart, serializeCart, slugFromHash,
+  addLine, cartCount, cartNeedsShipping, cartOptionIds, cartStorageKey, cartTotal, changeLine, firstSentence, formatMoney, friendlyCheckoutError, isStockRefusal, newCheckoutKey, productHash, refitCart, restoreCart, serializeCart, slugFromHash,
   type CartLine, type StoreProduct, type StoreVariant,
 } from "../lib/storeCatalog";
 import { recentOrderKey, recentOrderMinutesLeft, restoreRecentOrder, serializeRecentOrder, type RecentOrder } from "../lib/recentOrder";
@@ -41,7 +43,7 @@ import { checkPublicForm, withFormPass } from "../lib/formGuard";
 import { accentFromLogoUrl, autoLookVars } from "../lib/logoPalette";
 import { noShipping, shippingFor, shippingHint, shippingRuleActive, shippingRuleFromRow, type DeliveryMethod, type ShippingRule } from "../lib/storeShipping";
 
-type StoreData = { store: { name: string; slug: string; currency: string; stripe_payment_link?: string | null; paypal_url?: string | null; venmo_url?: string | null; payment_note?: string | null; card_checkout?: unknown }; products: StoreProduct[] };
+type StoreData = { store: { name: string; slug: string; currency: string; stripe_payment_link?: string | null; paypal_url?: string | null; venmo_url?: string | null; payment_note?: string | null; card_checkout?: unknown }; products: StoreProduct[]; shelf?: StoreShelf | null };
 type OrderResult = { order_number: string; total: number; currency: string; subtotal?: number; shipping_total?: number; delivery_method?: string; stripe_payment_link?: string | null; paypal_url?: string | null; venmo_url?: string | null; payment_note?: string | null };
 
 const readKeptDetails = (slug: string) => { try { return restoreDetails(window.sessionStorage.getItem(keptDetailsKey(slug)), Date.now()); } catch { return null; } };
@@ -167,7 +169,18 @@ export function PublicCommerceStorefront() {
       // The cart is only shown as "what you ordered" when it adds up to exactly what was paid (another tab may have changed it).
       setBought(basketNow.current?.cents === Math.round(cardPaid.total * 100) ? basketNow.current.bought : null); }
   }, [cardPaid, cartReady]); // eslint-disable-line react-hooks/exhaustive-deps -- runs once per confirmed payment
-  const openProduct = useMemo(() => (openSlug && data ? data.products.find((p) => p.slug === openSlug) ?? null : null), [openSlug, data]);
+  // A store with many products starts with the first ones; the rest comes when a shopper searches, filters, sorts or wants to see more (src/lib/storeShelf.ts).
+  const shelf = useStoreShelf(slug, data?.products, data?.shelf ?? null, openSlug);
+  const { products, listed: openProduct, load: loadShelf } = shelf;
+  const related = useMemo(() => (openProduct ? relatedProducts(openProduct, products) : []), [openProduct, products]);
+  const everythingNeeded = !shelf.complete && (activeFilterCount(filters) > 0 || filters.sort !== "featured" || pages * productsPerPage > products.length);
+  useEffect(() => { if (everythingNeeded) void loadShelf(); }, [everythingNeeded, loadShelf]);
+  const filterBar = products.length >= minProductsForFilters || (products.length > 0 && activeFilterCount(filters) > 0); // a shared link with a filter in it can always be cleared
+  const wantedFilters = filterBar || branding?.logo ? filters : noFilters;
+  const calmFilters = useDeferredValue(wantedFilters); // typing stays quick in a store with thousands of products
+  const usedFilters = shelf.total > 200 ? calmFilters : wantedFilters;
+  // Search, categories, filters and sorting work on the products already on the page (no server call, nothing is stored).
+  const results = useMemo(() => findProducts(products, usedFilters), [products, usedFilters]);
 
   const cardMode = orderMode.mode === "online" ? cardModeFrom(data?.store.card_checkout) : "off";
   const otherWays = data ? listWays([safePaymentUrl("paypal", data.store.paypal_url) ? "PayPal" : "", safePaymentUrl("venmo", data.store.venmo_url) ? "Venmo" : "", safePaymentUrl("stripe", data.store.stripe_payment_link) ? "a payment link" : ""].filter(Boolean)) : "";
@@ -257,7 +270,7 @@ export function PublicCommerceStorefront() {
     // Never wait longer than 3 seconds for it: a slow answer must not keep an otherwise ready store on the loading screen.
     await Promise.race([modeLoad, new Promise((resolve) => window.setTimeout(resolve, 3000))]);
     if (result.error || !result.data) setError("This storefront is not open yet.");
-    else setData(result.data as StoreData);
+    else setData({ ...(result.data as StoreData), shelf: shelfFrom(result.data) });
     setLoading(false);
   }
 
@@ -419,8 +432,20 @@ export function PublicCommerceStorefront() {
   // The cart is remembered in this browser (ids and quantities only) so a refresh does not lose it. Prices and stock always come fresh from the store.
   useEffect(() => {
     if (!data || cartReady) return;
-    try { setCart(restoreCart(window.localStorage.getItem(cartStorageKey(slug)), data.products)); } catch { /* private browsing: start with an empty cart */ }
-    setCartReady(true);
+    let raw: string | null = null;
+    try { raw = window.localStorage.getItem(cartStorageKey(slug)); } catch { /* private browsing: start with an empty cart */ }
+    const missing = data.shelf ? cartOptionIds(raw).filter((id) => !data.products.some((product) => product.variants.some((variant) => variant.id === id))) : [];
+    if (missing.length === 0 || !supabase) { setCart(restoreCart(raw, data.products)); setCartReady(true); return; }
+    let live = true;
+    const db = supabase;
+    void (async () => { // a big store: the products of the cart may not be among the first ones
+      const found = await readStoreProducts(db, slug, { variants: missing }) ?? await readStoreProducts(db, slug, { variants: missing }) ?? [];
+      if (!live) return;
+      const kept = restoreCart(raw, [...data.products, ...found]);
+      setCart((now) => now.reduce((cart, line) => addLine(cart, line.product, line.variant, line.quantity).cart, kept)); // with anything added in the meantime
+      setCartReady(true);
+    })();
+    return () => { live = false; };
   }, [data, cartReady, slug]);
   useEffect(() => {
     if (!cartReady) return;
@@ -469,6 +494,15 @@ export function PublicCommerceStorefront() {
 
   // Stock changed while the customer was shopping: get fresh numbers and fit the cart to them, so the next try can work.
   async function refitToStock(): Promise<boolean> {
+    if (data?.shelf) { // a big store: only the products in the cart are asked for again
+      const latest = await shelf.refresh(cart);
+      if (!latest) return false;
+      const refit = refitCart(cart, latest);
+      const asked = new Set(cart.map((line) => line.product.id));
+      setData((now) => (now ? { ...now, products: withFresh(now.products, latest, asked) } : now));
+      setCart(refit.cart);
+      return refit.changed;
+    }
     const fresh = supabase ? await supabase.rpc("get_public_stripe_ready_commerce_storefront", { store_slug_value: slug }) : null;
     if (!fresh || fresh.error || !fresh.data) return false;
     const freshData = fresh.data as StoreData;
@@ -551,17 +585,18 @@ export function PublicCommerceStorefront() {
   if (!data) return <main className="nxq-page store-theme"><section className="portal-shell"><h1>Store unavailable</h1><div className="auth-error" role="alert">{error || "Store unavailable."}</div><p className="subtle">If a shop gave you this link, please check back soon.</p></section></main>;
 
   const currency = data.store.currency;
-  // Search, categories, filters and sorting work on the products already on the page (no server call, nothing is stored).
-  const filterBar = data.products.length >= minProductsForFilters || (data.products.length > 0 && activeFilterCount(filters) > 0); // a shared link with a filter in it can always be cleared
-  const results = findProducts(data.products, filterBar || branding?.logo ? filters : noFilters);
   const visibleProducts = results.exact;
   const closeProducts = pages * productsPerPage >= visibleProducts.length ? results.close : []; // guesses come after everything that really matches
   const asked = filters.query.trim();
   // A category or price button can hide what the shopper is asking for; the empty page then offers to look in the whole store.
-  const elsewhere = visibleProducts.length + closeProducts.length === 0 && asked ? findProducts(data.products, { ...noFilters, query: filters.query }) : null;
+  const elsewhere = visibleProducts.length + closeProducts.length === 0 && asked ? findProducts(products, { ...noFilters, query: filters.query }) : null;
   const elsewhereCount = elsewhere ? elsewhere.exact.length + elsewhere.close.length : 0;
   const productCard = (product: StoreProduct) => <StoreProductCard key={product.id} product={product} currency={currency} onOpen={openProductView} onAdd={add} viewOnly={orderMode.mode === "menu" || closed} inBubble={design === "bubbles"} />;
   const pageProducts = visibleProducts.slice(0, pages * productsPerPage);
+  // A big store before all its products are here: a search must not answer from the first few only.
+  const looking = everythingNeeded && (activeFilterCount(filters) > 0 || filters.sort !== "featured");
+  const resultCount = shelf.complete || looking ? visibleProducts.length : shelf.total;
+  const tryAgain = <button className="wide-btn" type="button" onClick={() => void loadShelf()}>Try again</button>;
   const tagline = profile?.about ? firstSentence(profile.about) : orderMode.mode === "menu" ? "Take a look at our menu." : "Order directly from the shop.";
 
   const canOrder = orderMode.mode !== "menu" && !closed;
@@ -681,16 +716,17 @@ export function PublicCommerceStorefront() {
 
         {branding?.logo && data.products.length > 0 ? <h2 className="store-section-title" data-testid="store-section-title">{orderMode.mode === "menu" ? "Our menu" : "Our products"}</h2> : null}
         {!bubbles ? <>{branding?.logo && data.products.length === 0 ? <img className="store-opening-logo" src={logoCut && logoCut.source === branding.logo ? logoCut.url : branding.logo} data-cutout={logoCut && logoCut.source === branding.logo ? "true" : undefined} alt="" /> : null}</> : null}
-        {filterBar ? <StoreFilterBar products={data.products} filters={filters} results={results} currency={currency} viewOnly={orderMode.mode === "menu" || closed} onChange={changeFilters} /> : null}
+        {filterBar ? <StoreFilterBar choices={shelf.choices} total={shelf.total} looking={looking} onNear={() => void loadShelf()} filters={filters} results={results} currency={currency} viewOnly={orderMode.mode === "menu" || closed} onChange={changeFilters} /> : null}
         <section className="store-product-grid" id="products" aria-label="Products" data-size={data.products.length <= 3 ? "few" : data.products.length > 8 ? "many" : undefined}>
           {data.products.length === 0 && bubbles ? <StoreBubbleShelf />
             : data.products.length === 0 ? <div className="empty-state store-empty"><strong>Our shop is opening soon.</strong><p>New products are on the way. Please check back soon.</p></div>
+            : looking ? <div className="empty-state store-empty" role="status" data-testid="store-looking">{shelf.failed ? <><strong>We could not look through the whole store.</strong><p>Please check your connection.</p>{tryAgain}</> : <strong>Looking through all {shelf.total.toLocaleString("en-US")} products...</strong>}</div>
             : visibleProducts.length + closeProducts.length === 0 ? <div className="empty-state store-empty" data-testid="store-search-empty"><strong>{asked ? "Nothing matches that search." : "Nothing matches these filters."}</strong><p>{asked ? "Try a different word, or clear the search." : "Try fewer filters, or show everything."}</p>{elsewhereCount > 0 ? <button className="wide-btn" type="button" onClick={() => changeFilters({ ...noFilters, query: filters.query, sort: filters.sort })}>Look in the whole store ({elsewhereCount})</button> : null}<button className="icon-btn" type="button" onClick={() => changeFilters({ ...noFilters, sort: filters.sort })}>Show all products</button></div>
             : pageProducts.map(productCard)}
-          {closeProducts.length > 0 ? <h3 className="store-close-title" data-testid="store-close-title">{results.relaxed ? `Nothing ${requestLabel(results.request, (value) => formatMoney(value, currency))} right now. These come closest.` : visibleProducts.length > 0 ? "Close to what you asked for" : `Close matches for \u201c${asked}\u201d`}</h3> : null}
-          {closeProducts.map(productCard)}
+          {closeProducts.length > 0 && !looking ? <h3 className="store-close-title" data-testid="store-close-title">{results.relaxed ? `Nothing ${requestLabel(results.request, (value) => formatMoney(value, currency))} right now. These come closest.` : visibleProducts.length > 0 ? "Close to what you asked for" : `Close matches for \u201c${asked}\u201d`}</h3> : null}
+          {looking ? null : closeProducts.map(productCard)}
         </section>
-        {pageProducts.length < visibleProducts.length ? <div className="store-more"><p className="subtle">Showing {pageProducts.length} of {visibleProducts.length}</p><button className="icon-btn" type="button" onClick={() => setPages((now) => now + 1)}>Show more products</button></div> : null}
+        {!looking && pageProducts.length < resultCount ? <div className="store-more"><p className="subtle" role="status">{shelf.failed && everythingNeeded ? "More products could not be loaded." : `Showing ${pageProducts.length} of ${resultCount.toLocaleString("en-US")}`}</p>{shelf.failed && everythingNeeded ? tryAgain : <button className="icon-btn" type="button" disabled={everythingNeeded} onClick={() => setPages((now) => now + 1)}>{everythingNeeded ? "Loading more..." : "Show more products"}</button>}</div> : null}
 
       </>}
       {bubbles ? <>{customRequestCard}{browsing ? <StoreMessageAndVerse website={website} /> : null}</> : null}
@@ -705,7 +741,7 @@ export function PublicCommerceStorefront() {
           {socialHref(shownProfile.socialUrl) ? <li><a href={socialHref(shownProfile.socialUrl)} target="_blank" rel="noopener noreferrer">Find us online</a></li> : null}
         </ul> : null}
       </section> : null; })()}
-      {openProduct && browsing ? <StoreProductDialog key={openProduct.id} product={openProduct} currency={currency} onClose={closeProductView} onAdd={add} viewOnly={orderMode.mode === "menu" || closed} related={relatedProducts(openProduct, data.products)} onOpen={openProductView} /> : null}
+      {openProduct && browsing ? <StoreProductDialog key={openProduct.id} product={openProduct} currency={currency} onClose={closeProductView} onAdd={add} viewOnly={orderMode.mode === "menu" || closed} related={related} onOpen={openProductView} /> : null}
       <div className="store-toast" role="status" aria-live="polite" data-testid="store-toast">{drawerOpen ? "" : toast}</div>
       {drawerOpen && (canOrder || times.length > 0) && !order && !thanks && !requestSent ? <StoreCartDrawer cart={buying} timeCount={times.length} times={ticket.on ? <TicketTimes times={times} waitAt={waiting ? ticket.ticket.waitAt : ""} waiting="Your order waits for you here." onRemove={ticket.remove} /> : undefined} currency={currency} message={toast} shippingNote={hint} checkoutLabel={checkingOut ? "Back to checkout" : "Checkout"} onQuantity={changeQuantity} onCheckout={() => { if (!checkingOut) goTo("checkout"); }} onClose={() => { setDrawerOpen(false); setToast(""); }} /> : null}
       <StoreCredit />
