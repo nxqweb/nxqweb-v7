@@ -3,7 +3,7 @@
 // Draft, NOT in supabase/functions yet: see README.md in this folder ("Adopting"), every step is gated.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { constantTimeEqual } from "../_shared/constant-time-equal.ts";
-import { handleCallEnded, handleCallStarted, sweepStuckCalls, type Alert, type EndDeps, type StartDeps } from "./core.ts";
+import { handleCallCost, handleCallEnded, handleCallStarted, sweepStuckCalls, type Alert, type EndDeps, type StartDeps } from "./core.ts";
 import { buildBusinessKnowledge, type KnowledgeBooking } from "./knowledge.ts";
 import { providers } from "./provider.ts";
 
@@ -80,6 +80,11 @@ Deno.serve(async (req) => {
     const lower: Record<string, string> = {};
     req.headers.forEach((value, key) => { lower[key.toLowerCase()] = value; });
     if (!(await provider.verify(raw, lower, secret("NXQ_RECEPTIONIST_WEBHOOK_SECRET"), Math.floor(Date.now() / 1000)))) return respond({ ok: false, error: "Invalid signature." }, 401);
+    // A tool the assistant used (it only needs a short answer), then orders that need no database: speak, hang up, stop a conversation that goes in circles.
+    const reply = provider.toolReply?.(raw);
+    if (reply) return respond(reply);
+    const steps = provider.during?.(raw) ?? [];
+    if (steps.length) await provider.send?.(steps, secret("NXQ_RECEPTIONIST_PROVIDER_KEY"));
     const event = provider.parse(raw);
     if (!event) return respond({ ok: true, ignored: true }, 202);
 
@@ -130,7 +135,10 @@ Deno.serve(async (req) => {
         },
       };
       const instruction = await handleCallStarted(event, deps, { enabled: true, providerKey, estimatedCentsPerMinute: perMinuteRaw ? Number(perMinuteRaw) : null });
-      return respond({ ok: true, instruction });
+      if (!provider.begin || !provider.send) return respond({ ok: true, instruction });
+      // The phone company gets orders, not our reasoning: its answer holds no facts and no numbers.
+      await provider.send(provider.begin(instruction, raw), secret("NXQ_RECEPTIONIST_PROVIDER_KEY"));
+      return respond({ ok: true });
     }
 
     const deps: EndDeps = {
@@ -158,7 +166,7 @@ Deno.serve(async (req) => {
         if (result.error) throw new Error("finalize failed");
       },
     };
-    const ended = await handleCallEnded(event, deps, { providerKey });
+    const ended = event.type === "call_cost" ? await handleCallCost(event, deps, { providerKey }) : await handleCallEnded(event, deps, { providerKey });
     await raise(ended.alerts);
     // A failure to settle is answered 5xx so the provider retries; the finish step is idempotent, so a retry never bills or creates a lead twice.
     if (!ended.ok) return respond({ ok: false, reason: ended.reason }, 503);

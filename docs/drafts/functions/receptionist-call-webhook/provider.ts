@@ -1,6 +1,7 @@
 // The provider-neutral door for the AI receptionist. A real phone or voice-AI vendor gets its own small adapter that implements this interface; the Terium rules in
 // core.ts never learn which vendor is behind it. The PRETEND provider below exists so the whole flow can be proven with no phone network, no account and no key.
 // Pure: no network, no environment, no logging.
+import type { Instruction } from "./core.ts";
 
 export type CollectedDetails = {
   callerName: string | null;
@@ -18,7 +19,13 @@ export type CallEvent =
   | {
     type: "call_ended"; providerCallId: string; durationSeconds: number; costCents: number | null;
     outcome: string; summary: string | null; collected: CollectedDetails;
-  };
+    // True when the phone company sends the price in a later event: the reservation then stays held until that event settles it.
+    costLater?: boolean;
+  }
+  | { type: "call_cost"; providerCallId: string; costCents: number | null };
+
+// One order to the phone company about a live call. orElse is tried once when the order fails, so a caller is never left in silence.
+export type Command = { callId: string; name: string; body: Record<string, unknown>; orElse?: Command };
 
 export interface VoiceProvider {
   readonly key: string;
@@ -26,6 +33,12 @@ export interface VoiceProvider {
   verify(raw: string, headers: Record<string, string>, secret: string, nowSeconds: number): Promise<boolean>;
   // Turns the vendor's body into an Terium event, or null for events we do not act on.
   parse(raw: string): CallEvent | null;
+  // Only for phone companies that take orders in separate requests instead of in our answer. Both are pure: they decide, send() does.
+  begin?(instruction: Instruction, raw: string): Command[];
+  during?(raw: string): Command[];
+  // The answer to a tool the assistant used during the call, or null when the request is not a tool.
+  toolReply?(raw: string): Record<string, unknown> | null;
+  send?(commands: readonly Command[], apiKey: string): Promise<boolean>;
 }
 
 export const REPLAY_WINDOW_SECONDS = 300;
@@ -93,5 +106,5 @@ export const pretendProvider: VoiceProvider = {
   },
 };
 
-// Only providers listed here can be selected. The real vendor adapters are added on adoption, after the owner chooses a direction.
+// Only providers listed here can be selected. One real adapter is written next to this file (README.md) but NOT listed: adding it is one line, after the owner says yes to an account.
 export const providers: Record<string, VoiceProvider> = { pretend: pretendProvider };

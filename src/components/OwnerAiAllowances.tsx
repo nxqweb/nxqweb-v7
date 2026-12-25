@@ -36,7 +36,7 @@ export function OwnerAiAllowances() {
 
   return (
     <section aria-labelledby="ai-allowance-title" className="panel panel-wide" data-testid="owner-ai-allowances">
-      <div className="panel-title"><Sparkles aria-hidden="true" size={20} /><div><h2 id="ai-allowance-title">AI in each plan</h2><p className="subtle">The most AI you pay for, per client and month. When it is used up the AI stops and the client can ask for more. Empty means the old rule.</p></div></div>
+      <div className="panel-title"><Sparkles aria-hidden="true" size={20} /><div><h2 id="ai-allowance-title">AI in each plan</h2><p className="subtle">The most AI you pay for, per client and month. When it is used up the AI stops and the client can ask for more. Empty means the small limit from before.</p></div></div>
       {form.plans.map((plan) => {
         const kept = keptPercent(plan.price, plan.month); const keptFirst = keptPercent(plan.price, plan.first);
         return (
