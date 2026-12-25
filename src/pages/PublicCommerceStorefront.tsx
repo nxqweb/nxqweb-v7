@@ -6,6 +6,9 @@ import { orderPaymentHref } from "../lib/paymentLinks";
 import { fetchShopperProfile, saveShopperProfile } from "../lib/shopperApi";
 import { storeLookFromRow, type StoreBranding } from "../lib/storeBranding";
 import { buildEmailOrder, emailOrderLink, onlineMode, orderModeFromRow, type OrderMode } from "../lib/emailOrder";
+import { storeDesignFor, type StoreDesign } from "../lib/storeDesigns";
+import { StoreBubbleSky } from "../components/store/bubbles/StoreBubbleSky";
+import { StoreBubbleShelf, StoreBubbleStage } from "../components/store/bubbles/StoreBubbleStage";
 import { StoreCredit } from "../components/StoreCredit";
 import { StoreProductCard } from "../components/store/StoreProductCard";
 import { StoreProductDialog } from "../components/store/StoreProductDialog";
@@ -75,6 +78,7 @@ export function PublicCommerceStorefront() {
   const [profile, setProfile] = useState<StoreProfile | null>(null);
   const [customRequestsOpen, setCustomRequestsOpen] = useState(false);
   const [branding, setBranding] = useState<StoreBranding | null>(null); // this shop's own colors and logo (owner-set, migration 286)
+  const [design, setDesign] = useState<StoreDesign | null>(null); // a design made for this one shop (src/lib/storeDesigns.ts)
   // The big logo in the showcase hero: a logo saved on a plain white background is turned transparent automatically (src/lib/logoCutout.ts), so nobody has to supply a special file.
   const [logoCut, setLogoCut] = useState<{ source: string; url: string; mark: string | null; size: number } | null>(null);
   // Automatic colors (owner decision 2026-11-24): when the owner has NOT set colors for this shop, they come from the client's own logo (src/lib/logoPalette.ts). Owner-set colors always win.
@@ -248,7 +252,7 @@ export function PublicCommerceStorefront() {
     if (!supabase) return;
     try {
       const result = await supabase.rpc("get_public_store_look", { store_slug_value: slug });
-      if (!result.error) setBranding(storeLookFromRow(result.data));
+      if (!result.error) { setBranding(storeLookFromRow(result.data)); setDesign(storeDesignFor(result.data)); }
     } catch { /* default look */ }
   }
 
@@ -507,7 +511,7 @@ export function PublicCommerceStorefront() {
   // A category or price button can hide what the shopper is asking for; the empty page then offers to look in the whole store.
   const elsewhere = visibleProducts.length + closeProducts.length === 0 && asked ? findProducts(data.products, { ...noFilters, query: filters.query }) : null;
   const elsewhereCount = elsewhere ? elsewhere.exact.length + elsewhere.close.length : 0;
-  const productCard = (product: StoreProduct) => <StoreProductCard key={product.id} product={product} currency={currency} onOpen={openProductView} onAdd={add} viewOnly={orderMode.mode === "menu" || closed} />;
+  const productCard = (product: StoreProduct) => <StoreProductCard key={product.id} product={product} currency={currency} onOpen={openProductView} onAdd={add} viewOnly={orderMode.mode === "menu" || closed} inBubble={design === "bubbles"} />;
   const pageProducts = visibleProducts.slice(0, pages * productsPerPage);
   const tagline = profile?.about ? firstSentence(profile.about) : orderMode.mode === "menu" ? "Take a look at our menu." : "Order directly from the shop.";
 
@@ -517,6 +521,10 @@ export function PublicCommerceStorefront() {
   const browsing = !order && !checkingOut && !thanks;
   const hint = shippingOn ? shippingHint(shippingRule, total, needsShipping, delivery, (amount) => formatMoney(amount, currency)) : "";
   const errorBox = error ? <div className="auth-error" role="alert" ref={errorRef}>{error}</div> : null; // at the checkout it sits right above the pay button
+  const infoShown = Boolean(website && websiteHasInfo(website));
+  const aboutShown = infoShown || Boolean(profile); // About and Contact are only in the menu when there is something to jump to
+  const bubbles = design === "bubbles"; // this design opens with the logo, so what other stores show above the products sits below them
+  const customRequestCard = customRequestsOpen && browsing && !closed ? <section className="notice-card" data-testid="custom-request-card" aria-label="Custom orders"><strong>Want something made just for you?</strong><p>Tell the shop what you have in mind. You can add a photo or a link, and the shop replies to say if it can make it.</p><a className="icon-btn" href={`/store/request?store=${encodeURIComponent(slug)}`}><MessageSquareText size={16} /> Request a custom order</a></section> : null;
   const emailPanel = emailOrder ? <section className="panel panel-wide" id="email-order-panel" data-testid="email-order-panel">
           <h2>Almost done: send your order email</h2>
           {emailOrder.shortened ? <div className="notice-card" role="note" data-testid="email-order-shortened">Your order is long, so the email link may show only part of it. If anything is missing, press <strong>Copy order text</strong> and paste the whole order into an email instead.</div> : null}
@@ -534,15 +542,16 @@ export function PublicCommerceStorefront() {
         </section> : null;
 
   return (
-    <main className="nxq-page store-theme" id="top" data-view={checkingOut ? "checkout" : thanks ? "thanks" : undefined} data-branded={branding ? "true" : undefined} data-auto-look={autoVars ? "true" : undefined} data-showcase={branding?.logo ? "true" : undefined} data-look-font={branding?.serifHeadings ? "serif" : undefined} style={branding ? ({ ...branding.vars, ...(autoVars ?? {}), ...(branding.background ? { "--store-bg-overlay": String(branding.backgroundOverlay) } : {}), ...(logoCut && logoCut.source === branding.logo ? { "--showcase-logo-size": `${logoCut.size}px` } : {}) } as React.CSSProperties) : undefined}>
+    <main className="nxq-page store-theme" id="top" data-view={checkingOut ? "checkout" : thanks ? "thanks" : undefined} data-branded={branding ? "true" : undefined} data-auto-look={autoVars ? "true" : undefined} data-showcase={branding?.logo ? "true" : undefined} data-design={design ?? undefined} data-look-font={branding?.serifHeadings ? "serif" : undefined} style={branding ? ({ ...branding.vars, ...(autoVars ?? {}), ...(branding.background ? { "--store-bg-overlay": String(branding.backgroundOverlay) } : {}), ...(logoCut && logoCut.source === branding.logo ? { "--showcase-logo-size": `${logoCut.size}px` } : {}) } as React.CSSProperties) : undefined}>
       {branding?.background ? <div className="store-bg-image" aria-hidden="true"><img src={branding.background} alt="" decoding="async" /></div> : null}
+      {bubbles && !branding?.background && !checkingOut && !thanks ? <StoreBubbleSky /> : null}
       {branding?.logo ? <div className="store-bg-logo" aria-hidden="true"><img src={logoCut && logoCut.source === branding.logo ? logoCut.url : branding.logo} data-cutout={logoCut && logoCut.source === branding.logo ? "true" : undefined} alt="" /></div> : null}
       <section className="portal-shell">
       <StoreAnnouncement website={website} />
-      <div className="panel-title panel-title-row store-header"><div className="panel-title">{branding?.logo ? <img className="store-logo" src={logoCut && logoCut.source === branding.logo && logoCut.mark ? logoCut.mark : branding.logo} data-mark={logoCut && logoCut.source === branding.logo && logoCut.mark ? "true" : undefined} alt="" width={64} height={64} /> : <Store size={24} />}<div><h1>{data.store.name}</h1><p className="subtle">{orderMode.mode === "menu" ? "Menu · call or email to order" : orderMode.mode === "email" ? "Order by email · the shop replies with how to pay" : cardMode !== "off" ? "Secure checkout · your payment goes straight to this shop" : "Secure order request · payment goes directly to this business"}</p></div></div>{branding?.logo ? <nav className="store-nav" aria-label="Store sections"><a href="#top">Home</a><a href="#products">Shop</a><a href="#store-about">About</a><a href="#store-about">Contact</a></nav> : null}<div>{branding?.logo ? <button className="icon-btn store-search-btn" type="button" aria-label="Search products" aria-expanded={filterBar ? undefined : searchOpen} onClick={() => { if (filterBar) document.getElementById("store-find")?.focus(); else setSearchOpen((open) => !open); }}><Search size={18} /></button> : null}{accountsEnabled ? <a className="icon-btn" href={shopperAccountPath(slug)}>{signedIn ? "My account" : "Sign in"}</a> : null} <button className="icon-btn" type="button" onClick={() => void shareStore()} aria-label="Share this store"><Share2 size={16} /> Share</button> {browsing && canOrder ? <button className="store-cart-link" type="button" onClick={() => setDrawerOpen(true)} aria-label={`Cart, ${itemCount} ${itemCount === 1 ? "item" : "items"}`}><ShoppingCart size={22} /> <span className="store-cart-count">{itemCount}</span></button> : null}</div></div>
+      <div className="panel-title panel-title-row store-header"><div className="panel-title">{branding?.logo ? <img className="store-logo" src={logoCut && logoCut.source === branding.logo && logoCut.mark ? logoCut.mark : branding.logo} data-mark={logoCut && logoCut.source === branding.logo && logoCut.mark ? "true" : undefined} alt="" width={64} height={64} /> : <Store size={24} />}<div><h1>{data.store.name}</h1><p className="subtle">{orderMode.mode === "menu" ? "Menu · call or email to order" : orderMode.mode === "email" ? "Order by email · the shop replies with how to pay" : cardMode !== "off" ? "Secure checkout · your payment goes straight to this shop" : "Secure order request · payment goes directly to this business"}</p></div></div>{branding?.logo ? <nav className="store-nav" aria-label="Store sections"><a href="#top">Home</a><a href="#products">Shop</a>{aboutShown ? <><a href="#store-about">About</a><a href="#store-about">Contact</a></> : null}</nav> : null}<div>{branding?.logo ? <button className="icon-btn store-search-btn" type="button" aria-label="Search products" aria-expanded={filterBar ? undefined : searchOpen} onClick={() => { if (filterBar) document.getElementById("store-find")?.focus(); else setSearchOpen((open) => !open); }}><Search size={18} /></button> : null}{accountsEnabled ? <a className="icon-btn" href={shopperAccountPath(slug)}>{signedIn ? "My account" : "Sign in"}</a> : null} <button className="icon-btn" type="button" onClick={() => void shareStore()} aria-label="Share this store"><Share2 size={16} /> Share</button> {browsing && canOrder ? <button className="store-cart-link" type="button" onClick={() => setDrawerOpen(true)} aria-label={`Cart, ${itemCount} ${itemCount === 1 ? "item" : "items"}`}><ShoppingCart size={22} /> <span className="store-cart-count">{itemCount}</span></button> : null}</div></div>
       {branding?.logo && searchOpen && browsing ? <div className="store-search" role="search"><StoreSearchBox id="store-search-input" query={filters.query} onQuery={(query) => changeFilters({ ...filters, query })} onDone={() => document.getElementById("products")?.scrollIntoView({ block: "start" })} autoFocus /></div> : null}
       {checkingOut ? null : errorBox}
-      {customRequestsOpen && browsing && !closed ? <section className="notice-card" data-testid="custom-request-card" aria-label="Custom orders"><strong>Want something made just for you?</strong><p>Tell the shop what you have in mind. You can add a photo or a link, and the shop replies to say if it can make it.</p><a className="icon-btn" href={`/store/request?store=${encodeURIComponent(slug)}`}><MessageSquareText size={16} /> Request a custom order</a></section> : null}
+      {bubbles ? null : customRequestCard}
       {card.checking ? <section className="notice-card" role="status" data-testid="card-checking"><strong>Checking your payment...</strong><p>This takes a few seconds. Please keep this page open.</p></section> : null}
       {card.left && browsing ? <section className="notice-card" role="status" data-testid="card-left"><p>{card.left}</p>{itemCount > 0 ? <button className="icon-btn" type="button" onClick={() => goTo("checkout")}>Back to checkout</button> : null}</section> : null}
       {card.waiting ? <section className="notice-card" role="status" data-testid="card-waiting"><strong>Your payment is still being confirmed.</strong><p>Please do not pay again. If it went through, Stripe emails you a receipt.</p><button className="icon-btn" type="button" onClick={() => void card.checkAgain()}>Check again</button></section> : null}
@@ -553,7 +562,7 @@ export function PublicCommerceStorefront() {
         <button className="wide-btn" type="button" onClick={() => { setOrder(recentOrder.order); setRecentOrder(null); window.scrollTo?.({ top: 0 }); }}>Show how to pay</button>
         <button className="icon-btn" type="button" onClick={forgetRecentOrder}>I already paid</button>
       </section> : null}
-      {browsing ? <StoreMessageAndVerse website={website} /> : null}
+      {browsing && !bubbles ? <StoreMessageAndVerse website={website} /> : null}
 
       {order ? <section className="store-thanks">
         <CircleCheck className="store-thanks-mark" size={64} strokeWidth={1.5} aria-hidden="true" />
@@ -596,7 +605,7 @@ export function PublicCommerceStorefront() {
         onBack={() => goTo("shop")} onEditCart={() => setDrawerOpen(true)}
       /> : <>
         {closed ? <section className="notice-card" role="status" data-testid="store-paused"><strong>{paused ? "This shop is not taking new orders right now." : "This shop cannot take online orders right now."}</strong><p>You can still look around. {paused || !profile || !profileHasContent(profile) ? "Please check back soon." : "Please check back soon, or contact the shop below."}</p></section> : null}
-        {data.products.length > 0 ? <section className="store-hero" aria-label="Welcome" data-testid="store-hero">
+        {bubbles ? <StoreBubbleStage logo={logoCut && logoCut.source === branding?.logo ? logoCut.url : branding?.logo ?? null} products={data.products} tagline={data.products.length > 0 ? tagline : "Our shop is opening soon."} action={data.products.length === 0 ? null : orderMode.mode === "menu" ? "See the menu" : closed ? "Look around" : "Shop now"} onOpen={openProductView} /> : data.products.length > 0 ? <section className="store-hero" aria-label="Welcome" data-testid="store-hero">
           {branding?.logo ? <img className="store-hero-logo" src={logoCut && logoCut.source === branding.logo ? logoCut.url : branding.logo} data-cutout={logoCut && logoCut.source === branding.logo ? "true" : undefined} alt="" /> : null}
           <div className="store-hero-copy">
             {branding?.logo ? <h2 className="store-hero-title">{data.store.name}</h2> : null}
@@ -615,10 +624,11 @@ export function PublicCommerceStorefront() {
         </section> : null}
 
         {branding?.logo && data.products.length > 0 ? <h2 className="store-section-title" data-testid="store-section-title">{orderMode.mode === "menu" ? "Our menu" : "Our products"}</h2> : null}
-        {branding?.logo && data.products.length === 0 ? <img className="store-opening-logo" src={logoCut && logoCut.source === branding.logo ? logoCut.url : branding.logo} data-cutout={logoCut && logoCut.source === branding.logo ? "true" : undefined} alt="" /> : null}
+        {!bubbles ? <>{branding?.logo && data.products.length === 0 ? <img className="store-opening-logo" src={logoCut && logoCut.source === branding.logo ? logoCut.url : branding.logo} data-cutout={logoCut && logoCut.source === branding.logo ? "true" : undefined} alt="" /> : null}</> : null}
         {filterBar ? <StoreFilterBar products={data.products} filters={filters} results={results} currency={currency} viewOnly={orderMode.mode === "menu" || closed} onChange={changeFilters} /> : null}
         <section className="store-product-grid" id="products" aria-label="Products" data-size={data.products.length <= 3 ? "few" : data.products.length > 8 ? "many" : undefined}>
-          {data.products.length === 0 ? <div className="empty-state store-empty"><strong>Our shop is opening soon.</strong><p>New products are on the way. Please check back soon.</p></div>
+          {data.products.length === 0 && bubbles ? <StoreBubbleShelf />
+            : data.products.length === 0 ? <div className="empty-state store-empty"><strong>Our shop is opening soon.</strong><p>New products are on the way. Please check back soon.</p></div>
             : visibleProducts.length + closeProducts.length === 0 ? <div className="empty-state store-empty" data-testid="store-search-empty"><strong>{asked ? "Nothing matches that search." : "Nothing matches these filters."}</strong><p>{asked ? "Try a different word, or clear the search." : "Try fewer filters, or show everything."}</p>{elsewhereCount > 0 ? <button className="wide-btn" type="button" onClick={() => changeFilters({ ...noFilters, query: filters.query, sort: filters.sort })}>Look in the whole store ({elsewhereCount})</button> : null}<button className="icon-btn" type="button" onClick={() => changeFilters({ ...noFilters, sort: filters.sort })}>Show all products</button></div>
             : pageProducts.map(productCard)}
           {closeProducts.length > 0 ? <h3 className="store-close-title" data-testid="store-close-title">{results.relaxed ? `Nothing ${requestLabel(results.request, (value) => formatMoney(value, currency))} right now. These come closest.` : visibleProducts.length > 0 ? "Close to what you asked for" : `Close matches for \u201c${asked}\u201d`}</h3> : null}
@@ -627,9 +637,10 @@ export function PublicCommerceStorefront() {
         {pageProducts.length < visibleProducts.length ? <div className="store-more"><p className="subtle">Showing {pageProducts.length} of {visibleProducts.length}</p><button className="icon-btn" type="button" onClick={() => setPages((now) => now + 1)}>Show more products</button></div> : null}
 
       </>}
+      {bubbles ? <>{customRequestCard}{browsing ? <StoreMessageAndVerse website={website} /> : null}</> : null}
       {browsing && canOrder && itemCount > 0 ? <button className="store-cart-bar" type="button" onClick={() => setDrawerOpen(true)} data-testid="store-cart-bar">View cart · {itemCount} {itemCount === 1 ? "item" : "items"} · {formatMoney(total, currency)}</button> : null}
       {browsing ? <StoreInfo website={website} storeName={data.store.name} /> : null}
-      {(() => { const shownProfile = profile ? dedupeProfile(profile, website ?? emptyWebsite) : null; return !checkingOut && !thanks && shownProfile && profileHasContent(shownProfile) ? <section className="store-about" data-testid="store-about" aria-label={`About ${data.store.name}`}>
+      {(() => { const shownProfile = profile ? dedupeProfile(profile, website ?? emptyWebsite) : null; return !checkingOut && !thanks && shownProfile && profileHasContent(shownProfile) ? <section className="store-about" id={infoShown ? undefined : "store-about"} data-testid="store-about" aria-label={`About ${data.store.name}`}>
         {shownProfile.about ? <><h2>About us</h2><p className="store-about-text">{shownProfile.about}</p></> : null}
         {mailtoHref(shownProfile.contactEmail) || telHref(shownProfile.contactPhone) || socialHref(shownProfile.socialUrl) ? <ul className="store-contact-list">
           {mailtoHref(shownProfile.contactEmail) ? <li>Email <a href={mailtoHref(shownProfile.contactEmail)}>{shownProfile.contactEmail}</a></li> : null}
