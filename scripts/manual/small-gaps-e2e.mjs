@@ -1,5 +1,5 @@
 // Real-browser check of the smaller walkthrough gaps (drafts 72 to 74) against a MOCKED Supabase: the client's own data copy, booking emails, and the owner's side of the first look.
-// The client's look card and the terms box are shown on a throwaway page of the dev server, because their screens only import them once.
+// The terms box is shown on a throwaway page of the dev server, because the sign-up page only shows it once the legal pages are approved.
 // SHOT=dir saves screenshots. Needs the dev server (see scripts/manual/README.md).
 import { createRequire } from "node:module";
 import fs from "node:fs";
@@ -16,11 +16,11 @@ const inDays = (days) => new Date(Date.now() + days * 86_400_000).toISOString();
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || "/opt/pw-browsers/chromium" }).catch(() => chromium.launch());
 const pageErrors = [];
 
-async function open(path, { tables = {}, rpc = {}, width = 390, mount = "" }) {
+async function open(path, { tables = {}, rpc = {}, width = 390, mount = "" } = {}) {
   const calls = [];
   const row = { id: "c1", business_name: "Dana Plumbing", status: "active", billing_status: "active", monthly_price: 50, auth_user_id: user.id, qa_only: false };
   const ctx = await browser.newContext({ viewport: { width, height: 1000 }, deviceScaleFactor: 2, acceptDownloads: true });
-  await ctx.addInitScript(([s]) => { localStorage.setItem("sb-mock-auth-token", JSON.stringify(s)); }, [session]);
+  await ctx.addInitScript(([s]) => { localStorage.setItem("sb-mock-auth-token", JSON.stringify(s)); localStorage.setItem("nxq-client-portal-tutorial-v2-complete", "true"); }, [session]);
   const page = await ctx.newPage();
   page.on("pageerror", (e) => pageErrors.push(`${path}: ${e.message}`));
   await page.route("**/{rest,auth,storage,functions}/v1/**", async (route) => {
@@ -87,8 +87,8 @@ const run = {
     ok("before the database update the card is not there", (await old.page.getByTestId("owner-site-looks").count()) === 0); await old.done();
   },
   async clientLook() {
-    const mount = stage("SitePreviewCard", "SitePreviewCard");
-    const t = await open("/look-stage", { mount, rpc: { current_client_site_look: look(), decide_current_client_site_look: look({ state: "changes", rounds_left: 2 }) } });
+    const tables = { projects: [{ id: "p1", client_id: "c1", website_status: "building" }] };
+    const t = await open("/client", { tables, rpc: { current_client_site_look: look(), decide_current_client_site_look: look({ state: "changes", rounds_left: 2 }) } });
     const card = t.page.getByTestId("site-look"); await card.waitFor({ timeout: 8000 }).catch(() => {});
     ok("the client can look, put it online or ask for a change", (await card.getByRole("link", { name: "Look at my website" }).getAttribute("href")) === "https://look.example.app/" && /goes online by itself on/.test(await card.textContent()));
     await card.getByRole("button", { name: "I want something changed" }).click(); await card.getByRole("button", { name: "Send my changes" }).click();
@@ -96,11 +96,11 @@ const run = {
     await card.getByRole("textbox").fill("Please make the phone number bigger"); ok("phone width: nothing sticks out", await noSideScroll(t.page)); await t.shot("client-look");
     await card.getByRole("button", { name: "Send my changes" }).click(); await card.getByText("We are working on your changes").waitFor({ timeout: 8000 }).catch(() => {});
     ok("the change is sent and the card says so", t.last("decide_current_client_site_look")?.words === "Please make the phone number bigger" && (await card.getByText("We are working on your changes").count()) === 1); await t.done();
-    const yes = await open("/look-stage", { mount, rpc: { current_client_site_look: look(), decide_current_client_site_look: { state: "online_soon" } } });
+    const yes = await open("/client", { tables, rpc: { current_client_site_look: look(), decide_current_client_site_look: { state: "online_soon" } } });
     await yes.page.getByRole("button", { name: "Put it online", exact: true }).click(); ok("going online asks once more first", !yes.last("decide_current_client_site_look"));
     await yes.page.getByRole("button", { name: "Yes, put it online" }).click(); await yes.page.getByText("on its way online").waitFor({ timeout: 8000 }).catch(() => {});
     ok("yes puts it online", yes.last("decide_current_client_site_look")?.decision_value === "ok" && (await yes.page.getByText("on its way online").count()) === 1); await yes.done();
-    for (const [name, answer] of [["nothing waits", null], ["the database update is not in", missing]]) { const none = await open("/look-stage", { mount, rpc: { current_client_site_look: answer } }); ok(`no card when ${name}`, (await none.page.getByTestId("site-look").count()) === 0); await none.done(); }
+    for (const [name, answer] of [["nothing waits", null], ["the database update is not in", missing]]) { const none = await open("/client", { tables, rpc: { current_client_site_look: answer } }); ok(`no card when ${name}`, (await none.page.getByTestId("site-look").count()) === 0); await none.done(); }
   },
   async bookingEmails() {
     let emails = { on: true, working: false };
@@ -119,9 +119,8 @@ const run = {
   async terms() {
     const box = await open("/look-stage", { mount: stage("SignupTerms", "SignupTerms", '{ version: "October 17, 2026" }') });
     await box.page.getByRole("checkbox").click().catch(() => {}); ok("after the review there is a box to tick", await box.page.getByRole("checkbox").isChecked()); await box.shot("terms-box"); await box.done();
-    const draft = await open("/look-stage", { mount: stage("SignupTerms", "SignupTerms", '{ version: "" }') });
-    await draft.page.getByTestId("signup-terms").waitFor({ timeout: 8000 }).catch(() => {});
-    ok("while the pages are a draft there are only links", await draft.page.getByTestId("signup-terms").count() === 1 && (await draft.page.getByRole("checkbox").count()) === 0 && (await draft.page.getByTestId("signup-terms").getByRole("link").count()) === 2); await draft.done();
+    const draft = await open("/portal/signup");
+    ok("while the pages are a draft sign-up asks for no agreement and still links to both", (await draft.page.getByTestId("signup-terms").count()) === 0 && (await draft.page.locator('form a[href="/terms"], form a[href="/privacy"]').count()) === 2); await draft.done();
   },
 };
 for (const name of process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(run)) { try { await run[name](); } catch (error) { ok(`${name} finished`, false, error.message.split("\n")[0]); } }

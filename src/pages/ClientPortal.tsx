@@ -15,6 +15,7 @@ import {
   X,
 } from "lucide-react";
 import { ClientCommercePortalTab } from "../components/ClientCommercePortalTab";
+import { SitePreviewCard } from "../components/SitePreviewCard";
 import { ClientVisitsGraph } from "../components/ClientVisitsGraph";
 import { ClientWebsiteSecurity } from "../components/ClientWebsiteSecurity";
 import { readMyProducts } from "../lib/myProductsRead";
@@ -1158,6 +1159,7 @@ export function ClientPortal() {
         {client && !setupIsOpen ? <PortalNeedsYou /> : null}
 
         <div className="client-grid">
+          {homeReady && !setupIsOpen ? <SitePreviewCard /> : null}
           {showTargetedQuestion && targetedMoreInfoRequest && targetedMoreInfoField ? (
             <section className="panel panel-wide">
               <div className="panel-title"><Send size={20} /><h2>{targetedMoreInfoField.label}</h2></div>

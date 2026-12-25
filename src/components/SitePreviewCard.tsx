@@ -3,6 +3,7 @@ import { Eye } from "lucide-react";
 import { supabase } from "../lib/supabaseClient";
 import { longDay } from "../lib/paymentDates";
 import { plainError } from "../lib/plainError";
+import { tellPortalChanged } from "../lib/portalChanged";
 import { roundsLine, siteLookFromRow, type SiteLook } from "../lib/firstLook";
 
 // Client card: look at the first website before it goes online (draft 73). It shows nothing unless a website is really waiting for this client.
@@ -29,6 +30,7 @@ export function SitePreviewCard() {
     if (result.error) { setError(plainError(result.error.message)); return; }
     setStep("look"); setWords("");
     if (decision === "ok") setDone(true); else setLook(siteLookFromRow(result.data));
+    tellPortalChanged();
   }
   const open = (next: typeof step) => { setStep(step === next ? "look" : next); setError(""); };
 

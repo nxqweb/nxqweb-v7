@@ -12,6 +12,8 @@ import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
 import { authBotCheck } from "../lib/botCheck";
 import { authReason } from "../lib/authMessages";
 import { rememberSignupEmail } from "../lib/signupEmail";
+import { SignupTerms } from "../components/SignupTerms";
+import { signupTermsData, signupTermsProblem, termsVersion } from "../lib/signupTerms";
 import { referralCodeFromSearch, savePendingReferral } from "../lib/referralCode";
 
 export function PortalSignup() {
@@ -47,6 +49,7 @@ export function PortalSignup() {
   const errorRef = useRef<HTMLDivElement>(null);
   useEffect(() => { if (errorMessage) errorRef.current?.scrollIntoView?.({ block: "center", behavior: "smooth" }); }, [errorMessage]); // the message sits by the submit button; make sure a phone shows it
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [agreed, setAgreed] = useState(false);
 
   const tier = productTiers.find((item) => item.key === selectedTier) || productTiers[0];
 
@@ -91,6 +94,12 @@ export function PortalSignup() {
       return;
     }
 
+    const termsProblem = signupTermsProblem(agreed);
+    if (termsProblem) {
+      setErrorMessage(termsProblem);
+      return;
+    }
+
     setIsSubmitting(true);
 
     const { error } = await supabase.auth.signUp({
@@ -107,6 +116,7 @@ export function PortalSignup() {
           intake_industry: trimmedIndustry.slice(0, 120),
           intake_phone: businessPhone.trim().slice(0, 40),
           ...(referralCode ? { referral_code: referralCode } : {}),
+          ...signupTermsData(agreed),
         },
       },
     });
@@ -212,13 +222,14 @@ export function PortalSignup() {
           {errorMessage ? <div className="auth-error" role="alert" ref={errorRef}>{errorMessage}</div> : null}
           {statusMessage ? <div className="auth-success" role="status">{statusMessage}</div> : null}
 
+          <SignupTerms agreed={agreed} disabled={isSubmitting} onChange={setAgreed} />
           <button className="lux-btn lux-btn-primary auth-submit" disabled={isSubmitting} type="submit">
             {isSubmitting ? "Creating account..." : "Create my account"}
             <MailCheck size={18} />
           </button>
 
           <p className="auth-note">
-            {tier.name}, {tier.priceLabel}. Creating an account costs nothing. How we work and handle your data: <a href="/terms">Terms</a> and <a href="/privacy">Privacy</a>.
+            {tier.name}, {tier.priceLabel}. Creating an account costs nothing.{termsVersion() ? null : <> How we work and handle your data: <a href="/terms">Terms</a> and <a href="/privacy">Privacy</a>.</>}
           </p>
           <p className="auth-note">
             Already have an account? <a href="/portal/login">Log in</a>

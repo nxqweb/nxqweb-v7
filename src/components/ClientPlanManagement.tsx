@@ -273,7 +273,7 @@ export function ClientPlanManagement() {
         <div>
           <span className="plan-management-kicker">Your Terium Web service</span>
           <h2>Plan & website upgrades</h2>
-          <p className="subtle">Compare your current plan with a requested change before sending anything for review.</p>
+          <p className="subtle">Pick another plan to see what changes. Nothing changes until we have checked it with you.</p>
         </div>
       </div>
 
@@ -284,7 +284,7 @@ export function ClientPlanManagement() {
         <div className="empty-state">Loading current plan...</div>
       ) : (
         <>
-          <div className="plan-management-comparison">
+          <div className="plan-management-comparison" style={isSamePlan ? { gridTemplateColumns: "1fr" } : undefined}>
             <article className="plan-state-card current">
               <span className="plan-state-label"><CheckCircle2 size={16} /> Current plan</span>
               <strong>{currentPlan?.familyName} · {currentPlan?.tierName}</strong>
@@ -292,14 +292,16 @@ export function ClientPlanManagement() {
               <p>This is the plan active on your account right now.</p>
             </article>
 
+            {isSamePlan ? null : <>
             <div className="plan-change-arrow" aria-hidden="true"><ArrowRight size={22} /></div>
 
-            <article className={`plan-state-card requested ${isSamePlan ? "same" : "changed"}`}>
+            <article className="plan-state-card requested changed">
               <span className="plan-state-label"><BadgeDollarSign size={16} /> Requested plan</span>
               <strong>{selectedFamily.name} · {selectedTier.name}</strong>
               <b>{selectedTier.priceLabel}</b>
-              <p>{isSamePlan ? "Choose a different family or tier to request a change." : selectedTier.outcome}</p>
+              <p>{selectedTier.outcome}</p>
             </article>
+            </>}
           </div>
 
           {pendingRequest ? (
@@ -329,7 +331,6 @@ export function ClientPlanManagement() {
                     </option>
                   ))}
                 </select>
-                <small className="subtle">Only families supported by the guarded plan-change flow appear here.</small>
               </label>
 
               <label>
@@ -353,7 +354,7 @@ export function ClientPlanManagement() {
               </label>
             </div>
 
-            <article className="owner-message-card plan-request-preview">
+            {isSamePlan ? null : <article className="owner-message-card plan-request-preview">
               <div className="panel-title">
                 <BadgeDollarSign size={18} />
                 <div>
@@ -371,7 +372,7 @@ export function ClientPlanManagement() {
                 <ShieldCheck size={18} />
                 <p>Submitting this does not change billing, features, or your website. Terium reviews pricing, scope, and any one-time amount first.</p>
               </div>
-            </article>
+            </article>}
 
             <label className="auth-label" htmlFor="plan-change-note">
               What do you want changed?
