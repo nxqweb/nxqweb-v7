@@ -9,6 +9,7 @@ One map of `docs/`. **Core** docs are current and kept up to date. Everything el
 | `docs/NXQ_RUNTIME_HANDOFF.md` | Live state, canonical launch checklist, every open row. Start here. |
 | `docs/LAUNCH_HARDENING_CHECKLIST.md` | Launch hardening rows (referenced by CLAUDE.md). |
 | `docs/DEPLOY_DAY_PLAN.md` | What is IN or NOT in the next deploy; guarded by a test. |
+| `docs/ONE_SITE_PARTS.md` | One client with a website, a store and booking: how the parts fit together, what is built, what comes next. |
 | `docs/ONE_SITE_DEPLOY_RUNBOOK.md` | How a site deploy is done and the log of past deploy days. |
 | `docs/DRAFT_PROMOTION_RUNBOOK_2026-12.md` | How a draft migration becomes a real one. |
 | `docs/PRODUCT_SCENARIOS_AND_ROADMAP_2026-12.md` | Every user journey, gaps, and the open owner decisions (section 7). |

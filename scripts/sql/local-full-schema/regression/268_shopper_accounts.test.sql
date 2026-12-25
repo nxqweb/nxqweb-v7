@@ -1,5 +1,8 @@
 -- Regression test for migration 268 (shopper accounts). Rolled-back transaction. Must end by selecting DRAFT_TEST_OK.
 begin;
+-- These made-up clients have a store: draft 66 (parts of one site) only opens a store for a client who has the Store product.
+create function pg_temp.has_a_store() returns trigger language plpgsql as $has$ begin insert into public.client_products (client_id, product_family_slug) values (new.id, 'commerce') on conflict do nothing; return new; end $has$;
+create trigger zz_test_has_a_store after insert on public.clients for each row execute function pg_temp.has_a_store();
 select set_config('request.jwt.claim.role', 'service_role', true);
 
 -- two store owners (the signup trigger turns business_name metadata into clients), three shoppers (no business_name => never a client)

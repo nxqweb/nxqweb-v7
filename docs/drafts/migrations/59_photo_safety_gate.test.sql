@@ -1,5 +1,8 @@
 -- Sidecar test for draft 59 (nothing a client uploads is shown before the virus check). Rolled-back transaction. Must end by selecting DRAFT_TEST_OK.
 begin;
+-- These made-up clients have a store: draft 66 (parts of one site) only opens a store for a client who has the Store product.
+create function pg_temp.has_a_store() returns trigger language plpgsql as $has$ begin insert into public.client_products (client_id, product_family_slug) values (new.id, 'commerce') on conflict do nothing; return new; end $has$;
+create trigger zz_test_has_a_store after insert on public.clients for each row execute function pg_temp.has_a_store();
 select set_config('request.jwt.claim.role', 'service_role', true);
 insert into auth.users(id,instance_id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data) values
  ('ffffffff-0000-0000-0000-000000005901','00000000-0000-0000-0000-000000000000','authenticated','authenticated','gate-one@synthetic.invalid','',now(),'{}','{"business_name":"Gate One","product_family_slug":"commerce","product_tier_key":"starter"}'),

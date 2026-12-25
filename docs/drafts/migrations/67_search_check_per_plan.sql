@@ -1,4 +1,4 @@
--- DRAFT 66 (NOT applied; needs the owner's own yes). How often a client's search setup is checked, per plan (owner chose "three honest steps", 2026-12-25):
+-- DRAFT 67 (NOT applied; needs the owner's own yes). How often a client's search setup is checked, per plan (owner chose "three honest steps", 2026-12-25):
 --   Starter about once a month (as today), Growth and Intelligence every week, Enterprise every day. Any other or missing plan: once a month.
 -- One new helper and ONE replaced function. No table changes, no new rows, no deletes.
 -- public.queue_due_website_maintenance() below is the exact live definition (migration 260) with two changes, both about the search check only:

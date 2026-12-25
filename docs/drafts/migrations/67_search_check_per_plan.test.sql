@@ -1,4 +1,4 @@
--- Sidecar test for draft 66 (the search check follows the plan: month, week, day). Rolled back. Must end by selecting DRAFT_TEST_OK.
+-- Sidecar test for draft 67 (the search check follows the plan: month, week, day). Rolled back. Must end by selecting DRAFT_TEST_OK.
 begin;
 select set_config('request.jwt.claim.role', 'service_role', true);
 insert into auth.users(id,instance_id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data)
