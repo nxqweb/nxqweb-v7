@@ -4,6 +4,7 @@ import type { DynamicDatabase } from "../_shared/dynamic-database.ts";
 import { constantTimeEqual } from "../_shared/constant-time-equal.ts";
 import { reuseGitTriggeredDeploy } from "../_shared/production-deploy-wait.mjs";
 import { withTwoStep } from "../_shared/two-step.ts";
+import { oneSiteKey } from "../_shared/one-site-key.mjs";
 
 type AutomationJob = {
   id: string;
@@ -151,7 +152,7 @@ function normalizeGithubPrivateKey(raw: string) {
   return bytesToPem('PRIVATE KEY', pkcs8);
 }
 
-async function githubInstallationToken() {
+async function githubInstallationToken(opens: string) {
   const appId = requiredSecret("GITHUB_APP_ID");
   const installationId = requiredSecret("GITHUB_APP_INSTALLATION_ID");
   const privateKey = await importPKCS8(normalizeGithubPrivateKey(requiredSecret("GITHUB_APP_PRIVATE_KEY")), "RS256");
@@ -166,7 +167,7 @@ async function githubInstallationToken() {
   const res = await timedFetch(`https://api.github.com/app/installations/${installationId}/access_tokens`, {
     method: "POST",
     headers: githubHeaders(jwt),
-    body: JSON.stringify({ permissions: { contents: "write", metadata: "read" } }),
+    body: opens,
   });
   const body = await readJson(res);
   if (!res.ok || typeof body?.token !== "string") throw new Error(`GitHub installation token failed (${res.status}).`);
@@ -306,7 +307,7 @@ async function processPromotion(admin: AdminClient, job: AutomationJob) {
   if (!configRes.data?.github_owner || !configRes.data?.github_repo || !configRes.data?.netlify_site_id) throw new Error("Deployment infrastructure is incomplete.");
   if (!configRes.data.auto_publish_locked) throw new Error("Uncontrolled Netlify auto-publish must remain locked in Terium metadata.");
 
-  const token = await githubInstallationToken();
+  const token = await githubInstallationToken(oneSiteKey(configRes.data.github_repo, "write"));
   const sourceSha = await getBranchSha(configRes.data.github_owner, configRes.data.github_repo, runRes.data.source_branch, token);
   if (!sourceSha || sourceSha !== verifiedPreviewCommitSha) {
     throw new Error("Production source branch moved after preview verification. A fresh preview is required before launch.");

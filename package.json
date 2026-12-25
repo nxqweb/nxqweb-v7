@@ -22,6 +22,7 @@
     "test:backup-restore-local": "node scripts/test-backup-restore-local.mjs",
     "test:two-step": "node scripts/test-two-step.mjs",
     "test:data-deletion": "node scripts/test-data-deletion.mjs",
+    "test:one-site-key": "node scripts/test-one-site-key.mjs",
     "test:page-watch": "node scripts/test-page-watch.mjs",
     "test:build-plan-worker": "node scripts/test-build-plan-worker-run.mjs",
     "test:netlify-builds-stopped": "node scripts/test-netlify-builds-stopped.mjs",

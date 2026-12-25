@@ -16,6 +16,7 @@ import { applyPageCopyToBase64, pageCopyConfigExtra } from "../_shared/page-copy
 import { buildGalleryConfig, bytesToBase64, galleryFileName, imageKindFromBytes, isMissingPhotoFunction, MAX_PUBLISH_BYTES, selectGalleryPhotos, sha256Hex, staleGalleryFiles } from "../_shared/site-photos.mjs";
 import { MAX_BRAND_PUBLISH_BYTES, applyBrandConfig, brandFileName, buildBrandConfig, isMissingBrandFunction, selectBrandFiles, staleBrandFiles } from "../_shared/site-brand.mjs";
 import { withTwoStep } from "../_shared/two-step.ts";
+import { oneSiteKey, PUBLIC_ONLY_KEY } from "../_shared/one-site-key.mjs";
 
 type AutomationJob = {
   id: string;
@@ -166,7 +167,7 @@ function normalizeGithubPrivateKey(raw: string) {
   return bytesToPem('PRIVATE KEY', pkcs8);
 }
 
-async function githubInstallationToken() {
+async function githubInstallationToken(opens: string) {
   const appId = requiredSecret("GITHUB_APP_ID");
   const installationId = requiredSecret("GITHUB_APP_INSTALLATION_ID");
   const privateKey = await importPKCS8(normalizeGithubPrivateKey(requiredSecret("GITHUB_APP_PRIVATE_KEY")), "RS256");
@@ -181,7 +182,7 @@ async function githubInstallationToken() {
   const res = await timedFetch(`https://api.github.com/app/installations/${installationId}/access_tokens`, {
     method: "POST",
     headers: githubHeaders(jwt),
-    body: JSON.stringify({ permissions: { contents: "write", metadata: "read" } }),
+    body: opens,
   });
   const body = await readJson(res);
   if (!res.ok || typeof body?.token !== "string") throw new Error(`GitHub installation token failed (${res.status}).`);
@@ -710,7 +711,9 @@ async function processBuild(admin: AdminClient, job: AutomationJob) {
     challenge_site_key: challengeSiteKey,
   };
 
-  const token = await githubInstallationToken();
+  const token = await githubInstallationToken(oneSiteKey(configRes.data.github_repo, "write"));
+  // The page templates live in our own repository, so they get a second key that can only read there.
+  const templateToken = await githubInstallationToken(oneSiteKey(requiredSecret("NXQ_AUTOMATION_SOURCE_REPO"), "read")).catch(() => githubInstallationToken(PUBLIC_ONLY_KEY));
   await updateStep(admin, runId, "prepare_safe_branch", "running");
   await assertProviderMutationAllowed(admin, job);
   await ensureSafeBranch(configRes.data.github_owner, configRes.data.github_repo, sourceBranch, token);
@@ -732,7 +735,7 @@ async function processBuild(admin: AdminClient, job: AutomationJob) {
   const plannedFiles: string[] = multiPage ? [...filesFor(pageIds).pages, ...filesFor(pageIds).shared, ...fontFilesFor(pageOptions.design), ...sceneFilesFor(pageOptions.design)] : blueprintFiles;
   const pageReports: JsonRecord = {};
   for (const file of plannedFiles) {
-    const fetched = await fetchBlueprintFile(file, token, template);
+    const fetched = await fetchBlueprintFile(file, templateToken, template);
     let content = fetched;
     const pageId: string | null = multiPage ? pageIdForFile(file) : null;
     if (pageId) {
@@ -754,7 +757,7 @@ async function processBuild(admin: AdminClient, job: AutomationJob) {
   // Privacy, terms, accessibility and "page not found" in the client's own look. Wording the client changed is kept, and a page we cannot read safely is left exactly as it is.
   const legalPages: Record<string, string> = {};
   for (const file of [...PLAIN_SHARED, ...PLAIN_PAGES]) {
-    let content: string = await fetchBlueprintFile(file, token, template);
+    let content: string = await fetchBlueprintFile(file, templateToken, template);
     if (PLAIN_PAGES.includes(file)) {
       const existing = await readRepoFile(configRes.data.github_owner, configRes.data.github_repo, sourceBranch, file, token);
       const page = plainPageBase64(content, existing, { businessName: siteConfig.business.name, options: pageOptions, multiPage });

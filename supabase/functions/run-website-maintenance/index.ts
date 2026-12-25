@@ -9,6 +9,7 @@ import { requirePublicHttpsUrl, validatedRedirectTarget } from "../_shared/outbo
 import { fingerprint, ownAssets, watchPage } from "../_shared/page-watch.mjs";
 import { constantTimeEqual } from "../_shared/constant-time-equal.ts";
 import { houseBackupResult, liveCommit } from "../_shared/house-site.mjs";
+import { oneSiteKey, PUBLIC_ONLY_KEY } from "../_shared/one-site-key.mjs";
 
 type JsonRecord = Record<string, unknown>;
 type MaintenanceTask = {
@@ -108,7 +109,7 @@ function extractSameOriginLinks(html: string, base: URL) {
   return [...links];
 }
 
-async function githubInstallationToken() {
+async function githubInstallationToken(opens: string) {
   const appId = requiredSecret("GITHUB_APP_ID");
   const installationId = requiredSecret("GITHUB_APP_INSTALLATION_ID");
   const privateKey = await importPKCS8(normalizeGithubPrivateKey(requiredSecret("GITHUB_APP_PRIVATE_KEY")), "RS256");
@@ -127,7 +128,7 @@ async function githubInstallationToken() {
       "X-GitHub-Api-Version": "2022-11-28",
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({ permissions: { contents: "read", metadata: "read" } }),
+    body: opens,
   }, 15_000);
   const body = await tokenRes.json();
   if (!tokenRes.ok || !body?.token) throw new Error(`GitHub maintenance verification token failed (${tokenRes.status}).`);
@@ -269,7 +270,7 @@ async function backupCheck(admin: ReturnType<typeof createClient<DynamicDatabase
     throw new Error("Deployment configuration is missing GitHub backup metadata.");
   }
   const branch = clean(config.data.production_branch) || "main";
-  const token = await githubInstallationToken();
+  const token = await githubInstallationToken(oneSiteKey(config.data.github_repo, "read")).catch(() => githubInstallationToken(PUBLIC_ONLY_KEY));
   const repository = `https://api.github.com/repos/${encodeURIComponent(config.data.github_owner)}/${encodeURIComponent(config.data.github_repo)}`;
   const githubHeaders = {
     Accept: "application/vnd.github+json",
