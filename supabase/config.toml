@@ -102,3 +102,5 @@ verify_jwt = false
 verify_jwt = false
 [functions.verify-deployment-connection]
 verify_jwt = true
+[functions.website-versions]
+verify_jwt = true

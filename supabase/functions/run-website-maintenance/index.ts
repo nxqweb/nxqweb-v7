@@ -9,6 +9,7 @@ import { requirePublicHttpsUrl, validatedRedirectTarget } from "../_shared/outbo
 import { fingerprint, ownAssets, watchPage } from "../_shared/page-watch.mjs";
 import { constantTimeEqual } from "../_shared/constant-time-equal.ts";
 import { houseBackupResult, liveCommit } from "../_shared/house-site.mjs";
+import { WENT_BACK } from "../_shared/website-versions.mjs";
 import { oneSiteKey, PUBLIC_ONLY_KEY } from "../_shared/one-site-key.mjs";
 
 type JsonRecord = Record<string, unknown>;
@@ -296,8 +297,15 @@ async function backupCheck(admin: ReturnType<typeof createClient<DynamicDatabase
     }
     return { ...result, checked_at: new Date().toISOString() };
   }
+  // The owner put an older version back on purpose: the newest code is then not the one that is live, and that is fine until the next publish.
+  let wentBack = false;
+  if (expected && actual && expected !== actual) {
+    const last = await admin.from("automation_audit_log").select("details").eq("project_id", projectId).eq("event_type", WENT_BACK).order("created_at", { ascending: false }).limit(1).maybeSingle();
+    wentBack = !last.error && clean((last.data?.details as JsonRecord | undefined)?.commit) === expected;
+  }
   return {
-    healthy: Boolean(actual) && (!expected || expected === actual),
+    healthy: Boolean(actual) && (!expected || expected === actual || wentBack),
+    ...(wentBack ? { older_version_on_purpose: true } : {}),
     repository_verified: true,
     production_branch: branch,
     expected_commit: expected || null,

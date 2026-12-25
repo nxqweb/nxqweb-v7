@@ -22,7 +22,7 @@ On your own computer, with the Supabase CLI logged in and the project linked, yo
 3. Do this before any migration you are unsure about, and monthly.
 
 ## If a client's website is defaced or broken
-1. Netlify -> that site -> Deploys -> the last good deploy -> **Publish deploy** (this is the "roll back").
+1. `/owner/production-status` (Live websites) -> **Go back to an older version** -> pick the website and the last good version (built 2026-12-25, works after the next functions deploy and site publish; not yet tried on real Netlify). The same by hand: Netlify -> that site -> Deploys -> the last good deploy -> **Publish deploy**. The next update starts from the newest version again, so have the problem fixed first.
 2. Tell Claude what you saw. Claude checks the recent commits and the security scan results for what changed.
 3. If the site's own login or form was abused: **Pause** that client in `/owner/client-lifecycle` (stops new orders, requests and inquiries; the site stays visible), then fix, then Resume.
 

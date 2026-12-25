@@ -53,6 +53,7 @@ export const edgeFunctionManifest = Object.freeze([
   entry("store-card-webhook", false, "stripe-signature"),
   entry("upload-commerce-request-reference", false, "request-upload-ticket-or-worker-token"),
   entry("verify-deployment-connection", true, "owner-jwt"),
+  entry("website-versions", true, "owner-jwt"),
 ]);
 
 export const managedEdgeSecrets = Object.freeze([

@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { ExternalLink, RefreshCcw, Rocket, ShieldCheck } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
 import { formatDateTimeShort as formatDateTime } from "../lib/format";
+import { WebsiteVersions } from "../components/WebsiteVersions";
 
 type LaunchRow = {
   id: string;
@@ -314,6 +315,7 @@ export function OwnerProductionStatus() {
             </div>
           ) : null}
         </section>
+        <WebsiteVersions />
       </section>
     </main>
   );

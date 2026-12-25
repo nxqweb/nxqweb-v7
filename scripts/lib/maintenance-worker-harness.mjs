@@ -18,11 +18,12 @@ export function createClient() {
     if (table === "website_maintenance_plans") return { data: { monitored_url: "https://own.example", status: "active" }, error: null };
     if (table === "project_deployment_configs") return { data: { ...db.config }, error: null };
     if (table === "clients") return db.house === "no column" ? { data: null, error: { message: "column clients.house_account does not exist" } } : { data: { house_account: db.house }, error: null };
+    if (table === "automation_audit_log") return { data: db.wentBackTo ? { details: { commit: db.wentBackTo } } : null, error: null };
     return { data: null, error: null };
   };
   return {
     from: (table) => {
-      const q = { select: () => q, eq: () => q, maybeSingle: async () => answer(table), update: (values) => ({ eq: async () => { db.saved.push(values); return { error: null }; } }) };
+      const q = { select: () => q, eq: () => q, not: () => q, order: () => q, limit: () => q, maybeSingle: async () => answer(table), update: (values) => ({ eq: async () => { db.saved.push(values); return { error: null }; } }) };
       return q;
     },
     rpc: async (name, args) => {
@@ -47,7 +48,7 @@ export async function runScenarios(scenarios) {
   await import("../../supabase/functions/run-website-maintenance/index.ts");
   Deno.serve = serve;
   for (const scenario of scenarios) {
-    db = { calls: [], saved: [], house: scenario.house, config: { github_owner: "some-company", github_repo: "some-app", production_branch: "release/live", last_deployed_commit: scenario.recorded } };
+    db = { calls: [], saved: [], house: scenario.house, wentBackTo: scenario.wentBackTo, config: { github_owner: "some-company", github_repo: "some-app", production_branch: "release/live", last_deployed_commit: scenario.recorded } };
     const web = [];
     globalThis.fetch = async (input) => {
       const url = String(input);
