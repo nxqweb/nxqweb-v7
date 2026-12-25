@@ -2,6 +2,7 @@ import { plainError } from "../lib/plainError";
 import { useEffect, useState } from "react";
 import { ArrowLeft, RefreshCcw } from "lucide-react";
 import { OwnerClientDomains } from "../components/OwnerClientDomains";
+import { OwnerHouseSite } from "../components/OwnerHouseSite";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
 import {
   createClientLifecycleGateway, emptyOverview, firstMonthLabel, firstMonthTone, validNote,
@@ -158,6 +159,7 @@ export function OwnerClientLifecycle() {
         </section>
 
         <OwnerClientDomains />
+        <OwnerHouseSite />
 
         {cancelled.length > 0 ? (
           <section className="panel panel-wide" data-testid="reactivate-client">

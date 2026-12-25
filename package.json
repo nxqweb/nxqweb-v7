@@ -15,6 +15,8 @@
     "test:ai-protocols": "node scripts/test-ai-protocols.mjs",
     "test:build-plan-fallback": "node scripts/test-build-plan-fallback.mjs",
     "test:client-domains": "node scripts/test-client-domains.mjs",
+    "test:house-site": "node scripts/test-house-site.mjs",
+    "test:public-pages": "node scripts/test-public-pages.mjs",
     "test:client-basics": "node scripts/test-client-basics.mjs",
     "test:build-plan-worker": "node scripts/test-build-plan-worker-run.mjs",
     "test:netlify-builds-stopped": "node scripts/test-netlify-builds-stopped.mjs",
