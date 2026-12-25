@@ -4,6 +4,7 @@
 // Example: "src/lib/someFile.ts": ["some_function"], // draft 12
 export const WAITING_FOR_DRAFT = {
   "src/lib/accountUsage.ts": ["get_my_ai_allowance"], // draft 54
+  "src/components/OwnerAiAllowances.tsx": ["owner_get_ai_allowances", "owner_save_ai_allowances"], // draft 54
   "src/lib/planLimit.ts": ["get_my_ai_allowance"], // draft 54
   "src/components/OwnerClientDomains.tsx": ["owner_set_client_domain_stopped"], // draft 53
   "src/lib/accountContact.ts": ["update_my_contact_details"], // draft 61

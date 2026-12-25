@@ -8,6 +8,7 @@ import { designStep, publicView, readWork } from "../supabase/functions/_shared/
 import { askForChange, createSiteDesigner, designerLimits, designerWords, designPreview, isPaidReason, makeDesigns, PAID_REASONS, readDesignerAnswer } from "../src/lib/siteDesigner.ts";
 import { siteDesignerOn } from "../src/lib/siteDesignerConfig.ts";
 import { limitRequest, limitWords, NO_LIMIT_FACTS, readLimitFacts } from "../src/lib/planLimit.ts";
+import { checkAllowances, keptPercent, readAllowances } from "../src/lib/aiAllowances.ts";
 import { portalTabs, tabsFor, hasUntilKnown } from "../src/lib/portalTabs.ts";
 
 let failures = 0;
@@ -62,6 +63,12 @@ check("a price is only named when the owner has set one", !/\$/.test(JSON.string
 check("the day comes from the server, and a server that cannot answer leaves it out", (await readLimitFacts({ rpc: async () => ({ data: { starts_again: "2027-01-09T00:00:00Z", pack_price_cents: 0 }, error: null }) })).startsAgain === "January 9" && same(await readLimitFacts({ rpc: async () => { throw new Error("x"); } }), NO_LIMIT_FACTS) && same(await readLimitFacts(null), NO_LIMIT_FACTS));
 check("the request to the team names what is wanted and agrees to nothing", /^\[Extra AI request\] More design changes\nFor: Designing my website\n\nbigger prices\n\nPlease tell me the price first\. I have not agreed/.test(limitRequest("design_changes", "Designing my website", " bigger prices ")) && limitRequest("month", "x", "y".repeat(9000)).length < 800);
 check("all four plan reasons lead to that window", PAID_REASONS.every((r) => page.includes(`${r}: "`)));
+
+// ---- the owner's amounts (made-up numbers here; the real ones are only in the database)
+const saved = { pack_price_cents: 1000, pack_usable_cents: 200, plans: [{ tier: "a", name: "A", price: 40, first_month_cents: 300, monthly_cents: 250 }, { tier: "b", name: "B", price: null, first_month_cents: null, monthly_cents: null }] };
+const form = readAllowances(saved); const typed = (patch, pack = form.packCost) => checkAllowances({ ...form, packCost: pack, plans: [{ ...form.plans[0], ...patch }, form.plans[1]] });
+check("the owner's amounts go in and out unchanged, an empty plan stays empty", same(checkAllowances(form), { ok: true, plans: saved.plans.map((p) => ({ tier: p.tier, first_month_cents: p.first_month_cents, monthly_cents: p.monthly_cents })), packUsableCents: 200 }) && keptPercent(40, form.plans[0].month) === 93);
+check("typing mistakes and amounts past the 30 percent line are stopped before the database sees them", [{ first: "abc" }, { first: "" }, { first: "2" }, { first: "12.01" }, { month: "-1" }].every((p) => !typed(p).ok) && typed({ first: "12" }).ok && !typed({}, "3.01").ok && !typed({}, "").ok && [null, {}, { plans: [] }, "x"].every((v) => readAllowances(v) === null));
 
 console.log(failures ? `\n${failures} failed.` : "\nAll website designer page checks passed.");
 process.exit(failures ? 1 : 0);

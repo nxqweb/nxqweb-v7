@@ -5,6 +5,7 @@ import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
 import { formatStatus, formatUsd as formatMoney } from "../lib/format";
 import { OwnerStripeCustomerLinks } from "../components/OwnerStripeCustomerLinks";
 import { OwnerFirstPayment } from "../components/OwnerFirstPayment";
+import { OwnerAiAllowances } from "../components/OwnerAiAllowances";
 import { OwnerPlanPaymentSettings } from "../components/OwnerPlanPaymentSettings";
 
 type BillingStatus =
@@ -301,6 +302,7 @@ export function OwnerBillingLifecycle() {
         {!loading ? <OwnerFirstPayment clients={clients} onDone={async (message) => { await loadClients(); setNotice(message); }} /> : null}
 
         {!loading ? <OwnerPlanPaymentSettings /> : null}
+        {!loading ? <OwnerAiAllowances /> : null}
 
         {!loading ? <OwnerStripeCustomerLinks clients={clients} /> : null}
 
