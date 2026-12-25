@@ -13,7 +13,7 @@ export function canMarkFirstPayment(client: FirstPaymentClient): boolean {
 }
 
 export type FirstPaymentInput = { amount: string; method: string; reference: string };
-export type FirstPaymentCheck = { ok: true; amount: number; method: FirstPaymentMethod; note: string } | { ok: false; error: string };
+export type FirstPaymentCheck = { ok: true; amount: number; method: FirstPaymentMethod; reference: string; note: string } | { ok: false; error: string };
 
 // Keeps letters, digits, spaces and a few safe symbols; anything else (control characters, angle brackets) becomes a space.
 function cleanReference(value: string): string {
@@ -29,5 +29,5 @@ export function checkFirstPayment(input: FirstPaymentInput): FirstPaymentCheck {
   if (!method) return { ok: false, error: "Choose how the money arrived." };
   const reference = cleanReference(input.reference);
   const note = `First payment received by hand: $${amount.toFixed(2)} via ${method}${reference ? ` (ref: ${reference})` : ""}. No online charge was processed.`;
-  return { ok: true, amount, method, note };
+  return { ok: true, amount, method, reference, note };
 }

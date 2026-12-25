@@ -8,7 +8,7 @@ type WaitingClient = { id: string; business_name: string; monthly_price: number;
 type PaymentForm = { amount: string; method: string; reference: string };
 
 // Owner card on /owner/billing: new clients waiting for their first payment. After the money arrives by hand, the owner records how it came and
-// switches billing to Active through the guarded owner function. Nothing is charged, and the client is NOT labeled complimentary.
+// switches billing to Active through a guarded owner function, which also saves the payment to the client's payment list. Nothing is charged, and the client is NOT labeled complimentary.
 export function OwnerFirstPayment({ clients, onDone }: { clients: WaitingClient[]; onDone: (message: string) => Promise<void> | void }) {
   const waiting = useMemo(() => clients.filter(canMarkFirstPayment), [clients]);
   const [forms, setForms] = useState<Record<string, PaymentForm>>({});
@@ -33,15 +33,25 @@ export function OwnerFirstPayment({ clients, onDone }: { clients: WaitingClient[
     ].join("\n"));
     if (!sure) return;
     setBusyId(client.id);
-    const result = await supabase.rpc("owner_set_client_billing_state", {
+    let result = await supabase.rpc("owner_record_first_payment", {
       target_client_id: client.id,
-      next_billing_status: "active",
-      next_billing_provider: "manual",
-      billing_note: checked.note,
+      payment_amount: checked.amount,
+      payment_method: checked.method,
+      payment_reference: checked.reference || null,
     });
+    // Until draft 52 is applied that function does not exist: switch billing on with a note, as before.
+    if (result.error?.code === "PGRST202") {
+      result = await supabase.rpc("owner_set_client_billing_state", {
+        target_client_id: client.id,
+        next_billing_status: "active",
+        next_billing_provider: "manual",
+        billing_note: checked.note,
+      });
+    }
     setBusyId(null);
     if (result.error) { setErrors((e) => ({ ...e, [client.id]: "Billing could not be switched on. Nothing changed. Refresh and try again." })); return; }
-    await onDone(`${client.business_name}: first payment recorded, billing is Active.`);
+    const repeated = (result.data as { already_applied?: boolean } | null)?.already_applied === true;
+    await onDone(repeated ? `${client.business_name}: billing was already Active, so nothing was added.` : `${client.business_name}: first payment recorded, billing is Active.`);
   }
 
   return (

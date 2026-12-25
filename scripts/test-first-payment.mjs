@@ -31,13 +31,29 @@ ok("the note says what arrived and that nothing was charged; the reference is cl
   assert.ok(long.ok && long.note.length < 220);
   assert.doesNotMatch(checkFirstPayment({ amount: "1", method: "Cash", reference: "" }).note, /ref:/);
 });
-ok("the card uses only the guarded owner billing function, switches to active with provider manual, and never complimentary", () => {
+ok("the card uses only the two guarded owner billing functions, switches to active with provider manual, and never complimentary", () => {
   const card = fs.readFileSync("src/components/OwnerFirstPayment.tsx", "utf8");
   const rpcs = [...card.matchAll(/\.rpc\("(\w+)"/g)].map((m) => m[1]);
-  assert.deepEqual(rpcs, ["owner_set_client_billing_state"]);
+  assert.deepEqual(rpcs, ["owner_record_first_payment", "owner_set_client_billing_state"]);
+  assert.match(card, /payment_amount: checked\.amount,\s*payment_method: checked\.method,\s*payment_reference: checked\.reference \|\| null,/);
   assert.match(card, /next_billing_status: "active",\s*next_billing_provider: "manual",\s*billing_note: checked\.note,/);
   assert.doesNotMatch(card, /complimentary"/);
   assert.doesNotMatch(card, /\.from\(|dangerouslySetInnerHTML|fetch\(|functions\.invoke/);
+});
+ok("the old way is used only when the database does not have the new function yet, never after another error", () => {
+  const card = fs.readFileSync("src/components/OwnerFirstPayment.tsx", "utf8");
+  assert.match(card, /if \(result\.error\?\.code === "PGRST202"\) \{\s*result = await supabase\.rpc\("owner_set_client_billing_state"/);
+  assert.equal(card.match(/owner_set_client_billing_state/g).length, 1);
+});
+ok("the database function knows the same ways to pay, writes the same note, and accepts every cleaned reference", () => {
+  const file = [...fs.readdirSync("supabase/migrations").map((f) => `supabase/migrations/${f}`), ...fs.readdirSync("docs/drafts/migrations").map((f) => `docs/drafts/migrations/${f}`)].find((f) => /\d_owner_record_first_payment\.sql$/.test(f));
+  assert.ok(file, "the function's file is missing");
+  const sql = fs.readFileSync(file, "utf8");
+  const methods = [...sql.match(/payment_method <> all \(array\[(.+?)\]\)/)[1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
+  assert.deepEqual(methods, [...FIRST_PAYMENT_METHODS]);
+  for (const part of ["'First payment received by hand: $'", "' via '", "' (ref: '", "'. No online charge was processed.'"]) assert.ok(sql.includes(part), part);
+  const r = checkFirstPayment({ amount: "49", method: "Zelle", reference: `<b>\u0000\n${"z".repeat(200)}` });
+  assert.ok(r.ok && r.reference.length <= 80 && !/[<>\p{Cc}]/u.test(r.reference));
 });
 ok("the owner must confirm, and the buttons are off while one is saving", () => {
   const card = fs.readFileSync("src/components/OwnerFirstPayment.tsx", "utf8");
