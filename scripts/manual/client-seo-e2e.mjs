@@ -13,7 +13,7 @@ const issue = { id: "i1", severity: "high", status: "open", title: "A page does 
 const cases = [
   ["never checked", { issues: [], artifacts: [] }, [/Not checked yet/, /Not known yet/, /first check has not run yet/], [/nothing to fix/, /What is set up/]],
   ["all fine", { issues: [{ ...issue, status: "resolved" }], artifacts: all("published") }, [/December 20, 2026 found nothing to fix/, /Home, Services, Locations, chico/i, /nobody can promise one/], [/does not open/]],
-  ["things to fix", { issues: [issue], artifacts: all("pending") }, [/A page does not open/, /Where: Services/, /Not found/, /needs a person/], [/nothing to fix/]],
+  ["things to fix", { issues: [issue], artifacts: all("pending") }, [/A page does not open/, /Where: Services/, /Site map: not found/, /needs a person/], [/nothing to fix/]],
   ["hidden", { issues: [], artifacts: all("pending", false) }, [/set to stay out of search/], []],
 ];
 const headers = { "access-control-allow-origin": "*", "access-control-allow-headers": "*" };
