@@ -88,6 +88,9 @@ const FIXED_EMAIL_COPY: Readonly<Record<string, { subject: string; body: string 
   account_owner_client_message: { subject: "New message from a client", body: "A client wrote to you. Sign in to your Terium owner pages to read it and reply." },
   account_owner_setup_sent: { subject: "A website setup waits for your review", body: "A client sent their website setup. Sign in to your Terium owner pages to look at it and approve it." },
   account_owner_plan_change: { subject: "A client asked to change their plan", body: "A client asked for a different plan. Sign in to your Terium owner pages to decide." },
+  security_owner_backup_missed: { subject: "Last night's backup did not work", body: "The nightly backup has not finished for more than a day. Older backups are still safe. Sign in to your Terium owner pages, or ask Claude to look at it." },
+  security_owner_site_changed: { subject: "A live website changed without an update from us", body: "One of your client websites is not what we published. Sign in to your Terium owner pages and open Exceptions to see which one. If you did not change it yourself, put the last good version back." },
+  security_owner_site_down: { subject: "A client website is not working", body: "One of your client websites did not pass its check, also after trying again. Sign in to your Terium owner pages and open Exceptions to see which one." },
   urgent_new_lead: { subject: "Urgent new website lead", body: "You have an urgent inquiry from your website. Sign in to your Terium portal to read it and reply." },
 };
 
@@ -102,6 +105,9 @@ export const OWNER_EMAIL_TEMPLATES: ReadonlySet<string> = new Set([
   "account_owner_client_message",
   "account_owner_setup_sent",
   "account_owner_plan_change",
+  "security_owner_backup_missed",
+  "security_owner_site_changed",
+  "security_owner_site_down",
 ]);
 
 // A website change sends a status notice at every step. Only the step that waits for the client is worth an email.

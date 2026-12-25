@@ -77,6 +77,9 @@ verify_jwt = true
 [functions.run-backup-restore-drill]
 verify_jwt = false
 
+[functions.run-nightly-backup]
+verify_jwt = false
+
 [functions.run-staging-evidence-suite]
 verify_jwt = false
 [functions.run-website-maintenance]

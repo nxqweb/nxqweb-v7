@@ -6,6 +6,7 @@ import { SignJWT, importPKCS8 } from "npm:jose@6";
 import type { DynamicDatabase } from "../_shared/dynamic-database.ts";
 import { normalizeGithubPrivateKey } from "../_shared/github-private-key.ts";
 import { requirePublicHttpsUrl, validatedRedirectTarget } from "../_shared/outbound-security.ts";
+import { fingerprint, ownAssets, watchPage } from "../_shared/page-watch.mjs";
 import { constantTimeEqual } from "../_shared/constant-time-equal.ts";
 
 type JsonRecord = Record<string, unknown>;
@@ -135,7 +136,9 @@ async function githubInstallationToken() {
 async function uptimeCheck(urlText: string) {
   const url = requireHttpsUrl(urlText);
   const { res, durationMs } = await timedFetch(url.toString(), { method: "GET" });
+  const html = res.ok ? await res.text() : "";
   return {
+    page_print: html ? await fingerprint([html]) : null,
     healthy: res.status >= 200 && res.status < 400,
     status_code: res.status,
     response_ms: durationMs,
@@ -280,6 +283,36 @@ async function backupCheck(admin: ReturnType<typeof createClient<DynamicDatabase
     exact_commit_match: expected ? expected === actual : null,
     checked_at: new Date().toISOString(),
   };
+}
+
+// The home page plus the scripts and styles it loads (once a day; the hourly look is the page alone).
+async function wholePagePrint(urlText: string) {
+  const { res } = await timedFetch(requireHttpsUrl(urlText).toString());
+  if (!res.ok) return null;
+  const html = await res.text();
+  const parts = [html];
+  for (const asset of ownAssets(html, urlText)) {
+    const file = await timedFetch(asset);
+    if (!file.res.ok) return null; // half a look proves nothing
+    parts.push(asset, await file.res.text());
+  }
+  return await fingerprint(parts);
+}
+
+// Compares what is online with what was online the last time for the same published version. Never makes a check fail: without an answer it simply does not judge.
+async function watchLivePage(admin: ReturnType<typeof createClient<DynamicDatabase>>, task: MaintenanceTask, print: string | null) {
+  const [config, last] = await Promise.all([
+    admin.from("project_deployment_configs").select("last_deployed_commit,last_deployment_status").eq("project_id", task.project_id).maybeSingle(),
+    admin.from("website_maintenance_tasks").select("result").eq("project_id", task.project_id).eq("task_type", task.task_type).eq("status", "completed")
+      .not("result->page_watch", "is", null).order("completed_at", { ascending: false }).limit(1).maybeSingle(),
+  ]);
+  if (config.error || last.error) return null;
+  return watchPage({
+    previous: (last.data?.result as JsonRecord | undefined)?.page_watch as never,
+    commit: clean(config.data?.last_deployed_commit),
+    settled: config.data?.last_deployment_status === "published",
+    print,
+  });
 }
 
 async function monthlyReport(admin: ReturnType<typeof createClient<DynamicDatabase>>, task: MaintenanceTask) {
@@ -444,12 +477,29 @@ Deno.serve(async (request) => {
       throw new Error(`${task.task_type} returned an unhealthy result.`);
     }
 
+    let watched: Awaited<ReturnType<typeof watchLivePage>> = null;
+    if (task.task_type === "uptime_check" || task.task_type === "backup_check") {
+      const print = task.task_type === "uptime_check" ? result.page_print as string | null : await wholePagePrint(url).catch(() => null);
+      delete result.page_print;
+      watched = await watchLivePage(admin, task, print);
+      if (watched?.watch) result = { ...result, page_watch: watched.watch };
+    }
+
     const completed = await admin.rpc("complete_website_maintenance_task", {
       target_task_id: task.id,
       worker_name: workerName,
       target_result: result,
     });
     if (completed.error) throw new Error(completed.error.message);
+    // After completing: that call closes the open alerts of this task.
+    if (watched?.changed) {
+      const alert = await admin.from("website_maintenance_alerts").insert({
+        maintenance_task_id: task.id, maintenance_plan_id: task.maintenance_plan_id, client_id: task.client_id, project_id: task.project_id,
+        severity: "critical", alert_type: "page_changed_without_update", summary: "The live website changed although nothing was published.",
+        details: { task_type: task.task_type, published_version: watched.watch?.commit, last_error: "What visitors see is not what we published. If nobody changed it on purpose, put the last good version back." },
+      });
+      if (alert.error) console.error("Could not record a changed live page", alert.error.message);
+    }
 
     return response({ ok: true, task_id: task.id, task_type: task.task_type, result });
   } catch (error) {

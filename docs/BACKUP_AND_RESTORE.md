@@ -45,6 +45,18 @@ On your own computer, with the Supabase CLI logged in and the project linked, yo
 - **The weekly drill (`run-backup-restore-drill`) is a check on paper.** It notes which version of a site was live and checks that the note is complete and unchanged. It does not bring back a site, a file or the database, so "passed" there is not a restore.
 - **Files** (photos, logos, documents) have no second copy, and no database backup includes them.
 
-## Still to decide later (needs your approval and external accounts)
-- An automatic nightly database export to private storage (needs a secret and a storage place).
-- A restore rehearsal on a spare Supabase project, so the first time you restore is not during an emergency.
+## The nightly backup (built 2026-12-25, NOT switched on)
+A locked copy of the whole database (logins too) and of every uploaded file, every night, in a storage account that is not Supabase. Code: `supabase/functions/run-nightly-backup`.
+- **Locked with the owner's key.** The server can only lock. The key that opens lives in the owner's password manager, so a break-in at Supabase or at the storage account does not open old backups. **If that key is lost, no backup can be read.**
+- **Left out:** two log tables that nothing depends on. Every new table is saved by itself. Vault secrets are never in it: after a restore they are entered again.
+- **Tested with `scripts/test-backup-restore-local.mjs`** on a local copy: the real function saved 225 tables (120,000 rows) and the files, a second empty database was loaded from it, and every row was the same. Not yet done with a real storage account.
+
+### Switching it on (each step needs the owner's yes)
+1. Make the key on the owner's computer: `node scripts/backup/make-backup-key.mjs <a folder outside this repository>`. The private file goes into the password manager and is then deleted from the computer.
+2. Make a private storage bucket (Cloudflare R2 or any S3-compatible one) with a **30-day lock**, so that a stolen key cannot delete backups, and automatic deletion after **90 days**. Make an access key for that bucket only.
+3. The owner enters five function settings in Supabase: `NXQ_BACKUP_S3_ENDPOINT`, `NXQ_BACKUP_S3_BUCKET`, `NXQ_BACKUP_S3_KEY_ID`, `NXQ_BACKUP_S3_SECRET`, `NXQ_BACKUP_PUBLIC_KEY`.
+4. Deploy the functions, then apply draft 56 (the timer, and a notice when no backup worked for 26 hours).
+5. The next morning: open the first backup with `restore-backup.mjs` (it only looks), then do one real restore into an empty spare project. Only then call it a working backup.
+
+### Bringing it back
+1. New Supabase project, apply every migration up to the number the backup names. 2. `node scripts/backup/restore-backup.mjs --date <day> --key <file>` checks it, `--database` loads the tables, `--files` uploads the files. It refuses a database that already has accounts in it. 3. Enter the secrets again, deploy the functions, point the app at the new project. 4. Anyone who was deleted on request after that night must be deleted again.
