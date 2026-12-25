@@ -4,14 +4,16 @@ import {
   ASSISTANT_LIMITS, DEFAULT_FALLBACK, DEFAULT_GREETING, STARTER_QUESTIONS, UNANSWERED_LIMIT, checkEntryInput, emptyAssistantState, friendlyAssistantError, previewAnswer, splitAlternatives,
   type AssistantEntry, type AssistantState, type PreviewResult, type SiteAssistantGateway,
 } from "../lib/siteAssistant";
+import type { AssistantAiGateway } from "../lib/siteAssistantAi";
+import { AssistantAiPanel } from "../components/AssistantAiPanel";
 
 // "My assistant": the business writes the questions customers ask and the answers; a small button on its website shows the matching answer to visitors.
-// It is NOT AI. It only ever says what the business wrote here, and when it is not sure it points visitors to the contact form.
+// Without the AI part (aiGateway is null) it is NOT AI: it only ever says what the business wrote here, and when it is not sure it points visitors to the contact form.
 type Draft = { id: string | null; question: string; alts: string; answer: string; enabled: boolean };
 const blankDraft = (question = ""): Draft => ({ id: null, question, alts: "", answer: "", enabled: true });
 const draftKey = (draft: Draft) => JSON.stringify([draft.question, draft.alts, draft.answer, draft.enabled]);
 
-export function ClientAssistant({ gateway }: { gateway: SiteAssistantGateway | null }) {
+export function ClientAssistant({ gateway, aiGateway = null }: { gateway: SiteAssistantGateway | null; aiGateway?: AssistantAiGateway | null }) {
   const [state, setState] = useState<AssistantState>(emptyAssistantState);
   const [loaded, setLoaded] = useState(false); // true once the first load has worked: from then on the page never disappears because a refresh failed
   const [loadFinished, setLoadFinished] = useState(false);
@@ -127,8 +129,9 @@ export function ClientAssistant({ gateway }: { gateway: SiteAssistantGateway | n
 
         <div className="notice-card" data-testid="assistant-explainer">
           <strong>How it works</strong>
-          <p>You write the questions customers ask and the answers. A small "Ask a question" button on your website shows visitors the matching answer. It is <strong>not AI</strong>:
-            it only ever says what you wrote here. If it is not sure, it says so and points visitors to your contact form. Your website team adds the button to your site, and until then nothing shows to visitors.</p>
+          <p>You write the questions customers ask and the answers. A small "Ask a question" button on your website shows visitors the matching answer. {aiGateway
+            ? <>This part is <strong>not AI</strong>. If you like, AI can answer the questions you did not write an answer for (further down).</>
+            : <>It is <strong>not AI</strong>: it only ever says what you wrote here.</>} If it is not sure, it says so and points visitors to your contact form. Your website team adds the button to your site, and until then nothing shows to visitors.</p>
         </div>
 
         {!loadFinished ? <div className="empty-state" role="status">Loading...</div> : null}
@@ -162,6 +165,8 @@ export function ClientAssistant({ gateway }: { gateway: SiteAssistantGateway | n
               <p className="subtle">No web links in these messages. Visitors are also shown a link to your contact form.</p>
               <button className="wide-btn" disabled={busy} onClick={() => void saveMessages()} type="button">Save these two messages</button>
             </section>
+
+            {aiGateway ? <AssistantAiPanel assistantOn={state.settings.enabled} gateway={aiGateway} /> : null}
 
             <section className="panel panel-wide" aria-labelledby="assistant-answers-title">
               <div className="panel-title panel-title-row">

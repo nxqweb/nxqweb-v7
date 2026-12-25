@@ -127,6 +127,36 @@ ok("focus the visitor moved to the host page is not pulled back when the answer 
 ok("while waiting, the placeholder reads well aloud (words, not dots)", busyText === "Looking for an answer");
 await ctx.close();
 
+// ---------- a business with AI answers on
+({ page, ctx } = await open(1000, "?ai=1"));
+await page.locator(".nxq-ask-launch").click();
+await page.waitForSelector(".nxq-ask-ideas button");
+ok("AI on: the panel says it is an AI helper and not a person before anything is asked", /AI helper, not a person/.test(await page.locator(".nxq-ask-note").textContent()));
+await page.locator(".nxq-ask-ideas button").first().click();
+await page.waitForFunction(() => /Monday to Friday/.test(document.body.textContent || ""));
+ok("one tap on an idea asks it, the ideas go away, and the business's own answer is not marked as AI", (await page.locator(".nxq-ask-ideas").count()) === 0 && (await page.locator(".nxq-ask-by").count()) === 0 && (await page.locator(".nxq-ask-msg.you").first().textContent()) === "What are your hours?");
+await ask(page, "what is the price of stumps");
+await page.waitForSelector(".nxq-ask-by");
+const aiAsk = await page.evaluate(() => window.__asked.at(-1).body);
+ok("an AI answer is marked, and the visitor's own earlier question (never the reply) went along", (await page.locator(".nxq-ask-by").textContent()) === "Answered by AI" && JSON.stringify(aiAsk.earlier) === '["What are your hours?"]' && aiAsk.pass === "pass-1");
+await ask(page, "old pass please");
+await page.waitForFunction(() => /The new pass works/.test(document.body.textContent || ""));
+ok("a chat left open too long gets a new pass and the answer, without the visitor noticing", (await page.evaluate(() => window.__asked.at(-1).body.pass)) === "pass-2" && !/please use the form/.test(await botText(page)));
+await ask(page, "do you paint fences");
+await page.waitForSelector(".nxq-ask-contact");
+await page.locator(".nxq-ask-contact").last().click();
+ok("the question comes along into the contact form", (await page.inputValue("#nxq-lead-form textarea")) === "do you paint fences");
+ok("nothing about the chat is kept in the browser", await page.evaluate(() => localStorage.length === 0 && sessionStorage.length === 0 && document.cookie === ""));
+await ctx.close();
+({ page, ctx } = await open(1000, "?ai=stuck"));
+await page.locator(".nxq-ask-launch").click();
+await page.waitForSelector(".nxq-ask-ideas button");
+await ask(page, "round and round");
+await page.waitForSelector(".nxq-ask-contact");
+await page.waitForTimeout(3000);
+ok("a server that keeps refusing the pass is asked twice at most: the chat cannot get stuck in a loop", (await page.evaluate(() => window.__asked.filter((item) => item.body.action === "ask").length)) === 2);
+await ctx.close();
+
 // phone sizes, every real theme in both colour modes (the site's own stylesheet), accessibility scan
 const themes = ["midnight_blue", "charcoal_gold", "forest_emerald", "royal_violet"];
 if (!axeSource && !skipAxe) ok("the accessibility scan ran (set AXE=path/to/axe.min.js, or SKIP_AXE=1 to skip knowingly)", false);

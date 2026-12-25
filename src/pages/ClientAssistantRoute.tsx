@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { ClientAssistant } from "./ClientAssistant";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
-import { siteAssistantGateway } from "../lib/siteAssistantConfig";
+import { assistantAiGateway, siteAssistantGateway } from "../lib/siteAssistantConfig";
 
 // Connects the "My assistant" page to the database for /client/assistant. While the one switch (src/lib/siteAssistantConfig.ts) is null the page shows its own "not switched on"
 // message and nothing is read. Once it is on, a visitor who is not signed in goes to the login page, like the other client pages.
@@ -20,5 +20,5 @@ export function ClientAssistantRoute() {
     return () => { alive = false; };
   }, [gateway]);
   if (!ready) return <main className="nxq-page"><section className="portal-shell"><div className="empty-state" role="status">Loading...</div></section></main>;
-  return <ClientAssistant gateway={gateway} />;
+  return <ClientAssistant aiGateway={assistantAiGateway} gateway={gateway} />;
 }

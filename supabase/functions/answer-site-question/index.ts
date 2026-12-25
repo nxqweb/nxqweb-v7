@@ -1,4 +1,6 @@
-// Public "answer a visitor's question" function for the website Q&A assistant (no AI). Promoted from docs/drafts on 2026-10-26 (owner approved adding the files).
+// Public "answer a visitor's question" function for the website Q&A assistant. The business's own written answers come first and are free. Since 2026-12-25 it can also ask an
+// AI (rules: ./ai-core.ts, wiring: ./ai.ts), only when SITE_ASSISTANT_AI_ENABLED is "true", the business switched AI answers on and none of its own answers fits. Off by default.
+// Promoted from docs/drafts on 2026-10-26 (owner approved adding the files).
 // NOT deployed until migration 278 is applied and the owner approves deploy_functions; it is registered in the function manifest and supabase/config.toml next to
 // ingest-business-lead (no gateway JWT; authentication is the site's lead-form key). Nothing on any client site calls it until the widget and builder steps are done.
 //
@@ -9,12 +11,14 @@
 //  * Everything that can be refused without the database (size, JSON, empty or too-long question, bot trap) is refused first, and the per-visitor limit is
 //    checked before the per-form total, so a flood cannot use up the form's total for real visitors.
 //  * Every "no" for an outside caller is the same 404, so the function does not reveal whether a form key exists, is paused, has the assistant off, or what origin it expects.
-// Visitors only ever get text the business wrote. Questions nobody could answer are kept (counts only, never personal details: see site_assistant_record_unanswered).
+// Without AI, visitors only ever get text the business wrote. With AI, a reply has to pass checkReply() or the visitor gets the business's "not sure" message. Questions nobody could answer are kept (counts only, never personal details: see site_assistant_record_unanswered).
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { ASSISTANT_LIMITS, matchQuestion } from "../_shared/assistant-match.mjs";
 import { visitorFingerprintSource } from "../_shared/visitor-address.mjs";
+import { aiSwitchedOn, askAi, chatPass } from "./ai.ts";
+import { cleanVisitorText, looksLikeATrick, looksLikeSpam, urgentNotice } from "./ai-core.ts";
 
-type Payload = { form_key?: string; action?: string; question?: string; company_website?: string };
+type Payload = { form_key?: string; action?: string; question?: string; company_website?: string; earlier?: unknown; pass?: unknown };
 type FormRow = { id: string; client_id: string; status: string; allowed_origins: string[] | null };
 type Quota = { allowed?: boolean };
 type LookupResult = { client_id: string; greeting: string; fallback_text: string; entries: Array<{ id: string; question: string; alt_phrasings: string[]; answer: string }> };
@@ -133,13 +137,32 @@ Deno.serve(async (req) => {
     const site = lookedUp.data as LookupResult | null;
     if (lookedUp.error || !site) return respond(UNAVAILABLE, 404, origin);
 
-    if (action === "config") return respond({ ok: true, greeting: site.greeting, fallback_text: site.fallback_text }, 200, origin);
+    // With AI answers on, the greeting call also hands out the chat pass that an AI answer needs later. Without it nothing here changes.
+    if (action === "config") {
+      const pass = aiSwitchedOn() ? await chatPass(admin, formKey, form.id, fingerprint) : null;
+      // Up to three questions the business wrote (never the answers), to tap instead of type. Those are always answered for free.
+      const ideas = site.entries.slice(0, 3).map((item) => item.question);
+      return respond({ ok: true, greeting: site.greeting, fallback_text: site.fallback_text, ideas, ...(pass ? { ai: true, pass } : {}) }, 200, origin);
+    }
 
+    const urgent = urgentNotice(question);
+    if (urgent) return respond({ ok: true, matched: true, answer: urgent }, 200, origin);
     const result = matchQuestion(question, site.entries);
     if (result.matched) return respond({ ok: true, matched: true, answer: result.answer }, 200, origin);
 
+    // Only a chat that knows about passes can get an AI answer; widgets on sites built earlier go on as before.
+    if (aiSwitchedOn() && typeof payload.pass === "string") {
+      const reply = await askAi(admin, { formKey, formId: form.id, clientId: form.client_id, visitor: fingerprint, question, earlier: payload.earlier, pass: payload.pass });
+      if (reply.kind === "answer") return respond({ ok: true, matched: true, answer: reply.text, ai: true }, 200, origin);
+      if (reply.kind === "wants_person") return respond({ ok: true, matched: false, person: true, message: "Sure, a person can help with that. Leave a message and the business will get back to you." }, 200, origin);
+      if (reply.kind === "off_topic") return respond({ ok: true, matched: false, message: "I can only help with questions about this business." }, 200, origin);
+      if (reply.retry) return respond({ ok: true, matched: false, message: site.fallback_text, new_pass: await chatPass(admin, formKey, form.id, fingerprint) }, 200, origin);
+    }
+
     // Nothing matched clearly: remember the question (the database refuses anything that looks like personal details) and offer the contact form.
-    await admin.rpc("site_assistant_record_unanswered", { target_form_key: formKey, visitor_question: question });
+    // Spam and tricks are not kept, so the client's list holds real questions only.
+    const plain = cleanVisitorText(question, ASSISTANT_LIMITS.visitorQuestion);
+    if (!looksLikeSpam(plain) && !looksLikeATrick(plain)) await admin.rpc("site_assistant_record_unanswered", { target_form_key: formKey, visitor_question: question });
     return respond({ ok: true, matched: false, message: site.fallback_text }, 200, origin);
   } catch {
     return respond({ ok: false, error: "The assistant is unavailable right now." }, 500, origin);
