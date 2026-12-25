@@ -1,4 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { withTwoStep } from "../_shared/two-step.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -72,7 +73,7 @@ Deno.serve(async (request) => {
   });
 
   const accessToken = authorization.replace(/^Bearer\s+/i, "");
-  const userResult = await supabase.auth.getUser(accessToken);
+  const userResult = await withTwoStep(request, supabase.auth.getUser(accessToken));
 
   if (userResult.error || !userResult.data.user) {
     return jsonResponse({ error: "Invalid owner session." }, 401);

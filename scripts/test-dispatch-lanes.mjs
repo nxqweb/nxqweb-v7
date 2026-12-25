@@ -23,6 +23,7 @@ const functionDirs = fs.readdirSync("supabase/functions", { withFileTypes: true 
 const EXEMPT = {
   "run-staging-evidence-suite": "staging proof only: started by hand through the manual staging workflow, never on a schedule",
   "prepare-commerce-reference-build-context": "no job queue: called on demand with the worker token (owner to confirm how it is triggered before launch)",
+  "run-nightly-backup": "has its own timer in the database (draft 65), not the every-few-minutes list; it sleeps until the owner enters the backup settings",
 };
 // Worker-capable functions that SHOULD be scheduled but are not today. Each has queued jobs that nothing processes. The fix is parked in docs/drafts/function-patches.
 const KNOWN_GAPS = {}; // 2026-12-02: the two former gaps (apply-business-change-request, build-business-location-pages) became lanes when the owner approved the dispatcher patch (deploy day 2, D3 = A).

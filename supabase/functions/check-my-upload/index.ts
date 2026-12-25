@@ -1,4 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { withTwoStep } from "../_shared/two-step.ts";
 import { type CheckClient, checkOneFile, readClaim, virusCheckConfigured } from "../_shared/file-check.ts";
 
 // Checks a client's own upload right after it arrived, so a clean picture shows within seconds instead of at the next two-minute round.
@@ -53,7 +54,7 @@ Deno.serve(async (req) => {
       global: { headers: { Authorization: authorization } },
       auth: { persistSession: false },
     });
-    const userResult = await caller.auth.getUser();
+    const userResult = await withTwoStep(req, caller.auth.getUser());
     const user = userResult.data.user;
     if (userResult.error || !user) return response({ ok: false, error: "Authentication required." }, 401, origin);
 

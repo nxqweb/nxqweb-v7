@@ -2,6 +2,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { SignJWT, importPKCS8 } from "npm:jose@6";
 import type { DynamicDatabase } from "../_shared/dynamic-database.ts";
 import { ensureNetlifyBuildsStopped } from "../_shared/netlify-builds.ts";
+import { withTwoStep } from "../_shared/two-step.ts";
 
 
 type ProviderMetadata = {
@@ -551,7 +552,7 @@ Deno.serve(async (request) => {
     const caller = createClient(supabaseUrl, anonKey, {
       global: { headers: { Authorization: authorization } },
     });
-    const { data: userData, error: userError } = await caller.auth.getUser();
+    const { data: userData, error: userError } = await withTwoStep(request, caller.auth.getUser());
     if (userError || !userData.user) {
       return response({ error: "Owner access or protected worker token required." }, 403);
     }

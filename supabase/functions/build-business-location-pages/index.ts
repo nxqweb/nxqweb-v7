@@ -4,6 +4,7 @@ import type { DynamicDatabase } from "../_shared/dynamic-database.ts";
 import { constantTimeEqual } from "../_shared/constant-time-equal.ts";
 import { locationPage } from "../_shared/location-page.mjs";
 import { lookFromPlan } from "../_shared/plain-pages.mjs";
+import { oneSiteKey } from "../_shared/one-site-key.mjs";
 
 type Job = { id:string; client_id:string; project_id:string; job_type:string; payload?:Record<string,unknown>|null };
 type JsonRecord = Record<string, unknown>;
@@ -25,11 +26,11 @@ function bytesToPem(label:string,bytes:Uint8Array){let binary="";for(const byte 
 function normalizeGithubPrivateKey(raw:string){let pem=raw.trim();if((pem.startsWith('"')&&pem.endsWith('"'))||(pem.startsWith("'")&&pem.endsWith("'")))pem=pem.slice(1,-1);pem=pem.replace(/\\n/g,"\n").replace(/\r\n/g,"\n").trim();if(pem.includes("-----BEGIN PRIVATE KEY-----"))return pem;if(!pem.includes("-----BEGIN RSA PRIVATE KEY-----"))throw new Error("GITHUB_APP_PRIVATE_KEY must be a PKCS#8 or PKCS#1 RSA PEM private key.");const pkcs1=pemBodyBytes(pem);const version=Uint8Array.of(0x02,0x01,0x00);const rsaAlgorithm=Uint8Array.of(0x30,0x0d,0x06,0x09,0x2a,0x86,0x48,0x86,0xf7,0x0d,0x01,0x01,0x01,0x05,0x00);return bytesToPem("PRIVATE KEY",derWrap(0x30,concatBytes(version,rsaAlgorithm,derWrap(0x04,pkcs1))));}
 
 const ghHeaders=(token:string)=>({Accept:"application/vnd.github+json",Authorization:`Bearer ${token}`,"X-GitHub-Api-Version":"2022-11-28","Content-Type":"application/json"});
-async function githubToken(){
+async function githubToken(opens:string){
   const appId=secret("GITHUB_APP_ID"); const installationId=secret("GITHUB_APP_INSTALLATION_ID");
   const key=await importPKCS8(normalizeGithubPrivateKey(secret("GITHUB_APP_PRIVATE_KEY")),"RS256"); const now=Math.floor(Date.now()/1000);
   const jwt=await new SignJWT({}).setProtectedHeader({alg:"RS256"}).setIssuer(appId).setIssuedAt(now-30).setExpirationTime(now+540).sign(key);
-  const res=await timedFetch(`https://api.github.com/app/installations/${installationId}/access_tokens`,{method:"POST",headers:ghHeaders(jwt),body:JSON.stringify({permissions:{contents:"write",metadata:"read"}})});
+  const res=await timedFetch(`https://api.github.com/app/installations/${installationId}/access_tokens`,{method:"POST",headers:ghHeaders(jwt),body:opens});
   const body=await json(res); if(!res.ok||typeof body?.token!=="string")throw new Error(`GitHub installation token failed (${res.status}).`); return body.token as string;
 }
 async function getFile(owner:string,repo:string,branch:string,path:string,token:string){
@@ -60,7 +61,7 @@ async function processJob(admin:Admin,job:Job){
   if(servicesRes.error)throw new Error(`Location services load failed: ${servicesRes.error.message}`);
   const run=await admin.from("website_automation_runs").select("source_branch").eq("project_id",job.project_id).not("status","in",'(published,failed,cancelled)').order("created_at",{ascending:false}).limit(1).maybeSingle();
   const branch=String(run.data?.source_branch||`safe/location-${String(locationRes.data.seo_slug)}`);
-  const token=await githubToken();
+  const token=await githubToken(oneSiteKey(deployRes.data.github_repo,"write"));
   const path=`locations/${String(locationRes.data.seo_slug)}/index.html`;
   // The client's own look needs the shared page styles on this branch. A site that has not been rebuilt since they exist keeps the plain page.
   const styled=Boolean(await getFile(String(deployRes.data.github_owner),String(deployRes.data.github_repo),branch,"pages.css",token));

@@ -2,6 +2,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { constantTimeEqual } from "../_shared/constant-time-equal.ts";
 import { domainInstructions, domainRecords, mainAddress, netlifyHost } from "../_shared/domain-records.mjs";
 import { requirePublicHttpsUrl } from "../_shared/outbound-security.ts";
+import { withTwoStep } from "../_shared/two-step.ts";
 
 type JsonRecord = Record<string, unknown>;
 type AutomationJob = {
@@ -106,7 +107,7 @@ Deno.serve(async (request) => {
 
   if (!authorized && authorization) {
     const caller = createClient(supabaseUrl, anonKey, { global: { headers: { Authorization: authorization } } });
-    const user = await caller.auth.getUser();
+    const user = await withTwoStep(request, caller.auth.getUser());
     if (user.data.user) {
       const owner = await admin.from("owner_users").select("id").eq("auth_user_id", user.data.user.id).maybeSingle();
       authorized = Boolean(owner.data?.id);

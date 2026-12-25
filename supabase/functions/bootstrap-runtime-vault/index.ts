@@ -1,4 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { withTwoStep } from "../_shared/two-step.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -73,7 +74,7 @@ Deno.serve(async (request) => {
     auth: { persistSession: false, autoRefreshToken: false },
   });
   const accessToken = authorization.replace(/^Bearer\s+/i, "");
-  const user = await caller.auth.getUser(accessToken);
+  const user = await withTwoStep(request, caller.auth.getUser(accessToken));
   if (user.error || !user.data.user) return response({ ok: false, error: "Owner authentication is invalid." }, 401);
 
   const admin = createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false } });

@@ -26,7 +26,7 @@ check("the journey page never shows the technical error text to a client", !/res
 const read = (p) => fs.readFileSync(p, "utf8");
 const boundary = fs.readFileSync("src/components/AppErrorBoundary.tsx", "utf8");
 const app = fs.readFileSync("src/App.tsx", "utf8");
-check("the app has an error boundary wrapped around every route", /getDerivedStateFromError/.test(boundary) && /componentDidCatch/.test(boundary) && /<AppErrorBoundary><Suspense[\s\S]*<AppRoutes \/><\/Suspense><\/AppErrorBoundary>/.test(app) && /import \{ AppErrorBoundary \}/.test(app));
+check("the app has an error boundary wrapped around every route", /getDerivedStateFromError/.test(boundary) && /componentDidCatch/.test(boundary) && /<AppErrorBoundary><Suspense[\s\S]*<TwoStepGate><AppRoutes \/><\/TwoStepGate> : <AppRoutes \/>\}<\/Suspense><\/AppErrorBoundary>/.test(app) && /import \{ AppErrorBoundary \}/.test(app));
 check("the fallback is calm: an alert, a plain message, a reload button and a way back, and no technical text", /role="alert"/.test(boundary) && /Something went wrong/.test(boundary) && /Reload this page/.test(boundary) && /Go to the home page/.test(boundary) && !/error\.message|\.stack|String\(error\)/.test(boundary.replace(/console\.error\([^;]*\);/, "")));
 check("the technical error goes only to the browser console", /console\.error\("Page error:", error, info\.componentStack\)/.test(boundary));
 check("a store page keeps its light look and links back to the store, not the Terium home page", /isStore \? " store-theme" : ""/.test(boundary) && /Back to the store/.test(boundary) && /slice\(0, 2\)/.test(boundary));
