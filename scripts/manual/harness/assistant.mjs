@@ -16,10 +16,14 @@ const fakeFetch = async (url, init) => {
     if (params.get("config") === "off") return reply(404, { ok: false, error: "The assistant is unavailable." });
     if (params.get("config") === "network") throw new Error("network down");
     if (params.get("config") === "slow") await new Promise((resolve) => setTimeout(resolve, 700));
-    return reply(200, { ok: true, greeting: "Hello! Ask about hours, stumps or where we work.", fallback_text: "x" });
+    // ?ai=1: a business that switched AI answers on. ?ai=stuck: its server keeps saying the chat pass is no good.
+    return reply(200, { ok: true, greeting: "Hello! Ask about hours, stumps or where we work.", fallback_text: "x", ...(params.get("ai") ? { ai: true, pass: "pass-1", ideas: ["What are your hours?", "Do you do stumps?"] } : {}) });
   }
   const q = String(body.question || "").toLowerCase();
   if (q.includes("slow")) await new Promise((resolve) => setTimeout(resolve, 600));
+  if (params.get("ai") === "stuck" || (params.get("ai") && q.includes("old pass") && body.pass === "pass-1")) return reply(200, { ok: true, matched: false, message: "Not sure, please use the form.", new_pass: "pass-2" });
+  if (params.get("ai") && q.includes("price")) return reply(200, { ok: true, matched: true, ai: true, answer: "Stump grinding starts at $120." });
+  if (params.get("ai") && q.includes("old pass")) return reply(200, { ok: true, matched: true, ai: true, answer: "The new pass works." });
   if (q.includes("hours")) return reply(200, { ok: true, matched: true, answer: "We are open Monday to Friday, 8am to 5pm." });
   if (q.includes("html")) return reply(200, { ok: true, matched: true, answer: '<img src=x onerror="window.__pwned=1"><b>bold</b>' });
   if (q.includes("limit")) return reply(429, { ok: false, error: "Too many questions for now." });

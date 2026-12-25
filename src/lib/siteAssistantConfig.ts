@@ -3,6 +3,12 @@
 // If Supabase is not configured in the build (no URL/key) it stays null, so nothing calls the database.
 import type { SiteAssistantGateway } from "./siteAssistant";
 import { supabase } from "./supabaseClient";
+import { createAssistantAiGateway, type AssistantAiGateway } from "./siteAssistantAi";
 import { createSiteAssistantGateway } from "./siteAssistantSupabaseGateway";
 
 export const siteAssistantGateway: SiteAssistantGateway | null = supabase ? createSiteAssistantGateway(supabase) : null;
+
+// AI answers (the "Let AI answer the rest" part of the same page). OFF: it needs drafts 54 and 56 applied, the answer-site-question function deployed and the owner's AI settings first.
+// Order to switch it on: docs/drafts/functions/site-assistant-ai/README.md.
+export const siteAssistantAiOn: boolean = false;
+export const assistantAiGateway: AssistantAiGateway | null = siteAssistantAiOn && supabase ? createAssistantAiGateway(supabase) : null;

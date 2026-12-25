@@ -12,3 +12,4 @@ import "./plan-forms.css";
 import "./nxqx-neural-glass.css";
 import "./premium-v2.css";
 import "./storefront-theme.css";
+import "./store-bubbles.css";
