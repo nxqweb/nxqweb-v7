@@ -1,4 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { withTwoStep } from "../_shared/two-step.ts";
 
 function requestOrigin(req: Request) {
   const value = (req.headers.get("origin") || "").trim();
@@ -50,7 +51,7 @@ Deno.serve(async (req) => {
       global: { headers: { Authorization: authorization } },
       auth: { persistSession: false },
     });
-    const userResult = await caller.auth.getUser();
+    const userResult = await withTwoStep(req, caller.auth.getUser());
     const user = userResult.data.user;
     if (userResult.error || !user) return response({ ok: false, error: "Authentication required." }, 401, origin);
 

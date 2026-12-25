@@ -12,6 +12,7 @@ import { limitPages, suggestedPages } from "../_shared/page-plan.mjs";
 import { PAGE_LABELS, TEMPLATES, choosePages } from "../_shared/multi-page.mjs";
 import { constantTimeEqual } from "../_shared/constant-time-equal.ts";
 import { requirePublicHttpsUrl } from "../_shared/outbound-security.ts";
+import { withTwoStep } from "../_shared/two-step.ts";
 
 type AutomationJob = {
   id: string;
@@ -357,7 +358,7 @@ Deno.serve(async (request) => {
   let authorized = Boolean(internalToken && suppliedInternalToken && await constantTimeEqual(suppliedInternalToken, internalToken));
   if (!authorized && authorization) {
     const caller = createClient(supabaseUrl, anonKey, { global: { headers: { Authorization: authorization } } });
-    const user = await caller.auth.getUser();
+    const user = await withTwoStep(request, caller.auth.getUser());
     if (user.data.user) {
       const owner = await admin.from("owner_users").select("id").eq("auth_user_id", user.data.user.id).maybeSingle();
       authorized = Boolean(owner.data?.id);

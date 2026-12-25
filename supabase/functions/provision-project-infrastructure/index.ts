@@ -2,6 +2,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { SignJWT, importPKCS8 } from "npm:jose@6";
 import { constantTimeEqual } from "../_shared/constant-time-equal.ts";
 import { ensureNetlifyBuildsStopped } from "../_shared/netlify-builds.ts";
+import { withTwoStep } from "../_shared/two-step.ts";
 
 type AutomationJob = {
   id: string;
@@ -377,7 +378,7 @@ Deno.serve(async (request) => {
 
   if (!authorized && authorization) {
     const caller = createClient(supabaseUrl, anonKey, { global: { headers: { Authorization: authorization } } });
-    const user = await caller.auth.getUser();
+    const user = await withTwoStep(request, caller.auth.getUser());
     if (user.data.user) {
       const owner = await admin.from("owner_users").select("id").eq("auth_user_id", user.data.user.id).maybeSingle();
       authorized = Boolean(owner.data?.id);

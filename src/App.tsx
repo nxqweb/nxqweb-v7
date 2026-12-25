@@ -90,6 +90,8 @@ const OwnerProductFamilies = named(() => import("./pages/OwnerProductFamilies"),
 const OwnerProductionLaunches = named(() => import("./pages/OwnerProductionLaunches"), "OwnerProductionLaunches");
 const OwnerProductionStatus = named(() => import("./pages/OwnerProductionStatus"), "OwnerProductionStatus");
 const OwnerProviderHealth = named(() => import("./pages/OwnerProviderHealth"), "OwnerProviderHealth");
+const OwnerSecurity = named(() => import("./pages/OwnerSecurity"), "OwnerSecurity");
+const TwoStepGate = named(() => import("./components/TwoStepGate"), "TwoStepGate");
 const OwnerSalesPipeline = named(() => import("./pages/OwnerSalesPipeline"), "OwnerSalesPipeline");
 const OwnerOutreachCard = named(() => import("./pages/OwnerOutreachCard"), "OwnerOutreachCard");
 const OwnerStorefrontProvisioning = named(() => import("./pages/OwnerStorefrontProvisioning"), "OwnerStorefrontProvisioning");
@@ -135,6 +137,7 @@ function AppRoutes() {
   if (path === "/owner/netlify-budget") return <OwnerProtectedRoute><OwnerNetlifyBudget /></OwnerProtectedRoute>;
   if (path === "/owner/client-lifecycle") return <OwnerProtectedRoute><OwnerClientLifecycle /></OwnerProtectedRoute>;
   if (path === "/owner/client-products") return <OwnerProtectedRoute><OwnerClientProducts /></OwnerProtectedRoute>;
+  if (path === "/owner/security") return <OwnerProtectedRoute><OwnerSecurity /></OwnerProtectedRoute>;
   if (path === "/owner") return <OwnerProtectedRoute><><OwnerCommandCenter /><OwnerPortal /></></OwnerProtectedRoute>;
   if (path.startsWith("/owner/")) { window.location.replace("/owner"); return null; }
 
@@ -207,6 +210,9 @@ function AppRoutes() {
   return <NotFound />;
 }
 
+// Pages for someone who is signed in. Whoever set up two-step login is asked for the code before any of them opens.
+const signedInPage = /^\/((client|owner)(\/|$)|portal\/reset-password\/?$)/;
+
 // The circuit backdrop stands behind every agency page. Stores and booking pages show the client's own look instead.
 function hasBackdrop(path: string): boolean {
   if (path.startsWith("/store")) return false;
@@ -224,7 +230,7 @@ function App() {
     <>
       {hasBackdrop(window.location.pathname) ? <PremiumBackdrop /> : null}
       {inPortal ? <Around><PortalBar area="client" /></Around> : null}
-      <div id="main-content" tabIndex={-1}><AppErrorBoundary><Suspense fallback={<main className="nxq-page"><div className="empty-state" role="status">Loading Terium…</div></main>}><AppRoutes /></Suspense></AppErrorBoundary>{inPortal ? <Around><QuickLinksFooter /></Around> : null}</div>
+      <div id="main-content" tabIndex={-1}><AppErrorBoundary><Suspense fallback={<main className="nxq-page"><div className="empty-state" role="status">Loading Terium…</div></main>}>{signedInPage.test(window.location.pathname) ? <TwoStepGate><AppRoutes /></TwoStepGate> : <AppRoutes />}</Suspense></AppErrorBoundary>{inPortal ? <Around><QuickLinksFooter /></Around> : null}</div>
       {window.location.pathname.startsWith("/client") ? <Around><ReportProblem /><ReferralClaimer /></Around> : null}
       {window.location.pathname.startsWith("/client/commerce") ? <Around><GuideMe /></Around> : null}
     </>

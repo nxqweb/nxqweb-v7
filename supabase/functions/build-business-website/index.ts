@@ -15,6 +15,7 @@ import { creatorLinksConfigExtra } from "../_shared/creator-links.mjs";
 import { applyPageCopyToBase64, pageCopyConfigExtra } from "../_shared/page-copy.mjs";
 import { buildGalleryConfig, bytesToBase64, galleryFileName, imageKindFromBytes, isMissingPhotoFunction, MAX_PUBLISH_BYTES, selectGalleryPhotos, sha256Hex, staleGalleryFiles } from "../_shared/site-photos.mjs";
 import { MAX_BRAND_PUBLISH_BYTES, applyBrandConfig, brandFileName, buildBrandConfig, isMissingBrandFunction, selectBrandFiles, staleBrandFiles } from "../_shared/site-brand.mjs";
+import { withTwoStep } from "../_shared/two-step.ts";
 
 type AutomationJob = {
   id: string;
@@ -906,7 +907,7 @@ Deno.serve(async (request) => {
   let authorized = Boolean(internalToken && suppliedInternalToken && await constantTimeEqual(suppliedInternalToken, internalToken));
   if (!authorized && authorization) {
     const caller = createClient(supabaseUrl, anonKey, { global: { headers: { Authorization: authorization } } });
-    const user = await caller.auth.getUser();
+    const user = await withTwoStep(request, caller.auth.getUser());
     if (user.data.user) {
       const owner = await admin.from("owner_users").select("id").eq("auth_user_id", user.data.user.id).maybeSingle();
       authorized = Boolean(owner.data?.id);

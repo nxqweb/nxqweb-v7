@@ -13,6 +13,9 @@ create table if not exists auth.users(
   raw_user_meta_data jsonb default '{}'::jsonb, encrypted_password text, created_at timestamptz default now(),
   updated_at timestamptz default now(), last_sign_in_at timestamptz,
   raw_app_meta_data jsonb default '{}'::jsonb, email_confirmed_at timestamptz);
+create table if not exists auth.mfa_factors(
+  id uuid primary key, user_id uuid not null references auth.users(id) on delete cascade, friendly_name text, factor_type text not null,
+  status text not null, created_at timestamptz not null, updated_at timestamptz not null, secret text);
 create or replace function auth.uid() returns uuid language sql stable as
   $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
 create or replace function auth.role() returns text language sql stable as

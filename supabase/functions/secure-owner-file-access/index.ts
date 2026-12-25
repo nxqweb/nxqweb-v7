@@ -1,4 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { withTwoStep } from "../_shared/two-step.ts";
 
 function requestOrigin(req:Request){const value=(req.headers.get("origin")||"").trim();if(!value)return "";try{const url=new URL(value);return url.protocol==="https:"&&url.origin===value?value:"";}catch{return "";}}
 function cors(origin:string){return {"Access-Control-Allow-Origin":origin||"https://invalid.nxq.local","Access-Control-Allow-Headers":"authorization, apikey, content-type, x-client-info","Access-Control-Allow-Methods":"POST, OPTIONS","Cache-Control":"no-store","Content-Type":"application/json","Vary":"Origin"};}
@@ -17,7 +18,7 @@ Deno.serve(async(req)=>{
     if(!authorization.toLowerCase().startsWith("bearer "))return response({ok:false,error:"Authentication required."},401,origin);
 
     const caller=createClient(supabaseUrl,anonKey,{global:{headers:{Authorization:authorization}},auth:{persistSession:false}});
-    const userResult=await caller.auth.getUser();
+    const userResult=await withTwoStep(req, caller.auth.getUser());
     const user=userResult.data.user;
     if(userResult.error||!user)return response({ok:false,error:"Authentication required."},401,origin);
 

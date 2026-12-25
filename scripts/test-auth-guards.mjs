@@ -38,7 +38,7 @@ check("owner portal has a log out button that signs out and returns to the share
 
 // ---- 2c. Sensitive account changes re-check the current password ----
 const settings = read("src/pages/ClientSettings.tsx");
-check("email and password changes require the current password first", (settings.match(/confirmCurrentPassword\(/g) || []).length === 3 && /signInWithPassword\(\{ email, password(, options: await authBotCheck\(\))? \}\)/.test(settings) && settings.indexOf("confirmCurrentPassword(currentPassword)") < settings.indexOf("updateUser({ password: newPassword })") && settings.indexOf("confirmCurrentPassword(emailCurrentPassword)") < settings.indexOf("updateUser({ email: cleanEmail })"));
+check("email and password changes require the current password first", (settings.match(/confirmCurrentPassword\(/g) || []).length === 3 && /await passwordIsRight\(email, password\)/.test(settings) && /signInWithPassword\(\{ email, password, options: await authBotCheck\(\) \}\)/.test(read("src/lib/twoStep.ts")) && settings.indexOf("confirmCurrentPassword(currentPassword)") < settings.indexOf("updateUser({ password: newPassword })") && settings.indexOf("confirmCurrentPassword(emailCurrentPassword)") < settings.indexOf("updateUser({ email: cleanEmail })"));
 
 // ---- 3. Client pages ----
 const clientPages = fs.readdirSync("src/pages").filter((n) => /^Client.*\.tsx$/.test(n));

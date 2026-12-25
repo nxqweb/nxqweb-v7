@@ -2,6 +2,7 @@
 // The client is worked out from the sign-in, never from the request. Switched OFF by default (503). Setup steps: docs/drafts/functions/store-card-payments/README.md.
 import { connectAccount, refreshAccount, refundOrder, switchCards } from "../_shared/store-card/core.ts";
 import { adminClient, config, cors, readBody, realDeps, reply, switchedOn } from "../_shared/store-card/runtime.ts";
+import { withTwoStep } from "../_shared/two-step.ts";
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors(req) });
@@ -10,7 +11,7 @@ Deno.serve(async (req) => {
   try {
     const admin = adminClient();
     const token = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "") || "";
-    const signedIn = await admin.auth.getUser(token);
+    const signedIn = await withTwoStep(req, admin.auth.getUser(token));
     const user = signedIn.data.user;
     if (signedIn.error || !user) return reply(req, { ok: false, reason: "sign_in" }, 401);
     const client = await admin.from("clients").select("id,status").eq("auth_user_id", user.id).order("created_at", { ascending: false }).limit(1).maybeSingle();
