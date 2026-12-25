@@ -1,7 +1,7 @@
 // Builder-side rules for the PARKED multi-page template templates/business-v2 (docs/MULTI_PAGE_TEMPLATE_PLAN.md, 2026-12-03).
 // Pure functions: no network, no environment, no logging. The builder uses them through the parked patch docs/drafts/function-patches/build-business-website.multi-page.patch; nothing calls this file yet.
 // What it decides: which pages a client gets (from the planner's page names and the plan's tier), which files to copy, each page's own title and description for the saved HTML, which menu links to remove
-// from the saved HTML (a crawler does not run the template's script, which would hide them), and the sitemap. Every value is validated here; nothing from a config is ever used as a file name.
+// from the saved HTML (a crawler does not run the template's script, which would hide them). The site map is in search-files.mjs. Every value is validated here; nothing from a config is ever used as a file name.
 import { applyStaticSeo } from "./static-seo.mjs";
 import { VISIT_ANCHOR, visitSectionHtml } from "./local-seo.mjs";
 
@@ -116,15 +116,6 @@ export function stripDisabledLinks(html, ids, pageId) {
     }
   }
   return { html: out, removed, skipped };
-}
-
-// The sitemap lists every page that is on. The address must be a plain https origin (no path, query or credentials), otherwise there is no sitemap (null), never a guessed one.
-export function sitemapXml(origin, ids) {
-  const base = flat(origin).replace(/\/+$/, "");
-  if (!/^https:\/\/[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?$/i.test(base)) return null;
-  const on = new Set(enabledIds(pagesConfig(ids)));
-  const urls = Object.keys(PAGE_FILES).filter((id) => on.has(id)).map((id) => `  <url><loc>${base}/${id === "home" ? "" : PAGE_FILES[id]}</loc></url>`);
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join("\n")}\n</urlset>\n`;
 }
 
 export function pageIdForFile(file) { return Object.keys(PAGE_FILES).find((id) => PAGE_FILES[id] === file) ?? null; }
