@@ -3,6 +3,9 @@
 -- the script refuses an unknown email, an unapproved client, a client whose billing is not active, a QA-only client, a taken web name and a bad payment link, and it changes nothing when it refuses.
 -- The SQL block below must stay word for word the same as the block in scripts/sql/commerce-seed.sql (scripts/test-commerce-seed.mjs checks that). Must end by selecting DRAFT_TEST_OK.
 begin;
+-- These made-up clients have a store: draft 66 (parts of one site) only opens a store for a client who has the Store product.
+create function pg_temp.has_a_store() returns trigger language plpgsql as $has$ begin insert into public.client_products (client_id, product_family_slug) values (new.id, 'commerce') on conflict do nothing; return new; end $has$;
+create trigger zz_test_has_a_store after insert on public.clients for each row execute function pg_temp.has_a_store();
 select set_config('request.jwt.claim.role', 'service_role', true);
 insert into auth.users(id,instance_id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data) values
  ('eeeeeeee-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000000','authenticated','authenticated','candle@synthetic.invalid','',now(),'{}','{"business_name":"Glow Candle Co"}'),

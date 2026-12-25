@@ -4,7 +4,7 @@ import { ArrowLeft } from "lucide-react";
 import { productFamilyCatalog, productTiers } from "../lib/productCatalog";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
 import {
-  PRODUCT_STATUSES, createClientProductsGateway, sourceWords, statusWords, validProductNote,
+  PRODUCT_STATUSES, createClientProductsGateway, savedWords, sourceWords, statusWords, validProductNote,
   type OwnerClientProduct,
 } from "../lib/clientProducts";
 
@@ -53,8 +53,8 @@ export function OwnerClientProducts() {
     if (status !== "active" && !window.confirm(`${status === "paused" ? "Pause" : "Cancel"} ${nameOf(product)} for ${picked?.business_name || "this client"}? They can no longer use it right away (their data is kept).`)) return;
     setBusy(true); setError(""); setMessage("");
     try {
-      await gateway.set(pickId, product, tier, status, note);
-      setMessage("Saved.");
+      const saved = await gateway.set(pickId, product, tier, status, note);
+      setMessage(savedWords(saved));
       setNote("");
       setRows(await gateway.list(pickId));
     } catch (e) {
@@ -73,7 +73,7 @@ export function OwnerClientProducts() {
           <div>
             <p className="eyebrow">Owner</p>
             <h1>Products per client</h1>
-            <p className="subtle">A client can only use a product you have switched on for them. Booking is refused on every screen and in the database for a client without it. Pausing a product closes it at once and keeps the data.</p>
+            <p className="subtle">A client can have a website, a store and booking in any mix, and can only use what you switched on. Pausing a product closes it at once and keeps the data. This page never changes the monthly price.</p>
           </div>
           <div className="stat-card">
             <span>Clients</span>

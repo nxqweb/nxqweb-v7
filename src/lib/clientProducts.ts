@@ -46,6 +46,12 @@ export function sourceWords(source: "plan" | "owner"): string {
   return source === "plan" ? "Follows the client's main plan" : "Set by you";
 }
 
+// Draft 66: adding a website to a client who started with a store or booking makes the website the main plan. The other product stays.
+export function savedWords(saved: unknown): string {
+  const moved = Boolean(saved) && typeof saved === "object" && (saved as Record<string, unknown>).website_is_main === true;
+  return moved ? "Saved. The website is now this client's main plan and what they had before stays on. The monthly price did not change." : "Saved.";
+}
+
 type Rpc = { rpc: (fn: string, args?: Record<string, unknown>) => PromiseLike<{ data: unknown; error: { message: string } | null }> };
 
 async function call(client: Rpc, fn: string, args?: Record<string, unknown>) {
