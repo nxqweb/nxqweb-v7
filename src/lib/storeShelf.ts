@@ -1,4 +1,4 @@
-// Stores with many products (more than 200, draft migration 73). The first answer holds the first 48 products in full plus "shelf": the numbers behind the filter buttons.
+// Stores with many products (more than 200, draft migration 77). The first answer holds the first 48 products in full plus "shelf": the numbers behind the filter buttons.
 // All products in short form are only asked for when a shopper searches, filters, sorts or wants to see more; one opened product is asked for in full.
 // From then on search and filters work in the browser like in a small store, so they still cost nothing. Pure logic plus three reads; the hook is useStoreShelf.ts.
 import { countCategories, rangesFor, usefulSorts, type FilterChoices } from "./storeFilters.ts";
@@ -11,7 +11,7 @@ type Rpc = { rpc: (name: string, args: Record<string, unknown>) => PromiseLike<{
 const record = (value: unknown): Record<string, unknown> => (value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {});
 const list = (value: unknown): Record<string, unknown>[] => (Array.isArray(value) ? value.map(record) : []);
 
-// Null: the answer already holds every product (a small store, or a database without draft 73).
+// Null: the answer already holds every product (a small store, or a database without draft 77).
 export function shelfFrom(answer: unknown): StoreShelf | null {
   const shelf = record(record(answer).shelf);
   const total = Math.trunc(Number(shelf.total)) || 0;

@@ -11,7 +11,7 @@ let failures = 0;
 function check(name, ok, detail = "") { if (ok) console.log(`PASS  ${name}`); else { failures += 1; console.log(`FAIL  ${name}${detail ? ` - ${detail}` : ""}`); } }
 const read = (file) => fs.readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
 
-// A made-up store of 600 products, answered the way the database (draft 73) answers.
+// A made-up store of 600 products, answered the way the database (draft 77) answers.
 const id = (n) => `${n.toString(16).padStart(8, "0")}-0000-4000-8000-000000000000`;
 const categories = [{ slug: "lamps", name: "Lamps", sort_order: 1, parents: [{ slug: "home", name: "Home", sort_order: 1 }] }, { slug: "mugs", name: "Mugs", sort_order: 2, parents: [] }];
 const whole = Array.from({ length: 600 }, (_, n) => ({

@@ -18,7 +18,7 @@ type UsageSummary = {
   images_remaining: number;
   resets_at: string;
   has_override: boolean;
-  // Only there once draft migration 73 is applied.
+  // Only there once draft migration 77 is applied.
   products_total?: number;
   products_live?: number;
   live_product_limit?: number;

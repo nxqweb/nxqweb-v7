@@ -42,7 +42,7 @@ check("categories come from the products, in the owner's order, with counts; pro
   const found = (slug) => findProducts(nested, { ...noFilters, category: slug }).exact.length;
   check("a main category counts and shows everything under it, at any depth, and a subcategory only its own", found("home") === 4 && found("play") === 2 && found("beds") === 2 && storeCategories(nested).filter((c) => !c.top).map((c) => `${c.slug}${c.count}`).join() === "home4" && storeCategories(nested).filter((c) => c.top === "home").length === 3);
   const bar = fs.readFileSync(new URL("../src/components/store/StoreFilterBar.tsx", import.meta.url), "utf8"); const page = fs.readFileSync(new URL("../src/pages/PublicCommerceStorefront.tsx", import.meta.url), "utf8");
-  check("the store shows main categories first and what is inside the chosen one, and a shared filter can always be cleared", /data-testid="store-subcategories"/.test(bar) && /data\.products\.length > 0 && activeFilterCount\(filters\) > 0/.test(page));
+  check("the store shows main categories first and what is inside the chosen one, and a shared filter can always be cleared", /data-testid="store-subcategories"/.test(bar) && /products\.length > 0 && activeFilterCount\(filters\) > 0/.test(page));
 }
 const plain = Array.from({ length: 6 }, (_, i) => product(`p${i}`, `P${i}`, 10));
 const none = filterChoices(plain);
@@ -76,8 +76,8 @@ const page = read("src/pages/PublicCommerceStorefront.tsx");
 const bar = read("src/components/store/StoreFilterBar.tsx");
 const dialog = read("src/components/store/StoreProductDialog.tsx");
 const css = read("src/styles/storefront-theme.css");
-check("the bar appears only when there is enough to filter, and long catalogs show a page at a time", /filterBar = data\.products\.length >= minProductsForFilters/.test(page) && /\{filterBar \? <StoreFilterBar /.test(page) && /Show more products/.test(page) && /visibleProducts\.slice\(0, pages \* productsPerPage\)/.test(page));
-check("an address with filters cannot hide products in a store that has no filter bar", /findProducts\(data\.products, filterBar \|\| branding\?\.logo \? filters : noFilters\)/.test(page));
+check("the bar appears only when there is enough to filter, and long catalogs show a page at a time", /filterBar = products\.length >= minProductsForFilters/.test(page) && /\{filterBar \? <StoreFilterBar /.test(page) && /Show more products/.test(page) && /visibleProducts\.slice\(0, pages \* productsPerPage\)/.test(page));
+check("an address with filters cannot hide products in a store that has no filter bar", /wantedFilters = filterBar \|\| branding\?\.logo \? filters : noFilters;/.test(page) && /usedFilters = shelf\.total > 200 \? calmFilters : wantedFilters;/.test(page) && /findProducts\(products, usedFilters\)/.test(page));
 check("an empty result offers a way back", /onClick=\{\(\) => changeFilters\(\{ \.\.\.noFilters, sort: filters\.sort \}\)\}>Show all products/.test(page));
 check("chips say whether they are on, the result count is announced, and the phone button says whether it is open", (bar.match(/aria-pressed=/g) || []).length >= 5 && /<p role="status">/.test(bar) && /aria-expanded=\{open\} aria-controls="store-filter-panel"/.test(bar) && /<StoreSearchBox /.test(bar) && /aria-label="Search products"/.test(read("src/components/store/StoreSearchBox.tsx")));
 check("a menu is not offered an in-stock filter", /choices\.inStock && !viewOnly/.test(bar));

@@ -1,4 +1,4 @@
-// Browser check of stores with many products, against a PRETEND backend: a shopper in a store of 600 products (draft migration 73), a client bringing in a spreadsheet,
+// Browser check of stores with many products, against a PRETEND backend: a shopper in a store of 600 products (draft migration 77), a client bringing in a spreadsheet,
 // showing and hiding many products at once, and the owner giving a store more room.
 // Run the app first (VITE_SUPABASE_URL=https://pretend.supabase.test VITE_SUPABASE_ANON_KEY=pretend npx vite --port 5199), then: node scripts/manual/big-store-e2e.mjs [folder for pictures]
 import { createRequire } from "node:module";
@@ -45,7 +45,7 @@ async function open(path, rpc, { signedIn = false, cart = null, ...options } = {
 }
 const shot = async (page, name) => { if (out) await page.screenshot({ path: `${out}/${name}.png` }); };
 
-// ---- a store of 600 products, answered the way draft 73 answers
+// ---- a store of 600 products, answered the way draft 77 answers
 const id = (n) => `${(n * 7_000_000).toString(16).padStart(8, "0")}-0000-4000-8000-000000000000`;
 const categories = [{ slug: "candles", name: "Candles", sort_order: 1, parents: [] }, { slug: "mugs", name: "Mugs", sort_order: 2, parents: [] }];
 const all = Array.from({ length: 600 }, (_, n) => ({
@@ -195,7 +195,7 @@ await Promise.all([
   const owner = (more) => ({ is_nxq_owner: () => true, get_owner_commerce_usage_summaries: () => [{ ...row, ...more }], owner_set_store_limits: () => ({}) });
   const before = await open("/owner/commerce-usage", owner({}), { signedIn: true });
   await before.page.getByText("Maple & Wick").first().waitFor();
-  ok("before draft 73 the owner sees the page as it was", (await before.page.getByText("Give this store more room").count()) === 0);
+  ok("before draft 77 the owner sees the page as it was", (await before.page.getByText("Give this store more room").count()) === 0);
   const { page, seen } = await open("/owner/commerce-usage", owner({ products_total: 510, products_live: 498, live_product_limit: 500, live_product_override: null, monthly_product_override: null }), { signedIn: true });
   await page.getByText("Give this store more room").click();
   await page.getByLabel(/Products shown in the store/).fill("2000");

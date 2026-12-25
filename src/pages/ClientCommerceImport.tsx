@@ -75,7 +75,6 @@ export function ClientCommerceImport() {
     setReady(true);
     return true;
   }, []);
-  // eslint-disable-next-line react-hooks/set-state-in-effect -- the first read from the database
   useEffect(() => { void loadStore(); }, [loadStore]);
 
   const running = progress !== null;

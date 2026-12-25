@@ -30,8 +30,8 @@ export const WAITING_FOR_DRAFT = {
   "src/lib/dataDeletion.ts": ["confirm_current_account_deletion"], // draft 64
   "src/components/DeleteMyData.tsx": ["cancel_current_account_deletion"], // draft 64
   "src/components/DataDeletionCard.tsx": ["owner_data_deletions"], // draft 64
-  "src/lib/storeShelf.ts": ["get_public_store_shelf_part", "get_public_store_products"], // draft 73
-  "src/pages/OwnerCommerceUsage.tsx": ["owner_set_store_limits"], // draft 73
+  "src/lib/storeShelf.ts": ["get_public_store_shelf_part", "get_public_store_products"], // draft 77
+  "src/pages/OwnerCommerceUsage.tsx": ["owner_set_store_limits"], // draft 77
   "supabase/functions/remove-locked-file/index.ts": ["finish_locked_file_removal"], // draft 59
   "src/lib/ownPageWordsCalls.ts": ["get_my_page_words", "save_my_page_words", "get_my_location_pages", "save_my_location_page"], // draft 75
 };
