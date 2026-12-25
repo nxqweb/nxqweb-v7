@@ -51,6 +51,7 @@ const run = {
   async moreInfo() {
     const t = await open("/client", { client: { status: "needs_owner_review", billing_status: "active", notes: report } });
     const box = t.page.locator("#targeted-more-info-answer");
+    await box.waitFor({ timeout: 8000 }).catch(() => {});
     ok("a client who was asked for one more detail sees the box", (await box.count()) === 1);
     ok("the box holds only their own old answer, and the question is shown", (await box.inputValue()) === "Drain cleaning" && (await t.page.getByText("Please list your prices").count()) > 0);
     ok("the page says one more detail is needed", (await t.page.getByText("One more detail needed").count()) === 1);
@@ -63,6 +64,7 @@ const run = {
     ok("phone width: nothing sticks out", await noSideScroll(t.page));
     await t.done();
     const waiting = await open("/client", { client: { status: "needs_owner_review", billing_status: "active", notes: report.split("\n\nNXQ TARGETED")[0] } });
+    await waiting.page.getByText("Website setup submitted").waitFor({ timeout: 8000 });
     ok("a client with nothing asked sees no box", (await waiting.page.locator("#targeted-more-info-answer").count()) === 0);
     await waiting.done();
   },
@@ -111,7 +113,7 @@ const run = {
     const saved = { starter_url: null, growth_url: null, intelligence_url: null, pay_note: null };
     const t = await open("/owner/billing", { width: 1100, rpc: { owner_plan_payment_settings: (b) => b.new_settings ?? saved, is_owner: true, owner_record_first_payment: { payment_record_id: "pay-1" }, owner_set_payment_tax: { success: true } } });
     const card = t.page.getByTestId("owner-plan-payment-settings");
-    await card.waitFor({ timeout: 8000 }).catch(async (e) => { await t.shot("owner-stuck"); throw new Error((await t.page.locator("body").innerText()).slice(0, 300) + e.message); });
+    await card.waitFor({ timeout: 8000 });
     await card.getByLabel("Starter, $50 a month").fill("https://paypal.me/x");
     await card.getByRole("button", { name: "Save payment links" }).click();
     ok("a wrong link is refused before anything is sent", /Starter, \$50 a month: use a Stripe payment link/.test(await card.textContent()) && !t.calls.some((c) => c.body?.new_settings));
@@ -134,6 +136,7 @@ const run = {
     ok("the payment and its tax are saved, after a clear question", tax?.body.target_payment_id === "pay-1" && tax.body.target_tax_amount === 4.13 && t.calls.some((c) => c.fn === "confirm" && c.body.includes("of which $4.13 is sales tax")));
     await t.done();
     const old = await open("/owner/billing", { width: 1100, rpc: { is_owner: true, owner_plan_payment_settings: missing } });
+    await old.page.getByTestId("owner-first-payment").waitFor({ timeout: 8000 }).catch(() => {});
     ok("before the database update the payment links card stays hidden", (await old.page.getByTestId("owner-plan-payment-settings").count()) === 0 && (await old.page.getByTestId("owner-first-payment").count()) === 1);
     await old.done();
   },
