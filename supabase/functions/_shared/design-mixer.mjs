@@ -2,6 +2,8 @@
 // the planner (prepare-build-plan) and the builder (build-business-website), so they cannot drift. The template's own copy of the names is guarded by scripts/test-design-mixer.mjs.
 // Pure functions, no network. An empty value ("") means "not chosen": a brief from the mixer form gets it mixed from the business name and trade (finishDesign); an older brief keeps the original look.
 
+import { backgroundCss, normalizeRecipe } from "./site-background.mjs";
+
 const option = (value, label, hint) => Object.freeze({ value, label, hint });
 export const LOGO_SPOT_CHOICES = Object.freeze([
   option("header_panel", "Top bar and a big logo panel", "Small logo in the top bar, plus a large framed logo to the right of your headline."),
@@ -77,12 +79,15 @@ export function normalizeSections(value) {
   return Array.isArray(value) && value.length === DEFAULT_SECTIONS.length && DEFAULT_SECTIONS.every((s) => value.includes(s)) ? [...value] : [];
 }
 export const EMPTY_DESIGN = Object.freeze({ logo_size: "", opening: "", services: "", fonts: "", corners: "", sections: Object.freeze([]), brand_color: "" });
+const madeBackground = (source) => { const recipe = normalizeRecipe(source.recipe); return recipe ? { scene: "custom", recipe } : {}; };
+const sceneMode = (design) => design.recipe?.mode ?? SCENE_CHOICES.find((o) => o.value === design.scene)?.mode ?? "";
 export function normalizeDesign(value) {
   const source = value && typeof value === "object" && !Array.isArray(value) ? value : {};
   return {
     ...Object.fromEntries(FIELD_KEYS.map((key) => [key, DESIGN_FIELDS[key].options.some((o) => o.value === source[key]) ? source[key] : ""])),
     sections: normalizeSections(source.sections), brand_color: normalizeBrandColor(source.brand_color),
     ...(SCENE_CHOICES.some((o) => o.value === source.scene) ? { scene: source.scene } : {}), // only there when picked, so every plan without one stays exactly as it was
+    ...madeBackground(source), // a background made for this client only (site-background.mjs); it comes before a ready one
   };
 }
 
@@ -94,7 +99,7 @@ export function designReportLines(design) {
     ...FIELD_KEYS.filter((key) => d[key]).map((key) => `${DESIGN_FIELDS[key].report}: ${DESIGN_FIELDS[key].options.find((o) => o.value === d[key]).label}`),
     ...(d.sections.length ? [`${SECTION_REPORT_LABEL}: ${d.sections.map((s) => SECTION_CHOICES.find((c) => c.value === s).label).join(", ")}`] : []),
     ...(d.brand_color ? [`${COLOR_REPORT_LABEL}: ${d.brand_color}`] : []),
-    ...(d.scene ? [`${SCENE_REPORT_LABEL}: ${SCENE_CHOICES.find((o) => o.value === d.scene).label}`] : []),
+    ...(d.scene && !d.recipe ? [`${SCENE_REPORT_LABEL}: ${SCENE_CHOICES.find((o) => o.value === d.scene).label}`] : []),
   ];
 }
 export const DESIGN_REPORT_LABELS = Object.freeze([MIXER_REPORT_LABEL, ...FIELD_KEYS.map((key) => DESIGN_FIELDS[key].report), SECTION_REPORT_LABEL, COLOR_REPORT_LABEL, SCENE_REPORT_LABEL]);
@@ -134,8 +139,8 @@ function seedNumber(text) {
 // options: the look options read from the report (site-options.mjs). Only a brief from the mixer form is mixed; a choice the client made is never changed.
 export function finishDesign(options, { businessName = "", businessType = "" } = {}) {
   const design = normalizeDesign(options.design);
-  const scene = SCENE_CHOICES.find((o) => o.value === design.scene);
-  const colorMode = scene ? scene.mode : options.color_mode === "recommend" && design.brand_color ? "light" : options.color_mode; // an own color left to us sits on a light page, where it looks most like itself
+  const scene = sceneMode(design);
+  const colorMode = scene ? scene : options.color_mode === "recommend" && design.brand_color ? "light" : options.color_mode; // an own color left to us sits on a light page, where it looks most like itself
   const { mixer, ...rest } = options;
   if (!mixer) return { ...rest, color_mode: colorMode, design };
   const name = flat(businessName).replace(/\s+/g, " ") || flat(businessType);
@@ -167,7 +172,7 @@ export function designConfig(value) {
   return {
     ...(d.logo_size ? { logoSize: d.logo_size } : {}), ...(d.opening ? { opening: d.opening } : {}), ...(d.services ? { services: d.services } : {}), ...(d.fonts ? { fonts: d.fonts } : {}),
     ...(d.corners ? { corners: d.corners } : {}), ...(d.sections.length ? { sections: d.sections } : {}), ...(d.brand_color ? { brandColor: d.brand_color } : {}),
-    ...(d.scene ? { scene: d.scene } : {}),
+    ...(d.scene ? { scene: d.scene } : {}), ...(d.recipe ? { recipe: d.recipe } : {}),
   };
 }
 // The files of the picked moving background. A site without one gets none of them.
@@ -275,6 +280,7 @@ export function applyDesign(html, options, pageId) {
   if (!tag.test(html)) return html;
   let out = attributes ? html.replace(tag, (_all, rest) => `<html lang="en"${rest}${attributes}>`) : html;
   if (d.scene) out = applyScene(out, d.scene, pageId);
+  if (d.recipe) out = out.replace("</head>", () => `  <style id="own-background">${backgroundCss(d.recipe)}</style>\n  </head>`);
   if (d.brand_color) out = out.replace("</head>", () => `  <style id="own-color">${brandPaletteCss(d.brand_color)}${d.scene ? sceneColorCss(d.brand_color) : ""}</style>\n  </head>`);
   return pageId === "home" ? orderSections(out, d.sections) : out;
 }

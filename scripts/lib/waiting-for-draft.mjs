@@ -3,6 +3,7 @@
 // The Receptionist tab is different: its whole gateway stays null (src/lib/receptionistConfig.ts) until draft 60 is applied, so none of its calls can run before that.
 // Example: "src/lib/someFile.ts": ["some_function"], // draft 12
 export const WAITING_FOR_DRAFT = {
+  "src/lib/accountUsage.ts": ["get_my_ai_allowance"], // draft 54
   "src/components/OwnerClientDomains.tsx": ["owner_set_client_domain_stopped"], // draft 53
   "src/lib/accountContact.ts": ["update_my_contact_details"], // draft 61
   "src/lib/siteAssistantAi.ts": ["get_my_assistant_ai", "save_my_assistant_ai"], // draft 56, and siteAssistantAiOn is off
@@ -22,8 +23,8 @@ export const WAITING_FOR_DRAFT = {
   "supabase/functions/check-my-upload/index.ts": ["claim_client_file_check"], // draft 59
   "supabase/functions/remove-locked-file/index.ts": ["finish_locked_file_removal"], // draft 59
 };
-// Draft files whose NEW tables are already read by code that refuses to run without them (scripts/test-select-columns-exist.mjs and validate-autonomy-ops-wave23-contract.mjs read them).
-export const DRAFTS_WITH_TABLES_IN_USE = ["docs/drafts/migrations/59_photo_safety_gate.sql", "docs/drafts/migrations/60_receptionist_tab.sql"];
+// Draft files whose NEW tables are already read by code that refuses to run without them, or that goes on as if they were empty (scripts/test-select-columns-exist.mjs and validate-autonomy-ops-wave23-contract.mjs read them).
+export const DRAFTS_WITH_TABLES_IN_USE = ["docs/drafts/migrations/59_photo_safety_gate.sql", "docs/drafts/migrations/60_receptionist_tab.sql", "docs/drafts/migrations/62_site_designs.sql"];
 export const isWaitingForDraft = (site) => (WAITING_FOR_DRAFT[site.file.replaceAll("\\", "/")] ?? []).includes(site.name);
 
 // The same for a column: the code must work when the read fails. scripts/test-select-columns-exist.mjs checks the draft really adds it, and fails once it is in a migration.

@@ -47,10 +47,10 @@ export default function SitePreview({ answers, colourNotes, brand }: { answers: 
     target.replaceChild(target.adoptNode(next.documentElement), target.documentElement);
     view.scrollTo({ top, behavior: "instant" });
     shown.current = current;
-    const { scene, brand_color: tint, fonts } = config.design.mix;
+    const { scene, recipe, brand_color: tint, fonts } = config.design.mix;
     if (scene || moving.current) {
       moving.current ??= createPreviewScene(() => frame.current);
-      moving.current.show(scene ? { scene, tint, fonts, name: config.business.name, logoUrl: settled.brand.logoUrl } : null, device === "phone" ? 1 : 0.75);
+      moving.current.show(scene ? { scene, recipe, tint, fonts, name: config.business.name, logoUrl: settled.brand.logoUrl } : null, device === "phone" ? 1 : 0.75);
     }
   }, [html, current, config, settled, device]);
   useEffect(() => { if (ready) draw(); }, [ready, draw]);

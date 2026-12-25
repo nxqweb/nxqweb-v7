@@ -10,6 +10,7 @@ import { suggestedPages } from "../../supabase/functions/_shared/page-plan.mjs";
 import { applyPageCopyToHtml, pageCopyConfigExtra, pageCopyFor } from "../../supabase/functions/_shared/page-copy.mjs";
 import { colourModeForBackground, resolveColourMode, themeKeyFromLabel, themeKeyFromStyle } from "../../supabase/functions/_shared/site-options.mjs";
 import { applyDesign, finishDesign, type SiteDesign } from "../../supabase/functions/_shared/design-mixer.mjs";
+import { applySections, type SiteSection } from "../../supabase/functions/_shared/site-sections.mjs";
 import { parseReviews, reviewsConfigExtra } from "../../supabase/functions/_shared/reviews.mjs";
 import { creatorLinksConfigExtra, parseCreatorLinks } from "../../supabase/functions/_shared/creator-links.mjs";
 import { backgroundOptions, colourThemeOptions, type BackgroundStyle, type ColourMode, type ColourTheme, type LogoSpot, type PlacedLogoSpot, type SiteStyle } from "./websiteBrief.ts";
@@ -35,6 +36,7 @@ export type PreviewConfig = {
   reviews?: { title: string; items: { quote: string; name: string; detail?: string }[] };
   creatorLinks?: { title: string; items: { label: string; url: string; kind: string }[] };
   pageCopy?: Record<string, string>;
+  sections?: SiteSection[]; // sections made for this business, only on a design from the AI designer
 };
 
 const clean = (value: unknown) => (typeof value === "string" ? value.trim() : "");
@@ -133,7 +135,7 @@ function accentSplit(headline: string) {
   return { lead: words.slice(0, -count).join(" "), tail: words.slice(-count).join(" ") };
 }
 
-export type PreviewTemplate = { pages: Record<PreviewPageId, string>; styles: string; design: string; a11y: string; fonts?: Record<string, string>; scene?: string };
+export type PreviewTemplate = { pages: Record<PreviewPageId, string>; styles: string; design: string; a11y: string; fonts?: Record<string, string>; scene?: string; sections?: string };
 
 // One page of the client's site as a complete, script-free HTML document. `missing` lists template parts that could not be filled (the test demands none).
 export function renderPreviewPage(template: PreviewTemplate, config: PreviewConfig, pageId: PreviewPageId, pages: PreviewPageId[], options: { mode?: "light" | "dark"; brand?: PreviewBrand } = {}) {
@@ -141,6 +143,7 @@ export function renderPreviewPage(template: PreviewTemplate, config: PreviewConf
   const { business, design } = config;
   const missing: string[] = [];
   let html = applyDesign(stripDisabledLinks(template.pages[pageId], pages, pageId).html, { logo_spot: design.logoSpot, design: design.mix }, pageId);
+  if (config.sections) html = applySections(html, pageId, config.sections);
 
   // Every edit needs its element to be on the page exactly once. `optional` parts exist only on some pages.
   const element = (id: string, edit: (attributes: string, inner: string) => [string, string], optional = false) => {
@@ -263,6 +266,6 @@ export function renderPreviewPage(template: PreviewTemplate, config: PreviewConf
     .replace(/(<a\b[^>]*?)\shref="[^"]*"/g, "$1")
     .replace(/(<a\b[^>]*?)\sdata-page="([a-z]+)"/g, (_all, start: string, id: string) => `${start} data-page="${id}"${id === pageId ? ' aria-current="page"' : ""}`)
     // The style sheets go in front of the own-color palette, in the same order as on the real page.
-    .replace(/(?=[ \t]*<style id="own-color">|<\/head>)/, () => `<style>${template.styles}\n${fonts}\n${template.a11y}\n${design.mix.scene ? template.scene ?? "" : ""}\n${background}</style>`);
+    .replace(/(?=[ \t]*<style id="own-(?:background|color)">|<\/head>)/, () => `<style>${template.styles}\n${fonts}\n${template.a11y}\n${config.sections ? template.sections ?? "" : ""}\n${design.mix.scene ? template.scene ?? "" : ""}\n${background}</style>`);
   return { html, missing };
 }
