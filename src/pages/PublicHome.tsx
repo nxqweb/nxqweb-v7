@@ -21,7 +21,7 @@ import { PublicFooterLinks } from "../components/PublicFooterLinks";
 
 const comparisonRows = [
   { label: "Premium managed website", starter: "Included", growth: "Included", intelligence: "Included", enterprise: "Included" },
-  { label: "Local SEO foundation", help: "seo" as const, starter: "Basic", growth: "Expanded", intelligence: "Advanced", enterprise: "Custom" },
+  { label: "Search setup (SEO)", help: "seo" as const, starter: "Included", growth: "Adds a page per service you describe", intelligence: "Same as Growth", enterprise: "Custom" },
   { label: "Lead + conversion focus", help: "conversion" as const, starter: "Core", growth: "Expanded", intelligence: "Advanced", enterprise: "Custom" },
   { label: "Behavior analytics", help: "analytics" as const, starter: "—", growth: "Page, click + scroll summaries", intelligence: "Adds heat-point tracking (with consent)", enterprise: "Custom" },
   { label: "Ongoing optimization", starter: "Maintenance", growth: "Monthly", intelligence: "Monthly review", enterprise: "Custom cadence" },
@@ -39,9 +39,9 @@ const storyStages = [
   {
     eyebrow: "02 · Get found",
     title: "Structure the site around how customers actually search.",
-    body: "Growth-focused plans organize service pages, local coverage, and SEO opportunities around the business instead of treating search visibility as an afterthought.",
+    body: "Every plan comes with clear page titles, a site map, and words that search engines and AI assistants can read. From Growth up, each service you describe gets its own page.",
     signal: "Search visibility",
-    detail: "Service-area structure and content opportunities become part of the managed website cycle.",
+    detail: "Your search setup is part of the website from day one, and it is checked again by itself after launch.",
   },
   {
     eyebrow: "03 · Convert",
@@ -60,7 +60,7 @@ const storyStages = [
   {
     eyebrow: "05 · Improve",
     title: "Keep the website moving after launch.",
-    body: "Terium Web is designed around ongoing care: maintenance, content improvements, SEO opportunities, and higher-tier optimization cycles.",
+    body: "Terium Web is designed around ongoing care: maintenance, content updates, automatic search checks, and higher-tier improvement suggestions.",
     signal: "Ongoing care",
     detail: "The website stays part of an active managed system instead of becoming a forgotten one-time project.",
   },
@@ -153,7 +153,7 @@ export function PublicHome() {
           <div className="px-grid4">
             {[
               ["01", "Build", "Premium responsive presentation, secure client access, clear structure, and a managed setup process."],
-              ["02", "Get found", "SEO foundations, service-area structure, stronger pages, and ongoing content opportunities."],
+              ["02", "Get found", "A solid search setup on every plan, and from Growth up a page for each service you describe."],
               ["03", "Convert", "Lead capture, stronger calls to action, conversion-focused layouts, and clearer customer paths."],
               ["04", "Improve", "Higher tiers add behavior insights, performance review, and an ongoing optimization cycle."],
             ].map(([number, title, body]) => (

@@ -109,6 +109,8 @@ nav a:hover { color: var(--text); }
 .service-card span { color: var(--faint); font-size: .75rem; font-weight: 800; letter-spacing: .12em; }
 .service-card h3 { margin: 60px 0 12px; font-size: 1.28rem; }
 .service-card p { margin: 0; color: var(--muted); line-height: 1.65; }
+.service-card h3 a { color: inherit; text-decoration: underline; text-underline-offset: 5px; }
+.service-card h3 a:hover { color: var(--accent); }
 .about-section { margin-bottom: 110px; padding: 62px; display: grid; grid-template-columns: .7fr 1.3fr; gap: 60px; align-items: end; border: 1px solid var(--line); border-radius: 28px; background: linear-gradient(130deg, rgba(var(--glow-a),.05), rgba(var(--glow-b),.035)); }
 .about-number { font-size: clamp(5rem, 12vw, 10rem); font-weight: 900; letter-spacing: -.08em; color: var(--ghost); line-height: .8; }
 .contact-section { margin-bottom: 80px; padding: 56px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 36px; border: 1px solid var(--line); border-radius: 28px; background: var(--tint); }

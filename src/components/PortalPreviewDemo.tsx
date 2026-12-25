@@ -18,7 +18,7 @@ const EVENTS = [
   "New lead from contact form",
   "Update request approved",
   "Page speed check passed",
-  "Search ranking up for a service page",
+  "Search check found nothing to fix",
   "Monthly improvement scheduled",
   "Backup completed",
 ];

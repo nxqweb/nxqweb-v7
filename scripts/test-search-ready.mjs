@@ -7,6 +7,8 @@ import { spawnSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 import { applyPageText, finishPageBase64 } from "../supabase/functions/_shared/page-text.mjs";
 import { applyMainAddress, isOwnDomain, originFromNetlifySite, robotsText, siteMap, siteOrigin, sitePaths } from "../supabase/functions/_shared/search-files.mjs";
+import { MIN_DETAIL_WORDS, chooseServicePages, isServicePath, parseServiceDetails, servicePageHtml, serviceDetailsFromText, serviceDetailsReportText, serviceDetailsToText, SERVICE_DETAILS_LABEL } from "../supabase/functions/_shared/service-pages.mjs";
+import { RESERVED_REPORT_LABELS } from "../src/lib/websiteBrief.ts";
 import { ISSUE_KEYS, MAX_PAGES, checkSearchSetup, readPage, robotsBlocks } from "../supabase/functions/_shared/search-check.mjs";
 
 let failures = 0;
@@ -57,7 +59,32 @@ check("a home page that does not open fails the check instead of passing", await
 const text = fs.readFileSync("supabase/migrations/147_business_seo_operations_foundation.sql", "utf8");
 check("the database accepts every kind of finding", bare.issues.every((issue) => text.includes(`'${issue.category}'`) && text.includes(`'${issue.severity}'`)) && new Set(ISSUE_KEYS).size === ISSUE_KEYS.length);
 
-// 4. The real functions
+// 4. A page for each service: only from the client's own words
+const roof = "We check the whole roof, not only the leak: most repairs take one day.\nPhotos before and after\nWritten price first\nYou always know the price before we start, and we clean up after ourselves every single day.";
+const gutters = "We clean, repair and replace gutters on homes and small shops, and we take the old ones away. A normal house takes us half a day, and rain moves the date at no cost.";
+const typed = serviceDetailsToText({ "Roof repair": roof, Gutters: gutters, "Old service": gutters, Empty: "  " });
+check("what is typed in the boxes comes back exactly as typed", same(serviceDetailsFromText(typed), { "Roof repair": roof, Gutters: gutters, "Old service": gutters }) && serviceDetailsFromText(serviceDetailsToText({ A: "one \n" })).A === "one \n");
+const report = serviceDetailsReportText(typed, ["roof repair", "Gutters"]);
+check("the signed report gets one line per service on the list, and no line can start a new field", report.split("\n").length === 2 && !report.includes(":") && report.startsWith("roof repair = We check") && !report.includes("Old service") && RESERVED_REPORT_LABELS.includes(SERVICE_DETAILS_LABEL));
+const details = parseServiceDetails(report);
+check("the planner reads them back, colons and lines included", same(details, [{ service: "roof repair", text: roof }, { service: "Gutters", text: gutters }]), JSON.stringify(details));
+check("links and code in the details never reach a page", parseServiceDetails("A = see https://bad.example now\nB = <b>bold</b> words").every((entry) => entry.service === "B" && !/[<>]/.test(entry.text)));
+const cards = [{ title: "Roof repair", description: "Leaks & storm damage." }, { title: "Gutters", description: "" }, { title: "Inspections", description: "" }];
+const growth = { website_template: "business-v2", product_tier_key: "growth", service_details: [...details, { service: "Inspections", text: "Too short." }] };
+check("a service gets a page only when there is enough to say", same(chooseServicePages(growth, cards).map((entry) => entry.path), ["/service/roof-repair/", "/service/gutters/"]) && MIN_DETAIL_WORDS === 25);
+check("only from Growth up, and only on the multi-page website", ["intelligence", "enterprise"].every((tier) => chooseServicePages({ ...growth, product_tier_key: tier }, cards).length === 2) && [{ product_tier_key: "starter" }, { product_tier_key: "other" }, { website_template: undefined }].every((change) => chooseServicePages({ ...growth, ...change }, cards).length === 0));
+check("odd names still give a safe address, and two alike never share one", same(chooseServicePages({ ...growth, service_details: ["Caf\u00e9 & Cr\u00e8me!", "Cafe and creme", "\u5c4b\u6839", "../../x"].map((service) => ({ service, text: gutters })) }, ["Caf\u00e9 & Cr\u00e8me!", "Cafe and creme", "\u5c4b\u6839", "../../x"].map((title) => ({ title }))).map((entry) => entry.path), ["/service/cafe-and-creme/", "/service/cafe-and-creme-2/", "/service/service-3/", "/service/x/"]));
+check("only an address of that one shape can be a link on a card", isServicePath("/service/roof-repair/") && ["/service/", "//evil.example/", "/service/../x/", "/service/a b/", "https://evil.example/service/a/", "/service/a/b/", null].every((value) => !isServicePath(value)));
+const chosen = chooseServicePages(growth, cards);
+const servicePage = (over = {}) => servicePageHtml({ page: chosen[0], all: cards.map((card, index) => ({ ...card, page: chosen.find((entry) => entry.index === index)?.path })), business: { name: "Maple & <Oak>", serviceArea: "Chico, California", phone: "(555) 010-2000", email: "hello@example.com" }, primaryCta: "Ask \"us\"", options: { theme_key: "warm_earth" }, origin: "https://maple.com", listed: true, ...over });
+const roofPage = servicePage();
+const said = readPage(roofPage);
+check("the page has its own title, headline, description, words, list and links", roofPage.includes("<title>Roof repair in Chico, California | Maple &amp; &lt;Oak&gt;</title>") && roofPage.includes("<h1>Roof repair</h1>") && roofPage.includes("<li>Written price first</li>") && roofPage.includes('<a href="/service/gutters/">Gutters</a>') && !roofPage.includes("Inspections") && roofPage.includes('href="/contact.html">Ask &quot;us&quot;') && said.words > 60);
+check("it wears the client's colors, names its main address, and tells search engines which service it is", roofPage.includes('data-theme="warm_earth"') && roofPage.includes('<link rel="canonical" href="https://maple.com/service/roof-repair/" />') && (() => { const data = JSON.parse(/ld\+json">([\s\S]*?)<\/script>/.exec(roofPage)[1]); return data["@type"] === "Service" && data.name === "Roof repair" && data.provider.name === "Maple & <Oak>" && !("@context" in data.provider); })());
+check("a hidden website keeps these pages out of search too", (() => { const html = servicePage({ listed: false, options: { seo: false } }); return html.includes('content="noindex, nofollow"') && !html.includes("canonical"); })());
+check("a long list of towns stays out of the title", servicePage({ business: { name: "Oak", serviceArea: "Chico, Paradise, Oroville, Durham, Orland and every town around them" } }).includes("<title>Roof repair | Oak</title>"));
+
+// 5. The real functions
 const business = { name: "Maple & Oak", type: "Roofing", contact_phone: "(555) 010-2000", contact_email: "hello@example.com", service_area: "Chico, California" };
 const plan = { website_template: "business-v2", business, services: ["Roof repair", "Gutters"], information_architecture: { pages: ["Home", "Services", "About", "Contact"] } };
 const domain = { custom_domain: "maple.com" };
@@ -70,6 +97,7 @@ const scenarios = [
   { name: "findings", plan, site: domain, steps: [
     { run: "build" }, { run: "check", fault: { closed: ["/about.html"], replace: ["<h1", "<h2"] } }, { run: "check", fault: { closed: ["/about.html"], replace: ["<h1", "<h2"] } },
     { run: "check" }, { run: "check", ignore: "headline_missing", fault: { replace: ["<h1", "<h2"] } }, { run: "check", broken: "business_seo_issues" }] },
+  { name: "service pages", plan: { ...plan, services: ["Roof repair", "Gutters", "Inspections"], service_details: details }, site: domain, steps: [{ run: "build" }, { run: "check" }, { run: "build", plan: { services: ["Gutters"] } }, { run: "build", plan: { product_tier_key: "starter" } }] },
   { name: "domain comes later", plan, steps: [{ run: "build" }, { run: "website_project_seo_refresh", site: domain }, { run: "website_project_seo_production_check" }] },
 ];
 const harness = path.resolve("scripts/lib/search-worker-harness.mjs");
@@ -94,6 +122,13 @@ if (results.size === scenarios.length) {
   check("on the client's own domain every page states its address, and live area pages are listed", ["", "services.html", "about.html", "contact.html"].every((file) => owned[file || "index.html"].includes(`<link rel="canonical" href="https://maple.com/${file}" />`)) && locs(owned).includes("https://maple.com/locations/chico/") && !locs(owned).some((loc) => loc.includes("draft")));
   check("a page that is not in the plan is not listed", !locs(at("starter").files).some((loc) => loc.includes("about")) && open(at("starter", 1)).length === 0, open(at("starter", 1)).join());
   check("the one-page website gets the same care", same(locs(at("one page").files), ["https://maple.com/"]) && at("one page").files["index.html"].includes("<h3>Roof repair</h3>") && open(at("one page", 1)).length === 0, open(at("one page", 1)).join());
+  const own = at("service pages");
+  check("the real builder writes a page per described service, links the cards to them and lists them for search engines", Boolean(own.files["service/roof-repair/index.html"] && own.files["service/gutters/index.html"]) && !own.files["service/inspections/index.html"]
+    && ["index.html", "services.html"].every((file) => own.files[file].includes('<h3><a href="/service/roof-repair/">Roof repair</a></h3>') && own.files[file].includes("<h3>Inspections</h3>")) && own.files["site.config.js"].includes('"page": "/service/gutters/"')
+    && locs(own.files).filter((loc) => loc.startsWith("https://maple.com/service/")).length === 2, Object.keys(own.files).join());
+  check("the search check reads them and finds nothing wrong", at("service pages", 1).body.result?.healthy && open(at("service pages", 1)).length === 0, open(at("service pages", 1)).join());
+  check("a service that is taken off the list loses its page, the others stay", !at("service pages", 2).files["service/roof-repair/index.html"] && Boolean(at("service pages", 2).files["service/gutters/index.html"]));
+  check("after a move to Starter no such page or link is left", !Object.keys(at("service pages", 3).files).some((file) => file.startsWith("service/")) && !at("service pages", 3).files["index.html"].includes("/service/") && !locs(at("service pages", 3).files).some((loc) => loc.includes("/service/")));
   const hidden = at("goes hidden", 1).files;
   check("a client who asks to stay out of search loses the site map and main address, and crawlers may still read the tag that says so", locs(hidden).length === 0 && hidden["index.html"].includes('content="noindex, nofollow"') && !hidden["index.html"].includes('rel="canonical"') && !robotsBlocks(hidden["robots.txt"]));
   check("and the check shows that as a setting, not a fault", at("goes hidden", 2).body.result?.listed === false && open(at("goes hidden", 2)).length === 0 && at("goes hidden", 2).artifacts.find((row) => row.artifact_type === "sitemap").metadata.listed === false, open(at("goes hidden", 2)).join());

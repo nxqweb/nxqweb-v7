@@ -374,6 +374,7 @@ export const productTiers: ProductTierDefinition[] = [
     outcome: "Get found + get leads",
     features: [
       "Everything in Starter",
+      "A page of its own for each service you describe",
       "Service-area details and local-business search markup",
       "Lead tracking, stronger calls to action, and page, click and scroll summaries",
       "Automatic monthly report once your site is live: health, visits, inquiries and plain suggestions",

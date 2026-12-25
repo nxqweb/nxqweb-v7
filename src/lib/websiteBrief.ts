@@ -189,12 +189,12 @@ export function paymentConfirmed(billingStatus: unknown) {
 export const DRAFT_TEXT_KEYS = [
   "companyScale", "locationType", "locations", "businessPhone", "businessEmail", "businessAddress", "businessHours", "emergencyAvailability",
   "industry", "services", "pagesNeeded", "styleDirection", "brandNotes", "competitors", "preferredContactMethod", "urgentLeadRules",
-  "rejectedJobs", "areasNotServed", "aiCanAnswer", "aiNeverPromise", "escalationRules", "reviewsText", "creatorLinksText",
+  "rejectedJobs", "areasNotServed", "aiCanAnswer", "aiNeverPromise", "escalationRules", "reviewsText", "serviceDetailsText", "creatorLinksText",
 ] as const;
 export type DraftTextKey = (typeof DRAFT_TEXT_KEYS)[number];
 export type BriefDraft = Partial<Record<DraftTextKey, string>> & { colourMode?: ColourMode; seo?: boolean; smoothScroll?: boolean; colourTheme?: ColourTheme; background?: BackgroundStyle; colourNotes?: string; logoSpot?: LogoSpot; siteStyle?: SiteStyle; scrollEffects?: ScrollEffects; design?: SiteDesign; step?: number };
 
-const DRAFT_TEXT_MAX = 5000;
+const DRAFT_TEXT_MAX = 10000; // eight services with a full box each fit
 
 export function draftStorageKey(clientId: string) {
   return `nxq-brief-draft-v1:${clientId}`;
@@ -300,7 +300,7 @@ export const RESERVED_REPORT_LABELS = [
   "Urgent lead rules", "Jobs / customers to reject", "Areas not served", "Website assistant rules", "Assistant can answer", "Assistant should never promise",
   "Escalation rules", "Agreement accepted", "Typed signature", "Signature date", "Payment note", "Agreement evidence", "Targeted more info response", "Requested field",
   "Requested info", "Client answer", "Response date", "Website colour mode", "Website colour theme", "Own colours", "Website background", "Logo spot", ...DESIGN_REPORT_LABELS, "Website style", "Website languages", "Scroll effects", "Search-engine setup (SEO)", "Smooth scrolling", "Best customers", "Main visitor action",
-  "Proof to build around", "Primary website goal", "First-version priority", "Customer reviews (optional)", "Links to show on the site (optional)",
+  "Proof to build around", "Primary website goal", "First-version priority", "Customer reviews (optional)", "Details about your services (optional)", "Links to show on the site (optional)",
 ];
 
 const reservedLine = new RegExp(`^\\s*(?:${RESERVED_REPORT_LABELS.map((label) => label.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")).join("|")})\\s*:`, "i");

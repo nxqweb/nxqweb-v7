@@ -7,6 +7,8 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 import { cleanServices, clipWords, planTaskInput } from "../supabase/functions/_shared/plan-input.mjs";
+import { REVIEWS_LABEL } from "../supabase/functions/_shared/reviews.mjs";
+import { SERVICE_DETAILS_LABEL, serviceDetailsReportText } from "../supabase/functions/_shared/service-pages.mjs";
 import { validateDeskRequest } from "../src/lib/aiDeskCheck.ts";
 import { buildDeskRequest } from "../src/lib/aiDesk.ts";
 import { MAX_SITE_SERVICES, servicesRead } from "../src/lib/setupWizard.ts";
@@ -54,7 +56,7 @@ const scenarios = [
   { name: "own design", client: designer, intake: designer, design: finishedWork(chairs.designs[0]) },
   { name: "own design, services changed", environment: "staging", client: designer, intake: { ...designer, services: "Chair recovering\nLamp shades" }, design: finishedWork(chairs.designs[0]) },
   { name: "design not finished", environment: "staging", client: designer, intake: designer, design: { ...finishedWork(chairs.designs[0]), step: "picked" } },
-  { name: "growth", tier: "growth", corePages: 10, answer: true },
+  { name: "growth", tier: "growth", corePages: 10, answer: true, client: { notes: `NXQ WEB WEBSITE SETUP REPORT\nServices / products:\nTree trimming\n${REVIEWS_LABEL}:\nNot provided\n${SERVICE_DETAILS_LABEL}:\n${serviceDetailsReportText("Tree trimming = We climb: no trucks on your lawn. | Wood taken away", ["Tree trimming"])}\nCompetitors / examples:\nNone` } },
 ];
 const harness = path.resolve("scripts/lib/build-plan-worker-harness.mjs");
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "build-plan-run-"));
@@ -90,6 +92,7 @@ if (results.size === scenarios.length) {
   const changed = get("own design, services changed");
   check("services changed after the design: the look stays, the words are written the usual way", planned(changed) && changed.plan.ai_enrichment.ai_source === "ai_adapter" && changed.plan.site_options.design.scene === "custom" && changed.plan.content_strategy.service_descriptions.length === 2, JSON.stringify(changed.runs[0].body));
   check("a design that is not finished changes nothing, and other plans have no trace of the designer", [get("design not finished"), get("staging")].every((item) => planned(item) && !("custom_sections" in item.plan) && !("scene" in item.plan.site_options.design)));
+  check("what the client wrote about a service reaches the plan word for word", same(get("growth").plan?.service_details, [{ service: "Tree trimming", text: "We climb: no trucks on your lawn.\nWood taken away" }]) && same(get("staging").plan?.service_details, []), JSON.stringify(get("growth").plan?.service_details));
   check("a bigger plan with all four pages works through the AI Desk", planned(get("growth")) && get("growth").desk[0].request.input.approved_pages.length === 4 && same(validateDeskRequest(get("growth").desk[0].request), []));
 }
 
