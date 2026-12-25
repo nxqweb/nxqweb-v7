@@ -6,7 +6,7 @@ Plain rule: nothing here needs a new build, and nothing here is a secret. Never 
 | Thing | Where the copy lives | How you get it back |
 |---|---|---|
 | All code (the NXQX app, her store page, the templates, the database migrations) | GitHub, every commit, branch `safe/checkpoint-autonomy-wave35-sales` | Any older commit can be checked out or redeployed. |
-| Every published website version (NXQX app and each client site) | Netlify keeps every past deploy | Netlify -> the site -> **Deploys** -> pick an older green deploy -> **Publish deploy**. Instant, free, no build. |
+| Recent website versions (the app and each client site) | Netlify keeps past deploys for **30 days on the free plan, 90 days on paid plans**, then deletes them. The one that is live and the newest good one are always kept (Netlify docs, checked 2026-12-25) | Netlify -> the site -> **Deploys** -> pick an older green deploy -> **Publish deploy**. Instant, no build. Older than that: rebuild from the site's private GitHub repository, which costs a build. |
 | A client's generated website | It is rebuilt from the client's saved answers and photos, so it is never the only copy | Ask Claude to rebuild it (costs one build). |
 
 ## Confirmed 2026-10-29 (owner checked the dashboard)
@@ -39,6 +39,11 @@ On your own computer, with the Supabase CLI logged in and the project linked, yo
 - Every push to a `safe/**` branch and every pull request: the full security checks, a production dependency audit, and a scan of the lines that changed for anything shaped like a secret (the value is never printed). Changes to workflows, migrations, server functions, dependencies, feature switches and `CLAUDE.md` get a visible notice in the run.
 - Monthly (the 1st) and on demand: a scan of everything checked in, plus a full dependency audit including build tools.
 - Not covered by this scan: what is already deployed on Netlify or in Supabase can change without a commit. Check the Netlify deploy list and Supabase settings if something looks off.
+
+## What has really been tested (2026-12-25)
+- **A database copy comes back whole, on a local copy only.** Every migration plus 25 made-up clients: dumped, restored into an empty database, then compared (tables, access rules, triggers, links between tables and every row were the same). Not yet done with the staging database, its logins or its stored files.
+- **The weekly drill (`run-backup-restore-drill`) is a check on paper.** It notes which version of a site was live and checks that the note is complete and unchanged. It does not bring back a site, a file or the database, so "passed" there is not a restore.
+- **Files** (photos, logos, documents) have no second copy, and no database backup includes them.
 
 ## Still to decide later (needs your approval and external accounts)
 - An automatic nightly database export to private storage (needs a secret and a storage place).
