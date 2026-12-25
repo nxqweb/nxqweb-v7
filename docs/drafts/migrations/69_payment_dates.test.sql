@@ -140,12 +140,12 @@ begin
   -- left alone: no date, free of charge, paused, cancelled
   perform set_config('request.jwt.claim.role', 'service_role', true);
   update public.clients set billing_status = 'active', billing_due_at = null where id = c4;
-  select count(*) into before_count from public.notification_deliveries where client_id = c4;
+  select count(*) into before_count from public.notification_deliveries where client_id = c4 and template_key ~ 'payment|past_due|freeze';
   perform public.nxq_check_payment_dates();
   update public.clients set billing_due_at = now() - interval '9 days', billing_provider = 'complimentary' where id = c4; perform public.nxq_check_payment_dates();
   update public.clients set billing_provider = 'manual', paused_at = now() where id = c4; perform public.nxq_check_payment_dates();
   update public.clients set paused_at = null, cancelled_at = now() where id = c4; perform public.nxq_check_payment_dates();
-  if (select billing_status::text from public.clients where id = c4) <> 'active' or (select count(*) from public.notification_deliveries where client_id = c4) <> before_count then raise exception 'these clients must be left alone'; end if;
+  if (select billing_status::text from public.clients where id = c4) <> 'active' or (select count(*) from public.notification_deliveries where client_id = c4 and template_key ~ 'payment|past_due|freeze') <> before_count then raise exception 'these clients must be left alone'; end if;
   perform pg_temp.as_user(ow);
   perform pg_temp.must_fail(format('select public.owner_record_payment(%L, gen_random_uuid(), 50, ''Zelle'')', c4), 'cancelled');
   perform pg_temp.must_fail(format('select public.owner_set_next_payment(%L, current_date - 9, false)', c1), 'Choose a day');

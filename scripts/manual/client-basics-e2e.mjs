@@ -111,7 +111,7 @@ const run = {
   },
   async owner() {
     const saved = { starter_url: null, growth_url: null, intelligence_url: null, pay_note: null };
-    const t = await open("/owner/billing", { width: 1100, rpc: { owner_plan_payment_settings: (b) => b.new_settings ?? saved, is_owner: true, owner_record_first_payment: { payment_record_id: "pay-1" }, owner_set_payment_tax: { success: true } } });
+    const t = await open("/owner/billing", { width: 1100, rpc: { owner_plan_payment_settings: (b) => b.new_settings ?? saved, is_owner: true, owner_record_payment: missing, owner_record_first_payment: { payment_record_id: "pay-1" }, owner_set_payment_tax: { success: true } } });
     const card = t.page.getByTestId("owner-plan-payment-settings");
     await card.waitFor({ timeout: 8000 });
     await card.getByLabel("Starter, $50 a month").fill("https://paypal.me/x");
@@ -127,7 +127,7 @@ const run = {
     await pay.getByLabel(/sales tax/).fill("60");
     await pay.getByLabel("How it arrived").selectOption("Zelle");
     await pay.getByRole("button", { name: "Mark first payment received" }).click();
-    ok("tax above the payment is refused before anything is sent", /must be less than the amount/.test(await pay.textContent()) && !t.calls.some((c) => c.fn === "owner_record_first_payment"));
+    ok("tax above the payment is refused before anything is sent", /must be less than the amount/.test(await pay.textContent()) && !t.calls.some((c) => /^owner_record_/.test(c.fn)));
     await pay.getByLabel(/sales tax/).fill("4.13");
     await t.shot("owner-billing");
     await pay.getByRole("button", { name: "Mark first payment received" }).click();
@@ -135,6 +135,15 @@ const run = {
     const tax = t.calls.find((c) => c.fn === "owner_set_payment_tax");
     ok("the payment and its tax are saved, after a clear question", tax?.body.target_payment_id === "pay-1" && tax.body.target_tax_amount === 4.13 && t.calls.some((c) => c.fn === "confirm" && c.body.includes("of which $4.13 is sales tax")));
     await t.done();
+    const dated = await open("/owner/billing", { width: 1100, rpc: { is_owner: true, owner_record_payment: { success: true, next_payment_at: "2027-02-01T20:00:00Z" } } });
+    const firstCard = dated.page.getByTestId("owner-first-payment");
+    await firstCard.getByLabel("How it arrived").selectOption("Stripe payment link");
+    await firstCard.getByLabel(/sales tax/).fill("4.13");
+    await firstCard.getByRole("button", { name: "Mark first payment received" }).click();
+    await dated.page.getByText("Next payment: February 1, 2027").waitFor({ timeout: 8000 }).catch(() => {});
+    const first = dated.calls.find((c) => c.fn === "owner_record_payment");
+    ok("with payment dates (draft 69) one call saves the payment, its tax and the next date", first?.body.payment_tax === 4.13 && first.body.payment_method === "Stripe payment link" && (await dated.page.getByText("Next payment: February 1, 2027").count()) === 1 && !dated.calls.some((c) => /owner_set_payment_tax|owner_record_first_payment/.test(c.fn)), JSON.stringify(first));
+    await dated.done();
     const old = await open("/owner/billing", { width: 1100, rpc: { is_owner: true, owner_plan_payment_settings: missing } });
     await old.page.getByTestId("owner-first-payment").waitFor({ timeout: 8000 }).catch(() => {});
     ok("before the database update the payment links card stays hidden", (await old.page.getByTestId("owner-plan-payment-settings").count()) === 0 && (await old.page.getByTestId("owner-first-payment").count()) === 1);
