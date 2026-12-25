@@ -100,7 +100,7 @@ const checkNames: Array<[string, string, string]> = [
   ["ssl_check", "Secure lock (https)", "Visitors reach your website over a private, locked connection."],
   ["security_scan", "Browser safety rules", "Rules that tell browsers to refuse common tricks against your website."],
   ["form_test", "Forms on your website", "We check that your forms are still there and point to the right place."],
-  ["backup_check", "Saved copy", "We check that the saved copy of your website matches the live one."],
+  ["backup_check", "Saved copy", "We check that the files of your website are still saved, and are the same version we last published."],
 ];
 const staleAfterMs = 3 * 60 * 60 * 1000;
 
@@ -136,7 +136,7 @@ export function buildShieldView(data: ShieldData, nowMs: number, when: (iso: str
     tiles.push({ key: "uptime", label: "Site checks passed", value: `${number(uptime.passed)} of ${number(checks)}`, hint: uptime.recovered > 0 ? `Last 30 days. ${number(uptime.recovered)} needed a second try.` : "Last 30 days." });
   }
   if (data.restore && data.restore.count > 0) {
-    tiles.push({ key: "restore", label: "Saved versions", value: number(data.restore.count), hint: `Versions we can go back to.${data.restore.latestAt ? ` Newest: ${when(data.restore.latestAt)}.` : ""}` });
+    tiles.push({ key: "restore", label: "Version notes", value: number(data.restore.count), hint: `Notes of which version of your website was live, so we know what to go back to.${data.restore.latestAt ? ` Newest: ${when(data.restore.latestAt)}.` : ""}` });
   }
 
   const log = data.stops.map((stop, index) => ({
