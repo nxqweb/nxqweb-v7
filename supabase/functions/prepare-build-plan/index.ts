@@ -274,7 +274,7 @@ function validateAiStrategy(value: unknown, services: string[], pages: string[],
 }
 
 type ClientDesign = NonNullable<ReturnType<typeof finishedDesign>>;
-// The design this client finished with the AI designer, if any. Before draft 57 is applied there is no such table, and then nobody has one.
+// The design this client finished with the AI designer, if any. Before draft 59 is applied there is no such table, and then nobody has one.
 async function clientDesign(admin: AdminClient, clientId: string, business: Parameters<typeof finishedDesign>[1]): Promise<ClientDesign | null> {
   const found = await admin.from("nxq_site_designs").select("work").eq("client_id", clientId).maybeSingle();
   if (found.error) {

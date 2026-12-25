@@ -18,7 +18,7 @@ A finished design goes into the website plan (`prepare-build-plan`). The owner s
 The models are fixed in `ai-designer.mjs` together with their prices, because the money limit is worked out from both: Opus 5.6 designs, Sonnet 5.6 does the change rounds, Haiku 5.5 asks the questions.
 
 ## Switching it on (every step is gated)
-1. Migrations from drafts 54 (allowance) and 57 (where designs are kept).
+1. Migrations from drafts 54 (allowance) and 59 (where designs are kept).
 2. The owner sets the allowances on /owner/billing.
 3. Functions deploy with this function and the changed `prepare-build-plan` and `build-business-website`, still switched off.
 4. The settings above, then two or three real test clients.
