@@ -8,7 +8,7 @@
 create table if not exists public.nxq_data_deletion_settings (
   singleton boolean primary key default true check (singleton),
   enabled boolean not null default false,
-  delete_left_clients_after_days integer check (delete_left_clients_after_days between 60 and 3650),
+  delete_left_clients_after_days integer check (delete_left_clients_after_days between 30 and 3650),
   updated_at timestamptz not null default now()
 );
 insert into public.nxq_data_deletion_settings(singleton) values (true) on conflict do nothing;
