@@ -1,4 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
+import type { DynamicDatabase } from "../_shared/dynamic-database.ts";
 import { REVIEWS_LABEL, parseReviews } from "../_shared/reviews.mjs";
 import { CREATOR_LINKS_LABEL, parseCreatorLinks } from "../_shared/creator-links.mjs";
 import { normalizePageCopy, pageCopyFor } from "../_shared/page-copy.mjs";

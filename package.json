@@ -177,6 +177,7 @@
     "test:lead-funnel": "node scripts/test-lead-funnel.mjs",
     "test:report-value": "node scripts/test-report-value.mjs",
     "test:form-guard": "node scripts/test-form-guard.mjs",
+    "test:portal-tabs": "node scripts/test-portal-tabs.mjs",
     "test:shield": "node scripts/test-shield.mjs",
     "test:report-cycle": "node scripts/test-report-cycle.mjs",
     "test:upload-feedback": "node scripts/test-client-upload-feedback.mjs",

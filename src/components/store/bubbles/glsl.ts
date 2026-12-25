@@ -72,7 +72,7 @@ void main(){
     float line_=smoothstep(.962,.985,kr)*smoothstep(1.,.99,kr);g.rgb+=line_*mix(vec3(1.),f,.45)*.55;g.a=min(1.,g.a+line_*.40);
     g*=smoothstep(1.,.985,kr)*(1.-gone);g.rgb=min(g.rgb,vec3(1.));
     acc=vec4(acc.rgb*(1.-g.a*.72)+g.rgb,max(g.a,acc.a+g.a*(1.-acc.a)));
-    if(gone>0.){float lip=smoothstep(.0,.5,gone)*smoothstep(1.,.5,gone);acc.rgb+=lip*film(420.,.8);acc.a=max(acc.a,lip*.9);}
+    if(gone>0.){float lip=smoothstep(.25,.6,gone)*smoothstep(1.,.6,gone)*.85;acc=over(vec4(mix(vec3(1.),film(300.+300.*vn(q*3.+s),.8),.30)*lip,lip),acc);}
   }
   // the droplets of a popped bubble
   if(uPop>.10&&uPop<.75){float p=(uPop-.10)/.65;float seg=floor((an/TAU+.5)*26.);for(int i=-1;i<=1;i++){float id=mod(seg+float(i),26.);vec2 h=h2(vec2(id,s+3.));float a2=((id+.2+.6*h.x)/26.-.5)*TAU;float d=.90+.24*sqrt(p)*(.5+h.y);

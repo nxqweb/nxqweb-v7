@@ -49,7 +49,7 @@ There are two style sets, and `src/main.tsx` loads only one per page:
 
 - 8-point grid: spacing steps of 4, 8, 12, 16, 24, 32, 48, 64.
 - One primary action per screen (the `wide-btn` style); secondary actions are `icon-btn` (gray). A button that opens something carries `aria-expanded` and turns gray by itself.
-- Every signed-in page gets `PortalBar`: tabs along the top on a computer, a tab bar at the bottom on a phone, everything else under More. Helper buttons go into its `#portal-bar-actions` slot and never float over the page.
+- Every signed-in page gets `PortalBar`: tabs along the top on a computer, a tab bar at the bottom on a phone, everything else under More. A client gets one tab for each part they really have, with that part's pages in a row underneath (`src/lib/portalTabs.ts`). Helper buttons go into its `#portal-bar-actions` slot and never float over the page.
 - Readable line length: about 60 to 80 characters for body text.
 - Mobile first. Every screen must work at 360px wide; tap targets at least 44 by 44 px.
 
