@@ -39,7 +39,7 @@ export function OwnerFirstPayment({ clients, onDone }: { clients: WaitingClient[
       payment_method: checked.method,
       payment_reference: checked.reference || null,
     });
-    // Until draft 52 is applied that function does not exist: switch billing on with a note, as before.
+    // Until migration 333 is applied that function does not exist: switch billing on with a note, as before.
     if (result.error?.code === "PGRST202") {
       result = await supabase.rpc("owner_set_client_billing_state", {
         target_client_id: client.id,

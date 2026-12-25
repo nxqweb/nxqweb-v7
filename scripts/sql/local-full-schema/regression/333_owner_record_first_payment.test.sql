@@ -1,4 +1,4 @@
--- Sidecar test for draft 52 (a first payment by hand becomes a payment record). Rolled-back transaction. Must end by selecting DRAFT_TEST_OK.
+-- Regression test for migration 333 (promoted from draft 52; a first payment by hand becomes a payment record). Rolled-back transaction. Must end by selecting DRAFT_TEST_OK.
 -- Comparisons on possibly-NULL values use "is distinct from" so a missing answer fails the test instead of silently passing.
 begin;
 select set_config('request.jwt.claim.role', 'service_role', true);

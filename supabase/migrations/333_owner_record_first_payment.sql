@@ -1,7 +1,8 @@
--- DRAFT 52 (2026-12-25, NOT a real migration, NOT applied): a new client's first payment that arrived by hand is saved as a payment record, together with switching billing on.
+-- 333 (first payment into the payment records): promoted from draft 52 on 2026-12-25 (UTC, owner said yes in chat). NOT applied until the guarded staging run.
+-- A new client's first payment that arrived by hand is saved as a payment record, together with switching billing on.
 -- Today the "Mark first payment received" card (src/components/OwnerFirstPayment.tsx) only switches billing on and writes a billing note, so the client's own payment list stays
 -- empty and the amount is not stored as a number anywhere. The card already asks for this function and falls back to today's way while it is missing.
--- Test: 52_owner_record_first_payment.test.sql; screen and drift tests: scripts/test-first-payment.mjs.
+-- Test: scripts/sql/local-full-schema/regression/333_owner_record_first_payment.test.sql; screen and drift tests: scripts/test-first-payment.mjs.
 --
 -- DESIGN: one owner-only function, both steps in one transaction (never a payment without billing on, or the other way round). The switch itself stays in
 -- owner_set_client_billing_state(), which keeps its rules and its log lines. Asking twice (a double tap, a lost answer) never saves a second payment.
