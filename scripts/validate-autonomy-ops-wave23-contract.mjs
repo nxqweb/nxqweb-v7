@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { DRAFTS_WITH_TABLES_IN_USE } from "./lib/waiting-for-draft.mjs";
 
 const read = (file) => fs.readFileSync(file, "utf8");
 const initial = read("supabase/migrations/001_nxqweb_v7_initial_schema.sql");
@@ -45,6 +46,7 @@ for (const file of sourceFiles) {
 const migrationSource = fs.readdirSync("supabase/migrations")
   .filter((file) => file.endsWith(".sql"))
   .map((file) => read(path.join("supabase/migrations", file)))
+  .concat(DRAFTS_WITH_TABLES_IN_USE.filter((file) => fs.existsSync(file)).map(read))
   .join("\n");
 const missingTables = [...sourceTables].filter((table) => {
   const escaped = table.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

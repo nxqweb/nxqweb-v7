@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
 import { Image as ImageIcon } from "lucide-react";
 import { supabase } from "../lib/supabaseClient";
-import { authorizeStorageUpload, cancelStorageUpload, completeStorageUpload } from "../lib/storageUploadAuthorization";
-import { uploadDeniedFromError } from "../lib/uploadDenied";
+import { checkUpload, sendStorePhoto, storePhotoWords } from "../lib/storePhotoUpload";
+import { StorePhotoChecks } from "./StorePhotoChecks";
 import { backgroundCanContinue, backgroundKind, backgroundSizeAdvice, backgroundStoredSize, readabilityOverlay } from "../lib/backgroundRules";
 import { logoCanContinue, logoSizeAdvice, logoStoredSize } from "../lib/logoRules";
-import { extensionFor, mediaFilePath, mediaSaveMessage, parseStoreMedia, type MediaKind, type StoreMedia } from "../lib/storeMedia";
+import { mediaSaveMessage, parseStoreMedia, type MediaKind, type StoreMedia } from "../lib/storeMedia";
 
 // The client's own logo and background (database draft 10). Pick a picture, see plain advice, tick the rights box, save. Nothing goes live until Save succeeds.
 type Picked = { file: File; kind: "png" | "jpeg" | "webp"; width: number; height: number; previewUrl: string; overlay: number; note: string };
@@ -53,6 +53,7 @@ export function StoreMediaCard() {
   const [busy, setBusy] = useState<MediaKind | "">("");
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [checkRound, setCheckRound] = useState(0);
 
   async function refresh() {
     if (!supabase) return;
@@ -77,24 +78,14 @@ export function StoreMediaCard() {
     const item = picked[kind];
     if (!supabase || !item || !media?.clientId || busy) return;
     setBusy(kind); setError(""); setMessage("");
-    const token = Array.from(crypto.getRandomValues(new Uint8Array(8))).map((b) => b.toString(16).padStart(2, "0")).join("");
-    const path = mediaFilePath(media.clientId, kind, extensionFor(item.kind), token);
-    if (!path) { setBusy(""); setError("Something went wrong preparing the upload. Please try again."); return; }
     const file = await limitSize(item.file, item.kind, item.width, item.height, kind);
-    let ticket: string;
-    try { ticket = await authorizeStorageUpload(supabase, "commerce-website-content", path, file); }
-    catch (caught) { setBusy(""); setError(uploadDeniedFromError(caught) ?? "Picture upload is not available under the current account limits or billing state."); return; }
-    const upload = await supabase.storage.from("commerce-website-content").upload(path, file, { upsert: false, contentType: file.type });
-    if (upload.error) { await cancelStorageUpload(supabase, ticket); setBusy(""); setError("The picture could not be uploaded. Your store was not changed."); return; }
-    try { await completeStorageUpload(supabase, ticket); }
-    catch { await supabase.storage.from("commerce-website-content").remove([path]); await cancelStorageUpload(supabase, ticket); setBusy(""); setError("The upload could not be finalized. Your store was not changed."); return; }
-    const url = supabase.storage.from("commerce-website-content").getPublicUrl(path).data.publicUrl;
-    const patch: Record<string, unknown> = { [kind]: url };
-    if (kind === "background") patch.background_overlay = item.overlay;
-    const saved = await supabase.rpc("save_my_store_media", { media_patch: patch });
-    if (saved.error) { await supabase.storage.from("commerce-website-content").remove([path]); setBusy(""); setError(mediaSaveMessage(saved.error.message)); return; }
+    const sent = await sendStorePhoto(supabase, media.clientId, file, { purpose: kind, overlay: item.overlay });
+    if (!sent.ok) { setBusy(""); setError(sent.message); return; }
+    const state = await checkUpload(supabase, sent.fileId);
+    setCheckRound((round) => round + 1);
     setBusy(""); setPicked((current) => ({ ...current, [kind]: null })); setRights((c) => ({ ...c, [kind]: false })); setSoft((c) => ({ ...c, [kind]: false }));
-    setMessage(kind === "logo" ? "Your logo is saved and shows on your store right away." : "Your background is saved and shows on your store right away.");
+    if (state === "live") setMessage(kind === "logo" ? "Your logo passed the safety check and shows on your store now." : "Your background passed the safety check and shows on your store now.");
+    else if (state === "checking") setMessage(storePhotoWords({ state, delayed: false }).text); // a blocked one is explained by the list below
     await refresh();
   }
 
@@ -125,7 +116,7 @@ export function StoreMediaCard() {
     background: "A soft, calm picture works best (cream, pastel, gentle light). It sits behind your whole store, so avoid text and busy pictures.",
   };
   return <section className="panel panel-wide" data-testid="store-media-card">
-    <div className="panel-title"><ImageIcon size={20} /><div><h2>Logo and background</h2><p className="subtle">Make your store look like yours. Changes show on your store as soon as you save.</p></div></div>
+    <div className="panel-title"><ImageIcon size={20} /><div><h2>Logo and background</h2><p className="subtle">Make your store look like yours. A new picture gets a quick safety check, then it shows on your store.</p></div></div>
     {(["logo", "background"] as MediaKind[]).map((kind) => {
       const item = picked[kind]; const check = item ? problem(kind, item) : null; const note = item ? advice(kind, item) : null;
       return <div key={kind} className="settings-grid" style={{ marginBottom: "1rem" }} data-testid={`store-media-${kind}`}>
@@ -142,8 +133,9 @@ export function StoreMediaCard() {
             {note.mustAcknowledge ? <label style={{ display: "block" }}><input type="checkbox" checked={soft[kind]} onChange={(e) => setSoft((c) => ({ ...c, [kind]: e.target.checked }))} /> I understand it may look soft, use it anyway</label> : null}
             <label style={{ display: "block" }}><input type="checkbox" checked={rights[kind]} onChange={(e) => setRights((c) => ({ ...c, [kind]: e.target.checked }))} /> This picture is mine, or I have permission to use it on my store</label>
             {check && !check.ok ? <p className="subtle">{check.reason}</p> : null}
-            <button className="wide-btn" type="button" disabled={Boolean(busy) || !check?.ok} onClick={() => void save(kind)}>{busy === kind ? "Saving..." : `Save ${kind}`}</button>
+            <button className="wide-btn" type="button" disabled={Boolean(busy) || !check?.ok} onClick={() => void save(kind)}>{busy === kind ? "Checking..." : `Save ${kind}`}</button>
           </div> : null}
+          <StorePhotoChecks purpose={kind} refresh={checkRound} onFinished={() => void refresh()} />
           {current[kind] && !item ? <button className="icon-btn" type="button" disabled={Boolean(busy)} onClick={() => void remove(kind)}>Remove {kind}</button> : null}
         </div>
       </div>;

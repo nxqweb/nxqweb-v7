@@ -22,6 +22,6 @@ const checks=[
   ["Recovery drill refreshes launch readiness",drill.includes("evaluate_launch_readiness")],
   ["Recovery drill runs weekly from Vault",drillSchedule.includes("17 3 * * 0")&&drillSchedule.includes("vault.decrypted_secrets")],
   ["Owner file access requires clean released scan",files.includes("scan?.status === \"clean\"")&&files.includes("scan.quarantine_status === \"released\"")],
-  ["Quarantined owner file actions are disabled",files.includes("disabled={isBusy || !released}")&&files.includes("Quarantined")],
+  ["Owner file actions exist only for a file that passed its check",/\{released \? <><button[^\n]*openFile\(file\)/.test(files)&&files.includes("Locked for everyone")],
 ];
 let passed=0;for(const [label,ok] of checks){if(ok){console.log(`PASS  ${label}`);passed++;}else console.error(`FAIL  ${label}`);}console.log(`\n${passed}/${checks.length} autonomy ops wave-three checks passed.`);if(passed!==checks.length)process.exit(1);

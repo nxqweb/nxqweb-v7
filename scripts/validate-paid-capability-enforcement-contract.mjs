@@ -351,28 +351,27 @@ check("Transactional validation is synthetic and excludes external runtime surfa
   !paidGuardValidationStep.includes("dispatch") &&
   !paidGuardValidationStep.includes("smoke"));
 
+// Since 2026-12-25 store pictures share one helper (private folder, then the safety check); the pages themselves no longer touch storage. scripts/test-photo-safety.mjs
+// fails when a page uploads anywhere else.
 const uploadCallers = [
   "src/pages/ClientPortal.tsx",
-  "src/pages/ClientCommerceCatalog.tsx",
-  "src/pages/ClientCommerceWebsiteContent.tsx",
-  "src/components/ProductImageManager.tsx",
+  "src/lib/sitePhotoUpload.ts",
+  "src/lib/storePhotoUpload.ts",
 ];
 for (const file of uploadCallers) {
   const source = read(file);
   check(`${file} reserves and finalizes storage`, source.includes("authorizeStorageUpload") && source.includes("completeStorageUpload") && source.includes("cancelStorageUpload"));
 }
-check("Commerce upload tickets avoid redundant nullable initialization",
-  !read("src/pages/ClientCommerceCatalog.tsx").includes("let uploadTicketId: string | null = null") &&
-  !read("src/pages/ClientCommerceWebsiteContent.tsx").includes("let uploadTicketId: string | null = null"));
-check("Product image cleanup retains a non-null storage client",
-  read("src/components/ProductImageManager.tsx").includes("const storageClient = supabase") &&
-  read("src/components/ProductImageManager.tsx").includes("cancelStorageUpload(storageClient, ticketId)"));
+for (const file of ["src/pages/ClientCommerceWebsiteContent.tsx", "src/components/ProductImageManager.tsx", "src/components/StoreMediaCard.tsx"]) {
+  check(`${file} uploads only through the shared, reserved and checked helper`, read(file).includes("sendStorePhoto(") && !read(file).includes(".upload("));
+}
+check("The catalog page has no upload of its own any more", !read("src/pages/ClientCommerceCatalog.tsx").includes(".upload("));
 
 const fetchFunctions = fs.readdirSync(path.join(root, "supabase/functions"), { withFileTypes: true })
   .filter((entry) => entry.isDirectory() && entry.name !== "_shared")
   .map((entry) => entry.name)
   .filter((name) => fs.existsSync(path.join(root, "supabase/functions", name, "index.ts")))
-  .filter((name) => read(`supabase/functions/${name}/index.ts`).includes("fetch("));
+  .filter((name) => /fetch\(|_shared\/file-check\.ts/.test(read(`supabase/functions/${name}/index.ts`))); // file-check.ts calls the paid virus check
 
 const directGuard = new Map([
   ["audit-prospect-website", "nxq_reserve_platform_usage"],
@@ -393,6 +392,7 @@ const claimedGuard = new Map([
   ["build-business-location-pages", "claim_next_external_automation_job"],
   ["build-business-seo-artifacts", "claim_next_external_automation_job"],
   ["build-business-website", "claim_next_external_automation_job"],
+  ["check-my-upload", "claim_client_file_check"],
   ["classify-business-change-request", "claim_next_external_automation_job"],
   ["dispatch-notifications", "status: \"sending\""],
   ["prepare-build-plan", "claim_next_external_automation_job"],
