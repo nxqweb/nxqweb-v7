@@ -1,7 +1,7 @@
 // The "Find anything" box on the client portal home. It only reads which products the client has and searches the list of portal pages; it sends and changes nothing.
 import { useEffect, useMemo, useState } from "react";
 import { Search } from "lucide-react";
-import { commerceQuickLinks, portalLinks, todayQuickLink, type QuickLinkItem } from "../lib/quickLinks";
+import { commerceQuickLinks, portalLinks, teamQuickLink, todayQuickLink, type QuickLinkItem } from "../lib/quickLinks";
 import { searchPortal } from "../lib/portalSearch";
 import { ownerBookingGateway } from "../lib/bookingConfig";
 import { ownerMembershipGateway } from "../lib/membershipConfig";
@@ -9,6 +9,7 @@ import { screenAttentionGateway } from "../lib/screenAttentionMapConfig";
 import { siteAssistantGateway } from "../lib/siteAssistantConfig";
 import { showsProduct, unknownProducts, type MyProducts } from "../lib/myProducts";
 import { readMyProducts } from "../lib/myProductsRead";
+import { switchesOn } from "../lib/portalHas";
 
 export function PortalFindBar() {
   const [products, setProducts] = useState<MyProducts>(unknownProducts);
@@ -26,6 +27,7 @@ export function PortalFindBar() {
 
   const links = useMemo<QuickLinkItem[]>(() => [
     ...portalLinks({ assistant: Boolean(siteAssistantGateway), attention: Boolean(screenAttentionGateway), booking: hasBooking, members: hasMembers }),
+    ...(switchesOn.team ? [teamQuickLink] : []),
     ...(hasBooking ? [todayQuickLink] : []),
     ...(hasStore ? commerceQuickLinks : []),
   ], [hasBooking, hasMembers, hasStore]);

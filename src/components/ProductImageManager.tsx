@@ -4,6 +4,7 @@ import { supabase } from "../lib/supabaseClient";
 import { shrinkPhoto } from "../lib/photoShrink";
 import { checkUpload, MAX_STORE_PHOTO_BYTES, sendStorePhoto, storePhotoWords } from "../lib/storePhotoUpload";
 import { StorePhotoChecks } from "./StorePhotoChecks";
+import { isMainLogin } from "../lib/staffAccess";
 
 type ProductImageManagerProps = {
   productId: string;
@@ -172,7 +173,7 @@ export function ProductImageManager({ productId }: ProductImageManagerProps) {
     const saved = await persist(newest.filter((url) => url !== imageUrl));
     if (saved) {
       const storagePath = getStoragePath(imageUrl);
-      if (storagePath) {
+      if (storagePath && isMainLogin()) { // staff can't delete files; the picture is out of the store either way
         const cleanup = await supabase.storage.from(bucketName).remove([storagePath]);
         if (cleanup.error) {
           setError("The image was removed from the product list, but protected storage cleanup still needs attention.");

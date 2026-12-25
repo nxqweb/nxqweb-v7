@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { BrandLogo } from "./BrandLogo";
 import { Activity, CalendarClock, CircleUserRound, Ellipsis, Globe, House, Phone, ShieldCheck, ShoppingBag, Target, Users, X, type LucideIcon } from "lucide-react";
-import { assistantQuickLink, bookingQuickLink, commerceQuickLinks, membersQuickLink, portalQuickLinks, todayQuickLink } from "../lib/quickLinks";
+import { assistantQuickLink, bookingQuickLink, commerceQuickLinks, membersQuickLink, portalQuickLinks, teamQuickLink, todayQuickLink } from "../lib/quickLinks";
 import { ownerLinks } from "../lib/ownerLinks";
 import { appConfig } from "../lib/appConfig";
 import { readPortalHas, switchesOn } from "../lib/portalHas";
@@ -28,7 +28,7 @@ function currentTab(tabs: Tab[], path: string): string {
 
 // The pages of the tab you are on, in one row under the tabs. On a phone the row slides sideways, so the current page is brought into view.
 // Pages a client rarely opens (quiet) are one tap further, under "More pages", and still show here while you are on them.
-function TabPages({ label, pages, path, onMore }: { label: string; pages: PortalPage[]; path: string; onMore: () => void }) {
+export function TabPages({ label, pages, path, onMore }: { label: string; pages: Pick<PortalPage, "href" | "label" | "quiet">[]; path: string; onMore?: () => void }) {
   const row = useRef<HTMLElement | null>(null);
   useEffect(() => {
     const box = row.current;
@@ -37,8 +37,8 @@ function TabPages({ label, pages, path, onMore }: { label: string; pages: Portal
   }, [pages]);
   return (
     <nav aria-label={`${label} pages`} className="portal-pages" data-testid="portal-pages" ref={row}>
-      {pages.filter((page) => !page.quiet || page.href === path).map((page) => <a aria-current={path === page.href ? "page" : undefined} className="portal-page" href={page.href} key={page.href}>{page.label}</a>)}
-      {pages.some((page) => page.quiet) ? <button aria-haspopup="dialog" className="portal-page" onClick={onMore} type="button">More pages</button> : null}
+      {pages.filter((page) => !onMore || !page.quiet || page.href === path).map((page) => <a aria-current={path === page.href ? "page" : undefined} className="portal-page" href={page.href} key={page.href}>{page.label}</a>)}
+      {onMore && pages.some((page) => page.quiet) ? <button aria-haspopup="dialog" className="portal-page" onClick={onMore} type="button">More pages</button> : null}
     </nav>
   );
 }
@@ -71,6 +71,7 @@ export function PortalBar({ area }: { area: "client" | "owner" }) {
   const links: SheetLink[] = isClient ? [
     ...portalQuickLinks,
     ...(switchesOn.assistant ? [assistantQuickLink] : []),
+    ...(switchesOn.team ? [teamQuickLink] : []),
     ...(shows("booking") ? [bookingQuickLink, todayQuickLink] : []),
     ...(shows("members") ? [membersQuickLink] : []),
     ...(shows("store") ? commerceQuickLinks.map((link) => (link.label === "Dashboard" ? { ...link, label: "Store dashboard" } : link)) : []),
