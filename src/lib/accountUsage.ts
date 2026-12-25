@@ -33,6 +33,17 @@ const storeUsage: UsageReader = {
   },
 };
 
+const receptionistUsage: UsageReader = {
+  label: "Receptionist",
+  async read(db, has) {
+    if (!has.receptionist) return null;
+    const { data, error } = await db.rpc("client_my_receptionist_usage");
+    if (error || !data || typeof data !== "object") return "unread";
+    const d = data as Record<string, unknown>;
+    return meter("receptionist", "Receptionist minutes", d.minutes_used, d.monthly_minute_cap, { note: "Starts again on the first of the month.", href: "/client/receptionist" });
+  },
+};
+
 // How much of the plan's AI is used, in percent only: a client never sees what it costs us. No line before draft 54 is applied, or for a client without an allowance.
 const aiUsage: UsageReader = {
   label: "AI help",
@@ -48,7 +59,7 @@ const aiUsage: UsageReader = {
   },
 };
 
-export const usageReaders: UsageReader[] = [storeUsage, aiUsage];
+export const usageReaders: UsageReader[] = [storeUsage, receptionistUsage, aiUsage];
 
 export async function readUsage(db: UsageDb, has: PortalHas, readers = usageReaders): Promise<{ lines: UsageLine[]; unread: string[] }> {
   const answers = await Promise.all(readers.map(async (reader) => { try { return { reader, answer: await reader.read(db, has) }; } catch { return { reader, answer: "unread" as const }; } }));

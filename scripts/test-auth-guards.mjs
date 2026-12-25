@@ -49,8 +49,13 @@ const serverEnforced = new Map();
 // Newer pages are guarded by a small "<Name>Route.tsx" wrapper that checks the session and sends visitors to sign-in before the page renders
 // (ClientBookingRoute, ClientAssistantRoute, ...). Such a page counts as guarded when a wrapper that imports it redirects to sign-in.
 const routeWrappers = fs.readdirSync("src/pages").filter((n) => /^Client.*Route\.tsx$/.test(n)).map((n) => read(path.join("src/pages", n)));
-const guardedByWrapper = (n) => routeWrappers.some((w) => w.includes(`from "./${n.replace(/\.tsx$/, "")}"`) && w.includes('window.location.replace("/portal/login")'));
-const missing = clientPages.filter((n) => !read(path.join("src/pages", n)).includes("/portal/login") && !guardedByWrapper(n) && !serverEnforced.has(n));
+// Some wrappers share that check: useClientSession sends a visitor without a session to sign-in, and the wrapper shows nothing of the page until it answers.
+const session = read("src/lib/useClientSession.ts");
+const sharedCheckRedirects = /if \(!result\.data\.session\) \{ window\.location\.replace\("\/portal\/login"\); return; \}\s*setReady\(true\)/.test(session) && /catch\(\(\) => \{ if \(alive\) window\.location\.replace\("\/portal\/login"\); \}\)/.test(session);
+check("the shared sign-in check sends a visitor without a session to sign-in", sharedCheckRedirects);
+const redirects = (text) => text.includes('window.location.replace("/portal/login")') || (sharedCheckRedirects && /const ready = useClientSession\([a-zA-Z]+ !== null\);\s*if \(!ready\) return /.test(text));
+const guardedByWrapper = (n) => routeWrappers.some((w) => w.includes(`from "./${n.replace(/\.tsx$/, "")}"`) && redirects(w));
+const missing = clientPages.filter((n) => !read(path.join("src/pages", n)).includes("/portal/login") && !(/Route\.tsx$/.test(n) && redirects(read(path.join("src/pages", n)))) && !guardedByWrapper(n) && !serverEnforced.has(n));
 check(`${clientPages.length} client pages redirect to sign-in (or are listed as server-enforced)`, missing.length === 0, missing.join(", "));
 for (const [name] of serverEnforced) {
   const src = read(path.join("src/pages", name));

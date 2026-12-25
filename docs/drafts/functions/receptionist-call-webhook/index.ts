@@ -91,6 +91,11 @@ Deno.serve(async (req) => {
           if (result.error) throw new Error("start failed");
           return result.data;
         },
+        async noteSpam({ dialed, caller, providerKey: key, providerCallId }) {
+          const result = await admin.rpc("nxq_receptionist_note_spam", { target_dialed_number: dialed, target_caller_number: caller, target_provider_key: key, target_provider_call_id: providerCallId });
+          if (result.error) throw new Error("spam note failed");
+          return { refuse: (result.data as { refuse?: boolean } | null)?.refuse !== false };
+        },
         async blockCall(callId, reason) { await admin.rpc("nxq_receptionist_block_call", { target_call_id: callId, target_reason: reason }); },
         async reserveCost({ key, estimateCents }) {
           // The platform cap raises an error when the monthly limit is reached or the emergency stop is on; any error means "no".

@@ -11,7 +11,7 @@ let failures = 0;
 function check(name, ok, detail = "") { if (ok) console.log(`PASS  ${name}`); else { failures += 1; console.log(`FAIL  ${name}${detail ? ` - ${detail}` : ""}`); } }
 const read = (file) => fs.readFileSync(file, "utf8");
 const app = read("src/App.tsx");
-const all = { assistant: true, attention: true, google: true, bookingLive: true, membersLive: true, receptionistLive: true };
+const all = { assistant: true, attention: true, google: true, bookingLive: true, membersLive: true, receptionistLive: true, summaryLive: true };
 const row = (product, status = "active", usable = status === "active") => ({ product, tier: "starter", status, usable });
 const has = (rows, facts = {}) => whatClientHas(productsFromRows(rows), { liveWebsite: false, receptionist: false, ...facts });
 const keys = (h, switches = all) => tabsFor(h, switches).map((tab) => tab.key).join(" ");
@@ -65,6 +65,9 @@ const bad = await readUsage(db(null, { message: "down" }), storeHas);
 check("usage that cannot be checked says so instead of zero", bad.lines.length === 0 && bad.unread.join() === "Store,AI help");
 const crash = await readUsage(db({}), storeHas, [{ label: "New", read: async () => { throw new Error("x"); } }]);
 check("one broken line never takes the page down", crash.unread.join() === "New");
+const phone = { rpc: async (fn) => ({ data: fn === "client_my_receptionist_usage" ? { minutes_used: 128, monthly_minute_cap: 200 } : null, error: null }) };
+const minutes = await readUsage(phone, { ...hasUntilKnown, receptionist: true });
+check("a client with the receptionist sees the minutes used, and nobody else does", minutes.lines.length === 1 && minutes.lines[0].value === "128 of 200 used" && (await readUsage(phone, hasUntilKnown)).lines.length === 0);
 check("a client without a store has no store lines and no question to the database", (await readUsage({ rpc: async (fn) => { if (fn !== "get_my_ai_allowance") throw new Error("asked"); return { data: { on: false }, error: null }; } }, hasUntilKnown)).unread.length === 0);
 const ai = (data, error = null) => readUsage(db(data, error), hasUntilKnown);
 const aiLine = (await ai({ on: true, paid: true, first_month: false, used_percent: 41.6, starts_again: "2027-01-09T00:00:00Z", extra_left: false, pack_price_cents: null })).lines;

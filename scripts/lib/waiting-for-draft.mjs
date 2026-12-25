@@ -1,5 +1,6 @@
 // Database calls that may be in the code before their draft migration is applied, because the code works without them (a missing function just hides the card).
 // scripts/validate-contract-rpc-call-arguments.mjs checks them against the draft; both checks fail once an entry is no longer needed.
+// The Receptionist tab is different: its whole gateway stays null (src/lib/receptionistConfig.ts) until draft 60 is applied, so none of its calls can run before that.
 // Example: "src/lib/someFile.ts": ["some_function"], // draft 12
 export const WAITING_FOR_DRAFT = {
   "src/lib/accountUsage.ts": ["get_my_ai_allowance"], // draft 54
@@ -11,6 +12,10 @@ export const WAITING_FOR_DRAFT = {
   "src/components/PaymentReceipts.tsx": ["current_client_payment_receipts"], // draft 55
   "src/components/OwnerPlanPaymentSettings.tsx": ["owner_plan_payment_settings"], // draft 55
   "src/components/OwnerFirstPayment.tsx": ["owner_set_payment_tax"], // draft 55
+  "src/lib/receptionistSupabaseGateway.ts": [ // draft 60
+    "client_block_my_receptionist_caller", "client_delete_my_calendar_event", "client_delete_my_note", "client_end_my_calendar_link", "client_mark_my_receptionist_call", "client_my_calendar_link_since",
+    "client_my_receptionist_calls", "client_my_summary", "client_new_my_calendar_link", "client_save_my_calendar_event", "client_save_my_note", "client_save_my_receptionist_options",
+  ],
   "src/components/OwnerHouseSite.tsx": ["owner_house_site_overview", "owner_watch_house_site"], // draft 57
   "src/components/OwnerCaughtFiles.tsx": ["owner_caught_files", "owner_retry_file_checks"], // draft 59
   "src/lib/storePhotoUpload.ts": ["current_client_register_store_photo", "list_my_store_photos", "hide_my_store_photo_notice"], // draft 59
@@ -22,7 +27,7 @@ export const WAITING_FOR_DRAFT = {
   "supabase/functions/remove-locked-file/index.ts": ["finish_locked_file_removal"], // draft 59
 };
 // Draft files whose NEW tables are already read by code that refuses to run without them, or that goes on as if they were empty (scripts/test-select-columns-exist.mjs and validate-autonomy-ops-wave23-contract.mjs read them).
-export const DRAFTS_WITH_TABLES_IN_USE = ["docs/drafts/migrations/59_photo_safety_gate.sql", "docs/drafts/migrations/62_site_designs.sql"];
+export const DRAFTS_WITH_TABLES_IN_USE = ["docs/drafts/migrations/59_photo_safety_gate.sql", "docs/drafts/migrations/60_receptionist_tab.sql", "docs/drafts/migrations/62_site_designs.sql"];
 export const isWaitingForDraft = (site) => (WAITING_FOR_DRAFT[site.file.replaceAll("\\", "/")] ?? []).includes(site.name);
 
 // The same for a column: the code must work when the read fails. scripts/test-select-columns-exist.mjs checks the draft really adds it, and fails once it is in a migration.
