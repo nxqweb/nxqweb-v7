@@ -9,7 +9,7 @@ import { chosenPersonKey, type PersonChoice } from "../lib/bookingPeopleRules";
 import type { BookingLook } from "../lib/bookingLook";
 import { bookingConfirmation, type BookingConfirmation } from "../lib/bookingConfirmation";
 
-// The public "request an appointment" page (/book/<slug>). It sends a REQUEST: nothing is confirmed, paid or emailed by Terium Web. The business replies itself.
+// The public "request an appointment" page (/book/<slug>). It sends a REQUEST: nothing is confirmed or paid. The business answers itself (with draft 72 the visitor gets an email then).
 // ticket: only on a client's website that also has a shop. The visitor can put the time on one ticket with the things they buy and give their details once, at the checkout.
 export type BookingTicket = { times: number; checkout: string; shop: string; add: (time: { id: string; serviceKey: string; serviceName: string; startIso: string; timeZone: string; staffKey: string; personName: string }) => string };
 export function PublicBooking({ slug, gateway, ticket }: { slug: string; gateway: PublicBookingGateway | null; ticket?: BookingTicket }) {
@@ -18,6 +18,7 @@ export function PublicBooking({ slug, gateway, ticket }: { slug: string; gateway
   const [state, setState] = useState<"loading" | "ready" | "closed" | "failed">("loading");
   const [loadTry, setLoadTry] = useState(0); // bumped by "Try again"
   const [serviceKey, setServiceKey] = useState("");
+  const [emailsAnswers, setEmailsAnswers] = useState(false);
   const [people, setPeople] = useState<PersonChoice[]>([]);
   const [picked, setPicked] = useState(""); // "" = anyone
   const [dayKey, setDayKey] = useState("");
@@ -39,7 +40,7 @@ export function PublicBooking({ slug, gateway, ticket }: { slug: string; gateway
 
   useEffect(() => {
     let alive = true;
-    setState("loading"); setPage(null); setPeople([]); setPicked(""); setDone(null); setServiceKey(""); setDayKey(""); setStartIso(""); setError(""); setErrors({}); setNowMs(Date.now()); setLook(null);
+    setState("loading"); setPage(null); setPeople([]); setPicked(""); setDone(null); setServiceKey(""); setDayKey(""); setStartIso(""); setError(""); setErrors({}); setNowMs(Date.now()); setLook(null); setEmailsAnswers(false);
     (async () => {
       if (!gateway) { setState("closed"); return; }
       try {
@@ -50,6 +51,7 @@ export function PublicBooking({ slug, gateway, ticket }: { slug: string; gateway
         setPage(loaded); setLook(ownLook);
         // the people list is optional: if it cannot be read the page works exactly as before ("anyone")
         void gateway.people?.(slug).then((list) => { if (alive) setPeople(list); }, () => undefined);
+        void gateway.emails?.(slug).then((yes) => { if (alive) setEmailsAnswers(yes); }, () => undefined);
         setServiceKey(loaded.services.length === 1 ? loaded.services[0].serviceKey : ""); setState("ready");
       } catch { if (alive) setState("failed"); } // a bad connection is not a closed page
     })();
@@ -100,7 +102,7 @@ export function PublicBooking({ slug, gateway, ticket }: { slug: string; gateway
     try {
       const result = await gateway.submit({ slug, serviceKey, startIso, name: form.name.trim(), email: form.email.trim(), phone: form.phone.trim(), notes: form.notes.trim(), idempotencyKey: keyRef.current, website: form.website, ...(staffKey ? { staffKey } : {}) });
       const personName = staffKey ? people.find((p) => p.staffKey === staffKey)?.displayName : undefined;
-      setDone({ requestCode: result.requestCode, confirmation: bookingConfirmation({ businessName: page.displayName, serviceName: service?.name ?? "", startIso, timeZone: page.timezone, personName, email: form.email.trim(), canCheckOnline: Boolean(gateway.manage) }) });
+      setDone({ requestCode: result.requestCode, confirmation: bookingConfirmation({ businessName: page.displayName, serviceName: service?.name ?? "", startIso, timeZone: page.timezone, personName, email: form.email.trim(), emailsAnswers, canCheckOnline: Boolean(gateway.manage) }) });
       setCopied(false);
     } catch (failure) {
       const message = failure instanceof Error ? failure.message : "";

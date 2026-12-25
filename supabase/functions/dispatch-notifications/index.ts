@@ -118,6 +118,11 @@ function makeEmailStore(admin: ReturnType<typeof createClient<DynamicDatabase>>)
       if (res.error) throw new Error(`Email copy lookup failed: ${res.error.message}`);
       return (res.data || []).length > 0;
     },
+    async getBookingContact(requestId: string, clientId: string) {
+      const res = await admin.from("booking_appointment_requests").select("contact_email,requested_start_at").eq("id", requestId).eq("client_id", clientId).maybeSingle();
+      if (res.error) throw new Error(`Booking contact lookup failed: ${res.error.message}`);
+      return (res.data as { contact_email: string | null; requested_start_at: string } | null) ?? null;
+    },
     async insertEmailDelivery(row: EmailDeliveryInsert): Promise<void> {
       const res = await admin.from("notification_deliveries").insert(row);
       if (res.error) throw new Error(`Email copy insert failed: ${res.error.message}`);
@@ -139,7 +144,7 @@ Deno.serve(async (req) => {
       target_worker_key: workerName,
       target_execution_target: "provider",
       target_status: adapterConfigured ? "healthy" : "degraded",
-      target_metadata: { adapter_configured: adapterConfigured, delivery_mode: deliveryMode, external_delivery_enabled: adapterConfigured, checked_at: new Date().toISOString() },
+      target_metadata: { adapter_configured: adapterConfigured, delivery_mode: deliveryMode, external_delivery_enabled: adapterConfigured, email_on: emailCopiesEnabled, checked_at: new Date().toISOString() },
       target_last_error: adapterConfigured ? null : "Notification adapter is not configured.",
     });
     if (heartbeat.error) throw new Error(`Notification heartbeat failed: ${heartbeat.error.message}`);
@@ -247,7 +252,7 @@ Deno.serve(async (req) => {
       target_worker_key: workerName,
       target_execution_target: "provider",
       target_status: adapterConfigured ? "healthy" : "degraded",
-      target_metadata: { adapter_configured: adapterConfigured, delivery_mode: deliveryMode, external_delivery_enabled: adapterConfigured, delivered, failed, blocked, deferred, digest_pending: digestPending },
+      target_metadata: { adapter_configured: adapterConfigured, delivery_mode: deliveryMode, external_delivery_enabled: adapterConfigured, email_on: emailCopiesEnabled, delivered, failed, blocked, deferred, digest_pending: digestPending },
       target_last_error: adapterConfigured ? null : "Notification adapter is not configured.",
     });
     return response({ ok: true, mode: deliveryMode, external_delivery_enabled: adapterConfigured, processed: (due.data || []).length, delivered, failed, blocked, deferred, digest_pending: digestPending });

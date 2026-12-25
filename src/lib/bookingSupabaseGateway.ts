@@ -9,6 +9,7 @@ import { createStaffApi } from "./bookingStaff";
 import { createManageApi } from "./bookingManage";
 import { createPeopleReader } from "./bookingPeople";
 import { checkPublicForm, withFormPass } from "./formGuard";
+import { createCustomerEmailsApi, createCustomerEmailsReader } from "./bookingEmails";
 
 function check<T>(result: { data: T; error: { message: string } | null }): T {
   if (result.error) throw new Error(result.error.message);
@@ -17,6 +18,7 @@ function check<T>(result: { data: T; error: { message: string } | null }): T {
 
 export function createPublicBookingGateway(client: SupabaseClient, options: { freeTimes?: boolean } = {}): PublicBookingGateway {
   return {
+    emails: createCustomerEmailsReader(client),
     people: createPeopleReader(client),
     ...(options.freeTimes ? { freeTimes: createFreeTimesFetcher(client) } : {}),
     manage: createManageApi(client),
@@ -39,6 +41,7 @@ export function createPublicBookingGateway(client: SupabaseClient, options: { fr
 
 export function createOwnerBookingGateway(client: SupabaseClient, options: { appointments?: boolean } = {}): OwnerBookingGateway {
   return {
+    emails: createCustomerEmailsApi(client),
     ...(options.appointments ? { appointments: createAppointmentsApi(client) } : {}),
     parallel: createParallelSlotsApi(client),
     staff: createStaffApi(client),

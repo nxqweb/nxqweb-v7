@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { ArrowLeft, Download, KeyRound, ShieldCheck } from "lucide-react";
 import { DeleteMyData } from "../components/DeleteMyData";
+import { MyDataCopy } from "../components/MyDataCopy";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
 
 type EventRow = { id: string; event_type: string; severity: string; trusted: boolean; device_reference: string | null; created_at: string };
@@ -49,13 +50,13 @@ export function ClientSecurityPrivacy() {
 
   useEffect(() => { void load(); }, []);
 
-  async function request(type: "export" | "restrict") {
+  async function askToRestrict() {
     if (!supabase) return;
 
     setError("");
     setMessage("");
     const result = await supabase.rpc("submit_current_account_data_request", {
-      target_request_type: type,
+      target_request_type: "restrict",
       target_scope: { source: "client_security_privacy_center" },
     });
 
@@ -64,7 +65,7 @@ export function ClientSecurityPrivacy() {
       return;
     }
 
-    setMessage(type === "export" ? "We are putting your data together. The download shows up below in a few minutes." : "We have your request to restrict how your data is used.");
+    setMessage("We have your request to restrict how your data is used.");
     await load();
   }
 
@@ -116,10 +117,9 @@ export function ClientSecurityPrivacy() {
 
           <section className="panel panel-wide">
             <h2>Your data</h2>
-            <div style={{ display: "flex", gap: ".6rem", flexWrap: "wrap" }}>
-              <button className="wide-btn" type="button" onClick={() => void request("export")}><Download size={16} /> Request export</button>
-              <button className="wide-btn" type="button" onClick={() => void request("restrict")}><ShieldCheck size={16} /> Request restriction</button>
-            </div>
+            <MyDataCopy />
+            <p className="subtle">You can also ask us to limit how we use your data.</p>
+            <button className="icon-btn" type="button" onClick={() => void askToRestrict()}><ShieldCheck size={16} /> Ask to restrict my data</button>
 
             {requests.map((requestRow) => (
               <div className="owner-message-card" key={requestRow.id}>

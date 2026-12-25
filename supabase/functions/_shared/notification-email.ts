@@ -42,6 +42,7 @@ export type EmailStore = {
   listOwnerEmails: () => Promise<string[]>;
   hasEmailCopy: (sourceDeliveryId: string, recipient: string) => Promise<boolean>;
   insertEmailDelivery: (row: EmailDeliveryInsert) => Promise<void>;
+  getBookingContact: (requestId: string, clientId: string) => Promise<{ contact_email: string | null; requested_start_at: string } | null>;
 };
 
 // Conservative on purpose: money events, a file that was held back, a customer request, a moment that waits for the client (a question, a reply, a domain),
@@ -64,6 +65,8 @@ export const CLIENT_EMAIL_TEMPLATES: ReadonlySet<string> = new Set([
   "account_change_declined",
   "account_report_ready",
   "account_cancelled",
+  "account_look_at_website",
+  "account_look_reminder",
   "billing_payment_due_soon",
   "billing_payment_due",
   "business_production_published",
@@ -103,6 +106,8 @@ const FIXED_EMAIL_COPY: Readonly<Record<string, { subject: string; body: string 
   account_plan_change_declined: { subject: "About the plan you asked for", body: "We could not make the plan change you asked for, so your plan stays the same. Sign in to your Terium portal and open Settings to read why." },
   account_report_ready: { subject: "Your monthly website report is ready", body: "See what your website brought in last month. Sign in to your Terium portal and open Reports to read it." },
   account_cancelled: { subject: "Your Terium plan is cancelled", body: "Your plan is cancelled and you are not billed any more. You can still sign in to your Terium portal and download your data. If this is a mistake, write to us there." },
+  account_look_at_website: { subject: "Your new website is ready to look at", body: "Your new website is ready. Sign in to your Terium portal to look at it, then put it online or tell us what to change." },
+  account_look_reminder: { subject: "Your new website goes online tomorrow", body: "Your new website goes online by itself tomorrow. If you want something changed first, sign in to your Terium portal and tell us." },
   account_change_declined: { subject: "About the website change you asked for", body: "We could not make a website change you asked for. Sign in to your Terium portal and open Website changes to read why." },
   privacy_delete_scheduled: { subject: "Your Terium account will be deleted", body: "Your account and everything in it will be deleted in 30 days or more. Sign in to your Terium portal and open Security and privacy to see the day, download your data, or keep your account." },
   security_owner_deletion_asked: { subject: "A client asked to delete their data", body: "A client asked to delete their account. If they still pay, stop their payment first. Sign in to your Terium owner pages and open Security to see who it is." },
@@ -219,6 +224,18 @@ export async function resolveRecipientEmail(store: EmailStore, delivery: Deliver
     if (client.qa_only) return { email: null, reason: "qa_only_client" };
     if (!isDeliverableEmail(client.contact_email)) return { email: null, reason: "no_deliverable_client_email" };
     return { email: client.contact_email.trim().toLowerCase() };
+  }
+  // The answer to somebody who asked for an appointment (draft 72). Only the request's id is kept in the queue; the address is read here, at the last moment.
+  if (delivery.recipient_kind === "lead" && /^booking_customer_(confirmed|declined|cancelled)$/.test(delivery.template_key) && delivery.client_id) {
+    const client = await store.getClient(delivery.client_id);
+    if (!client) return { email: null, reason: "client_not_found" };
+    if (client.qa_only) return { email: null, reason: "qa_only_client" };
+    const requestId = delivery.metadata?.booking_request_id;
+    const contact = typeof requestId === "string" ? await store.getBookingContact(requestId, delivery.client_id) : null;
+    if (!contact) return { email: null, reason: "booking_request_deleted" };
+    if (!(Date.parse(contact.requested_start_at) > Date.now())) return { email: null, reason: "booking_time_passed" };
+    if (!isDeliverableEmail(contact.contact_email)) return { email: null, reason: "no_deliverable_customer_email" };
+    return { email: contact.contact_email.trim().toLowerCase() };
   }
   return { email: null, reason: "no_recipient_address" };
 }

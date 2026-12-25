@@ -11,7 +11,7 @@ function readSeats(value: unknown): Seats | null {
   return { plans: row.plans.map((plan) => ({ tier: plan.tier, seats: String(plan.seats) })), inUse: row.in_use ?? 0, businesses: row.businesses ?? 0 };
 }
 
-// Owner card on /owner/billing: how many staff logins each plan includes. 0 means none. Hidden until migration draft 72 is applied.
+// Owner card on /owner/billing: how many staff logins each plan includes. 0 means none. Hidden until migration draft 76 is applied.
 export function OwnerStaffSeats() {
   const [form, setForm] = useState<Seats | null>(null);
   const [busy, setBusy] = useState(false);

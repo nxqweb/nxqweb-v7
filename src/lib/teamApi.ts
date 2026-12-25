@@ -40,7 +40,7 @@ const failed = "That did not work right now. Nothing was changed. Please try aga
 async function settle<T>(asked: Answer, read: (data: unknown) => T | null): Promise<TeamAnswer<T>> {
   try {
     const result = await asked;
-    if (result.error) return { ok: false, message: result.error.code === "P0001" ? result.error.message : failed }; // P0001: a sentence draft 72 wrote for people
+    if (result.error) return { ok: false, message: result.error.code === "P0001" ? result.error.message : failed }; // P0001: a sentence draft 76 wrote for people
     const value = read(result.data);
     return value === null ? { ok: false, message: failed } : { ok: true, value };
   } catch { return { ok: false, message: failed }; }

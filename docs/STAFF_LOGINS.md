@@ -6,7 +6,7 @@ More than one login for a client's business, each with a role. Built 2026-12-25,
 
 - The **main account** is the login that signed up. It keeps everything it has today.
 - A **staff member** has a login of their own and is never treated as the client. All existing rules and functions look for the main account's login, so a staff login gets nothing from them.
-- Staff reach the business through one function, `staff_do(action, details)` (draft 72). It checks: is this person on a team and not paused, does the role reach this area, is the action on the fixed list, do the details fit. Only then does it run that one function for the business, and it writes down who changed what.
+- Staff reach the business through one function, `staff_do(action, details)` (draft 76). It checks: is this person on a team and not paused, does the role reach this area, is the action on the fixed list, do the details fit. Only then does it run that one function for the business, and it writes down who changed what.
 - Pages that read a table directly (orders, appointments, reports) have an extra read-only rule per area.
 - The pages call `supabase.rpc()` as always; `src/lib/staffDoor.ts` sends those calls through the door when a staff member is signed in.
 
@@ -25,7 +25,7 @@ Always the main account's: billing and plan, the team, deleting anything, refund
 ## Switch-on order
 
 1. Draft 59, and best also draft 63, are applied (see `docs/drafts/migrations/README.md`).
-2. Draft 72 is applied. Nothing changes for anybody yet.
+2. draft 76 is applied. Nothing changes for anybody yet.
 3. `staffLoginsOn = true` in `src/lib/staffConfig.ts`, then a site publish.
 4. The owner types how many staff logins each plan includes on `/owner/billing`. This is the moment it opens. 0 closes it again for that plan at once.
 5. Try it with one real invitation before telling clients.

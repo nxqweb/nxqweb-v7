@@ -1,5 +1,5 @@
-// What a staff member may see and do, as plain rules without React or the database, so a test can check them against draft 72.
-// These rules only decide what is shown. What is allowed is decided in the database, by staff_do() and the read rules of draft 72.
+// What a staff member may see and do, as plain rules without React or the database, so a test can check them against draft 76.
+// These rules only decide what is shown. What is allowed is decided in the database, by staff_do() and the read rules of draft 76.
 export type StaffArea = "orders" | "money" | "products" | "bookings" | "leads" | "reports";
 export type StaffLevel = "see" | "change";
 export type StaffRole = "manager" | "orders" | "products" | "bookings" | "viewer";

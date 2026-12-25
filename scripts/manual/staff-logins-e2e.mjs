@@ -1,6 +1,6 @@
 // Look at staff logins in a real browser against a MOCKED Supabase: the Team page, joining by link, and the portal of all five roles on a computer and a phone. No network, no real login.
 // Start the app first (VITE_SUPABASE_URL=https://mock.supabase.co VITE_SUPABASE_ANON_KEY=mock npx vite --port 5199), then: OUT=/tmp node scripts/manual/staff-logins-e2e.mjs
-// The switch in src/lib/staffConfig.ts stays off in the code; this check turns it on only inside its own browser. The pretend database keeps to the lists in draft 72, so a page that asks for more is refused here as it would be there.
+// The switch in src/lib/staffConfig.ts stays off in the code; this check turns it on only inside its own browser. The pretend database keeps to the lists in draft 76, so a page that asks for more is refused here as it would be there.
 import fs from "node:fs";
 import { createRequire } from "node:module";
 const require = createRequire(process.env.PW_FROM || "/node-tools/node_modules/");
@@ -12,7 +12,7 @@ const headers = { "access-control-allow-origin": "*", "access-control-allow-head
 const json = (r, body, status = 200) => r.fulfill({ status, contentType: "application/json", headers, body: JSON.stringify(body) });
 
 const file = fs.readdirSync("supabase/migrations").find((name) => /_staff_logins\.sql$/.test(name));
-const sql = fs.readFileSync(file ? `supabase/migrations/${file}` : "docs/drafts/migrations/72_staff_logins.sql", "utf8");
+const sql = fs.readFileSync(file ? `supabase/migrations/${file}` : "docs/drafts/migrations/76_staff_logins.sql", "utf8");
 const block = (table) => sql.slice(sql.indexOf(`insert into public.${table}`)).split(";")[0];
 const roles = {}; for (const [, role, area, level] of block("client_staff_roles").matchAll(/\('(\w+)', '(\w+)', '(see|change)'\)/g)) (roles[role] ??= {})[area] = level;
 const actions = Object.fromEntries([...block("client_staff_actions").matchAll(/\('(\w+)', '(\w+)', '(see|change)'/g)].map((m) => [m[1], { area: m[2], level: m[3] }]));
@@ -37,6 +37,7 @@ function business(w, name, args) {
   if (name === "get_my_commerce_product_images") return { client_id: "c1", product_id: args.product_uuid, image_urls: [] };
   if (name === "list_my_store_photos") return [];
   if (name === "get_my_booking_setup") return { available: true, has_workspace: true, status: "active", public_slug: "maple", public_enabled: true, new_requests: 1, display_name: "Maple Street", intro: "", timezone: "America/Los_Angeles", minimum_lead_minutes: 120, maximum_advance_days: 90, cancellation_policy: "", services: [{ service_key: "tasting", name: "Tasting", duration_minutes: 45, active: true }], hours: [{ weekday: 1, start: "09:00", end: "17:00" }] };
+  if (name === "get_my_booking_customer_emails") return { on: true, working: true };
   if (name === "list_my_booking_requests") return [{ id: "b1", request_code: "B-77", status: "requested", service_name: "Tasting", requested_start_at: soon(26), timezone: "America/Los_Angeles", contact_name: "Noor Example", contact_email: "noor@customer.example", contact_phone: "(555) 010-2222", notes: "", owner_note: "", created_at: soon(-2) }];
   if (name === "current_client_leads_page") return { rows: [{ id: "l1", lead_code: "L-31", status: "new", urgency: "normal", service_key: "catering", contact_name: "Kai Example", contact_email: "kai@customer.example", contact_phone: "(555) 010-3333", message: "Do you cater on Sundays?", lead_score: 60, created_at: soon(-8) }], has_more: false, next_offset: 1 };
   return { ok: true };

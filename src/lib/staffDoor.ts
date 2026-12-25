@@ -1,4 +1,4 @@
-// The staff side's way to the database. A staff login is not the client, so the normal functions refuse it. Every call goes through staff_do() of draft 72 instead, which checks the person, the role and the action
+// The staff side's way to the database. A staff login is not the client, so the normal functions refuse it. Every call goes through staff_do() of draft 76 instead, which checks the person, the role and the action
 // before it runs exactly that one function for the business. The pages themselves do not have to know: they call supabase.rpc() as always.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { markStaff } from "./staffConfig.ts";

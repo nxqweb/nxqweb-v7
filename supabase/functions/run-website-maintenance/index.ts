@@ -9,6 +9,8 @@ import { requirePublicHttpsUrl, validatedRedirectTarget } from "../_shared/outbo
 import { fingerprint, ownAssets, watchPage } from "../_shared/page-watch.mjs";
 import { constantTimeEqual } from "../_shared/constant-time-equal.ts";
 import { ISSUE_KEYS, checkSearchSetup } from "../_shared/search-check.mjs";
+import { readExtraPageFacts } from "../_shared/extra-page-facts.mjs";
+import { adviceForReport, seoAdvice } from "../_shared/seo-advice.mjs";
 import { houseBackupResult, liveCommit } from "../_shared/house-site.mjs";
 import { WENT_BACK } from "../_shared/website-versions.mjs";
 import { oneSiteKey, PUBLIC_ONLY_KEY } from "../_shared/one-site-key.mjs";
@@ -241,14 +243,25 @@ async function seoCheck(admin: ReturnType<typeof createClient<DynamicDatabase>>,
     return { ok: res.ok, text: await res.text(), headers: res.headers };
   });
   const checkedAt = new Date().toISOString();
-  const saved = await saveSearchCheck(admin, task, url.origin, result, checkedAt).then(() => true, (error) => {
+  const advice = await searchAdvice(admin, task, url.toString(), result).catch((error) => {
+    console.error("Search advice skipped", error instanceof Error ? error.message : "Unknown error");
+    return [];
+  });
+  const saved = await saveSearchCheck(admin, task, url.origin, result, advice, checkedAt).then(() => true, (error) => {
     console.error("Search check could not be saved", error instanceof Error ? error.message : "Unknown error");
     return false;
   });
-  return { ...result, saved_for_client: saved, checked_at: checkedAt };
+  return { ...result, advice: advice.map((item) => item.key), saved_for_client: saved, checked_at: checkedAt };
 }
 
-async function saveSearchCheck(admin: ReturnType<typeof createClient<DynamicDatabase>>, task: MaintenanceTask, origin: string, result: Awaited<ReturnType<typeof checkSearchSetup>>, now: string) {
+// What to do next, for plans that include it. Without the plan or the client's words there is no advice, never a guess.
+async function searchAdvice(admin: ReturnType<typeof createClient<DynamicDatabase>>, task: MaintenanceTask, address: string, check: Awaited<ReturnType<typeof checkSearchSetup>>) {
+  const project = await admin.from("projects").select("build_plan").eq("id", task.project_id).maybeSingle();
+  if (project.error) throw new Error(project.error.message);
+  return seoAdvice({ plan: project.data?.build_plan, address, check, facts: await readExtraPageFacts(admin, task.client_id) });
+}
+
+async function saveSearchCheck(admin: ReturnType<typeof createClient<DynamicDatabase>>, task: MaintenanceTask, origin: string, result: Awaited<ReturnType<typeof checkSearchSetup>>, advice: ReturnType<typeof seoAdvice>, now: string) {
   const owner = { client_id: task.client_id, project_id: task.project_id };
   // Rows without a location never collide in the table's unique rule, so look first, then update or insert.
   const known = await admin.from("business_seo_issues").select("id,issue_key,status").eq("project_id", task.project_id).is("location_id", null).in("issue_key", ISSUE_KEYS);
@@ -273,7 +286,7 @@ async function saveSearchCheck(admin: ReturnType<typeof createClient<DynamicData
   const parts = [["sitemap", result.site_map], ["robots", result.robots_file], ["local_business_schema", result.business_details]] as const;
   const artifacts = parts.map(([artifact_type, present]) => ({
     ...owner, artifact_type, status: present ? "published" : "pending", canonical_base_url: origin, last_verified_at: now, last_error: null, updated_at: now,
-    metadata: { checked_by: workerName, listed: result.listed, pages_checked: result.pages_checked },
+    metadata: { checked_by: workerName, listed: result.listed, pages_checked: result.pages_checked, advice },
   }));
   const files = await admin.from("project_seo_artifacts").upsert(artifacts, { onConflict: "project_id,artifact_type" });
   if (files.error) throw new Error(files.error.message);
@@ -442,7 +455,8 @@ async function monthlyReport(admin: ReturnType<typeof createClient<DynamicDataba
       value = ((savedSummary(reportMonth) as JsonRecord | undefined)?.value as ReportValue | undefined) ?? null;
     }
   }
-  const recommendations = buildRecommendations(performanceSummary, healthSummary, value);
+  const check = await admin.from("project_seo_artifacts").select("metadata").eq("project_id", task.project_id).eq("artifact_type", "local_business_schema").maybeSingle();
+  const recommendations = buildRecommendations(performanceSummary, healthSummary, value, check.error ? [] : adviceForReport(check.data?.metadata));
   const save = await admin.from("website_monthly_reports").update({
     status: "ready",
     health_summary: healthSummary,

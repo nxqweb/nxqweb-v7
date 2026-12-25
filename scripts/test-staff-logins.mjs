@@ -1,4 +1,4 @@
-// Staff logins (draft 72): the pages and the database must agree about what a role may do. Offline: the real rules, a pretend database client, and the text of the draft and the pages.
+// Staff logins (draft 76): the pages and the database must agree about what a role may do. Offline: the real rules, a pretend database client, and the text of the draft and the pages.
 // Pinned: every call a staff page makes is on the draft's list or hidden from staff, nothing about billing, deleting, settings or the team is on it, and it all stays off until the draft is applied.
 import fs from "node:fs";
 import path from "node:path";
@@ -11,7 +11,7 @@ let failures = 0;
 function check(name, ok, detail = "") { if (ok) console.log(`PASS  ${name}`); else { failures += 1; console.log(`FAIL  ${name}${detail ? ` - ${detail}` : ""}`); } }
 const read = (file) => fs.readFileSync(file, "utf8");
 const inMigrations = fs.readdirSync("supabase/migrations").find((file) => /_staff_logins\.sql$/.test(file));
-const sql = read(inMigrations ? `supabase/migrations/${inMigrations}` : "docs/drafts/migrations/72_staff_logins.sql");
+const sql = read(inMigrations ? `supabase/migrations/${inMigrations}` : "docs/drafts/migrations/76_staff_logins.sql");
 const app = read("src/App.tsx");
 
 // ---------- the same roles on both sides ----------
@@ -52,7 +52,8 @@ check("a page only reads the area its tab promises", wrong.length === 0, wrong.j
 // The booking pages go through a gateway: the calls behind the gateway parts staff use.
 const gateway = read("src/lib/bookingSupabaseGateway.ts");
 const viaGateway = ["load", "listRequests", "updateRequest"].map((name) => gateway.match(new RegExp(`async ${name}\\([^)]*\\) \\{[^\\n]*rpc\\("(\\w+)"`))?.[1]);
-check("the booking calls staff use are on the list", viaGateway.every((name) => actions.has(name)), viaGateway.join());
+viaGateway.push(...calls("src/lib/bookingEmails.ts").filter((name) => name.startsWith("get_my_")));
+check("the booking calls staff use are on the list", viaGateway.length === 4 && viaGateway.every((name) => actions.has(name)), viaGateway.join());
 // Tables a staff page reads directly need a read rule in the draft, and the rule must be for reading only.
 const tables = [...new Set(Object.values(files).flat().flatMap((file) => [...read(file).matchAll(/(?:supabase|client)\.from\("(\w+)"\)/g)].map((m) => m[1])))];
 check("every table a staff page reads has a read-only rule for that area", tables.length === 5 && tables.every((table) => new RegExp(`create policy \\w+ on public\\.${table} for select to authenticated using \\(client_id = \\(select public\\.nxq_staff_client\\('\\w+'\\)\\)\\)`).test(sql)), tables.join());
