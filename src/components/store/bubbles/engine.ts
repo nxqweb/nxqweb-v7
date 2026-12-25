@@ -196,7 +196,7 @@ export function startBubble(canvas: HTMLCanvasElement, { url, logo = false, seed
   const [warm, cool] = [() => { bubble.hot = true; }, () => { bubble.hot = false; }];
   host.addEventListener("pointerenter", warm); host.addEventListener("pointerleave", cool);
   return {
-    pop() { if (request) bubble.popAt = clock; },
+    pop() { if (request || clockHeld()) bubble.popAt = clock; },
     stop() {
       gone = true; live.delete(bubble); watcher?.unobserve(canvas); host.removeEventListener("pointerenter", warm); host.removeEventListener("pointerleave", cool);
       if (bubble.texture && brush) brush.program.gl.deleteTexture(bubble.texture);
