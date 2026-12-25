@@ -3,6 +3,7 @@ import type { ChangeEvent, FormEvent } from "react";
 import { cleanPhoto } from "../lib/photoPrivacy";
 import { ArrowLeft, CheckCircle2, ImagePlus, MessageSquareText, Send } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
+import { shownPath, sitePlace } from "../lib/sitePlace";
 import { checkPublicForm, withFormPass } from "../lib/formGuard";
 import { descriptionWithLink, normalizeInspirationLink } from "../lib/commerceRequestExtras";
 
@@ -34,7 +35,7 @@ const requestTypeOptions = [
 ] as const;
 
 export function PublicCommerceRequest() {
-  const storeSlug = useMemo(() => new URLSearchParams(window.location.search).get("store")?.trim().toLowerCase() || "", []);
+  const storeSlug = useMemo(() => new URLSearchParams(window.location.search).get("store")?.trim().toLowerCase() || sitePlace()?.shop || "", []);
   const [formData, setFormData] = useState<FormDataResult | null>(null);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -196,9 +197,9 @@ export function PublicCommerceRequest() {
   const availableTypes = requestTypeOptions.filter(([value]) => formData?.settings.allowed_request_types.includes(value));
 
   return (
-    <main className="nxq-page">
+    <main className={sitePlace() ? "nxq-page store-theme" : "nxq-page"}>
       <section className="portal-shell">
-        <a className="icon-btn" href="/" style={{ width: "fit-content" }}><ArrowLeft size={16} /> Back to store</a>
+        <a className="icon-btn" href={storeSlug ? shownPath(`/store/${encodeURIComponent(storeSlug)}`) : "/"} style={{ width: "fit-content" }}><ArrowLeft size={16} /> Back to store</a>
         <div className="panel-title">
           <MessageSquareText size={24} />
           <div>

@@ -24,12 +24,29 @@ A store that the client closed stays closed. If the client saves the store setti
 
 Two cases are refused in plain words: a website for an approved client without an approved website form, and a website inside a project that was made from the store template.
 
+## Shop and Book on the client's own address (built 2026-12-25, not live)
+
+A client's website shows their store at `/shop` and their booking page at `/book`. The visitor stays on one address, with the website's own menu, colors, lettering and corners.
+
+- **No second copy.** The website builder writes a `_redirects` file that passes `/shop` and `/book` on to our app, which draws the same store and booking page as always. A fix to the store reaches every client at once.
+- **Builder:** `supabase/functions/_shared/site-parts.mjs`. It adds Shop and Book to the menu of the saved pages and to the site map, and writes `site-parts.json` (name, logo, menu, look, the two public page names). When a part is off, everything is taken out again at the next build. A `_redirects` file somebody wrote by hand is never touched.
+- **App:** `src/lib/sitePlace.ts` translates the addresses, `src/components/WebsiteAround.tsx` draws the menu, `src/lib/siteLook.ts` reads the look. A shop with a look of its own (such as the glass bubble store) keeps it; only the menu around it follows the website.
+- **Kept apart:** only `/shop`, `/book` and the app's script and picture folders are passed on. Portal, owner and sign-in pages do not exist on a client's address, and shoppers never sign in there: "My account" opens on our own address.
+- **Search:** on a client's address our own address is never named as the main one (`on-site` in `netlify/edge-functions/public-words.ts`).
+
+Needs: a functions deploy, a site publish, the setting `NXQ_CHECKOUT_RETURN_BASE_URL` (already used by card payments), then a rebuild of the client's website. No database change.
+
+Known limits:
+- Opening or closing a store or booking page changes the menu only at the next build of the website. Until then a closed page says in plain words that it is not available.
+- After paying by card the shopper comes back to the store on our own address. Bringing them back to the client's address changes the payment code and waits for the owner's decision.
+- A moving background of the website is not drawn behind the shop and booking pages; they use its light or dark and its colors.
+- Forwarding was tested with a stand-in for Netlify, not on Netlify itself.
+
 ## Next steps, in order
 
 1. A price for each part and one bill. A database change of its own, after the owner decides the prices. Today a client has one price, and sending the website form sets it back to the plan's price.
 2. A client can ask for a part in the portal.
-3. Shop and Book pages on the client's own address, in the client's own look, with one menu.
-4. The ticket: products and appointments together, one checkout. Appointments stay requests that the business confirms, as today.
-5. Every page of every part is ready right after sign-up.
+3. The ticket: products and appointments together, one checkout. Appointments stay requests that the business confirms, as today.
+4. Every page of every part is ready right after sign-up.
 
-Test: `docs/drafts/migrations/66_parts_of_one_site.test.sql`, run by `node scripts/test-local-full-schema.mjs`.
+Test: `docs/drafts/migrations/66_parts_of_one_site.test.sql`, run by `node scripts/test-local-full-schema.mjs`. Shop and Book: `npm run test:site-parts`, and in a real browser `node scripts/manual/site-parts-e2e.mjs`.

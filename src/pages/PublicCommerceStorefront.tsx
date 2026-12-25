@@ -25,6 +25,7 @@ import { activeFilterCount, findProducts, filtersFromSearch, filtersToSearch, mi
 import { mailtoHref, metaDescription, profileFromRow, profileHasContent, socialHref, telHref, type StoreProfile } from "../lib/storeProfile";
 import { dedupeProfile, emptyWebsite, websiteFromRow, websiteHasInfo, websiteHasTop, type StoreWebsite } from "../lib/storeWebsiteContent";
 import { StoreAnnouncement, StoreInfo, StoreMessageAndVerse } from "../components/StoreWebsiteSections";
+import { innerPath, shownPath, sitePlace } from "../lib/sitePlace";
 import { mergeCheckoutAutofill, normalizeProfileInput, profileToCheckoutFields, shopperAccountPath, type ShopperProfileRow } from "../lib/shopperAccount";
 import {
   addLine, cartCount, cartNeedsShipping, cartStorageKey, cartTotal, changeLine, firstSentence, formatMoney, friendlyCheckoutError, isStockRefusal, newCheckoutKey, productHash, refitCart, restoreCart, serializeCart, slugFromHash,
@@ -42,7 +43,7 @@ type OrderResult = { order_number: string; total: number; currency: string; subt
 const readKeptDetails = (slug: string) => { try { return restoreDetails(window.sessionStorage.getItem(keptDetailsKey(slug)), Date.now()); } catch { return null; } };
 
 export function PublicCommerceStorefront() {
-  const slug = window.location.pathname.split("/").filter(Boolean)[1] || "";
+  const slug = innerPath(window.location.pathname).split("/").filter(Boolean)[1] || "";
   const [data, setData] = useState<StoreData | null>(null);
   const [cart, setCart] = useState<CartLine[]>([]);
   const [cartReady, setCartReady] = useState(false);
@@ -177,7 +178,7 @@ export function PublicCommerceStorefront() {
   }
 
   function goTo(next: StoreView, replace = false) {
-    window.history[replace ? "replaceState" : "pushState"](null, "", next === "checkout" ? checkoutPath(slug) : `/store/${slug}${filtersToSearch(filters, "")}`);
+    window.history[replace ? "replaceState" : "pushState"](null, "", next === "checkout" ? checkoutPath(slug) : `${shownPath(`/store/${slug}`)}${filtersToSearch(filters, "")}`);
     setError("");
     setToast("");
     setView(next);
@@ -524,7 +525,7 @@ export function PublicCommerceStorefront() {
   const infoShown = Boolean(website && websiteHasInfo(website));
   const aboutShown = infoShown || Boolean(profile); // About and Contact are only in the menu when there is something to jump to
   const bubbles = design === "bubbles"; // this design opens with the logo, so what other stores show above the products sits below them
-  const customRequestCard = customRequestsOpen && browsing && !closed ? <section className="notice-card" data-testid="custom-request-card" aria-label="Custom orders"><strong>Want something made just for you?</strong><p>Tell the shop what you have in mind. You can add a photo or a link, and the shop replies to say if it can make it.</p><a className="icon-btn" href={`/store/request?store=${encodeURIComponent(slug)}`}><MessageSquareText size={16} /> Request a custom order</a></section> : null;
+  const customRequestCard = customRequestsOpen && browsing && !closed ? <section className="notice-card" data-testid="custom-request-card" aria-label="Custom orders"><strong>Want something made just for you?</strong><p>Tell the shop what you have in mind. You can add a photo or a link, and the shop replies to say if it can make it.</p><a className="icon-btn" href={shownPath(`/store/request?store=${encodeURIComponent(slug)}`)}><MessageSquareText size={16} /> Request a custom order</a></section> : null;
   const emailPanel = emailOrder ? <section className="panel panel-wide" id="email-order-panel" data-testid="email-order-panel">
           <h2>Almost done: send your order email</h2>
           {emailOrder.shortened ? <div className="notice-card" role="note" data-testid="email-order-shortened">Your order is long, so the email link may show only part of it. If anything is missing, press <strong>Copy order text</strong> and paste the whole order into an email instead.</div> : null}
@@ -548,7 +549,7 @@ export function PublicCommerceStorefront() {
       {branding?.logo ? <div className="store-bg-logo" aria-hidden="true"><img src={logoCut && logoCut.source === branding.logo ? logoCut.url : branding.logo} data-cutout={logoCut && logoCut.source === branding.logo ? "true" : undefined} alt="" /></div> : null}
       <section className="portal-shell">
       <StoreAnnouncement website={website} />
-      <div className="panel-title panel-title-row store-header"><div className="panel-title">{branding?.logo ? <img className="store-logo" src={logoCut && logoCut.source === branding.logo && logoCut.mark ? logoCut.mark : branding.logo} data-mark={logoCut && logoCut.source === branding.logo && logoCut.mark ? "true" : undefined} alt="" width={64} height={64} /> : <Store size={24} />}<div><h1>{data.store.name}</h1><p className="subtle">{orderMode.mode === "menu" ? "Menu · call or email to order" : orderMode.mode === "email" ? "Order by email · the shop replies with how to pay" : cardMode !== "off" ? "Secure checkout · your payment goes straight to this shop" : "Secure order request · payment goes directly to this business"}</p></div></div>{branding?.logo ? <nav className="store-nav" aria-label="Store sections"><a href="#top">Home</a><a href="#products">Shop</a>{aboutShown ? <><a href="#store-about">About</a><a href="#store-about">Contact</a></> : null}</nav> : null}<div>{branding?.logo ? <button className="icon-btn store-search-btn" type="button" aria-label="Search products" aria-expanded={filterBar ? undefined : searchOpen} onClick={() => { if (filterBar) document.getElementById("store-find")?.focus(); else setSearchOpen((open) => !open); }}><Search size={18} /></button> : null}{accountsEnabled ? <a className="icon-btn" href={shopperAccountPath(slug)}>{signedIn ? "My account" : "Sign in"}</a> : null} <button className="icon-btn" type="button" onClick={() => void shareStore()} aria-label="Share this store"><Share2 size={16} /> Share</button> {browsing && canOrder ? <button className="store-cart-link" type="button" onClick={() => setDrawerOpen(true)} aria-label={`Cart, ${itemCount} ${itemCount === 1 ? "item" : "items"}`}><ShoppingCart size={22} /> <span className="store-cart-count">{itemCount}</span></button> : null}</div></div>
+      <div className="panel-title panel-title-row store-header"><div className="panel-title">{branding?.logo ? <img className="store-logo" src={logoCut && logoCut.source === branding.logo && logoCut.mark ? logoCut.mark : branding.logo} data-mark={logoCut && logoCut.source === branding.logo && logoCut.mark ? "true" : undefined} alt="" width={64} height={64} /> : <Store size={24} />}<div><h1>{data.store.name}</h1><p className="subtle">{orderMode.mode === "menu" ? "Menu · call or email to order" : orderMode.mode === "email" ? "Order by email · the shop replies with how to pay" : cardMode !== "off" ? "Secure checkout · your payment goes straight to this shop" : "Secure order request · payment goes directly to this business"}</p></div></div>{branding?.logo ? <nav className="store-nav" aria-label="Store sections">{sitePlace() ? null : <a href="#top">Home</a>}<a href="#products">Shop</a>{aboutShown ? <><a href="#store-about">About</a><a href="#store-about">Contact</a></> : null}</nav> : null}<div>{branding?.logo ? <button className="icon-btn store-search-btn" type="button" aria-label="Search products" aria-expanded={filterBar ? undefined : searchOpen} onClick={() => { if (filterBar) document.getElementById("store-find")?.focus(); else setSearchOpen((open) => !open); }}><Search size={18} /></button> : null}{accountsEnabled ? <a className="icon-btn" href={shownPath(shopperAccountPath(slug))}>{signedIn || sitePlace() ? "My account" : "Sign in"}</a> : null} <button className="icon-btn" type="button" onClick={() => void shareStore()} aria-label="Share this store"><Share2 size={16} /> Share</button> {browsing && canOrder ? <button className="store-cart-link" type="button" onClick={() => setDrawerOpen(true)} aria-label={`Cart, ${itemCount} ${itemCount === 1 ? "item" : "items"}`}><ShoppingCart size={22} /> <span className="store-cart-count">{itemCount}</span></button> : null}</div></div>
       {branding?.logo && searchOpen && browsing ? <div className="store-search" role="search"><StoreSearchBox id="store-search-input" query={filters.query} onQuery={(query) => changeFilters({ ...filters, query })} onDone={() => document.getElementById("products")?.scrollIntoView({ block: "start" })} autoFocus /></div> : null}
       {checkingOut ? null : errorBox}
       {bubbles ? null : customRequestCard}

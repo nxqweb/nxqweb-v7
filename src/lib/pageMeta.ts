@@ -25,6 +25,11 @@ const exactTitles: Record<string, (b: BrandNames) => string> = {
   // Pages a client's own customers see: no platform brand in the tab.
   "/store/request": () => "Customer request",
   "/store/checkout": () => "Checkout",
+  // The same pages on a client's own website.
+  "/shop": () => "Shop",
+  "/shop/request": () => "Customer request",
+  "/shop/checkout": () => "Checkout",
+  "/book": () => "Book an appointment",
 };
 
 // Longest prefix wins.
@@ -60,7 +65,7 @@ export function pageTitleFor(pathname: string, brand: BrandNames): string {
 // Signed-in areas and one-off account pages are not for search engines.
 export function isPrivatePath(pathname: string): boolean {
   const path = normalizePath(pathname);
-  return path.startsWith("/client") || path.startsWith("/owner") || (path.startsWith("/portal/") && path !== "/portal/login" && path !== "/portal/signup") || path === "/store/checkout" || /^\/store\/[^/]+\/checkout$/.test(path);
+  return path.startsWith("/client") || path.startsWith("/owner") || (path.startsWith("/portal/") && path !== "/portal/login" && path !== "/portal/signup") || path === "/store/checkout" || path === "/shop/checkout" || /^\/store\/[^/]+\/checkout$/.test(path);
 }
 
 function setMeta(name: string, content: string | null) {

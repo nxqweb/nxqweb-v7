@@ -18,6 +18,7 @@ import { finishPageBase64 } from "../_shared/page-text.mjs";
 import { originFromNetlifySite, pagePath, robotsText, siteMap, sitePaths } from "../_shared/search-files.mjs";
 import { buildGalleryConfig, bytesToBase64, galleryFileName, imageKindFromBytes, isMissingPhotoFunction, MAX_PUBLISH_BYTES, selectGalleryPhotos, sha256Hex, staleGalleryFiles } from "../_shared/site-photos.mjs";
 import { MAX_BRAND_PUBLISH_BYTES, applyBrandConfig, brandFileName, buildBrandConfig, isMissingBrandFunction, selectBrandFiles, staleBrandFiles } from "../_shared/site-brand.mjs";
+import { PARTS_FILE, RULES_FILE, addPartLinksToBase64, chooseParts, hasParts, isOurRules, partPaths, partsJson, rulesText } from "../_shared/site-parts.mjs";
 import { withTwoStep } from "../_shared/two-step.ts";
 import { oneSiteKey, PUBLIC_ONLY_KEY } from "../_shared/one-site-key.mjs";
 import { removePhotoDetails } from "../_shared/photo-privacy.mjs";
@@ -673,6 +674,22 @@ async function publishBrandPictures(admin: AdminClient, job: AutomationJob, owne
   return { config: buildBrandConfig({ published, settings }) as unknown as JsonRecord, published: Object.keys(published).length, skipped: notes };
 }
 
+// The store and booking page this client has open right now. "ours" is false when the site has forwarding rules somebody wrote by hand: those are never touched, and the site is built without the two pages.
+async function readSiteParts(admin: AdminClient, job: AutomationJob, owner: string, repo: string, branch: string, token: string) {
+  const app = Deno.env.get("NXQ_CHECKOUT_RETURN_BASE_URL")?.trim() || ""; // our own public address, the one store payments already return to
+  const [products, storefront, booking, rules] = await Promise.all([
+    admin.from("client_products").select("product_family_slug,status").eq("client_id", job.client_id),
+    admin.from("commerce_storefronts").select("store_slug,status").eq("client_id", job.client_id).maybeSingle(),
+    admin.from("booking_workspaces").select("public_slug,public_enabled,status").eq("client_id", job.client_id).eq("public_enabled", true).order("created_at").limit(1).maybeSingle(),
+    readRepoFile(owner, repo, branch, RULES_FILE, token),
+  ]);
+  const failed = products.error || storefront.error || booking.error;
+  if (failed) throw new Error(`Store and booking could not be read: ${failed.message}`);
+  const ours = rules === null || isOurRules(new TextDecoder().decode(Uint8Array.from(atob(rules.replace(/\s/g, "")), (character) => character.charCodeAt(0))));
+  const show = chooseParts({ products: products.data || [], storefront: storefront.data, booking: booking.data, app });
+  return { ours, show: ours ? show : { ...show, shop: "", book: "" } };
+}
+
 async function processBuild(admin: AdminClient, job: AutomationJob) {
   const [clientRes, projectRes, configRes, approvalRes] = await Promise.all([
     admin.from("clients").select("id,status,business_name").eq("id", job.client_id).single(),
@@ -756,10 +773,15 @@ async function processBuild(admin: AdminClient, job: AutomationJob) {
   const listed = siteConfig.seo.enabled !== false;
   const origin = await websiteOrigin(configRes.data.netlify_site_id);
   const wordsReport: JsonRecord = {};
+  // The client's store and booking page on this same address (site-parts.mjs has the rules). Nothing to show, or no address of ours known: the website is built exactly as before.
+  const parts = await readSiteParts(admin, job, configRes.data.github_owner, configRes.data.github_repo, sourceBranch, token);
+  const partLinks: JsonRecord = {};
   const finishPage = (base64: string, pageId: string) => {
     const page = finishPageBase64(base64, siteConfig, { origin, path: pagePath(pageId), listed });
     wordsReport[pageId] = { applied: page.applied.length, skipped: page.skipped };
-    return page.base64;
+    const menu = addPartLinksToBase64(page.base64, parts.show, { onePage: !multiPage });
+    if (hasParts(parts.show)) partLinks[pageId] = { added: menu.added, skipped: menu.skipped };
+    return menu.base64;
   };
   for (const file of plannedFiles) {
     const fetched = await fetchBlueprintFile(file, templateToken, template);
@@ -798,7 +820,7 @@ async function processBuild(admin: AdminClient, job: AutomationJob) {
   }
   const locationPages = await admin.from("client_location_pages").select("canonical_path").eq("project_id", job.project_id).in("status", ["ready", "published"]);
   if (locationPages.error) throw new Error(`Location pages could not be read: ${locationPages.error.message}`);
-  const paths = sitePaths(multiPage ? pageIds : ["home"], (locationPages.data || []).map((row) => row.canonical_path));
+  const paths = sitePaths(multiPage ? pageIds : ["home"], [...partPaths(parts.show), ...(locationPages.data || []).map((row) => row.canonical_path)]);
   const map = listed ? siteMap(origin, paths) : null;
   await assertProviderMutationAllowed(admin, job);
   await upsertRepoFile(configRes.data.github_owner, configRes.data.github_repo, sourceBranch, "robots.txt", encodeBase64(robotsText(map ? origin : "")), token, "Terium: refresh robots.txt");
@@ -811,12 +833,26 @@ async function processBuild(admin: AdminClient, job: AutomationJob) {
   const gallery = await publishGalleryPhotos(admin, job, configRes.data.github_owner, configRes.data.github_repo, sourceBranch, token);
   const brand = await publishBrandPictures(admin, job, configRes.data.github_owner, configRes.data.github_repo, sourceBranch, token);
   const withPages = <T extends JsonRecord>(config: T): T => (multiPage ? { ...config, schemaVersion: "nxq-business-v2", pages: pagesConfig(pageIds) } as T : config);
+  if (parts.ours) {
+    const rootFiles = hasParts(parts.show) ? [] : await listRepoDirectory(configRes.data.github_owner, configRes.data.github_repo, sourceBranch, "", token);
+    const contents: [string, string][] = [
+      [PARTS_FILE, partsJson(parts.show, { name: siteConfig.business.name, brandLogo: brand.config?.logo ?? null, pageIds: multiPage ? pageIds : null, options: pageOptions, listed })],
+      [RULES_FILE, rulesText(parts.show, { listed })],
+    ];
+    for (const [file, content] of contents) {
+      const old = rootFiles.find((item) => item.name === file);
+      if (!content && !old) continue;
+      await assertProviderMutationAllowed(admin, job);
+      if (content) await upsertRepoFile(configRes.data.github_owner, configRes.data.github_repo, sourceBranch, file, encodeBase64(content), token, "Terium: shop and booking on this address");
+      else if (old) await deleteRepoFile(configRes.data.github_owner, configRes.data.github_repo, sourceBranch, file, old.sha, token, "Terium: shop and booking are off");
+    }
+  }
   const generatedConfig = `export const siteConfig = ${JSON.stringify(withPages(applyBrandConfig(buildSiteConfig(projectRes.data.build_plan as JsonRecord, runtimeConfig, { gallery: gallery.config }), brand.config)), null, 2)};\n`;
   await assertProviderMutationAllowed(admin, job);
   await upsertRepoFile(configRes.data.github_owner, configRes.data.github_repo, sourceBranch, "site.config.js", encodeBase64(generatedConfig), token, "Terium: generate client website config");
   const expectedPreviewCommitSha = await getBranchSha(configRes.data.github_owner, configRes.data.github_repo, sourceBranch, token);
   if (!expectedPreviewCommitSha) throw new Error("Generated preview branch commit could not be resolved.");
-  await updateStep(admin, runId, "generate_website_draft", "completed", { blueprint: template, legal_pages: legalPages, page_words: wordsReport, search_files: { address: origin, listed, site_map_pages: map ? paths.length : 0 }, ...(multiPage ? { pages: pageIds, page_reports: pageReports } : {}), expected_preview_commit_sha: expectedPreviewCommitSha, gallery_photos: gallery.published, gallery_skipped: gallery.skipped, brand_pictures: brand.published, brand_skipped: brand.skipped });
+  await updateStep(admin, runId, "generate_website_draft", "completed", { blueprint: template, legal_pages: legalPages, page_words: wordsReport, site_parts: { shop: Boolean(parts.show.shop), book: Boolean(parts.show.book), own_rules_kept: !parts.ours, links: partLinks }, search_files: { address: origin, listed, site_map_pages: map ? paths.length : 0 }, ...(multiPage ? { pages: pageIds, page_reports: pageReports } : {}), expected_preview_commit_sha: expectedPreviewCommitSha, gallery_photos: gallery.published, gallery_skipped: gallery.skipped, brand_pictures: brand.published, brand_skipped: brand.skipped });
 
   await updateStep(admin, runId, "run_quality_checks", "running");
   const generated = withPages(applyBrandConfig(buildSiteConfig(projectRes.data.build_plan as JsonRecord, runtimeConfig, { gallery: gallery.config }), brand.config));

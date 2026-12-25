@@ -1,4 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
+import { innerPath, shownPath } from "../lib/sitePlace";
 
 // A page that hits an unexpected problem used to leave a blank screen. This shows a calm message with a way forward instead. It never shows
 // the technical error to the visitor (it goes to the browser console for whoever is debugging), and store pages keep their own light look.
@@ -16,9 +17,9 @@ export class AppErrorBoundary extends Component<Props, State> {
   render() {
     if (!this.state.failed) return this.props.children;
     if (this.props.quiet) return null;
-    const path = window.location.pathname;
+    const path = innerPath(window.location.pathname);
     const isStore = path.startsWith("/store");
-    const storeRoot = isStore ? `/${path.split("/").filter(Boolean).slice(0, 2).join("/")}` : "/";
+    const storeRoot = isStore ? shownPath(`/${path.split("/").filter(Boolean).slice(0, 2).join("/")}`) : "/";
     return (
       <main className={`nxq-page${isStore ? " store-theme" : ""}`}>
         <section className="portal-shell">

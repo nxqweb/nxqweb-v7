@@ -39,7 +39,7 @@ check("email links that land on a public page are still read by the sign-in libr
 
 // The list of first pages against the real routes.
 const samples = { "/": "PublicHome", "/plans": "PublicPlans", "/examples": "PublicExamples", "/about": "PublicInfoPage", "/contact": "PublicInfoPage", "/privacy": "PublicInfoPage", "/terms": "PublicInfoPage", "/portal": "PortalLanding",
-  "/portal/login": "PortalLogin", "/portal/signup": "PortalSignup", "/store/demo": "PublicCommerceStorefront", "/store/demo/checkout": "PublicCommerceStorefront", "/book/demo": "PublicBookingRoute",
+  "/portal/login": "PortalLogin", "/portal/signup": "PortalSignup", "/store/demo": "PublicCommerceStorefront", "/store/demo/checkout": "PublicCommerceStorefront", "/book/demo": "PublicBookingRoute", "/shop": "PublicCommerceStorefront", "/shop/checkout": "PublicCommerceStorefront", "/book": "PublicBookingRoute",
   "/client": "ClientPortal", "/client/business": "ClientBusinessDashboard", "/client/commerce": "ClientCommerceDashboard", "/owner": "OwnerPortal" };
 const loaders = Object.fromEntries([...first.matchAll(/^const (\w+) = \(\) => import\("([^"]+)"\)/gm)].map((m) => [m[1], m[2]]));
 const list = [...first.matchAll(/^ {2}\[\/(.+)\/, \[(.+)\]\],$/gm)].map((m) => ({ route: new RegExp(m[1]), files: m[2].replace(/\b(\w+)\b(?=,|$)/g, (name) => (loaders[name] ? `import("${loaders[name]}")` : name)) }));

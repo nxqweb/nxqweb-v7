@@ -43,11 +43,14 @@ export default async function publicWords(request: Request, context: Context): P
   const url = new URL(request.url);
   const [kind, slug = "", ...rest] = url.pathname.split("/").filter(Boolean);
   const words = kind === "store" || kind === "book" ? kind : null;
+  // The same page on a client's own website (/shop or /book there) is asked for with "on-site" at the end: then our address must not stand in it as the main one.
+  const onSite = rest.length === 1 && /^on-site(-unlisted)?$/.test(rest[0]);
   // Checkout and request pages have no words of their own.
-  const readable = words !== null && !rest.length && /^[a-z0-9][a-z0-9-]{0,99}$/i.test(slug) && !(kind === "store" && (slug === "checkout" || slug === "request"));
+  const readable = words !== null && (!rest.length || onSite) && /^[a-z0-9][a-z0-9-]{0,99}$/i.test(slug) && !(kind === "store" && (slug === "checkout" || slug === "request"));
   if (request.method !== "GET" || !words) return context.next();
-  const reading = readable ? read(words, slug, `${url.origin}/${words}/${slug}`) : Promise.resolve<Reading>({ page: emptyPage(words, false), keep: false });
-  const [response, { page, keep }] = await Promise.all([context.next(), reading]);
+  const reading = readable ? read(words, slug, onSite ? "" : `${url.origin}/${words}/${slug}`) : Promise.resolve<Reading>({ page: emptyPage(words, false), keep: false });
+  const [response, { page: found, keep }] = await Promise.all([context.next(), reading]);
+  const page = rest[0] === "on-site-unlisted" ? { ...found, head: `${found.head ?? ""}<meta name="robots" content="noindex" />` } : found;
   if (response.status !== 200 || !/text\/html/i.test(response.headers.get("content-type") ?? "")) return response;
   const shell = await response.text();
   let html = shell;

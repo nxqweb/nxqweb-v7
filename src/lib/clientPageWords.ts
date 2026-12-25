@@ -16,7 +16,8 @@ const link = (href: string, label: string) => `<a href="${safe(href)}">${safe(la
 // "<" is written as \u003c so a product name can never close the script tag.
 const facts = (data: unknown) => `<script type="application/ld+json">${JSON.stringify(data).replace(/</g, "\\u003c")}</script>`;
 const share = (values: [string, string][]) => values.filter(([, value]) => value).map(([name, value]) => `<meta property="${name}" content="${safe(value)}" />`).join("");
-const main = (address: string) => `<link rel="canonical" href="${safe(address)}" />`;
+const main = (address: string) => (address ? `<link rel="canonical" href="${safe(address)}" />` : "");
+// No address: the page is being shown on a client's own website (/shop or /book there), which has its own main address. Then none of ours is named.
 
 // What stands in the page when there is nothing to show (switched off, unknown address): no words of anybody, and search engines are told to leave it out.
 export const emptyPage = (kind: "store" | "book", known: boolean): PageWords => ({
@@ -68,13 +69,13 @@ export function storeWords(storeRow: unknown, profileRow: unknown, contentRow: u
     facts({
       "@context": "https://schema.org",
       "@graph": [
-        { "@type": "OnlineStore", name, url: address, ...(about ? { description: metaDescription(about, 300) } : {}), ...(phone ? { telephone: phone } : {}), ...(email ? { email } : {}), ...(social.length ? { sameAs: social.map((item) => item.href) } : {}) },
+        { "@type": "OnlineStore", name, ...(address ? { url: address } : {}), ...(about ? { description: metaDescription(about, 300) } : {}), ...(phone ? { telephone: phone } : {}), ...(email ? { email } : {}), ...(social.length ? { sameAs: social.map((item) => item.href) } : {}) },
         ...(products.length ? [{
           "@type": "ItemList", name: "Products", numberOfItems: products.length,
           itemListElement: products.slice(0, maxProductsInFacts).map((product, index) => ({
             "@type": "ListItem", position: index + 1,
             item: {
-              "@type": "Product", name: text(product.name, 200), url: `${address}#product-${encodeURIComponent(text(product.slug, 200))}`,
+              "@type": "Product", name: text(product.name, 200), ...(address ? { url: `${address}#product-${encodeURIComponent(text(product.slug, 200))}` } : {}),
               ...(text(product.short_description) || text(product.description) ? { description: metaDescription(text(product.short_description) || text(product.description), 300) } : {}),
               ...(productImages(product).length ? { image: productImages(product) } : {}),
               offers: { "@type": "Offer", price: priceSummary(product).from.toFixed(2), priceCurrency: currency, availability: `https://schema.org/${productInStock(product) ? "InStock" : "OutOfStock"}` },
@@ -113,9 +114,9 @@ export function bookingWords(row: unknown, address: string): PageWords | null {
     share([["og:type", "website"], ["og:site_name", name], ["og:title", title], ["og:description", description], ["og:url", address]]),
     main(address),
     facts({
-      "@context": "https://schema.org", "@type": "LocalBusiness", name, url: address, ...(intro ? { description: metaDescription(intro, 300) } : {}),
+      "@context": "https://schema.org", "@type": "LocalBusiness", name, ...(address ? { url: address } : {}), ...(intro ? { description: metaDescription(intro, 300) } : {}),
       ...(services.length ? { hasOfferCatalog: { "@type": "OfferCatalog", name: "Services", itemListElement: services.map((service) => ({ "@type": "Offer", itemOffered: { "@type": "Service", name: service.name } })) } } : {}),
-      potentialAction: { "@type": "ReserveAction", target: address },
+      ...(address ? { potentialAction: { "@type": "ReserveAction", target: address } } : {}),
     }),
   ].join("");
   return { title, description, words, head };

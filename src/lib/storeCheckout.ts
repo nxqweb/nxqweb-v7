@@ -2,10 +2,11 @@
 // Pure rules, no network. The order functions still take ONE address line, so nothing about the server changes: the boxes are joined here.
 import { validateCheckout, type CheckoutForm } from "./storeCatalog.ts";
 import type { DeliveryMethod } from "./storeShipping.ts";
+import { innerPath, shownPath } from "./sitePlace.ts";
 
 export type StoreView = "shop" | "checkout";
-export const checkoutPath = (slug: string) => `/store/${slug}/checkout`;
-export const viewFromPath = (path: string): StoreView => (/^\/store\/[^/]+\/checkout\/?$/.test(path) ? "checkout" : "shop");
+export const checkoutPath = (slug: string) => shownPath(`/store/${slug}/checkout`);
+export const viewFromPath = (path: string): StoreView => (/^\/store\/[^/]+\/checkout\/?$/.test(innerPath(path)) ? "checkout" : "shop");
 
 // Separate boxes, so the browser can fill in the whole address with one tap. Limits add up to less than the database's 1000 characters.
 export type AddressParts = { street: string; apt: string; city: string; region: string; zip: string };

@@ -1,0 +1,45 @@
+/* A client's own website around their store and booking page (src/components/WebsiteAround.tsx). Colors, lettering and corners come from booking-palettes.css, which is made from the website template,
+   so this file names no color of its own. */
+.website-around { --sf-button: linear-gradient(135deg, var(--button-start), var(--button-end)); min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; background: radial-gradient(circle at top, var(--bg-top) 0, var(--bg) 38%, var(--bg-deep) 100%); color: var(--text); font-family: var(--body-font); }
+.website-around > #main-content { flex: 1; min-width: 0; outline: none; }
+.site-bar { box-sizing: border-box; width: min(1180px, calc(100% - 32px)); min-height: 68px; margin: 18px auto 0; padding: 12px 22px 12px 18px; display: flex; align-items: center; justify-content: space-between; gap: 6px 24px; flex-wrap: wrap; border: 1px solid var(--line); border-radius: var(--r-bar, 22px); background: var(--header-bg); }
+.website-around .site-brand { display: inline-flex; align-items: center; gap: 11px; min-height: 44px; min-width: 0; color: var(--text); font-weight: 800; letter-spacing: -.02em; text-decoration: none; overflow-wrap: anywhere; }
+.site-brand img { display: block; width: auto; height: 40px; max-width: 190px; object-fit: contain; }
+.site-mark { width: 36px; height: 36px; display: grid; place-items: center; flex: none; border: 1px solid var(--line); border-radius: var(--r-small, 12px); background: linear-gradient(135deg, rgba(var(--glow-a), .22), rgba(var(--glow-b), .22)); }
+.site-bar nav, .site-foot nav { display: flex; flex-wrap: wrap; gap: 0 22px; font-size: .95rem; }
+.website-around :is(.site-bar, .site-foot) nav a { display: inline-flex; align-items: center; min-height: 44px; color: var(--nav); text-decoration: none; }
+.website-around :is(.site-bar, .site-foot) nav a:hover { color: var(--text); }
+.website-around .site-bar nav a[aria-current="page"] { color: var(--text); font-weight: 750; text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 2px; text-underline-offset: 6px; }
+.website-around :is(.site-bar, .site-foot) a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.site-foot { width: min(1180px, calc(100% - 32px)); margin: 0 auto; padding: 0 0 80px; display: flex; justify-content: center; } /* room for the cart bar of the shop, which floats at the bottom */
+.website-around .store-theme .portal-shell { padding-bottom: 20px; }
+@media (max-width: 700px) { .site-bar { width: calc(100% - 20px); margin-top: 10px; padding: 8px 14px; } .site-bar nav { width: 100%; gap: 0 18px; } }
+
+.website-around .store-theme { min-height: 0; }
+.website-around .store-theme.booking-look { background: none !important; } /* the frame already has the same background */
+
+/* The shop in the website's own colors. A shop the owner gave a look of its own (data-branded) is left exactly as it is. */
+.website-around .store-theme:not([data-branded], .booking-look) {
+  --store-bg: transparent; --store-surface: var(--surface); --store-tint: color-mix(in srgb, var(--accent) 9%, var(--surface)); --store-ink: var(--text); --store-muted: var(--muted);
+  --store-line: color-mix(in srgb, var(--text) 20%, var(--surface)); --store-accent: var(--accent); --store-accent-dark: var(--accent); --nxq-card-shadow: 0 18px 50px var(--shadow, transparent);
+  color-scheme: inherit; font-family: var(--body-font);
+}
+.website-around .store-theme:not([data-branded], .booking-look) :is(h1, h2, h3, h4, .store-hero-text, legend) { font-family: var(--display) !important; font-weight: var(--weight); letter-spacing: var(--track); }
+.website-around .store-theme:not([data-branded], .booking-look) :is(.store-hero, .store-badge-soldout, .store-option-on) { background: var(--store-tint); }
+.website-around .store-theme:not([data-branded]) :is(.wide-btn, .store-badge-sale, .store-cart-count, .store-cart-bar, .store-chip[aria-pressed="true"], .store-talk[data-listening]) { background: var(--sf-button) !important; border-color: transparent !important; }
+.website-around .store-theme:not([data-branded]) .wide-btn { border-radius: var(--r-button) !important; }
+.website-around .store-theme:not([data-branded]) .wide-btn:hover:not(:disabled) { filter: brightness(1.06); }
+.website-around .store-theme:not([data-branded]) :is(.wide-btn, .wide-btn *, .store-badge-sale, .store-cart-count, .store-cart-bar, .store-cart-bar *, .store-chip[aria-pressed="true"], .store-chip[aria-pressed="true"] *, .store-talk[data-listening] svg) { color: var(--on-button) !important; }
+.website-around .store-theme:not([data-branded]) .wide-btn:disabled { background: var(--store-tint) !important; border-color: var(--store-line) !important; }
+.website-around .store-theme:not([data-branded]) :is(.wide-btn:disabled, .wide-btn:disabled *, .store-badge-soldout, .store-stock-note, .store-line-note) { color: var(--store-muted) !important; }
+.website-around .store-theme:not([data-branded], .booking-look) :is(.auth-input, input, textarea, select) { background: var(--surface) !important; border-color: color-mix(in srgb, var(--text) 52%, var(--surface)) !important; }
+.website-around .store-theme:not([data-branded], .booking-look) :is(input, textarea)::placeholder { color: var(--store-muted) !important; }
+.website-around .store-theme:not([data-branded], .booking-look) .store-gallery-nav { background: var(--surface) !important; }
+.website-around .store-theme:not([data-branded], .booking-look) :is(.panel, .notice-card, .store-product-card, .store-dialog, .store-info, .store-message, .store-summary, .store-hero, .store-about, .empty-state) { border-radius: var(--r-card) !important; }
+.website-around .store-theme:not([data-branded]) .icon-btn { border-radius: var(--r-button) !important; }
+.website-around .store-theme:not([data-branded], .booking-look) :is(.auth-input, input:not([type="radio"], [type="checkbox"]), textarea, select) { border-radius: var(--r-small) !important; }
+.website-around .store-theme:not([data-branded]) :is(.panel, .notice-card, .empty-state)::before, .website-around .store-theme:not([data-branded]) :is(.panel, .notice-card, .empty-state)::after { display: none !important; } /* the shine belongs to our own screens */
+.website-around .store-theme:not([data-branded], .booking-look) :is(.store-skeleton-title, .store-skeleton-line, .store-skeleton-photo) { background: var(--store-tint); }
+.website-around .store-theme:not([data-branded], .booking-look) :is(.store-field-error) { color: color-mix(in srgb, #d8341d 62%, var(--text)) !important; }
+.website-around .store-theme .store-dialog { color-scheme: inherit; }
+@media (prefers-reduced-motion: reduce) { .website-around * { transition: none !important; } }

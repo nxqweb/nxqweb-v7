@@ -5,6 +5,8 @@ type Pages = Record<string, unknown>;
 const portalParts = () => import("../components/portalParts");
 const ownerParts = () => import("../components/ownerParts");
 const infoPage = () => import("../pages/PublicInfoPage");
+const websiteAround = () => import("../components/WebsiteAround"); // /shop and /book exist only on a client's own website (lib/sitePlace.ts)
+const bookingPage = () => import("../pages/PublicBookingRoute");
 const store = () => import("../pages/PublicCommerceStorefront");
 
 const firstPages: [RegExp, (() => Promise<Pages>)[]][] = [
@@ -16,7 +18,9 @@ const firstPages: [RegExp, (() => Promise<Pages>)[]][] = [
   [/^\/portal\/login$/, [() => import("../pages/PortalLogin")]],
   [/^\/portal\/signup$/, [() => import("../pages/PortalSignup")]],
   [/^\/store\/(?!checkout$|request$)[^/]+(\/checkout)?$/, [store]],
-  [/^\/book\/[^/]+$/, [() => import("../pages/PublicBookingRoute")]],
+  [/^\/book\/[^/]+$/, [bookingPage]],
+  [/^\/shop(\/checkout)?$/, [websiteAround, store]],
+  [/^\/book$/, [websiteAround, bookingPage]],
   [/^\/client$/, [portalParts, () => import("../pages/ClientPortal")]],
   [/^\/client\/business$/, [portalParts, () => import("../pages/ClientBusinessDashboard")]],
   [/^\/client\/commerce$/, [portalParts, () => import("../pages/ClientCommerceDashboard")]],

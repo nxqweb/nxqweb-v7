@@ -4,6 +4,7 @@ import { glassKind } from "./lib/theme";
 import { PremiumBackdrop } from "./components/PremiumBackdrop";
 import { normalizePath } from "./lib/pageMeta";
 import { named } from "./lib/namedPage";
+import { innerPath, sitePlace } from "./lib/sitePlace";
 
 // The parts around the portal and owner pages come in their own files: the public site needs none of them.
 const portalParts = () => import("./components/portalParts");
@@ -109,10 +110,11 @@ const PublicHome = named(() => import("./pages/PublicHome"), "PublicHome");
 const PublicPlans = named(() => import("./pages/PublicPlans"), "PublicPlans");
 const PublicExamples = named(() => import("./pages/PublicExamples"), "PublicExamples");
 const ResetPassword = named(() => import("./pages/ResetPassword"), "ResetPassword");
+const WebsiteAround = named(() => import("./components/WebsiteAround"), "WebsiteAround"); // a client's own menu around their store and booking page
 const NotFound = named(() => import("./pages/NotFound"), "NotFound");
 
 function AppRoutes() {
-  const path = normalizePath(window.location.pathname);
+  const path = innerPath(normalizePath(window.location.pathname));
   if (path === "/owner/login") { window.location.replace("/portal/login"); return null; }
   if (path === "/owner/product-families") return <OwnerProtectedRoute><OwnerProductFamilies /></OwnerProtectedRoute>;
   if (path === "/owner/billing") return <OwnerProtectedRoute><OwnerBillingLifecycle /></OwnerProtectedRoute>;
@@ -231,6 +233,8 @@ function Around({ children }: { children: ReactNode }) {
 }
 
 function App() {
+  const place = sitePlace();
+  if (place) return <Suspense fallback={null}><WebsiteAround place={place}><div id="main-content" tabIndex={-1}><AppErrorBoundary><Suspense fallback={<main className="nxq-page store-theme"><div className="empty-state" role="status">Loading…</div></main>}><AppRoutes /></Suspense></AppErrorBoundary></div></WebsiteAround></Suspense>;
   const inPortal = /^\/client(\/|$)/.test(window.location.pathname);
   return (
     <>
