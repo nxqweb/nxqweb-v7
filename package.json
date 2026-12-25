@@ -15,6 +15,7 @@
     "test:ai-protocols": "node scripts/test-ai-protocols.mjs",
     "test:build-plan-fallback": "node scripts/test-build-plan-fallback.mjs",
     "test:client-domains": "node scripts/test-client-domains.mjs",
+    "test:public-words": "node scripts/test-public-words.mjs",
     "test:search-ready": "node scripts/test-search-ready.mjs",
     "test:house-site": "node scripts/test-house-site.mjs",
     "test:public-pages": "node scripts/test-public-pages.mjs",

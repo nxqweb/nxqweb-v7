@@ -30,7 +30,7 @@ export function PublicInfoPage({ slug }: { slug: Slug }) {
       ))}
       {page.legal ? <p className="subtle">Last updated {legalLastUpdated}.</p> : null}
       <nav className="info-footer-links" aria-label="Company and legal">
-        {footerLinks.map((link) => <a key={link.href} href={link.href} aria-current={window.location.pathname === link.href ? "page" : undefined}>{link.label}</a>)}
+        {footerLinks.map((link) => <a key={link.href} href={link.href} aria-current={link.href === `/${slug}` ? "page" : undefined}>{link.label}</a>)}
       </nav>
     </section></main>
   );

@@ -42,7 +42,7 @@ try {
   for (const route of routes) {
     const response = await fetch(`http://127.0.0.1:${port}${route}`);
     const body = await response.text();
-    if (response.status !== 200 || !body.includes('<div id="root"></div>')) {
+    if (response.status !== 200 || !body.includes('<div id="root">')) {
       throw new Error(`${route} failed SPA fallback smoke check with HTTP ${response.status}.`);
     }
     console.log(`PASS  ${route} -> ${response.status}`);

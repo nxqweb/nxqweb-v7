@@ -55,6 +55,8 @@ export async function smoke(base, storeSlug, get) {
   if (storeSlug) {
     const store = await get(`${root}/store/${encodeURIComponent(storeSlug)}`);
     ok(`store page /store/${storeSlug} loads`, store.status === 200 && /<div id="root"/.test(store.text), `status ${store.status}`);
+    ok("the store page says its own words before any script runs (Google, AI assistants, link previews)", /<div class="nxq-words"><h1>/.test(store.text) && /<link rel="canonical"/.test(store.text), "no words found: is the store open, and can the edge function read the public database settings?");
+    ok("the store page keeps every security header", Object.entries(expectedAll).every(([k, v]) => headerMatches(k, store.headers[k] || "", v)));
   }
   return results;
 }
@@ -73,6 +75,7 @@ function selfTest() {
     if (path === "/assets/app-abc.js") return { status: 200, headers: { "content-type": "text/javascript", "cache-control": expectedAssetCache }, text: "" };
     if (path === "/assets/app-abc.css") return { status: 200, headers: { "content-type": "text/css", "cache-control": expectedAssetCache }, text: "" };
     const base = { status: 200, headers: { "content-type": "text/html; charset=utf-8", ...expectedAll, "cache-control": expectedIndexCache }, text: page };
+    if (path === "/store/shop") base.text = page.replace('<div id="root"></div>', '<div id="root"><div class="nxq-words"><h1>Shop</h1></div></div>').replace("</head>", '<link rel="canonical" href="https://x.test/store/shop" /></head>');
     return over[path] ? { ...base, ...over[path], headers: { ...base.headers, ...(over[path].headers || {}) } } : base;
   };
   let bad = 0;
@@ -105,6 +108,10 @@ function selfTest() {
     expect("PLANTED BUG caught: a script served with the wrong type (an error page in disguise)", wrongType.some((r) => !r.ok && /\.js/.test(r.name)));
     const noStore = await smoke("https://x.test", "shop", make({ "/store/shop": { status: 500 } }));
     expect("PLANTED BUG caught: the store page breaks", noStore.some((r) => !r.ok && /store page/.test(r.name)));
+    const silent = await smoke("https://x.test", "shop", make({ "/store/shop": { text: page } }));
+    expect("PLANTED BUG caught: the store page says nothing before scripts run", silent.some((r) => !r.ok && /says its own words/.test(r.name)));
+    const bare = await smoke("https://x.test", "shop", make({ "/store/shop": { headers: { "content-security-policy": "" } } }));
+    expect("PLANTED BUG caught: the store page loses a security header", bare.some((r) => !r.ok && /store page keeps/.test(r.name)));
     expect("the expected headers were really read from netlify.toml", Object.keys(expectedAll).length >= 8 && /script-src 'self'/.test(expectedAll["content-security-policy"] || "") && /no-store/.test(expectedIndexCache));
     console.log(bad ? `\n${bad} self-test check(s) failed.` : "\nSmoke script self-test passed.");
     process.exit(bad ? 1 : 0);

@@ -1,6 +1,7 @@
 import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import { pageHtml, publicPages, realAddress, robotsTxt, sitemapXml, versionJson } from './src/lib/publicPages.ts'
+import { publicPageWords } from './scripts/lib/public-page-words.ts'
 
 // src/main.tsx is tiny and asks for the app itself. Naming the app's files in index.html lets the browser fetch them with the first answer, one round trip earlier.
 function preloadApp(): Plugin {
@@ -24,21 +25,23 @@ function preloadApp(): Plugin {
   }
 }
 
-// Search engines and link previews read the page before any script runs. This gives each public page its own small file, and adds the files for search engines and the published version.
+// Search engines, AI assistants and link previews read the page before any script runs. This gives each public page its own small file with its real words, and adds the files for search engines and the published version.
 function publicPageFiles(): Plugin {
   return {
     name: 'public-page-files',
     apply: 'build',
     enforce: 'post',
-    generateBundle(_options, bundle) {
+    async generateBundle(_options, bundle) {
       const index = bundle['index.html']
       if (index?.type !== 'asset') throw new Error('index.html is missing from the build.')
       const shell = String(index.source)
-      for (const page of publicPages) {
-        if (page.path === '/') index.source = pageHtml(shell, page)
-        else this.emitFile({ type: 'asset', fileName: `${page.path.slice(1)}.html`, source: pageHtml(shell, page) })
-      }
       const address = realAddress(process.env.URL)
+      const words = await publicPageWords(publicPages.map((page) => page.path))
+      for (const page of publicPages) {
+        const source = pageHtml(shell, page, words[page.path], address)
+        if (page.path === '/') index.source = source
+        else this.emitFile({ type: 'asset', fileName: `${page.path.slice(1)}.html`, source })
+      }
       this.emitFile({ type: 'asset', fileName: 'robots.txt', source: robotsTxt(address) })
       if (address) this.emitFile({ type: 'asset', fileName: 'sitemap.xml', source: sitemapXml(address) })
       this.emitFile({ type: 'asset', fileName: 'version.json', source: versionJson(process.env) })
