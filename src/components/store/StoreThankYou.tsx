@@ -29,7 +29,7 @@ export function StoreThankYou({ paid, bought, storeName, pickupNote, times = [],
     </dl>
     {times.length > 0 ? <>
       <TicketTimes times={times} waitAt={bought?.pickup ? bought.waitAt : ""} waiting="Your order waits for you here." />
-      <p className="subtle">If the time does not work out, {storeName} will sort out your order with you. No confirmation email is sent for the time yet, so keep its code. <a href={siteBookingPage}>Check or cancel it on the booking page.</a></p>
+      <p className="subtle">If the time does not work out, {storeName} will sort out your order with you. Keep the code of your time. <a href={siteBookingPage}>Check or cancel it on the booking page.</a></p>
     </> : null}
     {bought && bought.lines.length > 0 ? <ul className="store-thanks-lines" aria-label="What you ordered">{bought.lines.map((item) => {
       const photo = productImages(item.product)[0];

@@ -10,6 +10,7 @@ do $$ begin
   if to_regprocedure('public.nxq_account_notice(uuid,text,text,text,text,interval)') is null then raise exception 'Apply draft 55 (client basics) first.'; end if;
 end $$;
 
+-- A run in client_review only waits for the client's first look (draft 73); a change may go on then, and replaces it.
 create or replace function public.owner_waiting_change_requests()
 returns jsonb
 language plpgsql
@@ -26,7 +27,7 @@ begin
       'patch', coalesce(r.requested_payload->'patch', '{}'::jsonb), 'created_at', r.created_at, 'updated_at', r.updated_at,
       'client_ready', c.status::text in ('approved', 'active') and c.pipeline_stopped_at is null and not c.qa_only,
       'site_built', exists (select 1 from public.website_automation_runs w where w.project_id = r.project_id),
-      'build_running', exists (select 1 from public.website_automation_runs w where w.project_id = r.project_id and w.status not in ('published', 'failed', 'cancelled'))
+      'build_running', exists (select 1 from public.website_automation_runs w where w.project_id = r.project_id and w.status not in ('published', 'failed', 'cancelled', 'client_review'))
     ) order by (r.status = 'needs_info'), r.created_at)
     from public.website_change_requests r join public.clients c on c.id = r.client_id
     where r.status in ('blocked', 'failed', 'needs_info') or (r.status in ('submitted', 'classifying') and r.updated_at < now() - interval '1 day')
@@ -62,7 +63,7 @@ begin
       raise exception 'This client is not approved or active, so their website cannot be updated.';
     end if;
     if not exists (select 1 from public.website_automation_runs w where w.project_id = r.project_id) then raise exception 'This website has not been built yet.'; end if;
-    if exists (select 1 from public.website_automation_runs w where w.project_id = r.project_id and w.status not in ('published', 'failed', 'cancelled')) then
+    if exists (select 1 from public.website_automation_runs w where w.project_id = r.project_id and w.status not in ('published', 'failed', 'cancelled', 'client_review')) then
       raise exception 'A build is already running for this website. Try again when it is finished.';
     end if;
   end if;

@@ -1,10 +1,7 @@
 // Can Google and AI assistants read a client's website? Offline: the page words, the site map, robots.txt, the main address and the monthly search check,
 // then the REAL builder, SEO and maintenance functions against a pretend GitHub, Netlify and database (scripts/lib/search-worker-harness.mjs).
 import fs from "node:fs";
-import os from "node:os";
-import path from "node:path";
-import { spawnSync } from "node:child_process";
-import { pathToFileURL } from "node:url";
+import { runSearchScenarios } from "./lib/run-search-worker.mjs";
 import { applyPageText, finishPageBase64 } from "../supabase/functions/_shared/page-text.mjs";
 import { applyMainAddress, isOwnDomain, originFromNetlifySite, robotsText, siteMap, siteOrigin, sitePaths } from "../supabase/functions/_shared/search-files.mjs";
 import { MIN_DETAIL_WORDS, chooseServicePages, isServicePath, parseServiceDetails, servicePageHtml, serviceDetailsFromText, serviceDetailsReportText, serviceDetailsToText, SERVICE_DETAILS_LABEL } from "../supabase/functions/_shared/service-pages.mjs";
@@ -90,7 +87,7 @@ const plan = { website_template: "business-v2", business, services: ["Roof repai
 const domain = { custom_domain: "maple.com" };
 const scenarios = [
   { name: "free address", plan, steps: [{ run: "build" }, { run: "check" }, { run: "build", fault: { netlify: 503 } }] },
-  { name: "own domain", plan, site: domain, locations: [{ project_id: "project-1", canonical_path: "/locations/chico/", status: "published" }, { project_id: "project-1", canonical_path: "/locations/draft/", status: "draft" }], steps: [{ run: "build" }] },
+  { name: "own domain", plan, site: domain, locations: [{ id: "l1", city: "Chico", seo_slug: "chico", phone: "(555) 010-3000" }, { id: "l2", city: "Paradise", seo_slug: "paradise", phone: "(555) 010-4000" }, { id: "l3", city: "Durham", seo_slug: "draft" }], steps: [{ run: "build" }] },
   { name: "starter", plan: { ...plan, product_tier_key: "starter" }, site: domain, steps: [{ run: "build" }, { run: "check" }] },
   { name: "one page", plan: { ...plan, website_template: undefined }, site: domain, steps: [{ run: "build" }, { run: "check" }] },
   { name: "goes hidden", plan, site: domain, steps: [{ run: "build" }, { run: "build", plan: { site_options: { seo: false } } }, { run: "check" }] },
@@ -100,15 +97,8 @@ const scenarios = [
   { name: "service pages", plan: { ...plan, services: ["Roof repair", "Gutters", "Inspections"], service_details: details }, site: domain, steps: [{ run: "build" }, { run: "check" }, { run: "build", plan: { services: ["Gutters"] } }, { run: "build", plan: { product_tier_key: "starter" } }] },
   { name: "domain comes later", plan, steps: [{ run: "build" }, { run: "website_project_seo_refresh", site: domain }, { run: "website_project_seo_production_check" }] },
 ];
-const harness = path.resolve("scripts/lib/search-worker-harness.mjs");
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), "search-run-"));
-const map = path.join(dir, "import-map.json");
-fs.writeFileSync(map, JSON.stringify({ imports: { "npm:@supabase/supabase-js@2": `${pathToFileURL(harness).href}?database` } }));
-const deno = path.resolve("node_modules/.bin", process.platform === "win32" ? "deno.cmd" : "deno");
-const run = spawnSync(deno, ["run", "--no-config", "--node-modules-dir=manual", "--no-check", "--allow-env", "--allow-read", `--import-map=${map}`, harness, JSON.stringify(scenarios)], { encoding: "utf8", timeout: 60000, maxBuffer: 64 * 1024 * 1024 });
-fs.rmSync(dir, { recursive: true, force: true });
-const results = new Map(run.stdout.split("\n").filter((line) => line.startsWith("{")).map((line) => JSON.parse(line)).map((item) => [item.name, item.runs]));
-check("every scenario ran", results.size === scenarios.length, run.stderr.slice(0, 900));
+const { results, stderr } = runSearchScenarios(scenarios);
+check("every scenario ran", results.size === scenarios.length, stderr);
 if (results.size === scenarios.length) {
   const at = (name, step = 0) => results.get(name)[step];
   const locs = (files) => [...(files["sitemap.xml"] || "").matchAll(/<loc>([^<]+)</g)].map((match) => match[1]);

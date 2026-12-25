@@ -4,6 +4,7 @@ import type { HoursPeriod } from "./bookingTime";
 import type { AppointmentsApi } from "./bookingAppointments";
 import type { ParallelSlotsApi } from "./bookingParallel";
 import type { StaffApi } from "./bookingStaff";
+import type { CustomerEmailsApi } from "./bookingEmails";
 import type { ManageApi } from "./bookingManage";
 import type { BookingLookApi, BookingLookReader } from "./bookingLook";
 import type { PersonChoice } from "./bookingPeopleRules";
@@ -32,6 +33,8 @@ export type PublicBookingGateway = {
   look?: BookingLookReader;
   // Optional: visitors look up and cancel their own request (draft 31). Absent until the migration is applied.
   manage?: ManageApi;
+  // Optional: does this business email people when it answers (draft 72)?
+  emails?: (slug: string) => Promise<boolean>;
   submit: (input: { slug: string; serviceKey: string; startIso: string; name: string; email: string; phone: string; notes: string; idempotencyKey: string; website: string; staffKey?: string }) => Promise<{ requestCode: string; status: string }>;
 };
 export type OwnerBookingGateway = {
@@ -50,6 +53,8 @@ export type OwnerBookingGateway = {
   parallel?: ParallelSlotsApi;
   // Optional: the staff list (draft 30). Absent until the migration is applied.
   staff?: StaffApi;
+  // Optional: emails to customers when the business answers (draft 72).
+  emails?: CustomerEmailsApi;
   // Optional: the look of the page (draft 46). Absent until the migration is applied.
   look?: BookingLookApi;
 };

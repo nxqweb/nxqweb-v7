@@ -33,6 +33,7 @@ import { OptionalSection } from "../components/OptionalSection";
 import { AnswerChips } from "../components/AnswerChips";
 import { MissingBuildAnswers } from "../components/MissingBuildAnswers";
 import { ServiceDetailsFields } from "../components/ServiceDetailsFields";
+import { TownDetailsFields } from "../components/TownDetailsFields";
 import { ServicesRead, SetupMissingList, SetupWizardNav, SetupWizardProgress } from "../components/SetupWizardSteps";
 import { FIRST_STEP, missingAnswers, normalizeStep, PAGE_WORDS, planPagesSentence, servicesRead, STYLE_WORDS, type SetupStep } from "../lib/setupWizard";
 import { NO_PREVIEW_BRAND, PREVIEW_PAGE_LABELS, previewPages, type PreviewBrand } from "../lib/sitePreview";
@@ -50,6 +51,7 @@ import { signOutToLogin } from "../lib/signOut";
 import { blockAnswer, inlineReportLines, lineAnswer, NO_SERVICE_AREA, serviceAreaAnswer } from "../lib/setupReportLines";
 import { COLON_STAND_IN, REVIEWS_LABEL, reviewsReportText } from "../../supabase/functions/_shared/reviews.mjs";
 import { planHasServicePages, SERVICE_DETAILS_LABEL, serviceDetailsReportText } from "../../supabase/functions/_shared/service-pages.mjs";
+import { planHasTownPages, TOWN_DETAILS_LABEL, townDetailsReportText } from "../../supabase/functions/_shared/town-pages.mjs";
 import { COLON_STAND_IN as LINK_COLON_STAND_IN, CREATOR_LINKS_LABEL, creatorLinksReportText } from "../../supabase/functions/_shared/creator-links.mjs";
 import { productTiers } from "../lib/productCatalog";
 import { LogoSpotPicker } from "../components/LogoSpotPicker";
@@ -307,6 +309,7 @@ export function ClientPortal() {
   const [competitors, setCompetitors] = useState("");
   const [reviewsText, setReviewsText] = useState("");
   const [serviceDetailsText, setServiceDetailsText] = useState("");
+  const [townDetailsText, setTownDetailsText] = useState("");
   const [creatorLinksText, setCreatorLinksText] = useState("");
   const [preferredContactMethod, setPreferredContactMethod] = useState("");
   const [urgentLeadRules, setUrgentLeadRules] = useState("");
@@ -449,6 +452,7 @@ export function ClientPortal() {
         setCompetitors(getSetupReportValue(setupFields, "Competitors / examples"));
         setReviewsText(getSetupReportValue(setupFields, REVIEWS_LABEL).replaceAll(COLON_STAND_IN, ":"));
         setServiceDetailsText(getSetupReportValue(setupFields, SERVICE_DETAILS_LABEL).replaceAll(COLON_STAND_IN, ":"));
+        setTownDetailsText(getSetupReportValue(setupFields, TOWN_DETAILS_LABEL).replaceAll(COLON_STAND_IN, ":"));
         setCreatorLinksText(getSetupReportValue(setupFields, CREATOR_LINKS_LABEL).replaceAll(LINK_COLON_STAND_IN, ":"));
         setPreferredContactMethod(getSetupReportValue(setupFields, "Preferred contact method"));
         setUrgentLeadRules(getSetupReportValue(setupFields, "Urgent lead rules"));
@@ -596,6 +600,7 @@ export function ClientPortal() {
     if (text("escalationRules")) setEscalationRules(text("escalationRules"));
     if (text("reviewsText")) setReviewsText(text("reviewsText"));
     if (text("serviceDetailsText")) setServiceDetailsText(text("serviceDetailsText"));
+    if (text("townDetailsText")) setTownDetailsText(text("townDetailsText"));
     if (text("creatorLinksText")) setCreatorLinksText(text("creatorLinksText"));
     if (draft.colourMode) setColourMode(draft.colourMode);
     if (typeof draft.seo === "boolean") setSeoPreference(draft.seo);
@@ -674,7 +679,7 @@ export function ClientPortal() {
       const draft = {
         companyScale, locationType, locations, businessPhone, businessEmail, businessAddress, businessHours, emergencyAvailability, industry, services,
         step: setupStep, pagesNeeded, styleDirection, brandNotes, competitors, preferredContactMethod, urgentLeadRules, rejectedJobs, areasNotServed, aiCanAnswer,
-        aiNeverPromise, escalationRules, reviewsText, serviceDetailsText, creatorLinksText, design, colourMode, seo: seoPreference, smoothScroll, colourTheme, background, logoSpot, siteStyle, scrollEffects, colourNotes,
+        aiNeverPromise, escalationRules, reviewsText, serviceDetailsText, townDetailsText, creatorLinksText, design, colourMode, seo: seoPreference, smoothScroll, colourTheme, background, logoSpot, siteStyle, scrollEffects, colourNotes,
       };
       saveDraft(client.id, draft);
       // Draft 35: also save to the account (after a short pause in typing), so the sheet can be finished on any device.
@@ -689,7 +694,7 @@ export function ClientPortal() {
     return () => window.clearTimeout(timer);
   }, [client, setupComplete, companyScale, locationType, locations, businessPhone, businessEmail, businessAddress, businessHours, emergencyAvailability, industry, services,
     pagesNeeded, styleDirection, brandNotes, competitors, preferredContactMethod, urgentLeadRules, rejectedJobs, areasNotServed, aiCanAnswer, aiNeverPromise,
-    escalationRules, reviewsText, serviceDetailsText, creatorLinksText, design, colourMode, seoPreference, smoothScroll, colourTheme, background, logoSpot, siteStyle, scrollEffects, colourNotes, setupStep]);
+    escalationRules, reviewsText, serviceDetailsText, townDetailsText, creatorLinksText, design, colourMode, seoPreference, smoothScroll, colourTheme, background, logoSpot, siteStyle, scrollEffects, colourNotes, setupStep]);
 
   const missingSetupAnswers = missingAnswers({ industry, services, brandNotes, locations: serviceAreaAnswer(locations, locationType), businessPhone, styleDirection, pagesNeeded });
   // The preview draws the business website template, so it is only shown to clients whose site is built from it. Plans arranged by hand get every page the template has.
@@ -699,6 +704,7 @@ export function ClientPortal() {
 
   const siteServices = servicesRead(services).shown;
   const serviceDetailsReport = safeReportText(serviceDetailsReportText(serviceDetailsText, siteServices));
+  const townDetailsReport = safeReportText(townDetailsReportText(townDetailsText));
 
   const leadAndAssistantHaveContent = [preferredContactMethod, urgentLeadRules, rejectedJobs, areasNotServed, aiCanAnswer, aiNeverPromise, escalationRules].some((value) => value.trim());
 
@@ -807,6 +813,8 @@ export function ClientPortal() {
         ``,
         `${SERVICE_DETAILS_LABEL}:`,
         serviceDetailsReport || "Not provided",
+        `${TOWN_DETAILS_LABEL}:`,
+        townDetailsReport || "Not provided",
         ``,
         `${CREATOR_LINKS_LABEL}:`,
         creatorLinksReportText(creatorLinksText) || "Not provided",
@@ -990,7 +998,7 @@ export function ClientPortal() {
         `Competitors / examples:`, block(competitors) || "Not provided",
         ``,
         `${REVIEWS_LABEL}:`, reviewsReportText(reviewsText) || "Not provided",
-        ``, `${SERVICE_DETAILS_LABEL}:`, serviceDetailsReport || "Not provided",
+        ``, `${SERVICE_DETAILS_LABEL}:`, serviceDetailsReport || "Not provided", ``, `${TOWN_DETAILS_LABEL}:`, townDetailsReport || "Not provided",
         ``, `${CREATOR_LINKS_LABEL}:`, creatorLinksReportText(creatorLinksText) || "Not provided",
         ``,
         ...designReportLines(design),
@@ -1194,6 +1202,7 @@ export function ClientPortal() {
                     {showSitePreview && planHasServicePages(previewTier) ? <OptionalSection defaultOpen={Boolean(serviceDetailsReport)} hint="Your plan includes a page of its own for every service you describe here." title="More about each service"><ServiceDetailsFields onChange={setServiceDetailsText} services={siteServices} value={serviceDetailsText} /></OptionalSection> : null}
                     <label className="auth-label" htmlFor="brand-notes">Why do customers pick you? <em className="required-mark">(required)</em></label><textarea id="brand-notes" maxLength={2000} onChange={(event) => setBrandNotes(event.target.value)} placeholder="Example: Family owned since 1998, same-day visits, and we clean up after every job." value={brandNotes} />
                     <label className="auth-label" htmlFor="locations">Where do you work? <em className="required-mark">(required, unless you are national or online)</em></label><textarea id="locations" maxLength={2000} onChange={(event) => setLocations(event.target.value)} placeholder="Example: Sacramento CA, Roseville CA, Folsom CA. List every location if you have more than one." value={locations} />
+                    {showSitePreview && planHasTownPages(previewTier) ? <OptionalSection defaultOpen={Boolean(townDetailsReport)} hint="Your plan includes a page of its own for each town you describe here." title="Towns you serve"><TownDetailsFields onChange={setTownDetailsText} served={locations} value={townDetailsText} /></OptionalSection> : null}
                     <div className="setup-form-grid">
                       <label><span>Company size</span><select className="auth-input" onChange={(event) => setCompanyScale(event.target.value)} value={companyScale}><option>Local business</option><option>Regional company</option><option>National company</option><option>Enterprise / large organization</option></select></label>
                       <label><span>How you work</span><select className="auth-input" onChange={(event) => setLocationType(event.target.value)} value={locationType}><option>Single location</option><option>Multiple locations</option><option>Service areas / no storefront</option><option>National / online</option></select></label>

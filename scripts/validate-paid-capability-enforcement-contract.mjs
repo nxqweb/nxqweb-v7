@@ -389,7 +389,6 @@ const directGuard = new Map([
   ["verify-deployment-connection", "nxq_authorize_paid_capability"],
 ]);
 const claimedGuard = new Map([
-  ["build-business-location-pages", "claim_next_external_automation_job"],
   ["build-business-seo-artifacts", "claim_next_external_automation_job"],
   ["build-business-website", "claim_next_external_automation_job"],
   ["check-my-upload", "claim_client_file_check"],

@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, CheckCircle2, Copy, ExternalLink, Info, MapPin, TriangleAlert } from "lucide-react";
 import { GoogleConnect } from "../components/GoogleConnect";
-import { checkFacts, checkSummary, copyBlocks, descriptionMax, emptyFacts, factsProblem, friendlyFactsError, hoursToWeek, maxPeriodsPerDay, weekProblem, weekToHours, type BusinessFacts, type BusinessFactsApi, type BusinessFactsState, type CheckItem, type Week } from "../lib/businessFacts";
+import { OpeningHoursFields } from "../components/OpeningHoursFields";
+import { checkFacts, checkSummary, copyBlocks, descriptionMax, emptyFacts, factsProblem, friendlyFactsError, hoursToWeek, weekProblem, weekToHours, type BusinessFacts, type BusinessFactsApi, type BusinessFactsState, type CheckItem, type Week } from "../lib/businessFacts";
 import type { GoogleProfileApi, GoogleReturn } from "../lib/googleProfile";
 import "../styles/google-local.css";
 
@@ -9,7 +10,6 @@ import "../styles/google-local.css";
 // Nothing on this page changes Google by itself: without the connection it is copy and paste, with it the client presses Send (or turns autopilot on).
 const toneIcon: Record<CheckItem["tone"], typeof Info> = { good: CheckCircle2, fix: TriangleAlert, tip: Info };
 const toneWord: Record<CheckItem["tone"], string> = { good: "Good", fix: "Fix", tip: "Tip" };
-const days = [[1, "Monday"], [2, "Tuesday"], [3, "Wednesday"], [4, "Thursday"], [5, "Friday"], [6, "Saturday"], [0, "Sunday"]] as const;
 const emptyWeek: Week = [[], [], [], [], [], [], []];
 type TextField = "name" | "phone" | "website" | "serviceArea" | "addressLine" | "city" | "region" | "postal" | "country";
 
@@ -93,20 +93,7 @@ export function ClientGoogle({ api, google = null, returned = null }: { api: Bus
           </div>
           <h3>Opening hours</h3>
           <label className="google-check"><input type="checkbox" checked={draft.byAppointment} onChange={(event) => set({ byAppointment: event.target.checked })} /> <span>I only work by appointment</span></label>
-          {!draft.byAppointment ? <div data-testid="facts-hours">{days.map(([day, label]) => (
-            <div className="google-day" key={day}>
-              <label className="google-check"><input type="checkbox" checked={week[day].length > 0} onChange={(event) => setDay(day, event.target.checked ? [{ start: "09:00", end: "17:00" }] : [])} /> <span>{label}</span></label>
-              {week[day].length === 0 ? <span className="subtle">Closed</span> : <div>{week[day].map((period, index) => (
-                <div className="google-period" key={index}>
-                  <input className="auth-input" type="time" aria-label={`${label} opens${index ? ` (${index + 1})` : ""}`} value={period.start} onChange={(event) => setDay(day, week[day].map((row, at) => (at === index ? { ...row, start: event.target.value } : row)))} />
-                  <span aria-hidden="true">to</span>
-                  <input className="auth-input" type="time" aria-label={`${label} closes${index ? ` (${index + 1})` : ""}`} value={period.end} onChange={(event) => setDay(day, week[day].map((row, at) => (at === index ? { ...row, end: event.target.value } : row)))} />
-                  {index > 0 ? <button className="icon-btn" type="button" onClick={() => setDay(day, week[day].filter((_, at) => at !== index))}>Remove</button>
-                    : week[day].length < maxPeriodsPerDay ? <button className="icon-btn" type="button" onClick={() => setDay(day, [...week[day], { start: "18:00", end: "21:00" }])}>Add more hours</button> : null}
-                </div>
-              ))}</div>}
-            </div>
-          ))}<p className="subtle">Open past midnight? Just set the closing time, for example 6:00 PM to 2:00 AM.</p></div> : null}
+          {!draft.byAppointment ? <OpeningHoursFields onDay={setDay} week={week} /> : null}
           <button className="wide-btn" type="button" disabled={busy} onClick={() => void save()}>{busy ? "Saving..." : "Save my details"}</button>
         </section>
 
