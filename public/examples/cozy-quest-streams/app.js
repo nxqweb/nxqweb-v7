@@ -619,7 +619,13 @@ function render() {
       const number = document.createElement('span');
       number.textContent = String(index + 1).padStart(2, '0');
       const heading = document.createElement('h3');
-      heading.textContent = service.title || 'Service';
+      // From Growth up a service can have its own page. Only an address of that one shape is ever used.
+      if (typeof service.page === 'string' && /^\/service\/[a-z0-9]+(?:-[a-z0-9]+)*\/$/.test(service.page)) {
+        const link = document.createElement('a');
+        link.href = service.page;
+        link.textContent = service.title || 'Service';
+        heading.append(link);
+      } else heading.textContent = service.title || 'Service';
       const body = document.createElement('p');
       body.textContent = service.description || '';
       article.append(number, heading, body);
