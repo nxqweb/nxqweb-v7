@@ -516,6 +516,17 @@ dialog::backdrop { background: rgba(0, 0, 0, .35); -webkit-backdrop-filter: blur
 .portal-page:hover { background: var(--fill); text-decoration: none; }
 .portal-page[aria-current="page"] { background: var(--card); font-weight: 600; }
 .portal-more-tabs { display: none; }
+/* Not much room (laptop): words only, and the report button keeps just its icon. The bar is never wider than 1120px, so seven or more tabs need the same on any screen. */
+@media (min-width: 881px) and (max-width: 1240px) {
+  .portal-bar-client .portal-tab { padding-inline: 11px; }
+  .portal-bar-client .portal-tab svg { display: none; }
+  .portal-bar-client .portal-bar-actions .report-problem-btn { width: 44px; padding: 0; }
+  .portal-bar-client .portal-bar-actions .report-problem-btn .report-problem-label { display: none; }
+}
+@media (min-width: 881px) {
+  .portal-bar-client:has(.portal-tab:nth-child(8)) .portal-tab { padding-inline: 11px; }
+  .portal-bar-client:has(.portal-tab:nth-child(8)) .portal-tab svg { display: none; }
+}
 .portal-bar-actions { display: flex; align-items: center; gap: 8px; }
 .portal-bar-actions .report-problem-btn { position: static; min-height: 44px; }
 .portal-bar-actions .report-problem-btn .report-problem-label { white-space: nowrap; }

@@ -1,7 +1,7 @@
 /* The client's Account page. Colors come from the agency tokens (src/styles/agency/tokens.css); every state is a word, color only supports it. */
 .account-page { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
-.account-page > .panel { margin: 0; }
-.account-plan, .account-links { grid-column: 1 / -1; }
+.account-page > .panel { grid-column: auto; margin: 0; }
+.account-page > :is(.account-plan, .account-links) { grid-column: 1 / -1; }
 .account-page a:not(.icon-btn, .wide-btn) { text-decoration: underline; }
 
 .account-plan-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
@@ -25,7 +25,6 @@
 .account-rows li strong, .account-rows li span:not(.account-pill) { display: block; }
 .account-rows li span:not(.account-pill) { color: var(--ink-2); font-size: .9rem; }
 .account-side { display: flex; flex: none; align-items: center; gap: 10px; }
-.account-payments .account-side, .account-side:has(> strong) { display: block; text-align: right; }
 .account-page .account-next { margin: 8px 0; color: var(--ink); }
 
 .account-usage { display: grid; gap: 18px; }

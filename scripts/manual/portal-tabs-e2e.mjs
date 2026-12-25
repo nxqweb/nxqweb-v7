@@ -12,6 +12,7 @@ const product = (slug, status = "active") => ({ product: slug, name: slug, tier:
 const people = {
   everything: { products: [product("business"), product("commerce"), product("booking")], tabs: ["Home", "Website", "Store", "Booking", "Shield", "Account"], family: "business", billing: "active" },
   website: { products: [product("business")], tabs: ["Home", "Website", "Shield", "Account"], family: "business", billing: "not_configured" },
+  most: { products: [product("business"), product("commerce"), product("booking"), product("membership")], tabs: ["Home", "Website", "Store", "Booking", "Members", "Shield", "Account"], family: "business", billing: "past_due" },
   store: { products: [product("commerce")], tabs: ["Home", "Store", "Shield", "Account"], family: "commerce", billing: "active" },
 };
 async function open(browser, who, width, { theme = "dark", down = [] } = {}) {
@@ -24,16 +25,18 @@ async function open(browser, who, width, { theme = "dark", down = [] } = {}) {
   await page.route("**/auth/v1/**", (r) => json(r, r.request().url().includes("/user") ? user : {}));
   await page.route("**/rest/v1/**", (r) => {
     const url = r.request().url(); const one = /pgrst\.object/.test(r.request().headers().accept || "");
+    const row = (value) => json(r, one ? value : [value]);
     if (r.request().method() === "OPTIONS") return json(r, {});
     if (down.some((name) => url.includes(name))) return json(r, { message: "down" }, 500);
     if (url.includes("/rpc/list_my_products")) return json(r, person.products);
-    if (url.includes("/rpc/current_client_operational_health")) return json(r, { nxq_id: "TER-104-882", production_url: who === "everything" ? "https://maplestreetbakery.com" : null, recent_checks: [], open_alerts: 0 });
+    if (url.includes("/rpc/current_client_operational_health")) return json(r, { nxq_id: "TER-104-882", production_url: who === "everything" ? "https://maplestreet.example" : null, recent_checks: [], open_alerts: 0 });
+    if (url.includes("/rpc/current_client_payment_receipts") || url.includes("/rpc/current_client_payment_options")) return json(r, { code: "PGRST202", message: "not there yet" }, 404);
     if (url.includes("/rpc/current_client_value_history")) return json(r, { payments: person.billing === "active" ? [{ id: "p2", provider: "manual", status: "active", amount: 100, currency: "USD", recorded_at: "2026-12-01T18:00:00Z" }, { id: "p1", provider: "manual", status: "active", amount: 100, currency: "USD", recorded_at: "2026-11-01T18:00:00Z" }] : [] });
     if (url.includes("/rpc/get_commerce_usage_summary")) return json(r, { products_used: 12, monthly_product_limit: 75, images_used: 41, monthly_image_limit: 300, resets_at: "2027-01-01T00:00:00Z" });
     if (url.includes("/rpc/current_client_domain_page")) return json(r, []);
-    if (url.includes("/product_families")) return json(r, one ? { slug: person.family, name: "Terium" } : []);
-    if (url.includes("/product_family_tiers")) return json(r, one ? { tier_key: "growth", name: "Growth" } : []);
-    if (url.includes("/clients")) { const c = { id: "c1", business_name: "Maple Street Bakery", contact_name: "Ana Example", contact_email: "hello@maplestreetbakery.com", contact_phone: "(555) 010-1234", client_code: "C-0042", created_at: "2026-10-15T12:00:00Z", billing_status: person.billing, billing_due_at: person.billing === "active" ? "2027-01-01T18:00:00Z" : null, monthly_price: 100, paused_at: null, cancelled_at: null, product_family_id: "f1", product_tier_id: "t1", status: "approved" }; return json(r, one ? c : [c]); }
+    if (url.includes("/product_families")) return row({ slug: person.family, name: "Terium" });
+    if (url.includes("/product_family_tiers")) return row({ tier_key: "growth", name: "Growth" });
+    if (url.includes("/clients")) { const c = { id: "c1", business_name: "Maple Street Bakery", contact_name: "Ana Example", contact_email: "hello@maplestreet.example", contact_phone: "(555) 010-1234", client_code: "C-0042", created_at: "2026-10-15T12:00:00Z", billing_status: person.billing, billing_due_at: person.billing === "active" ? "2027-01-01T18:00:00Z" : null, monthly_price: 100, paused_at: null, cancelled_at: null, product_family_id: "f1", product_tier_id: "t1", status: "approved" }; return json(r, one ? c : [c]); }
     return json(r, one ? null : []);
   });
   return { page, errors };
@@ -42,7 +45,7 @@ const tabNames = (page) => page.locator(".portal-tabs a:visible").allInnerTexts(
 const sideways = (page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
 const browser = await chromium.launch();
 await Promise.all(Object.keys(people).map(async (who) => {
-  for (const [size, width] of [["computer", 1280], ["laptop", 1000], ["phone", 360]]) {
+  for (const [size, width] of [["computer", 1280], ["laptop", 1000], ["small laptop", 900], ["phone", 360]]) {
     const { page, errors } = await open(browser, who, width);
     await page.goto(`${base}/client/account`);
     await page.getByTestId("account-plan").waitFor({ timeout: 25000 });

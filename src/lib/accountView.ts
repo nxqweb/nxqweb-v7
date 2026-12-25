@@ -1,6 +1,6 @@
-// What the client's Account page says: plan, what is included, products, payments and contact details, all from what the database really holds.
+// What the client's Account page says: plan, what is included, products, next payment and contact details, all from what the database really holds.
 // Pure functions, no React and no database, so a test can pin every sentence. Rule: something that could not be read is left out or says so; it is never shown as zero or guessed.
-import { formatStatus, formatUsd } from "./format.ts";
+import { formatStatus } from "./format.ts";
 import { productFamilyCatalog, productTiers } from "./productCatalog.ts";
 import type { MyProduct } from "./myProducts.ts";
 
@@ -28,7 +28,7 @@ export function planStatus(client: AccountClient): { tone: AccountTone; label: s
   if (client.cancelledAt || client.billingStatus === "cancelled") return { tone: "problem", label: "Cancelled", detail: "You are not billed any more." };
   if (client.billingStatus === "frozen") return { tone: "problem", label: "Paused", detail: "Your service is paused until a payment is sorted out." };
   if (client.pausedAt) return { tone: "problem", label: "Paused", detail: "Your site stays visible, but takes no new orders, requests or inquiries." };
-  if (client.billingStatus === "past_due" || client.billingStatus === "freeze_review") return { tone: "problem", label: "Payment late", detail: "Your service still works. Please look at Billing." };
+  if (client.billingStatus === "past_due" || client.billingStatus === "freeze_review") return { tone: "problem", label: "Payment late", detail: "Your service still works. Please pay soon so it stays on." };
   if (client.billingStatus === "active") return { tone: "good", label: "Active", detail: "Your plan is on." };
   return { tone: "waiting", label: "Not started yet", detail: "Your plan starts once your first payment is in." };
 }
@@ -64,29 +64,15 @@ export function productLines(items: MyProduct[], mainFamily: string): ProductLin
   });
 }
 
-export type PaymentLine = { id: string; amount: string; at: string; how: string; state: string };
-const paymentStates: Record<string, string> = { active: "Recorded", paid: "Paid", succeeded: "Paid", refunded: "Refunded", failed: "Did not go through", pending: "Waiting" };
-export function paymentLines(history: unknown): PaymentLine[] | null {
-  const rows = history && typeof history === "object" ? (history as { payments?: unknown }).payments : null;
-  if (!Array.isArray(rows)) return null;
-  return rows.flatMap((row) => {
-    if (!row || typeof row !== "object") return [];
-    const r = row as Record<string, unknown>;
-    const amount = Number(r.amount); const at = dateOrNull(r.recorded_at); const id = text(r.id);
-    if (!id || !at || !Number.isFinite(amount)) return [];
-    const currency = /^[A-Za-z]{3}$/.test(text(r.currency)) ? text(r.currency).toUpperCase() : "USD";
-    const status = text(r.status);
-    return [{
-      id, at, amount: currency === "USD" ? formatUsd(amount) : `${amount.toFixed(2)} ${currency}`,
-      how: text(r.provider) === "manual" ? "Paid to Terium directly" : text(r.provider) === "stripe" ? "Card, through Stripe" : formatStatus(text(r.provider)) || "Payment",
-      state: paymentStates[status] ?? (formatStatus(status) || "Recorded"),
-    }];
-  });
+// Same rule as the Billing page: the pay card shows only while a payment can be due.
+export function payCardFor(client: AccountClient): { show: boolean; first: boolean } {
+  return { show: !client.cancelledAt && !["active", "cancelled", "complimentary"].includes(client.billingStatus), first: ["not_configured", "activation_pending"].includes(client.billingStatus) };
 }
 
 export function nextPayment(client: AccountClient): { date: string | null; sentence: string } {
   if (client.cancelledAt || client.billingStatus === "cancelled") return { date: null, sentence: "No more payments: your plan is cancelled." };
   if (client.dueAt) return { date: client.dueAt, sentence: "" };
+  if (payCardFor(client).show) return { date: null, sentence: "" }; // the pay card says what is due
   return { date: null, sentence: client.billingStatus === "active" ? "No date is set for your next payment yet." : "Nothing is due yet." };
 }
 

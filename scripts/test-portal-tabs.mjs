@@ -3,7 +3,7 @@
 import fs from "node:fs";
 import { hasUntilKnown, phoneTabKeys, portalTabs, tabForPath, tabsFor, whatClientHas } from "../src/lib/portalTabs.ts";
 import { productsFromRows, unknownProducts } from "../src/lib/myProducts.ts";
-import { clientFromRow, contactProblem, nextPayment, paymentLines, planIncludes, planStatus, planTitle, productLines, websiteAddress } from "../src/lib/accountView.ts";
+import { clientFromRow, contactProblem, nextPayment, payCardFor, planIncludes, planStatus, planTitle, productLines, websiteAddress } from "../src/lib/accountView.ts";
 import { meter, readUsage } from "../src/lib/accountUsage.ts";
 import { productTiers } from "../src/lib/productCatalog.ts";
 
@@ -51,10 +51,8 @@ check("a website plan lists the same promises as the plans page", planIncludes({
 check("a store plan is not described with website promises", planIncludes({ family: "commerce", tier: "growth", tierName: "Growth" }).length === 0);
 const lines = productLines(productsFromRows([row("business"), row("booking", "paused"), row("commerce", "active", false), row("menu", "cancelled")]).items, "business");
 check("each product shows its true state", lines.map((l) => `${l.label}:${l.state}`).join() === "Website:On,Booking:Paused,Store:Not on yet" && lines[0].detail === "Your main plan" && lines[1].detail === "Added to your account");
-const paid = paymentLines({ payments: [{ id: "p1", provider: "manual", status: "active", amount: 50, currency: "USD", recorded_at: "2026-12-01T00:00:00Z" }, { id: "", amount: 5 }, { id: "p2", provider: "stripe", status: "refunded", amount: "20", currency: "EUR", recorded_at: "2026-12-02T00:00:00Z" }] });
-check("payments are shown as stored, junk rows are dropped", paid.length === 2 && paid[0].amount === "$50.00" && paid[0].state === "Recorded" && paid[1].amount === "20.00 EUR" && paid[1].state === "Refunded");
-check("payments that could not be read are not an empty list", paymentLines(null) === null && paymentLines({}) === null && paymentLines({ payments: [] }).length === 0);
-check("no next payment is made up", nextPayment(client()).date === null && /No date/.test(nextPayment(client()).sentence) && nextPayment(client({ billing_due_at: "2027-01-01T00:00:00Z" })).date === "2027-01-01T00:00:00Z" && nextPayment(client({ billing_due_at: "2027-01-01T00:00:00Z", billing_status: "cancelled" })).date === null);
+check("the pay card shows only while a payment can be due", payCardFor(client({ billing_status: "not_configured" })).show && payCardFor(client({ billing_status: "not_configured" })).first && payCardFor(client({ billing_status: "past_due" })).show && !payCardFor(client({ billing_status: "past_due" })).first && !payCardFor(client()).show && !payCardFor(client({ billing_status: "past_due", cancelled_at: "2026-12-01T00:00:00Z" })).show);
+check("no next payment is made up", nextPayment(client({ billing_status: "past_due" })).sentence === "" && nextPayment(client()).date === null && /No date/.test(nextPayment(client()).sentence) && nextPayment(client({ billing_due_at: "2027-01-01T00:00:00Z" })).date === "2027-01-01T00:00:00Z" && nextPayment(client({ billing_due_at: "2027-01-01T00:00:00Z", billing_status: "cancelled" })).date === null);
 check("the website address is the connected domain, then the published one, and never a waiting domain", websiteAddress([{ domain_name: "maple.example", automation_state: "connected" }], "https://x.netlify.app").host === "maple.example" && websiteAddress([{ domain_name: "maple.example", automation_state: "requested" }], "https://x.netlify.app").host === "x.netlify.app" && websiteAddress([], null) === null && websiteAddress([], "javascript:alert(1)") === null);
 
 const m = meter("a", "A", 12, 75);

@@ -1,4 +1,4 @@
--- DRAFT 55 (not applied). A client changes their own contact name and phone on /client/account.
+-- DRAFT 61 (not applied). A client changes their own contact name and phone on /client/account.
 -- Why: signed-in clients have no right to change their own row, so today these two can only be changed by asking. Company name, plan, price and status stay out of reach on purpose.
 -- What it adds: one function that writes two columns of the caller's own row. No table change, no new right on the table.
 -- After it is applied: set contactEditOn to true in src/lib/accountContact.ts, take the entry out of scripts/lib/waiting-for-draft.mjs, publish the site.

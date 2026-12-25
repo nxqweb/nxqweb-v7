@@ -53,6 +53,8 @@ const blockerGuidance: Record<string, string> = {
 
 function nextAction(check: Check) {
   if (!check.required && check.waived_reason) return `Waived for launch: ${check.waived_reason}`;
+  // The weekly drill only compares saved version numbers; it never brings anything back, so it must not read as a proven restore.
+  if (check.status === "ready" && check.check_key === "backup_restore_passed") return "The saved version notes match. This is a check on paper: do one real restore on a spare project before launch.";
   if (check.status === "ready") return "Verified by current evidence.";
   if (check.status === "not_applicable") return "Not required in the current launch mode.";
   return blockerGuidance[check.check_key] || "Open the evidence details, complete the named staging proof, and refresh readiness.";

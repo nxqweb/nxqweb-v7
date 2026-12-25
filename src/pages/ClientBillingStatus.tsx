@@ -3,6 +3,9 @@ import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, CheckCircle2, Clock3, MessageCircle, Snowflake } from "lucide-react";
 import { appConfig } from "../lib/appConfig";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
+import { PaymentReceipts } from "../components/PaymentReceipts";
+import { PlanPayCard } from "../components/PlanPayCard";
+import { paymentRequestMessage } from "../lib/planPayment";
 import { formatStatus, formatUsd as formatMoney } from "../lib/format";
 
 type ClientBillingRow = {
@@ -91,6 +94,12 @@ export function ClientBillingStatus() {
     void loadBilling();
   }, []);
 
+  async function askForPaymentLink() {
+    if (!supabase) return false;
+    const result = await supabase.rpc("send_client_portal_message", { message_text: paymentRequestMessage() });
+    return !result.error;
+  }
+
   const state = useMemo(() => {
     const status = client?.billing_status || "not_configured";
 
@@ -142,8 +151,8 @@ export function ClientBillingStatus() {
     return {
       tone: "info",
       icon: <Clock3 size={22} />,
-      title: "Billing setup is not complete",
-      body: "Billing has not been fully configured yet. Contact support if you expected your subscription to be active.",
+      title: "Your plan is not active yet",
+      body: "Your plan switches on when your first payment arrives. If you have already paid, press \"I have paid\" in your client portal and a person will check it.",
     };
   }, [client]);
 
@@ -176,6 +185,10 @@ export function ClientBillingStatus() {
                 </div>
               </div>
             </section>
+
+            {["active", "cancelled", "complimentary"].includes(client.billing_status) ? null : <PlanPayCard firstPayment={["not_configured", "activation_pending"].includes(client.billing_status)} onAskForLink={askForPaymentLink} price={Number(client.monthly_price) || 0} />}
+
+            <PaymentReceipts businessName={client.business_name} />
 
             <section className="panel panel-wide">
               <h2>{client.business_name}</h2>

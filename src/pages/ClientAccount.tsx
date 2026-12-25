@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
 import { Bell, Check, CircleUserRound, Gauge, KeyRound, LayoutGrid, LockKeyhole, LogOut, ReceiptText, RefreshCcw } from "lucide-react";
 import { AccountDetails } from "../components/AccountDetails";
-import { AccountPayments } from "../components/AccountPayments";
+import { PaymentReceipts } from "../components/PaymentReceipts";
+import { PlanPayCard } from "../components/PlanPayCard";
 import { readAccount, type Account } from "../lib/accountRead";
-import { planIncludes, planStatus, planTitle, productLines, type ProductLine } from "../lib/accountView";
+import { nextPayment, payCardFor, planIncludes, planStatus, planTitle, productLines, type ProductLine } from "../lib/accountView";
 import { formatUsd } from "../lib/format";
+import { paymentRequestMessage } from "../lib/planPayment";
 import { signOutToLogin } from "../lib/signOut";
+import { supabase } from "../lib/supabaseClient";
 import "../styles/account.css";
 
 const settingsLinks = [
@@ -15,11 +18,18 @@ const settingsLinks = [
   { href: "/client/billing", label: "Billing and cancelling", icon: ReceiptText },
 ];
 
+async function askForPaymentLink() {
+  if (!supabase) return false;
+  return !(await supabase.rpc("send_client_portal_message", { message_text: paymentRequestMessage() })).error;
+}
+
 function PlanCard({ account }: { account: Account }) {
   const { client, plan, planRead } = account;
   const title = planTitle(plan);
   const status = planStatus(client);
   const includes = planIncludes(plan);
+  const next = nextPayment(client);
+  const pay = payCardFor(client);
   return (
     <section className="panel panel-wide account-plan" data-testid="account-plan">
       <div className="account-plan-head">
@@ -31,6 +41,8 @@ function PlanCard({ account }: { account: Account }) {
         {title ? <span className={`account-pill ${status.tone}`}>{status.label}</span> : null}
       </div>
       {title ? <p className="subtle">{status.detail}</p> : null}
+      {next.date || next.sentence ? <p className="account-next" data-testid="account-next">{next.date ? <>{pay.show ? "Payment due" : "Next payment"}: <strong>{new Date(next.date).toLocaleDateString("en-US", { dateStyle: "long" })}</strong></> : next.sentence}</p> : null}
+      {title && pay.show ? <PlanPayCard firstPayment={pay.first} onAskForLink={askForPaymentLink} price={client.monthlyPrice ?? 0} /> : null}
       {includes.length ? <><h3>What is included</h3><ul className="account-includes">{includes.map((line) => <li key={line}><Check size={16} aria-hidden /><span>{line}</span></li>)}</ul></> : null}
       <div className="account-actions"><a className="wide-btn" href="/client/settings">Change plan</a></div>
     </section>
@@ -96,7 +108,7 @@ export function ClientAccount() {
             <PlanCard account={account} />
             <Products account={account} />
             <Usage account={account} />
-            <AccountPayments client={account.client} payments={account.payments} />
+            <PaymentReceipts businessName={account.client.businessName} />
             <AccountDetails client={account.client} onSaved={(contactName, contactPhone) => setAccount({ ...account, client: { ...account.client, contactName, contactPhone } })} signInEmail={account.signInEmail} teriumId={account.teriumId} website={account.website} websiteRead={account.websiteRead} />
             <nav aria-label="Account settings" className="panel panel-wide account-links">{settingsLinks.map(({ href, label, icon: Icon }) => <a className="icon-btn" href={href} key={href}><Icon size={18} aria-hidden /> {label}</a>)}</nav>
           </div>
