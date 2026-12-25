@@ -16,6 +16,7 @@ ok("a huge count is capped so the line stays short", () => assert.equal(buildNee
 ok("a fractional count is truncated to a whole number", () => assert.equal(buildNeedsYou({ newBookingRequests: 2.9 })[0].count, 2));
 
 const bar = read("src/components/PortalFindBar.tsx");
+const needsYou = read("src/components/PortalNeedsYou.tsx");
 ok("all four signals show in the fixed order: booking, unpaid orders, leads, customer requests", () => {
   const items = buildNeedsYou({ newBookingRequests: 1, unpaidOrders: 2, newLeads: 3, newCustomerRequests: 4 });
   assert.deepEqual(items.map((i) => i.id), ["booking-requests", "unpaid-orders", "new-leads", "customer-requests"]);
@@ -53,12 +54,13 @@ ok("the readers only call the three existing read functions and never write", ()
   const all = fs.readdirSync(new URL("../supabase/migrations/", import.meta.url)).map((f) => read(`supabase/migrations/${f}`)).join("\n");
   for (const f of fns) assert.ok(new RegExp(`function public\\.${f}\\(`).test(all), `no migration defines ${f}`);
 });
-ok("the bar asks for the counts once, and a failure stays quiet", () => { const bar2 = read("src/components/PortalFindBar.tsx"); assert.match(bar2, /readNeedsYouCounts\(supabase\)/); assert.match(bar2, /if \(!supabase\) return;/); });
-ok("the bar only reads: no write, send, confirm or provider call", () => {
+ok("the Needs you list asks for the counts once, and a failure stays quiet", () => { assert.equal((needsYou.match(/readNeedsYouCounts\(supabase\)/g) || []).length, 1); assert.match(needsYou, /if \(!supabase\) return;/); });
+ok("with nothing waiting the Needs you list takes no room at all", () => assert.match(needsYou, /if \(needs\.length === 0\) return null;/));
+ok("the bar and the list only read: no write, send, confirm or provider call", () => { for (const bar of [read("src/components/PortalFindBar.tsx"), needsYou]) {
   assert.ok(!/\.(insert|update|delete|upsert)\(/.test(bar));
   assert.ok(!/fetch\(|functions\.invoke|dangerouslySetInnerHTML|innerHTML|SECRET|TOKEN/i.test(bar));
   assert.ok(!/\.(confirm\w*|updateRequest|deleteRequest|saveSettings|saveService|saveHours|setPublic|ensure)\(/.test(bar), "must not call a changing gateway method");
-});
+} });
 ok("the search box has a label, is a search form and announces results politely", () => {
   assert.match(bar, /<label[^>]*htmlFor="portal-find-input"/);
   assert.match(bar, /role="search"/);
@@ -69,16 +71,21 @@ ok("closed products stay hidden from search (Booking, Members and the store only
   assert.match(bar, /showsProduct\(products, "commerce"\)/);
   assert.match(bar, /showsProduct\(products, "booking"\)/);
   assert.match(bar, /showsProduct\(products, "membership"\)/);
-  assert.match(bar, /hasBooking \? \[bookingQuickLink, todayQuickLink\]/);
+  assert.match(bar, /booking: hasBooking, members: hasMembers/);
+  assert.match(bar, /hasBooking \? \[todayQuickLink\]/);
 });
 ok("the booking count is only asked for when the client has Booking, and a failure stays quiet", () => {
-  assert.match(bar, /if \(!hasBooking \|\| !ownerBookingGateway\) return;/);
-  assert.match(bar, /\(\) => undefined\)/);
+  assert.match(needsYou, /if \(!hasBooking \|\| !ownerBookingGateway\) return;/);
+  assert.match(needsYou, /showsProduct\(products, "booking"\)/);
+  assert.match(needsYou, /\(\) => undefined\)/);
 });
-ok("it is mounted once on the portal home, above the security card", () => {
+ok("each is mounted once on the portal home: what needs the client near the top, the search last and never next to the open setup form", () => {
   const page = read("src/pages/ClientPortal.tsx");
   assert.equal((page.match(/<PortalFindBar \/>/g) || []).length, 1);
-  assert.ok(page.indexOf("<PortalFindBar />") < page.indexOf("<ClientWebsiteSecurity />"));
+  assert.equal((page.match(/<PortalNeedsYou \/>/g) || []).length, 1);
+  assert.ok(page.indexOf("<PortalNeedsYou />") < page.indexOf("<ClientWebsiteSecurity />"));
+  assert.ok(page.indexOf("<PortalFindBar />") > page.indexOf("<AssistantChat"));
+  assert.match(page, /\{!setupIsOpen \? <PortalFindBar \/> : null\}/);
   assert.match(page, /import \{ PortalFindBar \} from "..\/components\/PortalFindBar";/);
 });
 ok("every link the bar can offer is a real route", () => {

@@ -60,7 +60,7 @@ await Promise.all(Object.keys(people).map(async (who) => {
     if (who === "everything") {
       await page.goto(`${base}/client/business`);
       await page.getByTestId("portal-pages").waitFor();
-      ok(`${size}: the Website tab opens with its own pages`, /Leads[\s\S]*Reports[\s\S]*Domain/.test(await page.getByTestId("portal-pages").innerText()));
+      ok(`${size}: the Website tab opens with its own pages`, /Leads[\s\S]*Domain[\s\S]*More pages/.test(await page.getByTestId("portal-pages").innerText()));
       if (process.env.OUT) await page.screenshot({ path: `${process.env.OUT}/website-tab-${size}.png` });
       if (size === "phone") {
         await page.getByTestId("portal-more-open").click();

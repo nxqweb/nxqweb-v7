@@ -24,9 +24,9 @@ export function minutesLeft(step: SetupStep) {
 export type RequiredAnswers = { industry: string; services: string; brandNotes: string; locations: string; businessPhone: string; styleDirection: string; pagesNeeded: string };
 export type MissingAnswer = { step: SetupStep; fieldId: string; label: string };
 const REQUIRED: (MissingAnswer & { key: keyof RequiredAnswers })[] = [
-  { key: "industry", step: 1, fieldId: "industry", label: "Your industry" },
-  { key: "services", step: 1, fieldId: "services", label: "Your services or products" },
-  { key: "brandNotes", step: 1, fieldId: "brand-notes", label: "What makes you different" },
+  { key: "industry", step: 1, fieldId: "industry", label: "What kind of business it is" },
+  { key: "services", step: 1, fieldId: "services", label: "What you sell or do" },
+  { key: "brandNotes", step: 1, fieldId: "brand-notes", label: "Why customers pick you" },
   { key: "locations", step: 1, fieldId: "locations", label: "Where you work" },
   { key: "businessPhone", step: 2, fieldId: "business-phone", label: "Your business phone" },
   { key: "styleDirection", step: 3, fieldId: "style-direction", label: "Your style in a few words" },

@@ -229,7 +229,7 @@ label > .field-hint { margin-top: -4px; }
 .lux-btn-primary:hover { background: var(--tint-press); }
 .lux-btn-primary:active { transform: scale(.985); }
 .premium-signup-card { width: 100%; padding: 0; }
-.premium-signup-card .lux-section-head { max-width: 620px; margin: 20px auto 0; text-align: center; }
+.premium-signup-card .lux-section-head { max-width: 620px; margin: 20px auto 24px; text-align: center; }
 .premium-signup-card .lux-section-head > span { display: inline-flex; align-items: center; gap: 6px; color: var(--link); font-size: .95rem; font-weight: 600; }
 .premium-signup-card .lux-section-head h2 { margin: 6px 0 10px; font-size: clamp(1.9rem, 1.4rem + 2vw, 2.8rem); font-weight: 700; line-height: 1.1; letter-spacing: -.025em; }
 .premium-signup-card .lux-section-head p { color: var(--ink-2); }
@@ -571,7 +571,7 @@ button.receptionist-item { cursor: pointer; }
 .portal-bar-client .portal-tab[aria-current="page"] { background: var(--fill-strong); }
 .portal-pages { position: relative; display: flex; gap: 4px; padding: 6px max(24px, calc((100% - 1120px) / 2)); overflow-x: auto; scrollbar-width: none; background: var(--fill-strong); }
 .portal-pages::-webkit-scrollbar { display: none; }
-.portal-page { display: inline-flex; flex: none; align-items: center; min-height: 44px; padding: 6px 14px; border-radius: 999px; color: var(--ink); font-size: .92rem; }
+.portal-page { border: 0; background: none; cursor: pointer; display: inline-flex; flex: none; align-items: center; min-height: 44px; padding: 6px 14px; border-radius: 999px; color: var(--ink); font-size: .92rem; }
 .portal-page:hover { background: var(--fill); text-decoration: none; }
 .portal-page[aria-current="page"] { background: var(--card); font-weight: 600; }
 .portal-more-tabs { display: none; }

@@ -20,11 +20,12 @@ check("rows with odd product names are dropped, not trusted", productsFromRows([
 check("usable is only true when the database says exactly true", productsFromRows([{ ...booking, usable: "true" }]).items[0].usable === false && productsFromRows([booking]).items[0].usable === true);
 
 // The portal wiring (parked as a patch until draft 25 became migration 312 on 2026-12-15) now lives in the real component.
-const added = fs.readFileSync("src/components/QuickLinks.tsx", "utf8");
+const added = fs.readFileSync("src/components/PortalFindBar.tsx", "utf8");
+const commerceCards = fs.readFileSync("src/components/QuickLinks.tsx", "utf8");
 const read = fs.readFileSync("src/lib/myProductsRead.ts", "utf8"); // moved out of the component on 2026-12-17 so the portal "Find anything" bar can share the same single read
 check("the portal asks list_my_products once per page load and treats any failure as unknown", /rpc\("list_my_products"\)/.test(read) && /productsRead \?\?=/.test(read) && /res\.error \? unknownProducts/.test(read) && /\(\) => unknownProducts\)/.test(read) && /import \{ readMyProducts \} from "..\/lib\/myProductsRead";/.test(added) && !/rpc\("list_my_products"\)/.test(added));
-check("the Booking card needs BOTH the Booking switch and the product", /booking: Boolean\(ownerBookingGateway\) && showsProduct\(products, "booking"\)/.test(added));
-check("only the portal home asks (the Commerce pages do not show a Booking card)", /if \(!onPortalHome \|\| \(!ownerBookingGateway && !ownerMembershipGateway\)\) return;/.test(added));
+check("Booking shows up in the portal search only with BOTH the Booking switch and the product", /hasBooking = Boolean\(ownerBookingGateway\) && showsProduct\(products, "booking"\)/.test(added) && /booking: hasBooking/.test(added));
+check("the cards under the Commerce pages do not ask which products a client has (they show no Booking card)", !/readMyProducts|ownerBookingGateway|ownerMembershipGateway/.test(commerceCards));
 check("a real migration defines list_my_products (the source may only call functions a migration defines)", fs.readdirSync("supabase/migrations").some((f) => /^312_client_products/.test(f) && /function public\.list_my_products\(/.test(fs.readFileSync(`supabase/migrations/${f}`, "utf8"))));
 check("the parked patch is gone now that it is applied", !fs.existsSync("docs/drafts/patches/25_portal_products.patch"));
 

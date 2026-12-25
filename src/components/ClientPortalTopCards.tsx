@@ -1,23 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
-import {
-  Activity,
-  ArrowRight,
-  Ban,
-  CheckCircle2,
-  Clock3,
-  CreditCard,
-  Route,
-  Snowflake,
-  Sparkles,
-  TriangleAlert,
-} from "lucide-react";
+import { Ban, CircleAlert } from "lucide-react";
 import { createPortal } from "react-dom";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
-import { ClientCommercePortalTab } from "./ClientCommercePortalTab";
 import { ClientJourneySummaryCard } from "./ClientJourneySummaryCard";
-import { ClientOverviewGraph } from "./ClientOverviewGraph";
-import { ClientVisitsGraph } from "./ClientVisitsGraph";
 import { parseLaunchJourney, type ClientLaunchJourney } from "../lib/clientJourney";
+import { homeNextStep } from "../lib/homeNextStep";
+import { homeWarnings } from "../lib/homeWarnings";
+import { PORTAL_CHANGED } from "../lib/portalChanged";
 import { appConfig } from "../lib/appConfig";
 
 type BillingSummary = {
@@ -29,23 +18,12 @@ type BillingSummary = {
 
 type HealthSummary = {
   health?: string;
-  open_alerts?: number;
-  deployment_status?: string | null;
-  nxq_id?: string | null;
-  client_code?: string | null;
-};
-
-type PortalAction = {
-  owner: "client" | "nxq";
-  tone: "info" | "warning" | "danger" | "success";
-  title: string;
-  detail: string;
-  href: string;
-  label: string;
+  production_url?: string | null;
 };
 
 type LoadState = "loading" | "ready" | "error";
 
+// The top of the portal home. One card says what happens now; a warning only shows when something is really wrong.
 export function ClientPortalTopCards() {
   const [host, setHost] = useState<HTMLElement | null>(null);
   const [billing, setBilling] = useState<BillingSummary | null>(null);
@@ -53,7 +31,6 @@ export function ClientPortalTopCards() {
   const [journey, setJourney] = useState<ClientLaunchJourney | null>(null);
   const [billingStateLoad, setBillingStateLoad] = useState<LoadState>("loading");
   const [healthStateLoad, setHealthStateLoad] = useState<LoadState>("loading");
-  const [journeyStateLoad, setJourneyStateLoad] = useState<LoadState>("loading");
   const [summaryError, setSummaryError] = useState("");
 
   useEffect(() => {
@@ -81,7 +58,6 @@ export function ClientPortalTopCards() {
         if (!active) return;
         setBillingStateLoad("error");
         setHealthStateLoad("error");
-        setJourneyStateLoad("error");
         setSummaryError("Portal status is temporarily unavailable because the service connection is not configured.");
         return;
       }
@@ -92,7 +68,6 @@ export function ClientPortalTopCards() {
         if (!active) return;
         setBillingStateLoad("error");
         setHealthStateLoad("error");
-        setJourneyStateLoad("error");
         setSummaryError("Portal status could not be loaded because there is no active session.");
         return;
       }
@@ -132,11 +107,9 @@ export function ClientPortalTopCards() {
       const parsedJourney = parseLaunchJourney(journeyResult.data);
       if (journeyResult.error || !parsedJourney) {
         setJourney(null);
-        setJourneyStateLoad("error");
         failures.push("launch journey");
       } else {
         setJourney(parsedJourney);
-        setJourneyStateLoad("ready");
       }
 
       setSummaryError(
@@ -147,7 +120,10 @@ export function ClientPortalTopCards() {
     }
 
     void loadPortalSummaries();
-    return () => { active = false; };
+    // The setup was sent or something else changed on this page: read again, so this card never says the old thing.
+    const again = () => { void loadPortalSummaries(); };
+    window.addEventListener(PORTAL_CHANGED, again);
+    return () => { active = false; window.removeEventListener(PORTAL_CHANGED, again); };
   }, []);
 
   const effectiveJourney = useMemo(() => {
@@ -192,314 +168,39 @@ export function ClientPortalTopCards() {
     } satisfies ClientLaunchJourney;
   }, [billing, journey]);
 
-  const billingState = useMemo(() => {
-    if (billingStateLoad === "loading") return {
-      tone: "info",
-      icon: <Clock3 size={20} />,
-      title: "Loading billing status",
-      body: "Checking the current billing state for your workspace.",
-    };
-    if (billingStateLoad === "error" || !billing) return {
-      tone: "warning",
-      icon: <TriangleAlert size={20} />,
-      title: "Billing status is unavailable",
-      body: "Terium could not verify billing status right now. No billing state is being assumed from this screen.",
-    };
-
-    const status = billing.billing_status || "not_configured";
-
-    if (status === "frozen") return {
-      tone: "danger",
-      icon: <Snowflake size={20} />,
-      title: "Website service paused",
-      body: "Billing still needs to be resolved. You can sign in and contact support, but new website work and launch actions remain paused.",
-    };
-    if (status === "freeze_review") return {
-      tone: "warning",
-      icon: <Clock3 size={20} />,
-      title: "Billing is under freeze review",
-      body: "The grace period has ended. Service has not been frozen automatically and is waiting for owner review.",
-    };
-    if (status === "past_due") return {
-      tone: "warning",
-      icon: <Clock3 size={20} />,
-      title: "Payment is past due",
-      body: "Your account is in the 14-day grace period. Website service remains available while billing is resolved.",
-    };
-    if (status === "active") return {
-      tone: "success",
-      icon: <CheckCircle2 size={20} />,
-      title: "Billing is active",
-      body: "Your billing status is active and no action is currently required.",
-    };
-    return {
-      tone: "info",
-      icon: <Clock3 size={20} />,
-      title: "Billing setup is not complete",
-      body: "Billing has not been fully configured yet. Open billing details or contact support for help.",
-    };
-  }, [billing, billingStateLoad]);
-
-  const healthState = useMemo(() => {
-    if (healthStateLoad === "loading") return {
-      tone: "info",
-      icon: <Activity size={20} />,
-      title: "Loading website health",
-      body: "Checking the current website and automation status.",
-    };
-    if (healthStateLoad === "error" || !health) return {
-      tone: "warning",
-      icon: <TriangleAlert size={20} />,
-      title: "Website health is unavailable",
-      body: "Terium could not verify website health right now. This screen is not treating an unknown state as healthy.",
-    };
-
-    const state = health.health || "setting_up";
-    if (state === "healthy") return {
-      tone: "success",
-      icon: <CheckCircle2 size={20} />,
-      title: "Website health is good",
-      body: `Terium is monitoring your site. ${health.open_alerts || 0} open alerts.`,
-    };
-    if (state === "needs_attention") return {
-      tone: "danger",
-      icon: <TriangleAlert size={20} />,
-      title: "Terium is handling a website issue",
-      body: "An automated check needs attention. Terium will retry safe recovery and escalate only if needed.",
-    };
-    if (state === "watching") return {
-      tone: "warning",
-      icon: <Activity size={20} />,
-      title: "Terium is watching a website issue",
-      body: "Monitoring detected something worth watching, but the website remains under automated supervision.",
-    };
-    return {
-      tone: "info",
-      icon: <Activity size={20} />,
-      title: "Website automation is setting up",
-      body: `Deployment: ${(health.deployment_status || "setting up").replaceAll("_", " ")}.`,
-    };
-  }, [health, healthStateLoad]);
-
-  const actionCenter = useMemo<PortalAction[]>(() => {
-    if (billingStateLoad === "loading" || healthStateLoad === "loading" || journeyStateLoad === "loading") {
-      return [{
-        owner: "nxq",
-        tone: "info",
-        title: "Checking your current website workflow",
-        detail: "Terium is loading billing, website health, and journey status before showing any required action.",
-        href: "/client/journey",
-        label: "View journey",
-      }];
-    }
-
-    if (billing?.status === "denied") {
-      return [{
-        owner: "client",
-        tone: "danger",
-        title: "Project stopped",
-        detail: billing.pipeline_stop_reason || "This website setup was not approved and downstream automation is stopped.",
-        href: "/client",
-        label: "View status",
-      }];
-    }
-
-    const actions: PortalAction[] = [];
-
-    if (billingStateLoad === "error") {
-      actions.push({
-        owner: "nxq",
-        tone: "warning",
-        title: "Billing status could not be verified",
-        detail: "Terium is not assuming a billing state from missing data. Open billing details for the dedicated status view.",
-        href: "/client/billing",
-        label: "Billing details",
-      });
-    } else {
-      const billingStatus = billing?.billing_status || "not_configured";
-      if (["past_due", "freeze_review", "frozen"].includes(billingStatus)) {
-        actions.push({
-          owner: "client",
-          tone: billingStatus === "frozen" ? "danger" : "warning",
-          title: billingStatus === "frozen" ? "Resolve paused billing" : "Review billing",
-          detail: billingStatus === "frozen"
-            ? "Website work is paused until billing is resolved."
-            : "Your billing state needs attention before it becomes a service blocker.",
-          href: "/client/billing",
-          label: "Open billing",
-        });
-      } else if (billingStatus !== "active") {
-        actions.push({
-          owner: "client",
-          tone: "info",
-          title: "Finish billing setup",
-          detail: "Billing is not fully configured yet. Review the billing page for the current state.",
-          href: "/client/billing",
-          label: "Billing details",
-        });
-      }
-    }
-
-    if (journeyStateLoad === "error") {
-      actions.push({
-        owner: "nxq",
-        tone: "warning",
-        title: "Journey status could not be verified",
-        detail: "Terium could not load the launch journey on this summary screen, so no next action is being guessed.",
-        href: "/client/journey",
-        label: "Journey details",
-      });
-    } else if (effectiveJourney) {
-      actions.push({
-        owner: effectiveJourney.next_action.owner,
-        tone: effectiveJourney.next_action.owner === "client" ? "warning" : "info",
-        title: effectiveJourney.next_action.title,
-        detail: effectiveJourney.next_action.detail,
-        // The setup sheet is on this same page, so jump straight to it (no effect if the sheet is not shown).
-        href: effectiveJourney.next_action.href === "/client" ? "/client#website-setup-sheet" : effectiveJourney.next_action.href,
-        label: effectiveJourney.next_action.owner === "client" ? "Take action" : "View progress",
-      });
-    }
-
-    if (healthStateLoad === "error") {
-      actions.push({
-        owner: "nxq",
-        tone: "warning",
-        title: "Website health could not be verified",
-        detail: "Terium is not presenting an unknown website-health state as healthy.",
-        href: "/client/health",
-        label: "Health details",
-      });
-    } else if (health?.health === "needs_attention" || health?.health === "watching") {
-      actions.push({
-        owner: "nxq",
-        tone: health.health === "needs_attention" ? "danger" : "warning",
-        title: health.health === "needs_attention" ? "Website issue under recovery" : "Website issue under observation",
-        detail: health.health === "needs_attention"
-          ? "Terium is already handling the issue through the protected recovery path."
-          : "Terium is monitoring the issue and will escalate only if it becomes actionable.",
-        href: "/client/health",
-        label: "Health details",
-      });
-    }
-
-    if (actions.length === 0) {
-      actions.push({
-        owner: "nxq",
-        tone: "success",
-        title: "Nothing needs your attention",
-        detail: "Terium is handling the current website workflow. We will surface a task here when you need to do something.",
-        href: "/client/journey",
-        label: "View journey",
-      });
-    }
-
-    return actions.slice(0, 4);
-  }, [billing, billingStateLoad, effectiveJourney, health, healthStateLoad, journeyStateLoad]);
-
   if (!host) return null;
 
   const denied = billingStateLoad === "ready" && billing?.status === "denied";
-  const clientActionCount = actionCenter.filter((action) => action.owner === "client" && action.tone !== "success").length;
-  const hasUnknownState = [billingStateLoad, healthStateLoad, journeyStateLoad].includes("error");
+  const nextStep = denied ? null : homeNextStep(effectiveJourney, health?.production_url);
+  const warnings = denied ? [] : homeWarnings({
+    billing: billingStateLoad === "ready" ? billing?.billing_status ?? null : null,
+    health: healthStateLoad === "ready" ? health?.health ?? null : null,
+    alreadyOnTop: effectiveJourney?.next_action.href ?? "",
+  });
 
   return createPortal(
-    <div style={{ display: "grid", gap: "1rem", marginBottom: "1rem" }}>
-      {!denied ? <ClientVisitsGraph /> : null}
-      {!denied ? (
-        <ClientOverviewGraph
-          attentionCount={[billingStateLoad, healthStateLoad, journeyStateLoad].includes("loading") ? null : clientActionCount}
-          billingLabel={billingState.title}
-          billingTone={billingState.tone as "success" | "info" | "warning" | "danger"}
-          healthLabel={healthState.title}
-          healthTone={healthState.tone as "success" | "info" | "warning" | "danger"}
-          clientCode={health?.client_code ?? null}
-          journey={effectiveJourney}
-          nxqId={health?.nxq_id ?? null}
-        />
-      ) : null}
-      <section className="notice-card portal-action-center info" aria-label="Terium Web action center">
-        <div className="portal-action-center-head">
-          <div className="panel-title">
-            <Sparkles size={21} />
-            <div>
-              <span className="journey-kicker">Terium Web action center</span>
-              <strong>
-                {clientActionCount > 0
-                  ? `${clientActionCount} item${clientActionCount === 1 ? " needs" : "s need"} your attention`
-                  : hasUnknownState
-                    ? "Some website status is unavailable"
-                    : "Your website workflow is on track"}
-              </strong>
-              <p>Important client tasks rise to the top. Everything marked Terium is being handled for you.</p>
-            </div>
-          </div>
-          <a className="icon-btn" href="/client/journey">Full journey <ArrowRight size={15} /></a>
-        </div>
-
-        {summaryError ? <div className="notice-card warning" role="status">{summaryError}</div> : null}
-
-        <div className="portal-action-grid">
-          {actionCenter.map((action, index) => (
-            <article className={`portal-action-item ${action.tone}`} key={`${action.title}-${index}`}>
-              <div className="portal-action-icon">
-                {action.owner === "client"
-                  ? action.href.includes("billing") ? <CreditCard size={18} /> : <TriangleAlert size={18} />
-                  : action.tone === "success" ? <CheckCircle2 size={18} /> : <Route size={18} />}
-              </div>
-              <div className="portal-action-copy">
-                <span>{action.owner === "client" ? "Your action" : "Terium handling"}</span>
-                <strong>{action.title}</strong>
-                <p>{action.detail}</p>
-              </div>
-              <a className="icon-btn" href={action.href}>{action.label}</a>
-            </article>
-          ))}
-        </div>
-      </section>
-
-      {effectiveJourney ? <ClientJourneySummaryCard journey={effectiveJourney} /> : null}
+    <div className="home-top">
+      {summaryError ? <div className="notice-card warning" role="status">{summaryError}</div> : null}
       {denied ? (
         <section className="notice-card portal-decision-notice danger">
           <div className="panel-title">
             <Ban size={20} />
             <div>
               <strong>Website setup was not approved</strong>
-              <p>{billing?.pipeline_stop_reason || "Your Terium Web setup request was denied and automation has been stopped."}</p>
-              <p className="subtle">No new website infrastructure or automation will continue. For questions, contact {appConfig.supportEmail}.</p>
+              <p>{billing?.pipeline_stop_reason || "Your Terium Web setup request was not approved, so nothing more will be built."}</p>
+              <p className="subtle">Think this is a mistake, or have a question? Write to {appConfig.supportEmail}.</p>
             </div>
           </div>
         </section>
-      ) : (
-        <section className={`notice-card portal-decision-notice ${healthState.tone}`}>
-          <div className="panel-title panel-title-row">
-            <div className="panel-title">
-              {healthState.icon}
-              <div>
-                <strong>{healthState.title}</strong>
-                <p>{healthState.body}</p>
-                {health?.nxq_id ? <p className="subtle">Terium ID: {health.nxq_id}</p> : null}
-              </div>
-            </div>
-            <a className="icon-btn" href="/client/health">Website health</a>
-          </div>
+      ) : null}
+      {nextStep ? <ClientJourneySummaryCard step={nextStep} /> : null}
+      {warnings.map((warning) => (
+        <section className={`notice-card home-warning ${warning.tone}`} key={warning.href}>
+          <CircleAlert aria-hidden size={20} />
+          <div><strong>{warning.title}</strong><p>{warning.detail}</p></div>
+          <a className="icon-btn" href={warning.href}>{warning.label}</a>
         </section>
-      )}
-
-      <section className={`notice-card portal-decision-notice ${billingState.tone}`}>
-        <div className="panel-title panel-title-row">
-          <div className="panel-title">
-            {billingState.icon}
-            <div>
-              <strong>{billingState.title}</strong>
-              <p>{billingState.body}</p>
-            </div>
-          </div>
-          <a className="icon-btn" href="/client/billing">Billing details</a>
-        </div>
-      </section>
-
-      {!denied ? <ClientCommercePortalTab /> : null}
+      ))}
     </div>,
     host
   );

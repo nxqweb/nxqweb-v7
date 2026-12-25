@@ -16,7 +16,7 @@ const BUSINESS: ProductFlow = {
   family: "business",
   noun: "website",
   title: "Request your website",
-  requestStep: "A short form, already filled in with what we know. You can start it now; it is saved on this device until you send it.",
+  requestStep: "A short form about your business, saved as you type. You can stop and come back any time.",
   buttonLabel: "Request your website",
   setupHref: null,
 };
@@ -34,7 +34,7 @@ const FLOWS: Record<string, ProductFlow> = {
     family: "commerce",
     noun: "store",
     title: "Request your store",
-    requestStep: "Your store setup page, already filled in with what we know. Only the store name is required, and you can save a draft any time.",
+    requestStep: "Only the store name is needed to begin. You can save a draft any time.",
     buttonLabel: "Set up your store",
     setupHref: "/client/commerce/setup",
   },
@@ -48,6 +48,18 @@ export function productFlowFor(slug: unknown): ProductFlow {
 export function familySlugFromMetadata(metadata: unknown): string {
   const meta = metadata && typeof metadata === "object" ? (metadata as Record<string, unknown>) : {};
   return typeof meta.product_family_slug === "string" ? meta.product_family_slug.trim().toLowerCase().slice(0, 60) : "";
+}
+
+const WEBSITE_PRODUCTS = ["business", "menu", "property", "multi-location", "enterprise-systems"];
+
+// Which request card fits what the client really has. The products on the account decide; the word chosen at signup only counts while the account cannot say, or between two kinds of website.
+export function flowFamilyFor(products: { known: boolean; items: { product: string; status: string }[] }, signupSlug: string): string {
+  if (!products.known) return signupSlug;
+  const has = (slug: string) => products.items.some((item) => item.product === slug && item.status !== "cancelled");
+  if (WEBSITE_PRODUCTS.some(has)) return signupSlug === "commerce" ? "business" : signupSlug;
+  if (has("commerce")) return "commerce";
+  if (has("booking")) return "booking";
+  return signupSlug;
 }
 
 // What the client already told us at signup, shaped for the store setup page. Only text, trimmed, only used to fill EMPTY boxes.

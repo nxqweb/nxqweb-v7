@@ -64,8 +64,8 @@ const run = {
     ok("phone width: nothing sticks out", await noSideScroll(t.page));
     await t.done();
     const waiting = await open("/client", { client: { status: "needs_owner_review", billing_status: "active", notes: report.split("\n\nNXQ TARGETED")[0] } });
-    await waiting.page.getByText("Website setup submitted").waitFor({ timeout: 8000 });
-    ok("a client with nothing asked sees no box", (await waiting.page.locator("#targeted-more-info-answer").count()) === 0);
+    await waiting.page.getByTestId("assistant-chat").waitFor({ timeout: 8000 });
+    ok("a client with nothing asked sees no form and no box", (await waiting.page.locator("#targeted-more-info-answer").count()) === 0 && (await waiting.page.getByTestId("request-website-card").count()) === 0);
     await waiting.done();
   },
   async pay() {

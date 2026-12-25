@@ -7,7 +7,7 @@ let failures = 0;
 function check(name, ok) { if (ok) console.log(`PASS  ${name}`); else { failures += 1; console.log(`FAIL  ${name}`); } }
 const read = (p) => fs.readFileSync(p, "utf8");
 const component = read("src/components/ClientVisitsGraph.tsx");
-const topCards = read("src/components/ClientPortalTopCards.tsx");
+const portal = read("src/pages/ClientPortal.tsx");
 const tour = read("src/components/ClientPortalTutorialOverlay.tsx");
 const entitlements = read("supabase/migrations/186_canonical_business_tier_runtime.sql");
 const dashboard = read("src/pages/ClientBusinessDashboard.tsx");
@@ -28,11 +28,11 @@ check("it asks the server whether analytics is allowed instead of deciding by ti
 check("no sample, fake or random numbers anywhere in the card", !/Math\.random|sample|fake|placeholder|demo/i.test(component + read("src/lib/visitsGraph.ts")));
 check("a failure is caught and shown as a calm sentence, never thrown into the portal", /try \{[\s\S]*\} catch \{\s*set\(\{ kind: "failed" \}\);/.test(component) && /visitsGraphCopy\.failed/.test(component));
 check("the card renders nothing while loading and when there is nothing to say (no flash, no empty box)", /state\.kind === "loading" \|\| state\.kind === "hidden"\) return null/.test(component));
-check("it sits right under the hero, above 'At a glance', and never for a denied client", /\{!denied \? <ClientVisitsGraph \/> : null\}\s*\n\s*\{!denied \? \(\s*\n\s*<ClientOverviewGraph/.test(topCards));
+check("it only shows once the website is live, and never for a denied client", /const siteIsLive = projectStage === "care";/.test(portal) && /\{homeReady && !setupIsOpen && clientDecisionStatus !== "denied" \? \([\s\S]*\{siteIsLive \? <ClientVisitsGraph \/> : null\}/.test(portal) && (portal.match(/<ClientVisitsGraph/g) || []).length === 1);
 check("it is a labelled section with a real heading", /<section aria-labelledby="visits-graph-title"/.test(component) && /<h2 id="visits-graph-title">/.test(component));
 
-const stepAt = tour.indexOf('title: "Every page is one tap away"');
-check("the portal tour teaches the quick links as a step, before the messages step", stepAt > 0 && stepAt < tour.indexOf('title: "Messages and files stay with the client record"') && /Scroll to the bottom of your portal home/.test(tour) && /online store/.test(tour));
+const stepAt = tour.indexOf('title: "Everything has a tab"');
+check("the portal tour teaches the tabs and the search as a step, before the messages step", stepAt > 0 && stepAt < tour.indexOf('title: "A person is one message away"') && /Find anything at the bottom of this page/.test(tour) && /store or booking/.test(tour));
 check("the tour's saved-as-done key was not changed, so clients who finished it are not shown it again", /const tutorialKey = "nxq-client-portal-tutorial-v2-complete"/.test(tour));
 
 if (failures) { console.log(`\n${failures} check(s) FAILED`); process.exit(1); }

@@ -1,0 +1,63 @@
+/* The client portal home: one card that says what happens now, then only what this client needs. Colors come from agency/tokens.css. */
+.client-home .portal-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.client-home .portal-header .icon-btn { flex: none; width: auto; min-height: 44px; }
+.client-home .portal-header h1 { overflow-wrap: anywhere; }
+.client-home[data-setup-open] #client-portal-top-cards { display: none; }
+
+.home-top { display: grid; gap: 16px; }
+.home-top:not(:empty) { margin-bottom: 16px; }
+.portal-shell .home-top > .panel, .portal-shell .home-top > .notice-card { margin: 0; }
+
+.portal-shell .home-next, .portal-shell .request-website-card { padding: clamp(20px, 4vw, 36px); text-align: left; }
+.home-next h2, .request-website-card > h2 { margin: 0 0 8px; font-size: clamp(1.5rem, 1.2rem + 1.2vw, 2rem); line-height: 1.15; }
+.home-next .eyebrow, .request-website-card > .eyebrow { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; }
+.portal-shell .home-next p.home-next-detail, .portal-shell .request-website-card p.home-next-detail { max-width: 60ch; margin: 0; color: var(--ink-2); font-size: 1.05rem; text-align: left; }
+.request-website-card > .wide-btn, .home-next-actions .wide-btn { width: auto; min-width: 220px; }
+.request-website-card > .wide-btn { margin: 20px 0 24px; }
+/* Three short lines side by side; while the plan is still open the way to pay needs the whole width. */
+@media (min-width: 720px) { .request-website-card .request-steps.short { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; } }
+.home-next-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; }
+.home-quiet-link { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; }
+
+/* Four stages on one line, also on a phone. */
+.home-stages { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 28px 0 20px; padding: 0; list-style: none; }
+.home-stages li { position: relative; display: grid; justify-items: center; gap: 8px; color: var(--ink-2); font-size: .9rem; text-align: center; }
+.home-stages li + li::before { content: ""; position: absolute; top: 13px; right: calc(50% + 18px); left: calc(-50% + 18px); height: 2px; background: var(--line); }
+.home-stages li:is([data-state="done"], [data-state="now"]) + li:is([data-state="done"], [data-state="now"])::before { background: var(--ink); }
+.home-stage-dot { display: grid; place-items: center; width: 28px; height: 28px; border: 2px solid var(--field-line); border-radius: 50%; }
+.home-stages [data-state="done"] .home-stage-dot { border-color: var(--ink); background: var(--ink); color: var(--bg-plain); }
+.home-stages [data-state="now"] .home-stage-dot { border-color: var(--ink); box-shadow: inset 0 0 0 5px var(--card), inset 0 0 0 14px var(--ink); }
+.home-stages [data-state="now"] { color: var(--ink); font-weight: 600; }
+.home-stages [data-state="done"] { color: var(--ink); }
+
+.home-warning { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 14px; }
+.home-warning p { margin: 2px 0 0; }
+
+.home-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); gap: 10px; }
+.portal-shell .home-actions > :is(.icon-btn, .wide-btn) { justify-content: center; width: 100%; min-height: 48px; margin: 0; }
+.client-home section > h2 + .home-actions { margin-top: 12px; }
+
+.home-list { display: grid; gap: 8px; margin: 12px 0 0; padding: 0; list-style: none; }
+.home-list a { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; padding: 10px 16px; border-radius: var(--radius-m); background: var(--card-2); color: var(--ink); }
+.home-list a:hover { background: var(--fill); text-decoration: none; }
+.home-list small { display: block; }
+
+.setup-wizard-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.setup-wizard-head h2 { margin: 0; }
+.setup-wizard-head .icon-btn { flex: none; width: auto; min-height: 44px; }
+
+@media (max-width: 640px) {
+  .request-website-card > .wide-btn, .home-next-actions .wide-btn { width: 100%; }
+  .home-stages li { font-size: .8rem; }
+  .portal-shell .home-actions > .wide-btn { grid-column: 1 / -1; }
+  .home-warning { grid-template-columns: auto minmax(0, 1fr); }
+  .home-warning .icon-btn { grid-column: 1 / -1; justify-content: center; }
+}
+
+/* The two ways to say "I am paying": side by side when they fit, below each other when they do not, never squeezed. */
+.client-home .plan-pay-card .client-control-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.client-home .plan-pay-card .client-control-row .icon-btn { width: auto; }
+
+/* A short link or button stays next to its heading, also on a phone. */
+.portal-shell.client-home .panel > .panel-title-row { flex-flow: row nowrap; align-items: center; justify-content: space-between; }
+.portal-shell.client-home .panel > .panel-title-row > :is(.icon-btn, .home-quiet-link) { flex: none; width: auto; }

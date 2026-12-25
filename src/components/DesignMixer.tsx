@@ -122,7 +122,9 @@ export function DesignMixer({ value, onChange, disabled }: MixerProps) {
   const count = (...names: DesignField[]) => names.filter((name) => value[name]).length;
   return (
     <div className="design-mixer" data-testid="design-mixer">
-      <ScenePicker disabled={disabled} onChange={onChange} value={value} />
+      <FoldOut chosen={value.scene ? 1 : 0} title={`A moving background, ${SCENE_CHOICES.length} to pick from`}>
+        <ScenePicker disabled={disabled} onChange={onChange} value={value} />
+      </FoldOut>
       <BrandColor disabled={disabled} onChange={onChange} value={value} />
       <FoldOut chosen={count("logo_size", "opening", "services")} title="Layout: logo size, page opening, services">
         {field("logo_size")}

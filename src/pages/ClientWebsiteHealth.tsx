@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Activity, ArrowLeft, CheckCircle2, ExternalLink, Fingerprint, RefreshCcw, ShieldCheck, TriangleAlert } from "lucide-react";
+import { Activity, ArrowLeft, CheckCircle2, ExternalLink, RefreshCcw, ShieldCheck, TriangleAlert } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
 
 type ProductMembership = {
@@ -51,6 +51,17 @@ function formatTime(value: string | null | undefined) {
   return new Date(value).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
 }
 
+const HEALTH_WORDS: Record<string, { title: string; detail: string }> = {
+  healthy: { title: "Everything looks good", detail: "We watch your website, and nothing needs attention right now." },
+  needs_attention: { title: "We found a problem", detail: "We are already working on it. You do not have to do anything." },
+  watching: { title: "We are keeping an eye on something", detail: "One of our checks looked off. We tell you if it needs you." },
+  live_monitoring_setup: { title: "Your website is live", detail: "We are switching on the regular checks. They show up below once they run." },
+  setting_up: { title: "Your website is not live yet", detail: "The regular checks start when it goes live." },
+};
+
+// The names our checks have inside the system, in words. A new kind of check that is not listed still shows, with its own name.
+const CHECK_WORDS: Record<string, string> = { completed: "Done", failed: "Trying again", queued: "Waiting", running: "Running now" };
+
 export function ClientWebsiteHealth() {
   const [data, setData] = useState<HealthData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -90,6 +101,8 @@ export function ClientWebsiteHealth() {
     return "info";
   }, [data]);
 
+  const healthWords = HEALTH_WORDS[data?.health ?? ""] ?? HEALTH_WORDS.setting_up;
+
   return (
     <main className="nxq-page">
       <section className="portal-shell">
@@ -98,7 +111,7 @@ export function ClientWebsiteHealth() {
             <Activity size={24} />
             <div>
               <h1>Website health</h1>
-              <p className="subtle">Live status, monitoring, maintenance, and your Terium identity.</p>
+              <p className="subtle">Is your website up, and what did we check?</p>
             </div>
           </div>
           <div style={{ display: "flex", gap: ".6rem", flexWrap: "wrap" }}>
@@ -118,12 +131,8 @@ export function ClientWebsiteHealth() {
               <div className="panel-title">
                 {data.health === "healthy" ? <CheckCircle2 size={22} /> : <TriangleAlert size={22} />}
                 <div>
-                  <strong>{pretty(data.health)}</strong>
-                  <p>
-                    {data.health === "healthy"
-                      ? "Terium is monitoring this website and no current exception needs attention."
-                      : "Terium is still setting up, watching, or recovering part of this website automatically."}
-                  </p>
+                  <strong>{healthWords.title}</strong>
+                  <p>{healthWords.detail}</p>
                 </div>
               </div>
             </section>
@@ -132,32 +141,15 @@ export function ClientWebsiteHealth() {
               <section className="panel">
                 <ShieldCheck size={20} />
                 <h2>Website</h2>
-                <p className="subtle">Deployment: {pretty(data.deployment_status)}</p>
-                <p className="subtle">Monitoring: {pretty(data.maintenance_status)}</p>
-                <p className="subtle">Open alerts: {data.open_alerts}</p>
+                <p className="subtle">{data.deployment_status === "published" ? "Online" : "Not online yet"}</p>
+                <p className="subtle">Open problems: {data.open_alerts}</p>
+                <p className="subtle">Last check-up: {formatTime(data.last_maintenance_at)}</p>
+                {data.latest_maintenance_error ? <p className="subtle">The last check-up did not finish. We try again by ourselves.</p> : null}
                 {data.production_url ? (
                   <a className="wide-btn" href={data.production_url} target="_blank" rel="noreferrer">
                     <ExternalLink size={16} /> Open live website
                   </a>
                 ) : null}
-              </section>
-
-              <section className="panel">
-                <Fingerprint size={20} />
-                <h2>Terium ID</h2>
-                <p><strong>{data.nxq_id || "Pending setup"}</strong></p>
-                <p className="subtle">Terium Web Client ID: {data.client_code || "Pending"}</p>
-                <p className="subtle">Identity assurance: Level {data.assurance_level}</p>
-                <p className="subtle">Account: {pretty(data.nxq_account_status)}</p>
-              </section>
-
-              <section className="panel">
-                <Activity size={20} />
-                <h2>Maintenance</h2>
-                <p className="subtle">Last maintenance: {formatTime(data.last_maintenance_at)}</p>
-                <p className="subtle">Project stage: {pretty(data.project_stage)}</p>
-                <p className="subtle">Website status: {pretty(data.website_status)}</p>
-                {data.latest_maintenance_error ? <p className="auth-error">A maintenance check needs another retry. Detailed provider errors stay internal to Terium.</p> : null}
               </section>
             </div>
 
@@ -165,42 +157,22 @@ export function ClientWebsiteHealth() {
               <div className="panel-title">
                 <Activity size={20} />
                 <div>
-                  <h2>Recent automated checks</h2>
-                  <p className="subtle">Evidence-based checks Terium has actually run.</p>
+                  <h2>Latest checks</h2>
+                  <p className="subtle">Every check we really ran, newest first.</p>
                 </div>
               </div>
               {data.recent_checks.length === 0 ? (
-                <div className="empty-state">No maintenance checks have completed yet.</div>
+                <div className="empty-state">No checks yet.</div>
               ) : (
                 <div style={{ display: "grid", gap: ".7rem" }}>
                   {data.recent_checks.map((check, index) => (
                     <article className="owner-message-card" key={`${check.task_type}-${check.checked_at}-${index}`}>
                       <strong>{pretty(check.task_type)}</strong>
-                      <span className="subtle">Status: {pretty(check.status)} · {formatTime(check.checked_at)}</span>
-                      {check.last_error ? <span className="subtle">This check needs another retry; the detailed provider error is kept internal.</span> : null}
+                      <span className="subtle">{CHECK_WORDS[check.status] ?? pretty(check.status)} · {formatTime(check.checked_at)}</span>
+                      {check.last_error ? <span className="subtle">This one did not finish. We try again by ourselves.</span> : null}
                     </article>
                   ))}
                 </div>
-              )}
-            </section>
-
-            <section className="panel panel-wide" style={{ marginTop: "1rem" }}>
-              <div className="panel-title">
-                <Fingerprint size={20} />
-                <div>
-                  <h2>Terium ecosystem access</h2>
-                  <p className="subtle">Your Terium ID can carry approved identity state into future Terium products.</p>
-                </div>
-              </div>
-              {data.product_memberships.length === 0 ? (
-                <div className="empty-state">No Terium product memberships found yet.</div>
-              ) : (
-                data.product_memberships.map((membership) => (
-                  <div className="owner-message-card" key={membership.product_slug}>
-                    <strong>{membership.product_name}</strong>
-                    <span className="subtle">{pretty(membership.membership_status)} · {pretty(membership.product_role)}</span>
-                  </div>
-                ))
               )}
             </section>
           </>

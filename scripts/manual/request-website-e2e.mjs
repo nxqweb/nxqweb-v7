@@ -54,8 +54,8 @@ let { page, ctx } = await newPage();
 await page.goto(`${base}/client`, { waitUntil: "networkidle" });
 await page.waitForSelector("[data-testid=request-website-card]", { timeout: 15000 });
 const card = (await page.getByTestId("request-website-card").textContent()) || "";
-ok("a new client sees a Request your website card with three steps, not a long form", /1\. Account/.test(card) && /2\. Plan/.test(card) && /3\. Request your website/.test(card) && (await page.locator("#industry").count()) === 0);
-ok("the plan step says plainly that it is not active and what to do after paying", /Not active yet/.test(card) && /a person will switch it on/.test(card));
+ok("a new client sees a Request your website card with three steps, not a long form", /1\. Account/.test(card) && /2\. Plan/.test(card) && /3\. Tell us about your business/.test(card) && (await page.locator("#industry").count()) === 0);
+ok("the plan step says plainly that it is not active and what to do after paying", /fill in the form first and pay when you like what you see/.test(card) && /I have paid|paid/i.test(card));
 if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/request-card.png`, fullPage: true });
 await page.getByTestId("request-website-button").click();
 await page.waitForSelector("#industry");
@@ -64,7 +64,7 @@ await page.waitForTimeout(900);
 ok("just opening the brief writes no draft (so the Request card is not lost on the next visit)", !(await page.evaluate(() => Object.keys(localStorage).some((k) => k.startsWith("nxq-brief-draft-v1")))));
 const summary = (await page.getByTestId("signup-answers-summary").textContent()) || "";
 ok("what they told us at signup is shown back, not asked again", /Homeowners/.test(summary) && /Request an estimate/.test(summary) && /Before and after job photos/.test(summary) && /More estimate requests/.test(summary));
-ok("the look options exist with sensible defaults (Terium recommends, SEO on, smooth scrolling on)", (await page.locator('input[name="website-colour-mode"]:checked').getAttribute("value")) === "recommend" && (await page.getByLabel(/Let search engines list my website/).isChecked()) && (await page.getByLabel(/Smooth scrolling/).isChecked()));
+ok("the look options exist with sensible defaults (Terium recommends, SEO on, smooth scrolling on)", (await page.locator('input[name="website-colour-mode"]:checked').getAttribute("value")) === "recommend" && (await page.getByLabel(/Let Google and other search engines show my website/).isChecked()) && (await page.getByLabel(/Smooth scrolling/).isChecked()));
 ok("it is clear the look is about the website, and Both explains the visitor switch", /about your website, not this portal/.test((await page.getByTestId("website-look").textContent()) || "") && /Visitors get a button to switch/.test((await page.getByTestId("website-look").textContent()) || ""));
 await step(5);
 ok("an unpaid client sees the plan notice and a locked send button", (await page.getByTestId("plan-not-active-notice").count()) === 1 && (await page.getByTestId("submit-locked-note").count()) === 1 && await page.getByRole("button", { name: /Request my website/ }).isDisabled());
@@ -76,6 +76,7 @@ await page.waitForTimeout(900);
 if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/request-brief.png`, fullPage: true });
 await page.reload({ waitUntil: "networkidle" });
 await page.waitForSelector("#industry", { state: "attached", timeout: 15000 });
+ok("the open form keeps its own address, so Back and a reload both do what a client expects", page.url().endsWith("/client?setup=open"));
 ok("a reload keeps the draft: the brief reopens with what they typed", (await page.inputValue("#style-direction")) === "Clean, strong, dark with green");
 ok("the signature is never kept in the draft", (await page.inputValue("#typed-signature")) === "");
 ok("the draft is stored per client on this device only", await page.evaluate(() => Object.keys(localStorage).some((k) => k.startsWith("nxq-brief-draft-v1:c-oak"))));
@@ -103,9 +104,10 @@ await page.fill("#brand-notes", "Family run, local crews, honest quotes");
 await step(3);
 await page.getByLabel(/Both \(visitors can switch\)/).check();
 await page.getByTestId("colour-theme").getByRole("radio", { name: "Warm earth" }).check();
+await page.getByText("Page background and scrolling").click(); // the less common choices are folded away
 await page.getByLabel("Soft cream").check();
 await page.fill("#own-colours", "navy and rose pink, like my logo");
-await page.getByLabel(/Let search engines list my website/).uncheck();
+await page.getByLabel(/Let Google and other search engines show my website/).uncheck();
 await step(5);
 await page.locator(".agreement-box input[type=checkbox]").check();
 await page.fill("#typed-signature", "Oak Owner");
@@ -121,7 +123,7 @@ ok("the report carries the chosen look options", report.includes("Website colour
 ok("the report carries the signup answers so nothing is asked or lost twice", report.includes("Best customers: Homeowners") && report.includes("Main visitor action: Request an estimate") && report.includes("Proof to build around: Before and after job photos"));
 ok("industry and area are passed to the server from the prefilled values", sent?.target_business_type === "Tree service" && sent?.target_service_area === "Chico, California");
 ok("the draft is gone after a successful send", !(await page.evaluate(() => Object.keys(localStorage).some((k) => k.startsWith("nxq-brief-draft-v1")))));
-await page.waitForSelector(".setup-complete-card", { timeout: 10000 });
+await page.getByTestId("assistant-chat").waitFor({ timeout: 10000 });
 ok("after sending, the form is out of the way and there is no redesign link before approval", (await page.locator("#industry").count()) === 0 && (await page.getByTestId("redesign-link").count()) === 0);
 await ctx.close();
 
@@ -190,7 +192,7 @@ for (const [family, titleRe, goesToSetup] of [["commerce", /Request your store/,
   await page.goto(`${base}/client`, { waitUntil: "networkidle" });
   await page.waitForSelector("[data-testid=request-website-card]", { timeout: 15000 });
   const text = (await page.getByTestId("request-website-card").textContent()) || "";
-  ok(`${family}: the same three steps with ${family} words`, titleRe.test(text) && /1\. Account/.test(text) && /2\. Plan/.test(text) && /Not active yet/.test(text));
+  ok(`${family}: the same three steps with ${family} words`, titleRe.test(text) && /1\. Account/.test(text) && /2\. Plan/.test(text) && /pay when you like/.test(text));
   const button = page.getByTestId("request-website-button");
   if (goesToSetup) {
     ok(`${family}: the button is a link to the store setup page, not the business brief`, (await button.evaluate((el) => el.tagName)) === "A" && (await button.getAttribute("href")) === "/client/commerce/setup" && (await page.locator("#industry").count()) === 0);

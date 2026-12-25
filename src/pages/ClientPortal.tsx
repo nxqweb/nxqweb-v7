@@ -1,18 +1,27 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { familySlugFromMetadata, productFlowFor } from "../lib/productFlow";
+import { familySlugFromMetadata, flowFamilyFor, productFlowFor } from "../lib/productFlow";
 import {
   Bell,
-  CheckCircle2,
-  ImagePlus,
+  CalendarClock,
+  Globe,
+  ListChecks,
   LogOut,
   MessageCircle,
+  Paintbrush,
+  Pencil,
   RefreshCcw,
   Send,
   UploadCloud,
+  X,
 } from "lucide-react";
+import { ClientCommercePortalTab } from "../components/ClientCommercePortalTab";
+import { ClientVisitsGraph } from "../components/ClientVisitsGraph";
 import { ClientWebsiteSecurity } from "../components/ClientWebsiteSecurity";
+import { readMyProducts } from "../lib/myProductsRead";
+import { showsProduct } from "../lib/myProducts";
+import { ownerBookingGateway } from "../lib/bookingConfig";
+import { PortalNeedsYou } from "../components/PortalNeedsYou";
 import { PortalFindBar } from "../components/PortalFindBar";
-import { chooseTheme, currentTheme, type Theme } from "../lib/theme";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
 import { signupPrefillForSetup } from "../lib/signupPrefill";
 import {
@@ -31,31 +40,27 @@ import { ClientSitePhotos } from "../components/ClientSitePhotos";
 import { ClientSiteBrand } from "../components/ClientSiteBrand";
 import { brandPreviewUrl, siteBrandGateway } from "../lib/siteBrandConfig";
 import { sitePhotosGateway } from "../lib/sitePhotosConfig";
-import { cleanPhoto } from "../lib/photoPrivacy";
 import { createPhotoUploader } from "../lib/sitePhotoUpload";
-import { checkUpload } from "../lib/storePhotoUpload";
-import { authorizeStorageUpload, cancelStorageUpload, completeStorageUpload } from "../lib/storageUploadAuthorization";
 import { parseLaunchJourney, type ClientLaunchJourney } from "../lib/clientJourney";
 import { AssistantChat } from "../components/AssistantChat";
 import { PlanPayCard } from "../components/PlanPayCard";
 import { paymentRequestMessage } from "../lib/planPayment";
-import { activationRequestMessage } from "../lib/assistantAnswers";
-import { HelpTerm } from "../components/HelpTerm";
+import { activationRequestMessage, suggestedQuestions } from "../lib/assistantAnswers";
 import { signOutToLogin } from "../lib/signOut";
 import { blockAnswer, inlineReportLines, lineAnswer, NO_SERVICE_AREA, serviceAreaAnswer } from "../lib/setupReportLines";
 import { COLON_STAND_IN, REVIEWS_LABEL, reviewsReportText } from "../../supabase/functions/_shared/reviews.mjs";
 import { planHasServicePages, SERVICE_DETAILS_LABEL, serviceDetailsReportText } from "../../supabase/functions/_shared/service-pages.mjs";
 import { COLON_STAND_IN as LINK_COLON_STAND_IN, CREATOR_LINKS_LABEL, creatorLinksReportText } from "../../supabase/functions/_shared/creator-links.mjs";
 import { productTiers } from "../lib/productCatalog";
-import { siteAssistantGateway } from "../lib/siteAssistantConfig";
-import { uploadDeniedFromError } from "../lib/uploadDenied";
 import { LogoSpotPicker } from "../components/LogoSpotPicker";
 import { SiteStylePicker } from "../components/SiteStylePicker";
 import { DesignMixer, FoldOut } from "../components/DesignMixer";
 import { designFromReport, designReportLines, normalizeDesign, type SiteDesign } from "../../supabase/functions/_shared/design-mixer.mjs";
 import { ScrollEffectsPicker } from "../components/ScrollEffectsPicker";
 import { appConfig } from "../lib/appConfig";
+import { tellPortalChanged } from "../lib/portalChanged";
 import "../styles/setup-wizard.css";
+import "../styles/client-home.css";
 
 // Loaded only when a client opens the setup wizard: it carries the website template's text.
 const SitePreview = lazy(() => import("../components/SitePreview"));
@@ -90,29 +95,7 @@ type ClientNotificationRow = {
   id: string;
   subject: string | null;
   body: string;
-  priority: string;
   created_at: string;
-};
-
-type UploadedFileRow = {
-  id: string;
-  storage_path: string;
-  file_name: string;
-  file_type: string | null;
-  file_size: number | null;
-  status: string;
-  uploaded_at: string;
-  expires_at: string | null;
-};
-
-type ClientDomainRow = {
-  id: string;
-  domain_name: string;
-  status: string;
-  dns_provider: string | null;
-  registrar_name: string | null;
-  dns_instructions: string | null;
-  requested_at: string;
 };
 
 type PackageTier = "starter" | "growth" | "intelligence";
@@ -279,15 +262,9 @@ function getSetupReportValue(fields: Map<string, string>, label: string) {
   return fields.get(label)?.trim() || "";
 }
 
+const SETUP_OPEN = "?setup=open";
+
 export function ClientPortal() {
-  const [nxqTheme, setNxqTheme] = useState<Theme>(currentTheme);
-
-  function toggleNxqTheme() {
-    const nextTheme = nxqTheme === "dark" ? "light" : "dark";
-    chooseTheme(nextTheme);
-    setNxqTheme(nextTheme);
-  }
-
   const [client, setClient] = useState<ClientRow | null>(null);
   const [lifecycle, setLifecycle] = useState<"" | "paused" | "cancelled">(""); // migration 285; any failure (or an older database) shows nothing
   useEffect(() => {
@@ -310,16 +287,6 @@ export function ClientPortal() {
   const [messageHasMore, setMessageHasMore] = useState(false);
   const [messagesVerified, setMessagesVerified] = useState(false);
   const [isLoadingOlderMessages, setIsLoadingOlderMessages] = useState(false);
-  const [uploadedFiles, setUploadedFiles] = useState<UploadedFileRow[]>([]);
-  const [filesVerified, setFilesVerified] = useState(false);
-  const [clientDomains, setClientDomains] = useState<ClientDomainRow[]>([]);
-  const [domainsVerified, setDomainsVerified] = useState(false);
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [domainName, setDomainName] = useState("");
-  const [domainRegistrar, setDomainRegistrar] = useState("");
-  const [domainDnsProvider, setDomainDnsProvider] = useState("");
-  const [domainNotes, setDomainNotes] = useState("");
-  const [domainOwnershipConfirmed, setDomainOwnershipConfirmed] = useState(false);
   const [selectedPackage, setSelectedPackage] = useState<PackageTier>("starter");
   // False when the client's price is not Starter, Growth or Intelligence (for example Enterprise, which is arranged by hand). The setup RPC rewrites the client's tier and price from
   // the tier this form sends, so for those clients the form must not submit.
@@ -361,12 +328,18 @@ export function ClientPortal() {
   const [scrollEffects, setScrollEffects] = useState<ScrollEffects>("off");
   const [colourNotes, setColourNotes] = useState(defaultBriefOptions.colourNotes);
   const [signupAnswers, setSignupAnswers] = useState<SignupAnswers>({ bestCustomers: "", mainAction: "", proof: "", goal: "", firstPriority: "" });
-  const [requestOpen, setRequestOpen] = useState(false);
+  // The setup form fills the whole page while it is open, and its address says so: a reload keeps it open and the phone's Back button closes it.
+  const [requestOpen, setRequestOpen] = useState(() => window.location.search === SETUP_OPEN);
+  const [hasDraft, setHasDraft] = useState(false); // the card says "Continue" instead of starting over
+  const [storeSetupStatus, setStoreSetupStatus] = useState<string | null>(null); // only read for a client who bought a store as their main plan
   const [setupStep, setSetupStep] = useState<SetupStep>(FIRST_STEP);
   const [furthestStep, setFurthestStep] = useState<SetupStep>(FIRST_STEP); // steps before this one show a check mark, or a gap when an answer is missing
   const [previewBrand, setPreviewBrand] = useState<PreviewBrand>(NO_PREVIEW_BRAND);
   const [previewOpen, setPreviewOpen] = useState(false); // phones only: wide screens always show the preview beside the form
   const [flowFamily, setFlowFamily] = useState("");
+  const [hasBooking, setHasBooking] = useState(false);
+  const [hasStore, setHasStore] = useState(false);
+  const [homeReady, setHomeReady] = useState(false); // until the account is read, no card guesses what this client still has to do
   const draftReadyFor = useRef("");
   // A draft is written only after the client typed or chose something (otherwise the signup prefill itself would become a "draft" and the Request card would never show again).
   const draftDirty = useRef(false);
@@ -375,9 +348,6 @@ export function ClientPortal() {
   const serverTimer = useRef<number | undefined>(undefined);
   const [serverSave, setServerSave] = useState<{ state: "idle" | "saved" | "failed"; at: number | null }>({ state: "idle", at: null });
   const [isLoading, setIsLoading] = useState(true);
-  const [isUploadingFile, setIsUploadingFile] = useState(false);
-  const [uploadStatus, setUploadStatus] = useState<{ tone: "success" | "error"; text: string } | null>(null);
-  const [isSubmittingDomain, setIsSubmittingDomain] = useState(false);
   const [isSubmittingSetup, setIsSubmittingSetup] = useState(false);
   const [notice, setNotice] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
@@ -401,10 +371,6 @@ export function ClientPortal() {
     setMessageHasMore(false);
     setMessagesVerified(false);
     setNotifications([]);
-    setUploadedFiles([]);
-    setFilesVerified(false);
-    setClientDomains([]);
-    setDomainsVerified(false);
   }
 
   // keepNotice: the caller just showed a success message ("submitted") that the reload must not erase. keepForms: a background refresh (for example the chat history)
@@ -414,8 +380,6 @@ export function ClientPortal() {
     if (!options.keepNotice) setNotice("");
     setErrorMessage("");
     setMessagesVerified(false);
-    setFilesVerified(false);
-    setDomainsVerified(false);
 
     if (!isSupabaseConfigured || !supabase) {
       setIsLoading(false);
@@ -516,12 +480,11 @@ export function ClientPortal() {
         setBusinessPhone((current) => current || prefill.businessPhone);
       }
       setSignupAnswers(signupAnswersFromMetadata(session.user.user_metadata));
-      setFlowFamily(familySlugFromMetadata(session.user.user_metadata));
       if (setupFields.size === 0 && draftReadyFor.current !== loadedClient.id) {
         // A brief that was started but not submitted comes back exactly as the client left it (typing always wins over signup answers).
         const draft = loadDraft(loadedClient.id);
         applyDraft(draft);
-        if (Object.keys(draft).length > 0) { draftDirty.current = true; setRequestOpen(true); }
+        if (Object.keys(draft).length > 0) { draftDirty.current = true; setHasDraft(true); }
         // Draft 35: the same sheet may have been filled in on another device. The draft saved last wins; typing that already started always wins.
         if (supabase) {
           const localAt = loadDraftSavedAt(loadedClient.id);
@@ -529,20 +492,44 @@ export function ClientPortal() {
             if (typedSinceLoad.current) return;
             if (pickNewerDraft({ local: draft, localAt, server: server.draft, serverAt: server.savedAt }) !== "server") return;
             applyDraft(server.draft);
-            draftDirty.current = true; setRequestOpen(true);
+            draftDirty.current = true; setHasDraft(true);
             setServerSave({ state: "saved", at: server.savedAt });
           }, () => undefined);
         }
       }
       draftReadyFor.current = loadedClient.id;
 
-      const projectResult = await supabase
-        .from("projects")
-        .select("id, client_id, website_status")
-        .eq("client_id", loadedClient.id)
-        .order("created_at", { ascending: false })
-        .limit(1)
-        .maybeSingle();
+      // What the client has on their account decides which request card fits. Everything below is independent, so it is asked for at the same time.
+      const [products, projectResult, journeyResult, messageResult, notificationResult] = await Promise.all([
+        readMyProducts(),
+        supabase
+          .from("projects")
+          .select("id, client_id, website_status")
+          .eq("client_id", loadedClient.id)
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .maybeSingle(),
+        supabase.rpc("current_client_launch_journey"),
+        supabase.rpc("current_client_message_page", {
+          target_limit: 50,
+          target_cursor_created_at: null,
+          target_cursor_id: null,
+        }),
+        // recipient_kind is filtered explicitly here, not left to RLS alone:
+        // client_read_own_notifications only checks client_id ownership, so an
+        // owner-facing row about this same client (e.g. a billing freeze
+        // review, worded for Terium, not the client) would otherwise also match.
+        supabase
+          .from("notification_deliveries")
+          .select("id,subject,body,created_at")
+          .eq("client_id", loadedClient.id)
+          .eq("recipient_kind", "client")
+          .order("created_at", { ascending: false })
+          .limit(3),
+      ]);
+      setFlowFamily(flowFamilyFor(products, familySlugFromMetadata(session.user.user_metadata)));
+      setHasStore(products.known && showsProduct(products, "commerce"));
+      setHasBooking(products.known && showsProduct(products, "booking") && Boolean(ownerBookingGateway));
 
       if (projectResult.error) {
         setErrorMessage("Some project status information could not be verified. No project changes were made.");
@@ -551,19 +538,12 @@ export function ClientPortal() {
         setProject((projectResult.data as ProjectRow) || null);
       }
 
-      const journeyResult = await supabase.rpc("current_client_launch_journey");
       if (journeyResult.error) {
         setErrorMessage("Some project journey information could not be verified. No project changes were made.");
         setJourney(null);
       } else {
         setJourney(parseLaunchJourney(journeyResult.data));
       }
-
-      const messageResult = await supabase.rpc("current_client_message_page", {
-        target_limit: 50,
-        target_cursor_created_at: null,
-        target_cursor_id: null,
-      });
 
       const messageRows = messageResult.data || [];
       if (messageResult.error || !Array.isArray(messageRows)) {
@@ -578,50 +558,10 @@ export function ClientPortal() {
         setMessagesVerified(true);
       }
 
-      // recipient_kind is filtered explicitly here, not left to RLS alone:
-      // client_read_own_notifications only checks client_id ownership, so an
-      // owner-facing row about this same client (e.g. a billing freeze
-      // review, worded for Terium, not the client) would otherwise also match.
-      const notificationResult = await supabase
-        .from("notification_deliveries")
-        .select("id,subject,body,priority,created_at")
-        .eq("client_id", loadedClient.id)
-        .eq("recipient_kind", "client")
-        .order("created_at", { ascending: false })
-        .limit(10);
       if (!notificationResult.error) {
         setNotifications((notificationResult.data || []) as ClientNotificationRow[]);
       }
-
-      const fileListResult = await supabase.rpc("current_client_file_page", {
-        target_limit: 50,
-        target_cursor_uploaded_at: null,
-        target_cursor_id: null,
-      });
-
-      if (fileListResult.error) {
-        setErrorMessage("Your file list could not be loaded right now. No files were changed.");
-        setUploadedFiles([]);
-        setFilesVerified(false);
-      } else {
-        setUploadedFiles((fileListResult.data || []) as UploadedFileRow[]);
-        setFilesVerified(true);
-      }
-
-      const domainResult = await supabase.rpc("current_client_domain_page", {
-        target_limit: 50,
-        target_cursor_requested_at: null,
-        target_cursor_id: null,
-      });
-
-      if (domainResult.error) {
-        setErrorMessage("Domain status could not be loaded right now. No domain changes were made.");
-        setClientDomains([]);
-        setDomainsVerified(false);
-      } else {
-        setClientDomains((domainResult.data || []) as ClientDomainRow[]);
-        setDomainsVerified(true);
-      }
+      setHomeReady(true);
     } catch {
       setErrorMessage("The client portal could not be loaded right now. No account or project changes were made.");
       resetDependentPortalData();
@@ -675,6 +615,29 @@ export function ClientPortal() {
     setFurthestStep((current) => (next > current ? next : current));
   }
 
+  function openSetup() {
+    window.history.pushState(null, "", `/client${SETUP_OPEN}`);
+    setRequestOpen(true);
+    window.scrollTo(0, 0);
+  }
+
+  // Everything typed is already saved as it was typed, so closing never loses an answer.
+  function closeSetup() {
+    if (draftDirty.current) setHasDraft(true);
+    window.history.replaceState(null, "", "/client");
+    setRequestOpen(false);
+    window.scrollTo(0, 0);
+  }
+
+  useEffect(() => {
+    const follow = () => {
+      if (draftDirty.current) setHasDraft(true);
+      setRequestOpen(window.location.search === SETUP_OPEN);
+    };
+    window.addEventListener("popstate", follow);
+    return () => window.removeEventListener("popstate", follow);
+  }, []);
+
   // Opens the step that holds an answer and puts the cursor in it (the step has to be on screen before it can take focus).
   function openAnswer(answer: { step: SetupStep; fieldId: string }) {
     goToStep(answer.step);
@@ -692,6 +655,18 @@ export function ClientPortal() {
 
   const planActive = paymentConfirmed(client?.billing_status);
   const flow = productFlowFor(flowFamily);
+
+  // A store has its own setup page, so the website setup never counts as sent for a store client. Their store setup decides whether the request card is still needed.
+  useEffect(() => {
+    if (flow.family !== "commerce" || !supabase) return;
+    let live = true;
+    void supabase.rpc("get_my_commerce_access").then((result) => {
+      const status = (result.data as { setup_status?: unknown } | null)?.setup_status;
+      if (live && !result.error && typeof status === "string") setStoreSetupStatus(status);
+    }, () => undefined);
+    return () => { live = false; };
+  }, [flow.family]);
+  const storeSetupSent = flow.family === "commerce" && ["submitted", "approved", "archived"].includes(storeSetupStatus ?? "");
 
   useEffect(() => {
     if (!client || setupComplete || draftReadyFor.current !== client.id || !draftDirty.current) return;
@@ -882,8 +857,8 @@ export function ClientPortal() {
 
       setNotice(
         isMoreInfoResubmission
-          ? "Updated website setup submitted. We will review your changes."
-          : "Website setup submitted. We will review your project details."
+          ? "Sent. Your team has your changes and checks them now."
+          : "Sent. Your team has your answers and checks them now."
       );
       setAgreementAccepted(false);
       setTypedSignature("");
@@ -891,6 +866,8 @@ export function ClientPortal() {
       window.clearTimeout(serverTimer.current);
       if (supabase) void saveServerDraft(supabase, {}).catch(() => undefined); // the sheet was sent: the saved draft is no longer needed
       await loadClientPortalData({ keepNotice: true });
+      closeSetup();
+      tellPortalChanged();
     } catch {
       setErrorMessage("Website setup could not be submitted. Nothing was approved, published, or activated.");
     } finally {
@@ -1061,6 +1038,7 @@ export function ClientPortal() {
 
       setNotice("Requested update submitted. We will review your answer.");
       await loadClientPortalData({ keepNotice: true });
+      tellPortalChanged();
     } catch {
       setErrorMessage("The requested update could not be submitted. The previous setup remains unchanged.");
     } finally {
@@ -1125,179 +1103,10 @@ export function ClientPortal() {
     }
   }
 
-  async function uploadClientFile() {
-    setUploadStatus(null);
-
-    if (!supabase) {
-      setUploadStatus({ tone: "error", text: "File uploads are temporarily unavailable. Please try again later." });
-      return;
-    }
-    if (!client) {
-      setUploadStatus({ tone: "error", text: "Your client profile must be loaded before a file can be uploaded." });
-      return;
-    }
-    if (!selectedFile) {
-      setUploadStatus({ tone: "error", text: "Choose a file before uploading." });
-      return;
-    }
-
-    const allowedFileTypes = new Set([
-      "application/pdf", "image/jpeg", "image/png", "image/webp", "text/plain", "text/csv",
-      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-    ]);
-    if (!allowedFileTypes.has(selectedFile.type)) {
-      setUploadStatus({ tone: "error", text: "Supported files: PDF, JPG, PNG, WebP, TXT, CSV, DOCX, and XLSX." });
-      return;
-    }
-    if (selectedFile.size < 1 || selectedFile.size > 25 * 1024 * 1024) {
-      setUploadStatus({ tone: "error", text: "Files must be between 1 byte and 25 MB." });
-      return;
-    }
-
-    setIsUploadingFile(true);
-    try {
-      const file = await cleanPhoto(selectedFile); // a photo leaves this device without its hidden place, phone and date
-      const safeFileName = file.name.replace(/[^a-zA-Z0-9._-]/g, "-");
-      const filePath = `${client.id}/${Date.now()}-${safeFileName}`;
-      let uploadTicketId: string | null = null;
-      try {
-        uploadTicketId = await authorizeStorageUpload(supabase, "client-files", filePath, file);
-      } catch (caught) {
-        setUploadStatus({ tone: "error", text: uploadDeniedFromError(caught) ?? "The file upload is not available under the current account limits or billing state." });
-        return;
-      }
-      const uploadResult = await supabase.storage
-        .from("client-files")
-        .upload(filePath, file, {
-          cacheControl: "3600",
-          upsert: false,
-          contentType: file.type || undefined,
-        });
-
-      if (uploadResult.error) {
-        await cancelStorageUpload(supabase, uploadTicketId);
-        setUploadStatus({ tone: "error", text: "The file could not be uploaded. No file record was created." });
-        return;
-      }
-
-      try {
-        await completeStorageUpload(supabase, uploadTicketId);
-      } catch {
-        await supabase.storage.from("client-files").remove([filePath]);
-        await cancelStorageUpload(supabase, uploadTicketId);
-        setUploadStatus({ tone: "error", text: "The file upload could not be finalized. The temporary upload was removed." });
-        return;
-      }
-
-      const fileRecordResult = await supabase.rpc("current_client_register_uploaded_file", {
-        target_storage_path: filePath,
-        target_file_name: file.name,
-        target_file_type: file.type,
-        target_file_size: file.size,
-      });
-
-      if (fileRecordResult.error) {
-        const cleanupResult = await supabase.storage.from("client-files").remove([filePath]);
-        await cancelStorageUpload(supabase, uploadTicketId);
-        if (cleanupResult.error) {
-          setUploadStatus({ tone: "error", text: "The file could not be registered and automatic cleanup could not be verified. It remains inaccessible while support reviews it." });
-          return;
-        }
-        setUploadStatus({ tone: "error", text: "The file could not be registered. The uploaded copy was removed, so no client file was added." });
-        return;
-      }
-
-      const fileId = (fileRecordResult.data as { file?: { id?: unknown } } | null)?.file?.id;
-      if (typeof fileId === "string") void checkUpload(supabase, fileId); // asks for the safety check now instead of at the next round
-
-      setSelectedFile(null);
-      setUploadStatus({ tone: "success", text: "File uploaded. It gets a safety check first; nobody can open it before that." });
-      await loadClientPortalData();
-    } catch {
-      setUploadStatus({ tone: "error", text: "The file upload could not be completed. No client-facing file access was granted." });
-    } finally {
-      setIsUploadingFile(false);
-    }
-  }
-
-  function normalizeDomainInput(value: string) {
-    return value.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/.*$/, "");
-  }
-
-  function isValidDomainName(value: string) {
-    return /^[a-z0-9][a-z0-9-]*(\.[a-z0-9][a-z0-9-]*)+$/.test(value);
-  }
-
-  function getDomainStatusLabel(status: string) {
-    if (status === "connected") return "Domain connected";
-    if (status === "failed") return "Domain stopped";
-    return "Connecting your domain";
-  }
-
-  function getDomainSummaryMessage(status: string) {
-    if (status === "connected") return "Your domain is connected to your website.";
-    if (status === "failed") return "We stopped this domain. You can enter a different one, or send us a message.";
-    return "We're connecting your domain. Open Domain status for the settings to enter where you bought it. It goes live by itself after that.";
-  }
-
-  async function submitDomainRequest() {
-    setNotice("");
-    setErrorMessage("");
-
-    if (!supabase) {
-      setErrorMessage("Connecting a domain is temporarily unavailable. Please try again later.");
-      return;
-    }
-    if (!client) {
-      setErrorMessage("Your client profile must be loaded before you can connect a domain.");
-      return;
-    }
-
-    const cleanDomain = normalizeDomainInput(domainName);
-    const cleanRegistrar = domainRegistrar.trim();
-    const cleanDnsProvider = domainDnsProvider.trim();
-    const cleanNotes = domainNotes.trim();
-
-    if (!cleanDomain) return setErrorMessage("Enter the domain name you want connected.");
-    if (!isValidDomainName(cleanDomain)) return setErrorMessage("Enter a valid domain like example.com.");
-    if (!domainOwnershipConfirmed) return setErrorMessage("Confirm that you own or control this domain before submitting.");
-
-    setIsSubmittingDomain(true);
-    try {
-      const domainResult = await supabase.rpc("submit_domain_connection_request", {
-        requested_domain_name: cleanDomain,
-        requested_registrar_name: cleanRegistrar || null,
-        requested_dns_provider: cleanDnsProvider || null,
-        requested_client_notes: cleanNotes || null,
-        ownership_confirmed: domainOwnershipConfirmed,
-      });
-
-      if (domainResult.error) {
-        setErrorMessage("The domain could not be saved. Nothing about it was changed.");
-        return;
-      }
-
-      setNotice("Got it. Open Domain status in a few minutes for the settings to enter where you bought the domain.");
-      setDomainName("");
-      setDomainRegistrar("");
-      setDomainDnsProvider("");
-      setDomainNotes("");
-      setDomainOwnershipConfirmed(false);
-      await loadClientPortalData({ keepNotice: true });
-    } catch {
-      setErrorMessage("The domain could not be saved. Nothing about it was changed.");
-    } finally {
-      setIsSubmittingDomain(false);
-    }
-  }
-
   useEffect(() => {
     void loadClientPortalData();
   }, []);
 
-  const hasDomainRequests = domainsVerified && clientDomains.length > 0;
-  const latestDomain = clientDomains[0] || null;
   const supportEmail = appConfig.supportEmail;
   const clientDecisionStatus = (client?.status || "").toLowerCase();
   const setupWasReopenedForMoreInfo = clientDecisionStatus === "intake_sent" && Boolean(client?.notes?.includes("NXQ WEB WEBSITE SETUP REPORT"));
@@ -1307,69 +1116,41 @@ export function ClientPortal() {
   // The team asked one question about a setup that was already sent in. The setup counts as complete, so without this the question had no place to be answered.
   const answeringMoreInfo = clientDecisionStatus === "needs_owner_review" && Boolean(targetedMoreInfoRequest);
   const projectDecisionStatus = (rawProjectStage || "").toLowerCase();
+  // Only what needs the client, or what stopped the project. "We are checking it" and "we are building it" are said once, by the card on top.
   const portalDecisionNotice = (() => {
-    if (clientDecisionStatus === "denied") return { tone: "danger", title: "Project not approved", body: `Your website setup was reviewed, but we are not able to approve this project at this time. If you believe this was a mistake or want to ask a follow-up question, contact ${supportEmail}.` };
-    if (clientDecisionStatus === "needs_review" || clientDecisionStatus === "intake_received") return { tone: "info", title: "Website setup under review", body: "We have received your website setup details. Your project is waiting for review before the build moves forward." };
-    if (clientDecisionStatus === "intake_sent") {
-      if (setupWasReopenedForMoreInfo) return { tone: "warning", title: "More information needed", body: latestMoreInfoRequest ? `We requested: ${latestMoreInfoRequest}` : "Your setup sheet was reopened so you can update missing details before the project continues. Review the setup sheet below, add the requested information, and submit it again." };
-      return { tone: "warning", title: "Website setup needed", body: "Complete your website setup sheet so we can review your project and prepare the build plan." };
-    }
+    if (clientDecisionStatus === "intake_sent" && setupWasReopenedForMoreInfo) return { tone: "warning", title: "More information needed", body: latestMoreInfoRequest ? `We requested: ${latestMoreInfoRequest}` : "We opened your setup again so you can add what is missing. Go through it below, add the missing details, and send it again." };
     if (answeringMoreInfo) return { tone: "warning", title: "One more detail needed", body: "We have your website setup and need one more answer before we can go on. Answer it in the box below and send it." };
-    if (projectDecisionStatus === "frozen") return { tone: "danger", title: "Website service paused", body: `This project is currently paused. Ask the assistant below or contact ${supportEmail} for help.` };
-    if (projectDecisionStatus === "cancelled") return { tone: "danger", title: "Project cancelled", body: `This website project is marked cancelled. Contact ${supportEmail} if you believe this needs to be reviewed.` };
-    if (projectDecisionStatus === "in_review") return { tone: "info", title: "Website is in review", body: "Your website is currently in review. We will message you if anything else is needed." };
+    if (projectDecisionStatus === "frozen") return { tone: "danger", title: "Website service paused", body: `This project is currently paused. Ask below or write to ${supportEmail} for help.` };
+    if (projectDecisionStatus === "cancelled") return { tone: "danger", title: "Project cancelled", body: `This website project is marked cancelled. Write to ${supportEmail} if that is not right.` };
     return null;
   })();
+  const showTargetedQuestion = (!setupComplete || answeringMoreInfo) && Boolean(targetedMoreInfoRequest) && Boolean(targetedMoreInfoField);
+  const setupIsOpen = !setupComplete && !showTargetedQuestion && requestOpen && !flow.setupHref;
+  const requestCardShown = homeReady && !setupComplete && !storeSetupSent && !showTargetedQuestion;
+  const siteIsLive = projectStage === "care";
+  const hasWebsite = flow.family !== "commerce" || siteIsLive; // a store of its own has no website to change or redesign
+  const websiteAccepted = hasWebsite && ["approved", "active", "overdue"].includes(clientDecisionStatus);
 
   return (
     <main className="nxq-page">
-      <section className="portal-shell">
+      <section className="portal-shell client-home" data-canonical-journey-stage={projectStage} data-setup-open={setupIsOpen || undefined}>
         {lifecycle ? <div className="notice-card warning" role="status" data-testid="lifecycle-notice"><strong>{lifecycle === "cancelled" ? "Your plan is cancelled." : "Your site is paused."}</strong><p>{lifecycle === "cancelled" ? "Your site no longer takes new orders, requests or inquiries. Use the assistant below to send a question to the team if this is a mistake." : "Your site stays visible, but it is not taking new orders, requests, inquiries or booking requests right now. Use the assistant below to send a question to the team when you want it switched back on."}</p></div> : null}
         <div className="portal-header">
           <div>
-            <p className="eyebrow">Client Portal</p>
-            <h1>Your website project hub</h1>
-            <p className="subtle">Complete your website setup, message support, upload project content, and track your website stage.</p>
+            <p className="eyebrow">{client && setupComplete && hasWebsite && projectStage !== "setup" ? projectStageLabel : "Your portal"}</p>
+            <h1>{client?.business_name || "Welcome"}</h1>
           </div>
-          <div className="stat-card">
-            <span>Project stage</span>
-            <strong>{projectStageLabel}</strong>
-            <a className="icon-btn" href="/client/settings">Settings</a>
-            <a className="icon-btn" href="/client/rewards">Rewards</a>
-            <a className="icon-btn" href="/client/reviews">Get reviews</a>
-            {siteAssistantGateway ? <a className="icon-btn" href="/client/assistant">My assistant</a> : null}
-            <button className="icon-btn" onClick={toggleNxqTheme} type="button">{nxqTheme === "dark" ? "Light mode" : "Dark mode"}</button>
-            <button className="icon-btn" onClick={() => void signOutToLogin()} type="button"><LogOut size={16} /> Log out</button>
-          </div>
+          <button className="icon-btn" onClick={() => void signOutToLogin()} type="button"><LogOut size={16} /> Log out</button>
         </div>
 
         {errorMessage ? <div className="notice-card error">{errorMessage}</div> : null}
-        {notice ? <div className="notice-card success">{notice}</div> : null}
+        {notice ? <div className="notice-card success" role="status">{notice}</div> : null}
         {portalDecisionNotice ? <div className={`notice-card portal-decision-notice ${portalDecisionNotice.tone}`}><strong>{portalDecisionNotice.title}</strong><p>{portalDecisionNotice.body}</p></div> : null}
-        {client ? <MissingBuildAnswers key={client.id} /> : null}
-        <PortalFindBar />
-        <ClientWebsiteSecurity />
-
-        {notifications.length > 0 ? (
-          <section className="panel panel-wide">
-            <div className="panel-title"><Bell size={20} /><h2>Recent notifications</h2></div>
-            <div className="owner-message-list">
-              {notifications.map((notification) => (
-                <article className="owner-message-card" key={notification.id}>
-                  <div className="owner-message-top">
-                    <strong>{notification.subject || "Notification"}</strong>
-                    <span>{notification.priority}</span>
-                  </div>
-                  <p>{notification.body}</p>
-                  <small>{new Date(notification.created_at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}</small>
-                </article>
-              ))}
-            </div>
-          </section>
-        ) : null}
+        {client && !setupIsOpen ? <MissingBuildAnswers key={client.id} /> : null}
+        {client && !setupIsOpen ? <PortalNeedsYou /> : null}
 
         <div className="client-grid">
-          {(!setupComplete || answeringMoreInfo) && targetedMoreInfoRequest && targetedMoreInfoField ? (
+          {showTargetedQuestion && targetedMoreInfoRequest && targetedMoreInfoField ? (
             <section className="panel panel-wide">
               <div className="panel-title"><Send size={20} /><h2>{targetedMoreInfoField.label}</h2></div>
               <p className="subtle">{targetedMoreInfoRequest.requestedInfo}</p>
@@ -1377,30 +1158,29 @@ export function ClientPortal() {
               <textarea id="targeted-more-info-answer" maxLength={5000} onChange={(event) => targetedMoreInfoField.onChange(event.target.value)} placeholder={targetedMoreInfoField.placeholder} value={targetedMoreInfoField.value} />
               <button className="wide-btn" disabled={isSubmittingSetup || !client} onClick={() => void submitTargetedMoreInfoUpdate(targetedMoreInfoRequest)} type="button">{isSubmittingSetup ? "Submitting update..." : "Submit requested update"}</button>
             </section>
-          ) : !setupComplete && (!requestOpen || flow.setupHref) ? (
+          ) : requestCardShown && (!requestOpen || flow.setupHref) ? (
             <section className="panel panel-wide request-website-card" data-testid="request-website-card" id="website-setup-sheet">
-              <div className="panel-title"><Send size={20} /><h2>{flow.title}</h2></div>
-              <ol className="request-steps">
-                <li className="done"><strong>1. Account</strong><span>Done. We kept everything you told us at signup.</span></li>
-                <li className={planActive ? "done" : ""}><strong>2. Plan</strong><span>{planActive ? "Active." : "Not active yet. Paid already? Press the button and a person will switch it on."}</span>{!planActive ? planPayCard : null}</li>
-                <li><strong>3. {flow.title}</strong><span>{flow.requestStep}</span></li>
-              </ol>
+              <p className="eyebrow">Your next step</p>
+              <h2>{hasDraft && !flow.setupHref ? "Finish your setup form" : flow.title}</h2>
+              <p className="home-next-detail">{hasDraft && !flow.setupHref ? `You are on step ${setupStep} of 5. Everything you typed is saved.` : flow.requestStep}</p>
               {flow.setupHref
                 ? <a className="wide-btn" data-testid="request-website-button" href={flow.setupHref}>{flow.buttonLabel}</a>
-                : <button className="wide-btn" data-testid="request-website-button" onClick={() => setRequestOpen(true)} type="button">{flow.buttonLabel}</button>}
+                : <button className="wide-btn" data-testid="request-website-button" onClick={openSetup} type="button">{hasDraft ? "Continue my form" : flow.buttonLabel}</button>}
+              <ol aria-label="How it goes" className={planActive ? "request-steps short" : "request-steps"}>
+                <li className="done"><strong>1. Account</strong><span>Done.</span></li>
+                <li className={planActive ? "done" : ""}><strong>2. Plan</strong><span>{planActive ? "Active." : "You can fill in the form first and pay when you like what you see."}</span>{!planActive ? planPayCard : null}</li>
+                <li><strong>3. Tell us about your business</strong><span>Then we check it, build it and put it online.</span></li>
+              </ol>
             </section>
-          ) : !setupComplete ? (
+          ) : requestCardShown ? (
             <section className="panel panel-wide setup-wizard" id="website-setup-sheet" data-testid="setup-wizard" onPointerDown={() => { draftDirty.current = true; }} onKeyDown={() => { draftDirty.current = true; }} onInput={() => { draftDirty.current = true; typedSinceLoad.current = true; }}>
-              <div className="panel-title"><Send size={20} /><h2>{flow.title}</h2></div>
-              <p className="subtle">Five short steps, about 10 minutes. {showSitePreview ? "Watch your website take shape as you answer, before you pay anything." : "Your team builds from these answers."}</p>
+              <div className="setup-wizard-head"><h2>{flow.title}</h2><button className="icon-btn" data-testid="setup-close" onClick={closeSetup} type="button"><X aria-hidden size={16} /> Save and close</button></div>
+              <p className="subtle">Five short steps, about 10 minutes, saved as you type. {showSitePreview ? "Watch your website take shape as you answer, before you pay anything." : "Your team builds from these answers."}</p>
               <SetupWizardProgress missing={missingSetupAnswers} onStep={goToStep} step={setupStep} visited={furthestStep} />
               <div className={showSitePreview ? "setup-wizard-body has-preview" : "setup-wizard-body"}>
                 <div className="setup-wizard-form">
                   <div className="setup-wizard-panel" data-testid="setup-panel-1" hidden={setupStep !== 1}>
-                    <div className="notice-card success" data-testid="setup-sheet-quickstart">
-                      <strong>Only the fields marked (required) are needed.</strong>
-                      <p>Everything else is optional. Skip what you do not know and add it later. We filled in what you told us at signup, and you can change it. What you type is saved as you go.</p>
-                    </div>
+                    <p className="subtle" data-testid="setup-sheet-quickstart">Only the fields marked (required) are needed. Skip what you do not know and add it later.</p>
                     {hasSignupAnswers(signupAnswers) ? (
                       <details className="signup-answers-summary" data-testid="signup-answers-summary">
                         <summary>What you told us at signup (we use this, you do not need to type it again)</summary>
@@ -1409,14 +1189,14 @@ export function ClientPortal() {
                         </ul>
                       </details>
                     ) : null}
-                    <label className="auth-label" htmlFor="industry">Industry <em className="required-mark">(required)</em></label><input className="auth-input" id="industry" maxLength={120} onChange={(event) => setIndustry(event.target.value)} placeholder="Example: Plumbing, dental office, restaurant group, retail, security company" value={industry} />
-                    <label className="auth-label" htmlFor="services">Services/products the website needs to explain <em className="required-mark">(required)</em></label><textarea id="services" maxLength={2000} onChange={(event) => setServices(event.target.value)} placeholder="List services, products, departments, offers, or categories that need to appear on the website." value={services} /><ServicesRead value={services} />
+                    <label className="auth-label" htmlFor="industry">What kind of business is it? <em className="required-mark">(required)</em></label><input className="auth-input" id="industry" maxLength={120} onChange={(event) => setIndustry(event.target.value)} placeholder="Example: Plumbing, dental office, restaurant group, retail, security company" value={industry} />
+                    <label className="auth-label" htmlFor="services">What do you sell or do? <em className="required-mark">(required)</em></label><textarea id="services" maxLength={2000} onChange={(event) => setServices(event.target.value)} placeholder="Example: Drain cleaning, water heaters, bathroom remodels. A comma or a new line starts the next one." value={services} /><ServicesRead value={services} />
                     {showSitePreview && planHasServicePages(previewTier) ? <OptionalSection defaultOpen={Boolean(serviceDetailsReport)} hint="Your plan includes a page of its own for every service you describe here." title="More about each service"><ServiceDetailsFields onChange={setServiceDetailsText} services={siteServices} value={serviceDetailsText} /></OptionalSection> : null}
-                    <label className="auth-label" htmlFor="brand-notes">What makes this business different? <em className="required-mark">(required)</em></label><textarea id="brand-notes" maxLength={2000} onChange={(event) => setBrandNotes(event.target.value)} placeholder="Tell us what makes the company better, more trusted, faster, safer, more premium, or different from competitors." value={brandNotes} />
-                    <label className="auth-label" htmlFor="locations">Where you work: locations or service areas <em className="required-mark">(required, unless you are national or online)</em></label><textarea id="locations" maxLength={2000} onChange={(event) => setLocations(event.target.value)} placeholder="Example: Sacramento CA, Roseville CA, Folsom CA, Elk Grove CA. One per line is fine too. For multi-location brands, list every location you want represented." value={locations} />
+                    <label className="auth-label" htmlFor="brand-notes">Why do customers pick you? <em className="required-mark">(required)</em></label><textarea id="brand-notes" maxLength={2000} onChange={(event) => setBrandNotes(event.target.value)} placeholder="Example: Family owned since 1998, same-day visits, and we clean up after every job." value={brandNotes} />
+                    <label className="auth-label" htmlFor="locations">Where do you work? <em className="required-mark">(required, unless you are national or online)</em></label><textarea id="locations" maxLength={2000} onChange={(event) => setLocations(event.target.value)} placeholder="Example: Sacramento CA, Roseville CA, Folsom CA. List every location if you have more than one." value={locations} />
                     <div className="setup-form-grid">
                       <label><span>Company size</span><select className="auth-input" onChange={(event) => setCompanyScale(event.target.value)} value={companyScale}><option>Local business</option><option>Regional company</option><option>National company</option><option>Enterprise / large organization</option></select></label>
-                      <label><span>Location setup</span><select className="auth-input" onChange={(event) => setLocationType(event.target.value)} value={locationType}><option>Single location</option><option>Multiple locations</option><option>Service areas / no storefront</option><option>National / online</option></select></label>
+                      <label><span>How you work</span><select className="auth-input" onChange={(event) => setLocationType(event.target.value)} value={locationType}><option>Single location</option><option>Multiple locations</option><option>Service areas / no storefront</option><option>National / online</option></select></label>
                     </div>
                   </div>
                   <div className="setup-wizard-panel" data-testid="setup-panel-2" hidden={setupStep !== 2}>
@@ -1424,10 +1204,10 @@ export function ClientPortal() {
                     <label className="auth-label" htmlFor="business-email">Business email</label><input className="auth-input" id="business-email" maxLength={200} onChange={(event) => setBusinessEmail(event.target.value)} placeholder="Example: contact@business.com" value={businessEmail} />
                     <label className="auth-label" htmlFor="business-address">Business address</label><input className="auth-input" id="business-address" maxLength={300} onChange={(event) => setBusinessAddress(event.target.value)} placeholder="Example: 123 Main St, Sacramento CA" value={businessAddress} />
                     <label className="auth-label" htmlFor="business-hours">Business hours</label><textarea id="business-hours" maxLength={2000} onChange={(event) => setBusinessHours(event.target.value)} placeholder="Example: Mon-Fri 8am-5pm, Saturday by appointment, Sunday closed." value={businessHours} />
-                    <label className="auth-label" htmlFor="emergency-availability">Emergency / after-hours availability</label><textarea id="emergency-availability" maxLength={2000} onChange={(event) => setEmergencyAvailability(event.target.value)} placeholder="Example: 24/7 emergency jobs, after-hours calls only, no emergency service, weekend availability, etc." value={emergencyAvailability} />
+                    <label className="auth-label" htmlFor="emergency-availability">Emergencies or after hours</label><textarea id="emergency-availability" maxLength={2000} onChange={(event) => setEmergencyAvailability(event.target.value)} placeholder="Example: Emergency calls any time, or no emergency service." value={emergencyAvailability} />
                   </div>
                   <div className="setup-wizard-panel" data-testid="setup-panel-3" hidden={setupStep !== 3}>
-                    <label className="auth-label" htmlFor="style-direction">Website style direction <em className="required-mark">(required)</em></label><AnswerChips label="Style words" onChange={tapAnswer(setStyleDirection)} value={styleDirection} words={STYLE_WORDS} /><textarea id="style-direction" maxLength={2000} onChange={(event) => setStyleDirection(event.target.value)} placeholder="Example: premium, modern, dark, luxury, clean, bold, trustworthy, local, corporate, high-end." value={styleDirection} />
+                    <label className="auth-label" htmlFor="style-direction">Your style in a few words <em className="required-mark">(required)</em></label><AnswerChips label="Style words" onChange={tapAnswer(setStyleDirection)} value={styleDirection} words={STYLE_WORDS} /><textarea id="style-direction" maxLength={2000} onChange={(event) => setStyleDirection(event.target.value)} placeholder="Example: premium, modern, dark, luxury, clean, bold, trustworthy, local, corporate, high-end." value={styleDirection} />
                     <fieldset className="website-look" data-testid="website-look">
                       <legend>Your website's look</legend>
                       <p className="subtle">This is about your website, not this portal.</p>
@@ -1449,35 +1229,39 @@ export function ClientPortal() {
                         ))}
                       </div>
                       <label className="auth-label" htmlFor="own-colours">Your own colors (optional)</label><input className="auth-input" id="own-colours" maxLength={COLOUR_NOTES_MAX} onChange={(event) => setColourNotes(event.target.value)} placeholder="Example: navy and rose pink, like my logo" value={colourNotes} />
-                      <div className="website-look-modes" role="radiogroup" aria-label="Website background" data-testid="background-style">
-                        <p className="subtle">What should the website background feel like?</p>
-                        {backgroundOptions.map((option) => (
-                          <label className={background === option.value ? "look-mode active" : "look-mode"} key={option.value}>
-                            <input checked={background === option.value} name="website-background" onChange={() => setBackground(option.value)} type="radio" value={option.value} />
-                            <span><strong>{option.label}</strong><small>{option.hint}</small></span>
-                          </label>
-                        ))}
-                      </div>
+                      <SiteStylePicker onChange={setSiteStyle} value={siteStyle} />
+                      <DesignMixer onChange={setDesign} value={design} />
                       <FoldOut chosen={logoSpot === "mix" ? 0 : 1} title="Where your logo goes">
                         <LogoSpotPicker onChange={setLogoSpot} value={logoSpot} />
                       </FoldOut>
-                      <SiteStylePicker onChange={setSiteStyle} value={siteStyle} />
-                      <DesignMixer onChange={setDesign} value={design} />
-                      <ScrollEffectsPicker onChange={setScrollEffects} value={scrollEffects} />
-                      <p className="site-options-note" id="site-options-note">The style and scroll choices apply to sites built on our newer multi-page template. A site built before that template may not show them yet.</p>
-                      <label className="look-check"><input checked={seoPreference} onChange={(event) => setSeoPreference(event.target.checked)} type="checkbox" /><span><strong>Let search engines list my website (SEO)</strong><small>Recommended. Adds page titles, descriptions and the details Google looks for. Turn it off only if you do not want your website to appear in search results.</small></span></label>
-                      <label className="look-check"><input checked={smoothScroll} onChange={(event) => setSmoothScroll(event.target.checked)} type="checkbox" /><span><strong>Smooth scrolling</strong><small>Pages glide instead of jumping when someone taps a menu link.</small></span></label>
+                      <FoldOut chosen={(background === "recommend" ? 0 : 1) + (scrollEffects === "off" ? 0 : 1)} title="Page background and scrolling">
+                        <div className="website-look-modes" role="radiogroup" aria-label="Website background" data-testid="background-style">
+                          <p className="subtle">What should the website background feel like?</p>
+                          {backgroundOptions.map((option) => (
+                            <label className={background === option.value ? "look-mode active" : "look-mode"} key={option.value}>
+                              <input checked={background === option.value} name="website-background" onChange={() => setBackground(option.value)} type="radio" value={option.value} />
+                              <span><strong>{option.label}</strong><small>{option.hint}</small></span>
+                            </label>
+                          ))}
+                        </div>
+                        <ScrollEffectsPicker onChange={setScrollEffects} value={scrollEffects} />
+                        <label className="look-check"><input checked={smoothScroll} onChange={(event) => setSmoothScroll(event.target.checked)} type="checkbox" /><span><strong>Smooth scrolling</strong><small>Pages glide instead of jumping when someone taps a menu link.</small></span></label>
+                        <p className="site-options-note" id="site-options-note">The style and scroll choices apply to sites built on our newer multi-page template. A site built before that template may not show them yet.</p>
+                      </FoldOut>
+                      <label className="look-check"><input checked={seoPreference} onChange={(event) => setSeoPreference(event.target.checked)} type="checkbox" /><span><strong>Let Google and other search engines show my website</strong><small>Recommended. Turn it off only if you do not want to be found in search results.</small></span></label>
                     </fieldset>
                   </div>
                   <div className="setup-wizard-panel" data-testid="setup-panel-4" hidden={setupStep !== 4}>
                     <label className="auth-label" htmlFor="pages-needed">Pages or sections needed <em className="required-mark">(required)</em></label>{standardPackage && showSitePreview ? <p className="subtle" data-testid="plan-pages">{planPagesSentence(packageOptions[selectedPackage].label, planPageLabels)}</p> : null}<AnswerChips label="Pages" onChange={tapAnswer(setPagesNeeded)} value={pagesNeeded} words={PAGE_WORDS} /><textarea id="pages-needed" maxLength={2000} onChange={(event) => setPagesNeeded(event.target.value)} placeholder="Example: Home, About, Services, Locations, Gallery, Reviews, Contact, Quote Request, Careers, FAQ." value={pagesNeeded} />
                     {siteBrandGateway && supabase && client ? <ClientSiteBrand gateway={siteBrandGateway} onLook={setPreviewBrand} previewUrl={brandPreviewUrl} upload={createPhotoUploader(supabase, client.id)} /> : null}
                     {sitePhotosGateway && supabase && client ? <ClientSitePhotos gateway={sitePhotosGateway} upload={createPhotoUploader(supabase, client.id)} /> : null}
-                    <label className="auth-label" htmlFor="customer-reviews">Customer reviews you would like on the site (optional)</label><textarea id="customer-reviews" maxLength={2400} onChange={(event) => setReviewsText(event.target.value)} placeholder={"One review per line, then a dash and who said it. Example:\nFast, tidy and fair price - Sam, Dallas\nOnly real reviews from your own customers, please."} value={reviewsText} />
-                    <label className="auth-label" htmlFor="creator-links">Links you would like on the site: videos, shop, booking, social (optional)</label><textarea id="creator-links" maxLength={2000} onChange={(event) => setCreatorLinksText(event.target.value)} placeholder={"One link per line: a name, a dash, then the address. Example:\nMy YouTube channel - https://youtube.com/@me\nBook a call - https://calendly.com/me\nMerch store - https://me.myshopify.com"} value={creatorLinksText} />
-                    <label className="auth-label" htmlFor="competitors">Competitors, examples, or websites you like</label><textarea id="competitors" maxLength={2000} onChange={(event) => setCompetitors(event.target.value)} placeholder="Optional: list competitor websites, inspiration sites, or styles you like." value={competitors} />
-                    <OptionalSection defaultOpen={leadAndAssistantHaveContent} title="Lead handling and website assistant rules" hint="How to treat urgent leads and what the website assistant may say. You can add these later.">
-                    <div className="setup-section-divider"><span>Lead handling rules</span><p>Tell us how your website should handle real customers, quote requests, and urgent leads.</p></div>
+                    <OptionalSection defaultOpen={Boolean(reviewsText.trim() || creatorLinksText.trim() || competitors.trim())} hint="Real reviews from your customers, your social pages, and websites you like the look of." title="Reviews, links and examples">
+                      <label className="auth-label" htmlFor="customer-reviews">Customer reviews for the site</label><textarea id="customer-reviews" maxLength={2400} onChange={(event) => setReviewsText(event.target.value)} placeholder={"One review per line, then a dash and who said it. Example:\nFast, tidy and fair price - Sam, Dallas\nOnly real reviews from your own customers, please."} value={reviewsText} />
+                      <label className="auth-label" htmlFor="creator-links">Links for the site: videos, shop, booking, social</label><textarea id="creator-links" maxLength={2000} onChange={(event) => setCreatorLinksText(event.target.value)} placeholder={"One link per line: a name, a dash, then the address. Example:\nMy YouTube channel - https://youtube.com/@me\nBook a call - https://calendly.com/me\nMerch store - https://me.myshopify.com"} value={creatorLinksText} />
+                      <label className="auth-label" htmlFor="competitors">Websites you like, or your competitors</label><textarea id="competitors" maxLength={2000} onChange={(event) => setCompetitors(event.target.value)} placeholder="Paste the addresses, one per line." value={competitors} />
+                    </OptionalSection>
+                    <OptionalSection defaultOpen={leadAndAssistantHaveContent} title="Rules for new customers and the website assistant" hint="What counts as urgent, and what the assistant may say. You can add these later.">
+                    <div className="setup-section-divider"><span>New customers</span><p>Tell us how your website should handle real customers, quote requests, and urgent leads.</p></div>
                     <label className="auth-label" htmlFor="preferred-contact-method">Preferred contact method</label><textarea id="preferred-contact-method" maxLength={2000} onChange={(event) => setPreferredContactMethod(event.target.value)} placeholder="Example: Call first, text for quick questions, email for estimates, send all quote requests through the website form." value={preferredContactMethod} />
                     <label className="auth-label" htmlFor="urgent-lead-rules">What counts as urgent?</label><textarea id="urgent-lead-rules" maxLength={2000} onChange={(event) => setUrgentLeadRules(event.target.value)} placeholder="Example: Emergencies, same-day bookings, large commercial jobs, safety issues, high-budget requests." value={urgentLeadRules} />
                     <label className="auth-label" htmlFor="rejected-jobs">Jobs or customers to reject</label><textarea id="rejected-jobs" maxLength={2000} onChange={(event) => setRejectedJobs(event.target.value)} placeholder="Example: We do not take tiny jobs under $300, no out-of-state work, no unsafe requests, no free estimates outside service area." value={rejectedJobs} />
@@ -1497,7 +1281,7 @@ export function ClientPortal() {
                     {standardPackage ? (
                       <div className="notice-card" data-testid="setup-current-plan">
                         <strong>Your plan: {packageOptions[selectedPackage].label} (${packageOptions[selectedPackage].price}/mo)</strong>
-                        <p className="subtle">This form only collects details for your website. It never changes your plan or price. Want a different plan? Ask for it in <a href="/client/settings">Settings</a> and the team will review it.</p>
+                        <p className="subtle">This form only collects details for your website. It never changes your plan or price. Want a different plan? Ask for it in <a href="/client/settings#plan">Settings</a> and the team will review it.</p>
                       </div>
                     ) : null}
                     {!planActive ? (
@@ -1534,74 +1318,72 @@ export function ClientPortal() {
                 ) : null}
               </div>
             </section>
+          ) : !homeReady ? (
+            isLoading ? <p className="empty-state panel-wide" role="status">Opening your portal...</p> : null
           ) : (
-            <section className="panel panel-wide setup-complete-card"><div className="panel-title"><CheckCircle2 size={20} /><h2>Website setup submitted</h2></div><p className="subtle">Your website setup sheet has been submitted for review. The setup form is now out of the way, and this portal will focus on project messages, files, approvals, and progress updates.</p>{["approved", "active", "overdue"].includes(clientDecisionStatus) ? <p><a className="icon-btn" data-testid="redesign-link" href="/client/business/changes?mode=redesign">Redesign my website</a></p> : null}</section>
+            websiteAccepted ? (
+              <section aria-label="What do you want to do?" className="panel panel-wide" data-testid="home-actions">
+                <h2>What do you want to do?</h2>
+                <div className="home-actions">
+                  <a className="icon-btn" href="/client/business/changes"><Pencil aria-hidden size={17} /> Change my site</a>
+                  <a className="icon-btn" href="/client/files"><UploadCloud aria-hidden size={17} /> Send photos or files</a>
+                  <a className="icon-btn" href="/client/domain"><Globe aria-hidden size={17} /> My domain</a>
+                  <a className="icon-btn" data-testid="redesign-link" href="/client/business/changes?mode=redesign"><Paintbrush aria-hidden size={17} /> Redesign my website</a>
+                </div>
+              </section>
+            ) : null
           )}
 
-          <section className="panel panel-wide domain-panel" id="domain-setup">
-            <div className="panel-title"><CheckCircle2 size={20} /><h2>Domain setup</h2></div>
-            {!domainsVerified ? (
-              <div className="empty-state">Domain status could not be verified right now. Domain controls stay unavailable until a successful refresh.</div>
-            ) : !hasDomainRequests || latestDomain?.status === "failed" ? (
-              <div className="domain-connect-card">
-                <div className="domain-connect-copy"><strong>Connect a domain you own</strong><p>Add the domain you want connected to your website. We can help with setup, but you keep ownership and can repoint it later.</p><p>Don't have one yet? <a href="/client/domain">Find a domain name</a>.</p></div>
-                <p className="subtle">Not sure what these words mean? Domain<HelpTerm term="domain" /> Registrar<HelpTerm term="registrar" /> DNS provider<HelpTerm term="dns" /> You can leave the ones you do not know empty and we will help.</p>
-                <div className="domain-form-grid">
-                  <label className="domain-field"><span>Domain name</span><input placeholder="example.com" value={domainName} onChange={(event) => setDomainName(event.target.value)} /></label>
-                  <label className="domain-field"><span>Registrar</span><input placeholder="Namecheap, GoDaddy, Cloudflare..." value={domainRegistrar} onChange={(event) => setDomainRegistrar(event.target.value)} /></label>
-                  <label className="domain-field"><span>DNS provider</span><input placeholder="Cloudflare, GoDaddy DNS, Namecheap DNS..." value={domainDnsProvider} onChange={(event) => setDomainDnsProvider(event.target.value)} /></label>
-                  <label className="domain-field domain-field-wide"><span>Domain notes</span><textarea placeholder="Tell us if this domain already has email, a live website, or special DNS setup." value={domainNotes} onChange={(event) => setDomainNotes(event.target.value)} /></label>
-                </div>
-                <label className="domain-ownership-box"><input checked={domainOwnershipConfirmed} onChange={(event) => setDomainOwnershipConfirmed(event.target.checked)} type="checkbox" /><span>I confirm I purchased and own or control this domain. I keep ownership, renewal responsibility, and registrar access. Terium Web only provides DNS instructions, verifies the connection, and monitors SSL; Terium Web will never ask for my registrar password or take ownership of the domain.</span></label>
-                <button className="wide-btn" disabled={isSubmittingDomain || !client} onClick={() => void submitDomainRequest()} type="button">{isSubmittingDomain ? "Saving..." : "Connect my domain"}</button>
+          {homeReady && !setupIsOpen && clientDecisionStatus !== "denied" ? (
+            <>
+              {flow.family === "commerce" && requestCardShown ? null : <ClientCommercePortalTab />}
+              {hasBooking ? (
+                <section aria-label="Your booking page" className="panel panel-wide" data-testid="home-booking-card">
+                  <div className="panel-title"><CalendarClock aria-hidden size={20} /><div><h2>Your booking page</h2><p className="subtle">Your services, your hours, and who asked for an appointment.</p></div></div>
+                  <div className="home-actions">
+                    <a className="icon-btn" href="/client/booking"><CalendarClock aria-hidden size={17} /> Requests and setup</a>
+                    <a className="icon-btn" href="/client/today"><ListChecks aria-hidden size={17} /> Today</a>
+                  </div>
+                </section>
+              ) : null}
+              {siteIsLive ? <ClientVisitsGraph /> : null}
+              {siteIsLive ? <ClientWebsiteSecurity /> : null}
+            </>
+          ) : null}
+
+          <AssistantChat canSend={Boolean(client)} suggestions={suggestedQuestions({ website: hasWebsite, store: hasStore, live: siteIsLive })} sendToTeam={sendToTeam} />
+
+          {messages.length > 0 || !messagesVerified ? (
+            <section className="panel panel-wide">
+              <div className="panel-title panel-title-row"><div className="panel-title"><MessageCircle size={20} /><h2>Message history</h2></div><button className="icon-btn" disabled={isLoading || isSubmittingSetup} onClick={() => void loadClientPortalData({ keepForms: true })} type="button"><RefreshCcw size={16} /> Refresh</button></div>
+              <div className="message-list" role="region" aria-label="Messages" tabIndex={0}>
+                {!messagesVerified ? <div className="empty-state">{isLoading ? "Loading your messages..." : "Message history could not be verified right now."}</div> : null}
+                {messagesVerified && messageHasMore ? <button className="wide-btn" type="button" onClick={() => void loadOlderMessages()} disabled={isLoadingOlderMessages}>{isLoadingOlderMessages ? "Loading…" : "Load older messages"}</button> : null}
+                {messagesVerified ? messages.map((message) => {
+                  const senderLabel = message.sender_type === "client" ? "You" : "Support";
+                  const statusLabel = message.sender_type === "client" ? "Sent" : "Received";
+                  return <article className="message-card" key={message.id}><div className="message-card-top"><strong>{senderLabel}</strong><span>{new Date(message.created_at).toLocaleString([], { dateStyle: "short", timeStyle: "short" })}</span></div><p>{message.message.replace(/^\[[^\]\n]{3,40}\]\s*/, "")}</p><small>{statusLabel}</small></article>;
+                }) : null}
               </div>
-            ) : (
-              <div className="domain-summary-card"><strong>{getDomainStatusLabel(latestDomain?.status || "")}</strong><p>{getDomainSummaryMessage(latestDomain?.status || "")}</p><p><a href="/client/domain">Open Domain status</a></p></div>
-            )}
+            </section>
+          ) : null}
 
-            {domainsVerified ? <div className="domain-status-list">
-              {clientDomains.length === 0 ? <div className="empty-state">No domain yet.</div> : null}
-              {clientDomains.map((domain) => <article className="domain-status-card" key={domain.id}><div className="domain-status-top"><strong>{domain.domain_name}</strong><span>{getDomainStatusLabel(domain.status)}</span></div><p className="domain-meta">Registrar: {domain.registrar_name || "Not provided"} | DNS: {domain.dns_provider || "Not provided"}</p>{domain.dns_instructions ? <p className="domain-instructions">{domain.dns_instructions}</p> : <p className="domain-instructions">The settings to enter show up here in a few minutes.</p>}</article>)}
-            </div> : null}
-          </section>
+          {notifications.length > 0 && !setupIsOpen ? (
+            <section className="panel panel-wide">
+              <div className="panel-title panel-title-row"><div className="panel-title"><Bell size={20} /><h2>Latest news</h2></div><a className="home-quiet-link" href="/client/notifications">See all</a></div>
+              <div className="owner-message-list">
+                {notifications.map((notification) => (
+                  <article className="owner-message-card" key={notification.id}>
+                    <strong>{notification.subject || "Notification"}</strong>
+                    <p>{notification.body}</p>
+                    <small>{new Date(notification.created_at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}</small>
+                  </article>
+                ))}
+              </div>
+            </section>
+          ) : null}
 
-          <AssistantChat canSend={Boolean(client)} sendToTeam={sendToTeam} />
-
-          <section className="panel">
-            <div className="panel-title"><UploadCloud size={20} /><h2>Upload files</h2></div>
-            <p className="subtle">Upload logos, business photos, reviews, service images, and content for your website.</p>
-            <div className="upload-box"><ImagePlus size={30} /><input className="auth-input" type="file" aria-label="Choose a file to upload" onChange={(event) => setSelectedFile(event.target.files?.[0] || null)} /><span>{selectedFile ? `Ready to upload: ${selectedFile.name}` : "Choose a logo, photo, review, screenshot, or content file."}</span><button className="wide-btn" disabled={isUploadingFile || !selectedFile || !client} onClick={() => void uploadClientFile()} type="button">{isUploadingFile ? "Uploading file..." : "Upload file"}</button></div>
-            {uploadStatus ? <div className={`notice-card ${uploadStatus.tone}`} role={uploadStatus.tone === "error" ? "alert" : "status"}>{uploadStatus.text}</div> : null}
-            <div className="message-list" role="region" aria-label="Your files" tabIndex={0}>
-              {!filesVerified ? <div className="empty-state">File history could not be verified right now.</div> : uploadedFiles.length === 0 ? <div className="empty-state">No files uploaded yet.</div> : null}
-              {filesVerified ? uploadedFiles.map((file) => <article className="message-card" key={file.id}><div className="message-card-top"><strong>{file.file_name}</strong><span>{new Date(file.uploaded_at).toLocaleString([], { dateStyle: "short", timeStyle: "short" })}</span></div><p>Status: {formatStatus(file.status)}</p><small>{file.expires_at ? `Expires ${new Date(file.expires_at).toLocaleDateString([], { dateStyle: "medium" })}` : "No automatic expiration"}</small></article>) : null}
-            </div>
-          </section>
-
-          <section className="panel panel-wide">
-            <div className="panel-title panel-title-row"><div className="panel-title"><MessageCircle size={20} /><h2>Message history</h2></div><button className="icon-btn" disabled={isLoading || isUploadingFile || isSubmittingDomain || isSubmittingSetup} onClick={() => void loadClientPortalData()} type="button"><RefreshCcw size={16} /> Refresh</button></div>
-            <div className="message-list" role="region" aria-label="Messages" tabIndex={0}>
-              {!messagesVerified ? <div className="empty-state">Message history could not be verified right now.</div> : messages.length === 0 ? <div className="empty-state">No messages yet. Questions you send to the Terium team and their replies show up here.</div> : null}
-              {messagesVerified && messageHasMore && messages.length > 0 ? <button className="wide-btn" type="button" onClick={() => void loadOlderMessages()} disabled={isLoadingOlderMessages}>{isLoadingOlderMessages ? "Loading…" : "Load older messages"}</button> : null}
-              {messagesVerified ? messages.map((message) => {
-                const senderLabel = message.sender_type === "client" ? "You" : "Support";
-                const statusLabel = message.sender_type === "client" ? "Sent" : "Received";
-                return <article className="message-card" key={message.id}><div className="message-card-top"><strong>{senderLabel}</strong><span>{new Date(message.created_at).toLocaleString([], { dateStyle: "short", timeStyle: "short" })}</span></div><p>{message.message}</p><small>{statusLabel}</small></article>;
-              }) : null}
-            </div>
-          </section>
-
-          <section className="panel panel-wide">
-            <h2>Project tracker</h2>
-            <div className="tracker" data-canonical-journey-stage={projectStage}>
-              <span className={projectStage === "setup" ? "active" : ""}>Setup</span>
-              <span className={projectStage === "review" ? "active" : ""}>Owner Review</span>
-              <span className={projectStage === "plan" ? "active" : ""}>Planning</span>
-              <span className={projectStage === "build" ? "active" : ""}>Building</span>
-              <span className={projectStage === "launch" || projectStage === "paused" ? "active" : ""}>Launch checks</span>
-              <span className={projectStage === "care" ? "active" : ""}>Live</span>
-            </div>
-          </section>
+          {!setupIsOpen ? <PortalFindBar /> : null}
         </div>
       </section>
     </main>

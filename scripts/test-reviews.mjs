@@ -73,11 +73,11 @@ check("PLANTED BUG caught: the warning is removed", !/!linkFitsQr\(link\.trim\(\
 // ---- promoted to migration 273 and wired (owner said "promote reviews", 2026-10-17)
 const app = read("src/App.tsx");
 const route = read("src/pages/ClientReviewsRoute.tsx");
-const portal = read("src/pages/ClientPortal.tsx");
+const portal = read("src/lib/portalTabs.ts"); // the Reviews page is reached from its tab
 const migDir = fs.readdirSync("supabase/migrations");
 const promo = (a, r, pt, m, d) => ({
   routed: /const ClientReviewsRoute = named\(\(\) => import\("\.\/pages\/ClientReviewsRoute"\), "ClientReviewsRoute"\);/.test(a) && /if \(path === "\/client\/reviews"\) return <ClientReviewsRoute \/>;/.test(a),
-  linked: /<a className="icon-btn" href="\/client\/reviews">Get reviews<\/a>/.test(pt),
+  linked: /\{ href: "\/client\/reviews", label: "Reviews" \}/.test(pt),
   signedInOnly: /getSession\(\)/.test(r) && /window\.location\.replace\("\/portal\/login"\)/.test(r) && /isSupabaseConfigured && supabase \? createReviewsGateway\(supabase\) : null/.test(r),
   migrationInPlace: m.includes("273_reviews_collector.sql") && !d.includes("05_reviews_collector.sql") && !d.includes("05_reviews_collector.test.sql"),
   onlyTwoCalls: [...read("src/lib/reviewsSupabaseGateway.ts").matchAll(/\.rpc\("([a-z_]+)"/g)].map((x) => x[1]).sort().join(",") === "get_my_review_settings,save_my_review_settings",

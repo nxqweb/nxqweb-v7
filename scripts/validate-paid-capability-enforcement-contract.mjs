@@ -354,7 +354,7 @@ check("Transactional validation is synthetic and excludes external runtime surfa
 // Since 2026-12-25 store pictures share one helper (private folder, then the safety check); the pages themselves no longer touch storage. scripts/test-photo-safety.mjs
 // fails when a page uploads anywhere else.
 const uploadCallers = [
-  "src/pages/ClientPortal.tsx",
+  "src/components/ClientFileUpload.tsx",
   "src/lib/sitePhotoUpload.ts",
   "src/lib/storePhotoUpload.ts",
 ];

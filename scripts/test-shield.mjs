@@ -3,7 +3,7 @@
 import fs from "node:fs";
 import { buildShieldView, shieldFromHealth, shieldFromOverview } from "../src/lib/shieldView.ts";
 import { searchPortal } from "../src/lib/portalSearch.ts";
-import { quickLinksForPath } from "../src/lib/quickLinks.ts";
+import { portalLinks } from "../src/lib/quickLinks.ts";
 
 let failures = 0;
 function check(name, ok, detail = "") { if (ok) console.log(`PASS  ${name}`); else { failures += 1; console.log(`FAIL  ${name}${detail ? ` - ${detail}` : ""}`); } }
@@ -71,8 +71,8 @@ check("an answer that is not the Shield answer is not used", [null, {}, [], "x",
 // ---- wiring
 const page = read("src/pages/ClientShield.tsx"), app = read("src/App.tsx"), card = read("src/components/ClientWebsiteSecurity.tsx");
 check("the tab has its own address and a card on the portal home", /path === "\/client\/shield"\) return <ClientShield \/>/.test(app) && /href="\/client\/shield"/.test(card));
-check("the portal cards include Shield", quickLinksForPath("/client").links.some((link) => link.href === "/client/shield"));
-check("searching security, spam or hacked finds it", ["spam", "hacked", "security"].every((words) => JSON.stringify(searchPortal(words, quickLinksForPath("/client").links)).includes("/client/shield")));
+check("the portal cards include Shield", portalLinks().some((link) => link.href === "/client/shield"));
+check("searching security, spam or hacked finds it", ["spam", "hacked", "security"].every((words) => JSON.stringify(searchPortal(words, portalLinks())).includes("/client/shield")));
 check("the page tells a client who is not counted yet that the list is off, instead of showing an empty one", /!view\.countsOn \? <div className="empty-state">This list is not switched on/.test(page));
 check("the page never promises more than it does (no firewall, no hacker or attack counts)", !/firewall|attacks? blocked|hack-?proof|100% (safe|secure)|threats/i.test(page + read("src/lib/shieldView.ts") + card));
 check("the domain page counts the lock state the server really writes", /\["active", "ready"\]\.includes\(domain\.ssl_status\)/.test(read("src/pages/ClientDomainStatus.tsx")) && /ssl_status: "active"/.test(read("supabase/functions/reconcile-domain/index.ts")));

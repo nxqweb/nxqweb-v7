@@ -27,7 +27,8 @@ function currentTab(tabs: Tab[], path: string): string {
 }
 
 // The pages of the tab you are on, in one row under the tabs. On a phone the row slides sideways, so the current page is brought into view.
-function TabPages({ label, pages, path }: { label: string; pages: PortalPage[]; path: string }) {
+// Pages a client rarely opens (quiet) are one tap further, under "More pages", and still show here while you are on them.
+function TabPages({ label, pages, path, onMore }: { label: string; pages: PortalPage[]; path: string; onMore: () => void }) {
   const row = useRef<HTMLElement | null>(null);
   useEffect(() => {
     const box = row.current;
@@ -36,7 +37,8 @@ function TabPages({ label, pages, path }: { label: string; pages: PortalPage[]; 
   }, [pages]);
   return (
     <nav aria-label={`${label} pages`} className="portal-pages" data-testid="portal-pages" ref={row}>
-      {pages.map((page) => <a aria-current={path === page.href ? "page" : undefined} className="portal-page" href={page.href} key={page.href}>{page.label}</a>)}
+      {pages.filter((page) => !page.quiet || page.href === path).map((page) => <a aria-current={path === page.href ? "page" : undefined} className="portal-page" href={page.href} key={page.href}>{page.label}</a>)}
+      {pages.some((page) => page.quiet) ? <button aria-haspopup="dialog" className="portal-page" onClick={onMore} type="button">More pages</button> : null}
     </nav>
   );
 }
@@ -85,7 +87,7 @@ export function PortalBar({ area }: { area: "client" | "owner" }) {
         </nav>
         <div className="portal-bar-actions" id="portal-bar-actions" />
       </div>
-      {hereTab && pages.length > 1 ? <TabPages label={hereTab.label} pages={pages} path={path} /> : null}
+      {hereTab && pages.length > 1 ? <TabPages label={hereTab.label} onMore={() => setOpen(true)} pages={pages} path={path} /> : null}
       {open ? (
         <dialog aria-labelledby="portal-more-title" className="portal-more" onClose={() => setOpen(false)} ref={sheetRef}>
           <div className="portal-more-head"><h2 id="portal-more-title">All pages</h2><button aria-label="Close" className="icon-btn" onClick={() => sheetRef.current?.close()} type="button"><X aria-hidden="true" size={18} /></button></div>

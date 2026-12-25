@@ -148,6 +148,9 @@ async function open(width = 1280, height = 900, options = {}) {
 const settle = (page) => page.waitForTimeout(700);
 const sideways = (page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
+// a started form waits behind "Continue my form", so the home page stays calm
+const continueForm = async () => { const button = page.getByTestId("request-website-button"); await button.waitFor(); ok("a started form says it can be continued", (await button.textContent()) === "Continue my form"); await button.click(); };
+
 let { page, context, frame } = await open();
 await page.getByTestId("request-website-button").click();
 await page.getByTestId("setup-wizard").waitFor();
@@ -179,7 +182,7 @@ ok("tapping a look changes the preview: colors, style and light mode", (await ro
 if (shot) await page.screenshot({ path: `${shot}/wizard-style.png` });
 // the design mixer: the optional choices wait in fold-outs, which say how many are made
 const folds = page.locator("details.design-fold");
-ok("the style step keeps the optional choices folded", (await folds.count()) === 3 && (await folds.evaluateAll((list) => list.every((fold) => !fold.open))));
+ok("the style step keeps the optional choices folded", (await folds.count()) === 5 && (await folds.evaluateAll((list) => list.every((fold) => !fold.open))));
 if (shot) { const wide = page.viewportSize(); await page.setViewportSize({ width: 390, height: 844 }); await folds.first().scrollIntoViewIfNeeded(); await page.screenshot({ path: `${shot}/wizard-folds.png` }); await page.setViewportSize(wide); }
 for (const fold of await folds.all()) await fold.locator("summary").click();
 await page.getByTestId("design-opening").getByRole("radio", { name: /^Color block/ }).check();
@@ -205,8 +208,9 @@ ok("no moving background until someone picks one", await scenes.getByRole("radio
 await scenes.getByRole("radio", { name: /^Morning forest/ }).check();
 ok("a moving background runs in the preview, under the portal's own security rules", await alive() && (await root("data-scene")) === "trees" && (await root("data-mode")) === "dark");
 const picture = () => page.locator(".site-preview-stage").screenshot();
-const first = await picture(); await page.waitForTimeout(900);
-ok("it really moves", !first.equals(await picture()));
+const first = await picture(); let moved = false;
+for (let i = 0; i < 10 && !moved; i += 1) { await page.waitForTimeout(500); moved = !first.equals(await picture()); }
+ok("it really moves", moved);
 if (shot) { await page.waitForTimeout(6000); await page.screenshot({ path: `${shot}/wizard-scene.png` }); }
 await page.fill("#style-direction", "Elegant!"); await settle(page); await page.fill("#style-direction", "Elegant"); await settle(page);
 ok("typing on keeps the picture, once", await alive());
@@ -214,11 +218,12 @@ await scenes.getByRole("radio", { name: /^No moving background/ }).check(); awai
 ok("switching it off brings the client's own look back", (await root("data-scene")) === null && (await root("data-mode")) === "light" && (await frame.locator(".scene-canvas").count()) === 0);
 await scenes.getByRole("radio", { name: /^Pool water/ }).check(); await alive();
 if (shot) { await settle(page); await page.getByTestId("design-mixer").screenshot({ path: `${shot}/wizard-mixer.png` }); await page.screenshot({ path: `${shot}/wizard-mixed.png` }); }
-await page.waitForTimeout(1800);
+for (let i = 0; i < 40 && saves.at(-1)?.design?.scene !== "pool"; i += 1) await page.waitForTimeout(500); // a drawn background is slow without a graphics card
 await context.close();
 
 // another device: nothing on it, everything in the account
 ({ page, context, frame } = await open(390, 844));
+await continueForm();
 await page.locator("#style-direction").waitFor({ state: "attached" });
 await page.waitForFunction(() => document.querySelector("#style-direction")?.value === "Elegant");
 ok("on another device the wizard comes back on the same step with every answer", (await page.locator("#style-direction").isVisible()) && (await page.inputValue("#services")) === "Crane removal, Hedge care");
@@ -235,6 +240,7 @@ await context.close();
 
 for (const width of [390, 360]) {
   ({ page, context } = await open(width, 800));
+  await continueForm();
   await page.getByTestId("setup-wizard").waitFor();
   const wide = [];
   for (const step of [1, 2, 3, 4, 5]) { await page.getByTestId(`setup-step-${step}`).click(); if ((await sideways(page)) > 0) wide.push(step); }
@@ -244,6 +250,7 @@ for (const width of [390, 360]) {
 
 // pages, logo, review, send
 ({ page, context, frame } = await open());
+await continueForm();
 await page.getByTestId("setup-step-4").click();
 ok("the pages step says which pages the plan really builds", /Starter plan builds these pages: Home, Services and Contact\./.test(await page.getByTestId("plan-pages").textContent()) && (await page.locator('[data-testid^="preview-page-"]').count()) === 3);
 await page.getByTestId("preview-page-contact").click();
@@ -273,6 +280,7 @@ await context.close();
 
 client.billing_status = "active";
 ({ page, context } = await open());
+await continueForm();
 await page.getByTestId("setup-step-5").click();
 await page.locator(".agreement-box input[type=checkbox]").check();
 await page.fill("#typed-signature", "Oak Owner");

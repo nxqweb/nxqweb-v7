@@ -27,7 +27,7 @@ const manager = fs.readFileSync("src/components/ProductImageManager.tsx", "utf8"
 check("the photo page shows the plain words of the shared store picture helper", manager.includes("problem = result.message") && /setError\(sent\.length \? `\$\{problem\} /.test(manager));
 check("the server's raw sentence is never put on the page", !/result\.error\.message|\.reason\b.*setError|setError\([^)]*caught/.test(manager));
 
-for (const file of ["src/pages/ClientPortal.tsx", "src/lib/sitePhotoUpload.ts", "src/lib/storePhotoUpload.ts"]) {
+for (const file of ["src/components/ClientFileUpload.tsx", "src/lib/sitePhotoUpload.ts", "src/lib/storePhotoUpload.ts"]) {
   const text = fs.readFileSync(file, "utf8");
   check(`${file}: shows the plain words when the server's reason is known, and keeps its old line otherwise`, /catch \(caught\)/.test(text) && text.includes("uploadDeniedFromError(caught) ??") && text.includes('uploadDeniedFromError }'));
 }

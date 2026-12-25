@@ -46,7 +46,7 @@ function PlanCard({ account }: { account: Account }) {
       {title && pay.show ? <PlanPayCard firstPayment={pay.first} onAskForLink={askForPaymentLink} price={client.monthlyPrice ?? 0} /> : null}
       {title ? <OneTimeAmounts onAskForLink={askForPaymentLink} /> : null}
       {includes.length ? <><h3>What is included</h3><ul className="account-includes">{includes.map((line) => <li key={line}><Check size={16} aria-hidden /><span>{line}</span></li>)}</ul></> : null}
-      <div className="account-actions"><a className="wide-btn" href="/client/settings">Change plan</a></div>
+      <div className="account-actions"><a className="wide-btn" href="/client/settings#plan">Change plan</a></div>
     </section>
   );
 }

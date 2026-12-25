@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, CheckCircle2, MailCheck, Sparkles } from "lucide-react";
+import { ArrowLeft, MailCheck } from "lucide-react";
 import {
   getProductFamily,
   getRequestedProductFamily,
@@ -42,11 +42,6 @@ export function PortalSignup() {
   const [businessPhone, setBusinessPhone] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [familyDetails, setFamilyDetails] = useState("");
-  const [familyAnswers, setFamilyAnswers] = useState<Record<string, string>>({});
-  const [serviceArea, setServiceArea] = useState("");
-  const [primaryGoal, setPrimaryGoal] = useState("");
-  const [tierGoal, setTierGoal] = useState("");
   const [statusMessage, setStatusMessage] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
   const errorRef = useRef<HTMLDivElement>(null);
@@ -55,35 +50,6 @@ export function PortalSignup() {
 
   const tier = productTiers.find((item) => item.key === selectedTier) || productTiers[0];
 
-  const tierQuestion = useMemo(() => {
-    if (selectedTier === "growth") {
-      return {
-        label: "What should growth focus on first?",
-        placeholder: "Examples: local search visibility, more estimate requests, stronger service pages, clearer buttons that tell visitors what to do next.",
-      };
-    }
-    if (selectedTier === "intelligence") {
-      return {
-        label: "What result should we measure and improve?",
-        placeholder: "Examples: more qualified leads, more calls, better form completion, more visitors taking action on a key service page.",
-      };
-    }
-    if (selectedTier === "enterprise") {
-      return {
-        label: "What makes this project operationally complex?",
-        placeholder: "Locations, departments, permissions, routing, reporting, custom workflows, larger page counts, or higher usage.",
-      };
-    }
-    return {
-      label: "What matters most for the first version?",
-      placeholder: "Examples: look more professional, replace an old site, make it easier for customers to contact us.",
-    };
-  }, [selectedTier]);
-
-  function updateFamilyAnswer(key: string, value: string) {
-    setFamilyAnswers((current) => ({ ...current, [key]: value }));
-  }
-
   async function handleSignup(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
@@ -91,11 +57,6 @@ export function PortalSignup() {
     const trimmedContactName = contactName.trim();
     const trimmedIndustry = industry.trim();
     const trimmedEmail = email.trim();
-    const trimmedFamilyDetails = familyDetails.trim();
-    const trimmedPrimaryGoal = primaryGoal.trim();
-    const missingFamilyQuestion = selectedFamily.intakeQuestions.find(
-      (question) => question.required && !(familyAnswers[question.key] || "").trim()
-    );
 
     setStatusMessage("");
     setErrorMessage("");
@@ -120,21 +81,6 @@ export function PortalSignup() {
       return;
     }
 
-    if (!trimmedFamilyDetails) {
-      setErrorMessage(`Please answer: ${selectedFamily.intakeLabel}`);
-      return;
-    }
-
-    if (!trimmedPrimaryGoal) {
-      setErrorMessage("Please answer: Primary website goal");
-      return;
-    }
-
-    if (missingFamilyQuestion) {
-      setErrorMessage(`Complete the required ${selectedFamily.name} question: ${missingFamilyQuestion.label}`);
-      return;
-    }
-
     if (!trimmedEmail || !password) {
       setErrorMessage("Enter your email and create a password.");
       return;
@@ -147,12 +93,6 @@ export function PortalSignup() {
 
     setIsSubmitting(true);
 
-    const sanitizedFamilyAnswers = Object.fromEntries(
-      selectedFamily.intakeQuestions
-        .map((question) => [question.key, (familyAnswers[question.key] || "").trim()] as const)
-        .filter(([, value]) => value.length > 0)
-    );
-
     const { error } = await supabase.auth.signUp({
       email: trimmedEmail,
       password,
@@ -164,13 +104,8 @@ export function PortalSignup() {
           contact_name: trimmedContactName,
           product_family_slug: selectedFamily.slug,
           product_tier_key: selectedTier,
-          intake_family_details: trimmedFamilyDetails,
-          intake_family_answers: sanitizedFamilyAnswers,
-          intake_service_area: serviceArea.trim(),
           intake_industry: trimmedIndustry.slice(0, 120),
           intake_phone: businessPhone.trim().slice(0, 40),
-          intake_primary_goal: trimmedPrimaryGoal,
-          intake_tier_goal: tierGoal.trim(),
           ...(referralCode ? { referral_code: referralCode } : {}),
         },
       },
@@ -193,18 +128,15 @@ export function PortalSignup() {
       <section className="premium-signup-shell">
         <a className="lux-btn lux-btn-secondary" href="/#pricing">
           <ArrowLeft size={15} />
-          Change family or tier
+          Back to the plans
         </a>
 
         <form className="lux-card premium-signup-card" onSubmit={handleSignup}>
           <h1 className="sr-only">Create your Terium Web client account</h1>
           {referralCode ? <div className="notice-card success" data-testid="referral-note" role="note"><strong>You were invited by a friend.</strong> Your referral code <strong>{referralCode}</strong> is saved and will be applied to your new account if the referral program is open.</div> : null}
           <div className="lux-section-head">
-            <span><Sparkles size={14} /> Project setup</span>
-            <h2>{selectedFamily.name} · {tier.name}</h2>
-            <p>
-              This first step is matched to the website system and service level you selected. After verification, your client workspace continues into the full project setup and review process.
-            </p>
+            <h2>Create your account</h2>
+            <p>{selectedFamily.slug === "business" ? "This takes about a minute. Next you tell us about your business and watch your website take shape. You pay when you like what you see." : "This takes about a minute. Next you tell us what you need in a short form."}</p>
           </div>
 
           {unavailableFamily ? (
@@ -214,20 +146,9 @@ export function PortalSignup() {
             </div>
           ) : null}
 
-          <div className="premium-selection-summary">
-            <span className="lux-plan-badge">{selectedFamily.name}</span>
-            <span className="lux-plan-badge">{tier.name} · {tier.priceLabel}</span>
-            <span className="lux-plan-badge">{tier.outcome}</span>
-          </div>
-
-          <section className="premium-intake-box">
-            <div className="panel-title">
-              <CheckCircle2 size={20} />
-              <div>
-                <h2>Choose your service level</h2>
-                <p className="subtle">You can change this before creating the account.</p>
-              </div>
-            </div>
+          <section aria-labelledby="signup-plan-title" className="premium-intake-box">
+            <h2 id="signup-plan-title">1. Pick a plan</h2>
+            <p className="subtle">You can change it later. <a href="/plans">Compare the plans</a></p>
 
             <div className="premium-tier-grid">
               {selfServeProductTiers.map((item) => {
@@ -248,15 +169,13 @@ export function PortalSignup() {
               })}
             </div>
             <p className="subtle" data-testid="enterprise-by-request-note">
-              {initialTier === "enterprise" ? "Enterprise is arranged by hand, so it cannot be picked here. " : "Need Enterprise? It is custom and arranged by hand. "}
-              <a href="/contact">Talk to us about Enterprise</a>, or continue with one of the levels above.
+              {initialTier === "enterprise" ? "Enterprise is arranged by hand, so it cannot be picked here. " : "Need Enterprise? It is arranged by hand. "}
+              <a href="/contact">Talk to us about Enterprise</a>.
             </p>
           </section>
 
           <section className="premium-intake-box">
-            <h2>Tell us what we are building around.</h2>
-            <p>The questions below change with the family and tier so your setup reflects the kind of business and website you actually need.</p>
-
+            <h2>2. Tell us who you are</h2>
             <div className="premium-form-grid">
               <label>
                 <span>Business name</span>
@@ -278,56 +197,6 @@ export function PortalSignup() {
                 <input autoComplete="tel" className="auth-input" id="signup-phone" onChange={(event) => setBusinessPhone(event.target.value)} placeholder="(555) 123-4567" type="tel" value={businessPhone} />
               </label>
 
-              <label className="full">
-                <span>{selectedFamily.intakeLabel}</span>
-                <textarea className="auth-input" onChange={(event) => setFamilyDetails(event.target.value)} placeholder={selectedFamily.intakePlaceholder} rows={4} value={familyDetails} />
-              </label>
-
-              {selectedFamily.intakeQuestions.map((question) => (
-                <label className={question.multiline ? "full" : undefined} key={question.key}>
-                  <span>{question.label}{question.required ? " *" : ""}</span>
-                  {question.multiline ? (
-                    <textarea
-                      className="auth-input"
-                      onChange={(event) => updateFamilyAnswer(question.key, event.target.value)}
-                      placeholder={question.placeholder}
-                      rows={3}
-                      value={familyAnswers[question.key] || ""}
-                    />
-                  ) : (
-                    <input
-                      className="auth-input"
-                      onChange={(event) => updateFamilyAnswer(question.key, event.target.value)}
-                      placeholder={question.placeholder}
-                      type="text"
-                      value={familyAnswers[question.key] || ""}
-                    />
-                  )}
-                </label>
-              ))}
-
-              <label>
-                <span>Primary service area or market (optional)</span>
-                <input className="auth-input" onChange={(event) => setServiceArea(event.target.value)} placeholder="Sacramento, CA and nearby communities" type="text" value={serviceArea} />
-              </label>
-
-              <label>
-                <span>Primary website goal</span>
-                <input className="auth-input" onChange={(event) => setPrimaryGoal(event.target.value)} placeholder="More estimate requests" type="text" value={primaryGoal} />
-              </label>
-
-              <label className="full">
-                <span>{tierQuestion.label} (optional)</span>
-                <textarea className="auth-input" onChange={(event) => setTierGoal(event.target.value)} placeholder={tierQuestion.placeholder} rows={3} value={tierGoal} />
-              </label>
-            </div>
-          </section>
-
-          <section className="premium-intake-box">
-            <h2>Create your Terium client account.</h2>
-            <p>Your selection and project details stay attached to the account so your workspace can continue with the right website and service context.</p>
-
-            <div className="premium-form-grid">
               <label>
                 <span>Email</span>
                 <input autoComplete="email" className="auth-input" id="signup-email" onChange={(event) => setEmail(event.target.value)} placeholder="client@example.com" type="email" value={email} />
@@ -343,18 +212,14 @@ export function PortalSignup() {
           {errorMessage ? <div className="auth-error" role="alert" ref={errorRef}>{errorMessage}</div> : null}
           {statusMessage ? <div className="auth-success" role="status">{statusMessage}</div> : null}
 
-          <div className="notice-card">
-            <strong>{selectedFamily.name} · {tier.name}</strong>
-            <p>
-              Creating an account does not approve or launch the project. Terium reviews the completed setup before managed build work can move forward.
-            </p>
-          </div>
-
           <button className="lux-btn lux-btn-primary auth-submit" disabled={isSubmitting} type="submit">
-            {isSubmitting ? "Creating account..." : "Create account and continue"}
+            {isSubmitting ? "Creating account..." : "Create my account"}
             <MailCheck size={18} />
           </button>
 
+          <p className="auth-note">
+            {tier.name}, {tier.priceLabel}. Creating an account costs nothing. How we work and handle your data: <a href="/terms">Terms</a> and <a href="/privacy">Privacy</a>.
+          </p>
           <p className="auth-note">
             Already have an account? <a href="/portal/login">Log in</a>
           </p>

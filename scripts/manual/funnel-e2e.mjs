@@ -58,7 +58,7 @@ await axe(page, "the plans page");
 
 // ===== signup: every plain-language error, then a good signup
 page = await open("/portal/signup?family=business&tier=growth");
-ok("signup shows the chosen family and tier", /Growth/.test((await page.textContent(".premium-selection-summary")) || ""));
+ok("signup has the chosen plan picked already", /Growth/.test((await page.locator(".premium-tier-option.selected").first().textContent()) || ""));
 async function submit() { await page.locator("form.premium-signup-card button[type=submit]").click(); await page.waitForTimeout(150); return (await page.getByRole("alert").first().textContent().catch(() => "")) || ""; }
 ok("an empty form asks for the business name first", /business name/i.test(await submit()));
 const labelInput = (text) => page.locator("label", { hasText: text }).locator("input, textarea").first();
@@ -67,7 +67,7 @@ ok("then asks for the person's name", /your name/i.test(await submit()));
 await labelInput("Your name").fill("Fran Funnel").catch(async () => page.locator("input[autocomplete=name]").fill("Fran Funnel"));
 ok("then asks what kind of business it is", /kind of business/i.test(await submit()));
 await page.locator("#signup-industry").fill("Plumbing");
-ok("then names the question still to answer", /Please answer|Complete/i.test(await submit()));
+ok("six boxes and nothing more: business, name, kind, phone, email, password", (await page.locator("form.premium-signup-card :is(input.auth-input, textarea.auth-input)").count()) === 6);
 ok("the optional business phone is clearly optional and does not block the form", (await page.locator("label", { hasText: "Business phone (optional)" }).count()) === 1);
 // fill every remaining field generically
 const fields = await page.$$("form.premium-signup-card input.auth-input, form.premium-signup-card textarea.auth-input");
@@ -86,7 +86,7 @@ await page.locator("form.premium-signup-card input[type=password]").first().fill
 await axe(page, "the signup page");
 await Promise.all([page.waitForURL("**/portal/check-email", { timeout: 8000 }).catch(() => {}), page.locator("form.premium-signup-card button[type=submit]").click()]);
 ok("a good signup goes to the check-your-email page", page.url().endsWith("/portal/check-email") && /Check your email/.test((await page.textContent("h1")) || ""));
-ok("exactly one signup was sent, with the business, family, tier and project answers attached", signups.length === 1 && signups[0].email === "new@example.com" && signups[0].data?.business_name === "Funnel Test Plumbing" && signups[0].data?.product_family_slug === "business" && signups[0].data?.product_tier_key === "growth" && Object.keys(signups[0].data?.intake_family_answers || {}).length >= 1);
+ok("exactly one signup was sent, with the business, family and tier attached", signups.length === 1 && signups[0].email === "new@example.com" && signups[0].data?.business_name === "Funnel Test Plumbing" && signups[0].data?.product_family_slug === "business" && signups[0].data?.product_tier_key === "growth" && !("intake_family_answers" in signups[0].data));
 ok("the industry and phone typed at signup are sent with the account (so the website brief can reuse them)", signups[0].data?.intake_industry === "Plumbing" && signups[0].data?.intake_phone === "(555) 010-2000");
 ok("no referral code is sent when there was no referral link", !("referral_code" in (signups[0].data || {})));
 ok("the check-email page offers a way back to login and home", (await page.getByRole("link", { name: "Back to login" }).count()) === 1 && (await page.getByRole("link", { name: "Return home" }).count()) === 1);

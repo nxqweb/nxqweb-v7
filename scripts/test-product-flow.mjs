@@ -1,6 +1,6 @@
 // The shared "Request your ..." front door: Business keeps the in-portal brief, Booking reuses it with its own words, Commerce goes to its own setup page.
 import fs from "node:fs";
-import { commerceSetupPrefill, familySlugFromMetadata, productFlowFor } from "../src/lib/productFlow.ts";
+import { commerceSetupPrefill, familySlugFromMetadata, flowFamilyFor, productFlowFor } from "../src/lib/productFlow.ts";
 
 let failures = 0;
 function check(name, ok) {
@@ -25,9 +25,9 @@ check("prefill is length-capped and never crashes on odd data", commerceSetupPre
 const portal = fs.readFileSync("src/pages/ClientPortal.tsx", "utf8");
 const setup = fs.readFileSync("src/pages/ClientCommerceSetup.tsx", "utf8");
 const wiring = {
-  "the portal card takes its words and button from the shared flow": (p) => p.includes("productFlowFor(flowFamily)") && p.includes("{flow.title}") && p.includes("{flow.requestStep}") && p.includes("flow.buttonLabel"),
-  "a line with its own setup page links there and never opens the business brief": (p) => p.includes("flow.setupHref") && p.includes("!requestOpen || flow.setupHref") && /<a className="wide-btn" data-testid="request-website-button" href=\{flow\.setupHref\}/.test(p),
-  "the family comes from the signed-in account data": (p) => p.includes("familySlugFromMetadata(session.user.user_metadata)"),
+  "the portal card takes its words and button from the shared flow": (p) => p.includes("productFlowFor(flowFamily)") && p.includes(": flow.title}</h2>") && p.includes(": flow.requestStep}</p>") && p.includes("flow.buttonLabel"),
+  "a line with its own setup page links there and never opens the business brief": (p) => p.includes("flow.setupHref") && p.includes("(!requestOpen || flow.setupHref)") && /<a className="wide-btn" data-testid="request-website-button" href=\{flow\.setupHref\}/.test(p),
+  "the family comes from the products on the account, and the word saved at sign-up only when those are unknown": (p) => p.includes("setFlowFamily(flowFamilyFor(products, familySlugFromMetadata(session.user.user_metadata)))"),
 };
 for (const [name, test] of Object.entries(wiring)) check(name, test(portal));
 check("the store setup page prefills only a store that was never saved", setup.includes("!saved.store_name?.trim() && !saved.product_types?.trim()") && setup.includes("next.store_name || prefill.storeName"));

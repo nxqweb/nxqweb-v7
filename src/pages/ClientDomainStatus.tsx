@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { ArrowLeft, Check, CheckCircle2, CircleAlert, Clock3, Globe2, RefreshCcw, ShieldAlert } from "lucide-react";
+import { ConnectDomainForm } from "../components/ConnectDomainForm";
 import { DomainNameFinder } from "../components/DomainNameFinder";
 import { domainSafetyRules, getDomainGuide, readDnsInstructions } from "../lib/domainGuides";
-import { clientDomainPolicy } from "../lib/appConfig";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
 
 type Domain = {
@@ -99,9 +99,9 @@ export function ClientDomainStatus() {
     setError("");
     setNotice("");
     const result = await supabase.rpc("current_client_request_domain_recheck", { target_domain_id: domain.id });
-    if (result.error) setError("Terium could not queue a fresh domain check right now. Please try again shortly.");
+    if (result.error) setError("We could not start a new check right now. Please try again shortly.");
     else {
-      setNotice(`Terium queued a fresh DNS and SSL check for ${domain.domain_name}.`);
+      setNotice(`We are checking ${domain.domain_name} again now.`);
       await load();
     }
     setBusy(null);
@@ -114,28 +114,23 @@ export function ClientDomainStatus() {
           <div className="panel-title">
             <Globe2 size={22} />
             <div>
-              <p className="eyebrow">Guided domain connection</p>
-              <h1>Domain status</h1>
-              <p className="subtle">Terium Web checks DNS and SSL automatically. If your registrar needs you, the exact next action stays here.</p>
-              <p className="subtle">{clientDomainPolicy.summary}</p>
+              <h1>Your domain</h1>
+              <p className="subtle">You buy the name and keep it. We show you the settings, connect it, and keep an eye on it.</p>
             </div>
           </div>
-          <a className="icon-btn" href="/client/settings"><ArrowLeft size={16} /> Settings</a>
+          <a className="icon-btn" href="/client"><ArrowLeft size={16} /> Back to portal</a>
         </div>
 
         {error ? <div className="auth-error" role="alert">{error}</div> : null}
         {notice ? <div className="auth-success" role="status">{notice}</div> : null}
         {loading ? <div className="empty-state" role="status">Loading domain status...</div> : null}
-        {!loading && domains.length === 0 ? (
-          <div className="empty-state">
-            <Globe2 size={22} />
-            <strong>No domain submitted yet</strong>
-            <p>Already own a domain? Enter it on your dashboard, under Domain setup, and we connect it for you. If you don't have one, find a name below and buy it in your own name at any domain company, then enter it there. Terium Web does not sell, register, own or renew domains today, and never asks for your password there.</p>
-            <a className="wide-btn" href="/client#domain-setup" style={{ width: "auto" }}>Connect my domain</a>
-          </div>
+        {!loading && !error && !domains.some((domain) => domain.status !== "failed") ? (
+          <>
+            <ConnectDomainForm onSaved={async () => { await load(); setNotice("Got it. The settings to enter where you bought the domain show up here in a few minutes."); }} />
+            <p className="subtle">No domain yet? Find a name below and buy it in your own name at any domain company, then connect it above. Terium Web does not sell, register, own or renew domains today, and never asks for your password there.</p>
+            <DomainNameFinder />
+          </>
         ) : null}
-
-        {!loading && !error && !domains.some((domain) => domain.status !== "failed") ? <DomainNameFinder /> : null}
 
         <div className="domain-guide-list">
           {domains.map((domain) => {
@@ -151,7 +146,7 @@ export function ClientDomainStatus() {
                     {connected ? <CheckCircle2 size={21} /> : action ? <CircleAlert size={21} /> : <RefreshCcw size={21} />}
                     <div>
                       <strong>{domain.domain_name}</strong>
-                      <p className="subtle">DNS {label(domain.dns_status)} · SSL {label(domain.ssl_status)}</p>
+                      <p className="subtle">Settings: {label(domain.dns_status)} · Secure connection: {label(domain.ssl_status)}</p>
                     </div>
                   </div>
                   <span className="status-summary">{denied ? "stopped" : connected ? "connected" : action ? "action required" : "Terium checking"}</span>
@@ -160,7 +155,7 @@ export function ClientDomainStatus() {
                 {connected ? (
                   <div className="domain-success-state">
                     <CheckCircle2 size={19} />
-                    <div><strong>Connection complete</strong><p>DNS and SSL evidence are ready. Terium will keep monitoring the domain.</p></div>
+                    <div><strong>Connection complete</strong><p>Your domain works and is secure. We keep checking it for you.</p></div>
                   </div>
                 ) : null}
 
@@ -202,24 +197,24 @@ export function ClientDomainStatus() {
                   </section>
                 ) : null}
 
-                {denied ? <p>We stopped this domain, so it isn't connected to your website. Send us a message if you think that's a mistake, or enter a different domain from your dashboard.</p> : null}
+                {denied ? <p>We stopped this domain, so it isn't connected to your website. Send us a message if you think that's a mistake, or enter a different domain above.</p> : null}
 
                 {!connected && !action && !denied ? (
                   <div className="domain-checking-state">
                     <Clock3 size={18} />
-                    <div><strong>Terium Web is checking automatically</strong><p>No change is required unless this card switches to Action required.</p></div>
+                    <div><strong>Terium Web is checking automatically</strong><p>You do not have to do anything unless this card asks you to.</p></div>
                   </div>
                 ) : null}
 
-                {domain.automation_error && !action && !denied ? <p className="subtle">Last automatic check needs another retry. Terium will keep the detailed provider error internal.</p> : null}
+                {domain.automation_error && !action && !denied ? <p className="subtle">The last check did not finish. We try again by ourselves.</p> : null}
                 <div className="domain-meta-grid">
-                  <span><strong>Registrar</strong>{domain.registrar_name || "Not specified"}</span>
-                  <span><strong>DNS provider</strong>{domain.dns_provider || "Not specified"}</span>
+                  <span><strong>Bought at</strong>{domain.registrar_name || "Not specified"}</span>
+                  <span><strong>Settings at</strong>{domain.dns_provider || "Not specified"}</span>
                   <span><strong>Last checked</strong>{domain.last_checked_at ? new Date(domain.last_checked_at).toLocaleString() : "Not checked yet"}</span>
                   <span><strong>Next automatic check</strong>{domain.next_check_at ? new Date(domain.next_check_at).toLocaleString() : "Not scheduled"}</span>
                 </div>
                 <button className="wide-btn" type="button" disabled={busy === domain.id || !domain.automation_enabled || connected || denied} onClick={() => void recheck(domain)}>
-                  <RefreshCcw size={16} /> {busy === domain.id ? "Queuing fresh check..." : connected ? "Domain connected" : "I made the change — check again"}
+                  <RefreshCcw size={16} /> {busy === domain.id ? "Starting a check..." : connected ? "Domain connected" : "I made the change — check again"}
                 </button>
               </article>
             );

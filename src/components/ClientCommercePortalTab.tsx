@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ClipboardList, LayoutDashboard, PackagePlus, ShoppingBag } from "lucide-react";
+import { ClipboardList, LayoutDashboard, PackagePlus, ReceiptText, ShoppingBag } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
 
 type CommerceAccess = {
@@ -38,52 +38,29 @@ export function ClientCommercePortalTab() {
   const setupNeedsAttention = ["draft", "needs_more_info"].includes(setupStatus);
 
   return (
-    <section
-      aria-label="Commerce workspace shortcuts"
-      className="panel panel-wide"
-      style={{ margin: 0, maxWidth: "none", width: "100%" }}
-    >
-      <div className="panel-title panel-title-row">
-        <div className="panel-title">
-          <ShoppingBag size={20} />
-          <div>
-            <h2>Commerce workspace</h2>
-            <p className="subtle">
-              Set up the storefront, add products, manage inventory, and track future orders here.
-            </p>
-          </div>
+    <section aria-label="Your store" className="panel panel-wide" data-testid="home-store-card">
+      <div className="panel-title">
+        <ShoppingBag size={20} />
+        <div>
+          <h2>Your store</h2>
+          <p className="subtle">
+            {setupNeedsAttention
+              ? "New here? The guide walks you through it. You only need a store name to begin, and the rest of the setup form is optional."
+              : setupStatus === "submitted"
+                ? "We have your store setup and are checking it. You can add products in the meantime."
+                : "Products, orders and everything else about your store."}
+          </p>
         </div>
-        <span className="notice-card" style={{ margin: 0, padding: "0.6rem 0.9rem" }}>
-          Setup: {setupStatus.replaceAll("_", " ")}
-        </span>
       </div>
 
-      {setupNeedsAttention ? (
-        <div className="notice-card">
-          New here? Start with the step-by-step guide. You only need a store name to begin, and the rest of the setup form is optional.
-        </div>
-      ) : null}
-
-      <div className="setup-form-grid">
-        <a className="wide-btn" href="/client/commerce/tutorial">
-          <ClipboardList size={17} />
-          Start the step-by-step guide
-        </a>
-
-        <a className="icon-btn" href="/client/commerce">
-          <LayoutDashboard size={17} />
-          Open Commerce dashboard
-        </a>
-
-        <a className="icon-btn" href="/client/commerce/setup">
-          <ClipboardList size={17} />
-          {setupNeedsAttention ? "Open store setup form" : "Review store setup"}
-        </a>
-
-        <a className="icon-btn" href="/client/commerce/products">
-          <PackagePlus size={17} />
-          Manage products
-        </a>
+      <div className="home-actions">
+        {setupNeedsAttention
+          ? <a className="wide-btn" href="/client/commerce/tutorial"><ClipboardList aria-hidden size={17} /> Start the step-by-step guide</a>
+          : <a className="wide-btn" href="/client/commerce"><LayoutDashboard aria-hidden size={17} /> Open my store</a>}
+        <a className="icon-btn" href="/client/commerce/products"><PackagePlus aria-hidden size={17} /> Products</a>
+        {setupNeedsAttention
+          ? <a className="icon-btn" href="/client/commerce/setup"><ClipboardList aria-hidden size={17} /> Store setup form</a>
+          : <a className="icon-btn" href="/client/commerce/orders"><ReceiptText aria-hidden size={17} /> Orders</a>}
       </div>
     </section>
   );

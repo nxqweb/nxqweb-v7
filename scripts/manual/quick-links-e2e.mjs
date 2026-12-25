@@ -1,4 +1,4 @@
-// Browser check of the Quick links cards at the bottom of the client portal home and the Commerce pages, against a mocked Supabase (nothing real is contacted).
+// Browser check of the Quick links cards at the bottom of the Commerce pages, against a mocked Supabase (nothing real is contacted).
 import { createRequire } from "node:module";
 const require = createRequire(process.env.PW_FROM || "/node-tools/node_modules/");
 const { chromium } = require("playwright");
@@ -39,7 +39,7 @@ await page.addInitScript(() => { try { localStorage.setItem("nxq-client-portal-t
 const SHOT = process.env.SHOT_DIR || "";
 const routes = ["/client", "/client/business", "/client/business/leads", "/client/business/changes", "/client/business/analytics", "/client/business/reports", "/client/business/funnel", "/client/business/seo", "/client/business/locations", "/client/health", "/client/domain", "/client/files", "/client/billing", "/client/journey", "/client/history", "/client/reviews", "/client/rewards", "/client/notifications", "/client/security-privacy", "/client/settings", "/client/commerce", "/client/commerce/tutorial", "/client/commerce/products", "/client/commerce/images", "/client/commerce/live", "/client/commerce/orders", "/client/commerce/setup", "/client/commerce/inventory", "/client/commerce/categories", "/client/commerce/catalog", "/client/commerce/preview", "/client/commerce/content", "/client/commerce/requests", "/client/commerce/usage", "/client/commerce/readiness"];
 
-for (const [label, path, testid, expected] of [["portal home", "/client", "quick-links-portal", 23], ["Commerce dashboard", "/client/commerce", "quick-links-commerce", 15], ["Commerce orders", "/client/commerce/orders", "quick-links-commerce", 15]]) {
+for (const [label, path, testid, expected] of [["Commerce dashboard", "/client/commerce", "quick-links-commerce", 15], ["Commerce orders", "/client/commerce/orders", "quick-links-commerce", 15]]) {
   for (const width of [1100, 390]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto(base + path, { waitUntil: "networkidle" });
@@ -50,13 +50,16 @@ for (const [label, path, testid, expected] of [["portal home", "/client", "quick
     ok(`${label} @${width}: every card has a name and a plain hint`, await box.locator("a.quick-link").evaluateAll((els) => els.every((e) => e.querySelector("strong")?.textContent.trim() && e.querySelector("small")?.textContent.trim())));
     ok(`${label} @${width}: cards are big enough to tap (>= 44px tall)`, await box.locator("a.quick-link").evaluateAll((els) => els.every((e) => e.getBoundingClientRect().height >= 44)));
     ok(`${label} @${width}: the grid sits under the page, not in a second screen-tall box`, await page.evaluate(() => { const f = document.querySelector(".quick-links-footer"); const main = document.querySelectorAll("main").length; return Boolean(f) && main === 1 && f.getBoundingClientRect().height < 2400; }));
-    if (path !== "/client/commerce/orders") ok(`${label} @${width}: the current page is marked`, path === "/client" ? true : (await box.locator(`a[aria-current=page]`).count()) === 1);
+    if (path !== "/client/commerce/orders") ok(`${label} @${width}: the current page is marked`, (await box.locator(`a[aria-current=page]`).count()) === 1);
     if (SHOT) { await box.scrollIntoViewIfNeeded(); await page.screenshot({ path: `${SHOT}/${label.replace(/ /g, "-")}-${width}.png`, fullPage: true }); }
   }
 }
 await page.setViewportSize({ width: 1100, height: 900 });
 await page.goto(base + "/client/commerce/live", { waitUntil: "networkidle" });
 ok("every Commerce page gets the grid, not just the dashboard (Live store checked)", (await page.locator("[data-testid=quick-links-commerce]").count()) === 1);
+await page.goto(base + "/client", { waitUntil: "networkidle" });
+await page.getByTestId("portal-find-bar").waitFor({ timeout: 15000 });
+ok("the portal home has the search instead of a grid", (await page.locator(".quick-links-footer").count()) === 0);
 await page.goto(base + "/client/business", { waitUntil: "networkidle" });
 await page.waitForSelector("text=Business workspace", { timeout: 15000 });
 ok("the Business workspace has no quick-link grid (its own buttons are the menu)", (await page.locator(".quick-links-footer").count()) === 0);

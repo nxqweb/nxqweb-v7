@@ -1,4 +1,4 @@
-// Browser check of the "Your visits" card under the client portal hero (every state), against a mocked Supabase (nothing real is contacted).
+// Browser check of the "Your visits" card on the client portal home of a live website (every state), against a mocked Supabase (nothing real is contacted).
 import { createRequire } from "node:module";
 const require = createRequire(process.env.PW_FROM || "/node-tools/node_modules/");
 const { chromium } = require("playwright");
@@ -20,6 +20,7 @@ const rpc = {
   get_public_store_accounts_status: { accounts_enabled: false },
 };
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || "/opt/pw-browsers/chromium-1194/chrome-linux/chrome" }).catch(() => chromium.launch());
+rpc.current_client_launch_journey = { stage_key: "care", stage_title: "Website is live", stage_detail: "", progress_percent: 100, attention_required: false, next_action: { owner: "nxq", title: "Watching", detail: "", href: "/client/health" }, milestones: [], requirements: [] }; // the card only shows once the website is live
 rpc.current_client_message_page = []; rpc.current_client_file_page = []; rpc.current_client_domain_page = [];
 let failCount = 0; const sent = [];
 const ok = (name, cond, extra = "") => { console.log(`${cond ? "PASS" : "FAIL"}  ${name}${cond ? "" : " " + extra}`); if (!cond) failCount++; };
@@ -75,7 +76,7 @@ ok("with analytics, an approved client and recorded visits: the graph shows", (a
 const text1 = (await card().innerText()).replace(/\s+/g, " ");
 ok("it says this week's page views and the change against the week before, from the real numbers", /Page views this week: 161 \(\+/.test(text1) || /Page views this week: \d+ \(\+\d+% vs the week before\)/.test(text1));
 ok("it links to the full Analytics page", (await card().locator("a", { hasText: "All analytics" }).getAttribute("href")) === "/client/business/analytics");
-ok("the card sits right under the hero and above 'At a glance'", await page.evaluate(() => { const hero = document.querySelector(".portal-header"); const c = document.querySelector("[data-testid=visits-graph]"); const glance = [...document.querySelectorAll("*")].find((e) => e.children.length === 0 && /^At a glance$/i.test(e.textContent.trim())); const after = (a, b) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING); return Boolean(hero && c && glance) && after(hero, c) && after(c, glance); }));
+ok("the card sits below the card that says what happens now, and above the assistant", await page.evaluate(() => { const top = document.querySelector("[data-testid=home-next-step]"); const c = document.querySelector("[data-testid=visits-graph]"); const chat = document.querySelector("[data-testid=assistant-chat]"); return Boolean(top && c && chat) && top.getBoundingClientRect().bottom <= c.getBoundingClientRect().top && c.getBoundingClientRect().bottom <= chat.getBoundingClientRect().top; }));
 ok("the visits table is read once per page load (twice in the dev server, which runs effects twice on purpose)", rollupQueries >= 1 && rollupQueries <= 2, `reads=${rollupQueries}`);
 if (SHOT) { await card().scrollIntoViewIfNeeded(); await page.screenshot({ path: `${SHOT}/visits-graph-data.png`, fullPage: false }); }
 
@@ -86,7 +87,7 @@ ok("no recorded visits: no graph is drawn, and it says so plainly", (await card(
 // 3. starter, approved
 accessMode = "starter"; rollupMode = "data"; await open();
 ok("Starter: an honest upgrade note, no graph and no data read at all", (await card().getAttribute("data-visits-state")) === "upgrade" && (await chart().count()) === 0 && /included with the Growth and Intelligence plans/.test(await card().innerText()) && rollupQueries === 0);
-ok("Starter: the note links to Settings for a plan change", (await card().locator("a", { hasText: "Plan options" }).getAttribute("href")) === "/client/settings");
+ok("Starter: the note links to Settings for a plan change", (await card().locator("a", { hasText: "Plan options" }).getAttribute("href")) === "/client/settings#plan");
 if (SHOT) { await card().scrollIntoViewIfNeeded(); await page.screenshot({ path: `${SHOT}/visits-graph-starter.png`, fullPage: false }); }
 
 // 4. not approved yet
@@ -95,7 +96,7 @@ ok("a client who is not approved yet is told to wait, never to upgrade, and noth
 
 // 5. failures
 accessMode = "error"; await open();
-ok("if the access check fails the card is simply absent and the portal still works", (await card().count()) === 0 && (await page.locator(".portal-header h1").innerText()).includes("Your website project hub"));
+ok("if the access check fails the card is simply absent and the portal still works", (await card().count()) === 0 && (await page.getByTestId("assistant-chat").count()) === 1);
 accessMode = "missing"; await open();
 ok("an unknown answer shows nothing instead of guessing", (await card().count()) === 0);
 accessMode = "allowed"; rollupMode = "error"; await open();
@@ -116,7 +117,7 @@ await page.goto(base + "/client", { waitUntil: "networkidle" });
 await page.waitForSelector("[role=dialog]", { timeout: 15000 });
 const titles = [];
 for (let i = 0; i < 8; i += 1) { titles.push(((await page.locator("#nxq-client-tutorial-title").innerText()) || "").trim()); const next = page.getByRole("button", { name: /next/i }); if (!(await next.count())) break; await next.first().click(); await page.waitForTimeout(120); }
-ok("the tour now teaches the quick links (third step, after the progress step) and counts its steps", titles[2] === "Every page is one tap away" && titles.length === 6, JSON.stringify(titles));
+ok("the tour teaches the tabs second and is three steps long", titles[1] === "Everything has a tab" && titles.length === 3, JSON.stringify(titles));
 await page.keyboard.press("Escape");
 
 // 7. accessibility (axe) in both themes, if a path to axe.min.js was given

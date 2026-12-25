@@ -212,6 +212,7 @@ textarea { width: 100%; min-height: 140px; margin-top: 18px; resize: vertical; p
 .domain-summary-card p { margin: 8px 0 0; }
 .domain-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 18px; }
 .domain-field { display: grid; gap: 8px; text-align: left; }
+.domain-field-name { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .domain-field input,
 .domain-field textarea { width: 100%; min-height: 48px; padding: 12px 14px; }
 .domain-field textarea { min-height: 115px; resize: vertical; }

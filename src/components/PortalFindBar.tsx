@@ -1,23 +1,18 @@
-// The top of the client portal home: a "Find anything" box and a "Needs you" list. Everything here only READS (the page list it already shows, and the count of new appointment requests);
-// it confirms, sends and changes nothing. If the database cannot answer, the list simply stays empty and the search still works.
+// The "Find anything" box on the client portal home. It only reads which products the client has and searches the list of portal pages; it sends and changes nothing.
 import { useEffect, useMemo, useState } from "react";
 import { Search } from "lucide-react";
-import { commerceQuickLinks, portalQuickLinks, assistantQuickLink, bookingQuickLink, membersQuickLink, todayQuickLink, type QuickLinkItem } from "../lib/quickLinks";
+import { commerceQuickLinks, portalLinks, todayQuickLink, type QuickLinkItem } from "../lib/quickLinks";
 import { searchPortal } from "../lib/portalSearch";
-import { buildNeedsYou } from "../lib/needsYou";
-import { readNeedsYouCounts, type NeedsYouCounts } from "../lib/needsYouReaders";
-import { supabase } from "../lib/supabaseClient";
 import { ownerBookingGateway } from "../lib/bookingConfig";
 import { ownerMembershipGateway } from "../lib/membershipConfig";
+import { screenAttentionGateway } from "../lib/screenAttentionMapConfig";
 import { siteAssistantGateway } from "../lib/siteAssistantConfig";
 import { showsProduct, unknownProducts, type MyProducts } from "../lib/myProducts";
 import { readMyProducts } from "../lib/myProductsRead";
 
 export function PortalFindBar() {
   const [products, setProducts] = useState<MyProducts>(unknownProducts);
-  const [newRequests, setNewRequests] = useState<number | null>(null);
   const [query, setQuery] = useState("");
-  const [counts, setCounts] = useState<NeedsYouCounts>({ newLeads: null, newCustomerRequests: null, unpaidOrders: null });
 
   useEffect(() => {
     let live = true;
@@ -25,36 +20,17 @@ export function PortalFindBar() {
     return () => { live = false; };
   }, []);
 
-  // Leads, customer requests and unpaid orders: three read-only counts. A failure or a missing product leaves that line off the list.
-  useEffect(() => {
-    if (!supabase) return;
-    let live = true;
-    void readNeedsYouCounts(supabase).then((next) => { if (live) setCounts(next); }, () => undefined);
-    return () => { live = false; };
-  }, []);
-
   const hasBooking = Boolean(ownerBookingGateway) && showsProduct(products, "booking");
   const hasMembers = Boolean(ownerMembershipGateway) && showsProduct(products, "membership");
-
   const hasStore = showsProduct(products, "commerce");
 
-  useEffect(() => {
-    if (!hasBooking || !ownerBookingGateway) return;
-    let live = true;
-    void ownerBookingGateway.load().then((setup) => { if (live) setNewRequests(setup.hasWorkspace ? setup.newRequests : 0); }, () => undefined);
-    return () => { live = false; };
-  }, [hasBooking]);
-
   const links = useMemo<QuickLinkItem[]>(() => [
-    ...portalQuickLinks,
-    ...(siteAssistantGateway ? [assistantQuickLink] : []),
-    ...(hasBooking ? [bookingQuickLink, todayQuickLink] : []),
-    ...(hasMembers ? [membersQuickLink] : []),
+    ...portalLinks({ assistant: Boolean(siteAssistantGateway), attention: Boolean(screenAttentionGateway), booking: hasBooking, members: hasMembers }),
+    ...(hasBooking ? [todayQuickLink] : []),
     ...(hasStore ? commerceQuickLinks : []),
   ], [hasBooking, hasMembers, hasStore]);
 
   const results = useMemo(() => searchPortal(query, links, 6), [query, links]);
-  const needs = useMemo(() => buildNeedsYou({ newBookingRequests: newRequests, newLeads: counts.newLeads, newCustomerRequests: counts.newCustomerRequests, unpaidOrders: counts.unpaidOrders }), [newRequests, counts]);
   const typed = query.trim().length >= 2;
 
   return (
@@ -72,16 +48,8 @@ export function PortalFindBar() {
             ))}
           </ul>
         ) : null}
-        {typed && results.length === 0 ? <p className="subtle">Nothing matched. Try a simpler word, or use the cards below.</p> : null}
+        {typed && results.length === 0 ? <p className="subtle">Nothing matched. Try a simpler word, or look through the tabs.</p> : null}
       </div>
-      <h3 style={{ marginTop: "1.25rem" }}>Needs you</h3>
-      {needs.length === 0 ? <p className="subtle" data-testid="needs-you-empty">Nothing is waiting for you right now.</p> : (
-        <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "grid", gap: "0.5rem" }} data-testid="needs-you-list">
-          {needs.map((item) => (
-            <li key={item.id}><a className="icon-btn" href={item.href}><span><strong>{item.label}</strong> <small>{item.hint}</small></span></a></li>
-          ))}
-        </ul>
-      )}
     </section>
   );
 }

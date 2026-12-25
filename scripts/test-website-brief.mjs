@@ -104,7 +104,7 @@ const changes = fs.readFileSync("src/pages/ClientBusinessChanges.tsx", "utf8");
 const wiring = {
   "signup asks what kind of business it is and saves it": (src) => src.signup.includes("intake_industry") && src.signup.includes('id="signup-industry"') && /trimmedIndustry\.length < 2/.test(src.signup),
   "signup saves the optional phone": (src) => src.signup.includes("intake_phone"),
-  "the brief hides behind a Request your website button and shows the steps": (src) => src.portal.includes('data-testid="request-website-button"') && src.portal.includes("setRequestOpen(true)") && src.portal.includes("!setupComplete && (!requestOpen || flow.setupHref)"),
+  "the brief hides behind a Request your website button and shows the steps": (src) => src.portal.includes('data-testid="request-website-button"') && src.portal.includes("setRequestOpen(true)") && src.portal.includes("requestCardShown = homeReady && !setupComplete") && src.portal.includes("requestCardShown && (!requestOpen || flow.setupHref)"),
   "both report builders write the look options and the signup answers": (src) => (src.portal.match(/\.\.\.briefOptionLines\(\{ colourMode, seo: seoPreference, smoothScroll, colourTheme, background, colourNotes, logoSpot, siteStyle, scrollEffects \}\)/g) || []).length === 2 && (src.portal.match(/\.\.\.signupAnswerLines\(signupAnswers\)/g) || []).length === 2,
   "sending is locked until the plan is active, with a plain explanation (checked before the other form checks)": (src) => src.portal.indexOf("if (!paymentConfirmed(client.billing_status))") > 0 && src.portal.indexOf("if (!paymentConfirmed(client.billing_status))") < src.portal.indexOf('if (!cleanIndustry) return setErrorMessage') && src.portal.includes("disabled={isSubmittingSetup || !client || !planActive}") && src.portal.includes('data-testid="submit-locked-note"'),
   "the targeted more-info update is not locked by payment": (src) => !/submitTargetedMoreInfoUpdate[\s\S]{0,1500}paymentConfirmed/.test(src.portal),
@@ -116,7 +116,7 @@ const wiring = {
   "the owner screen only DISPLAYS billing (the owner is never blocked by it)": (src) => src.owner.includes('data-testid="approval-billing-chip"') && !src.owner.includes("paymentConfirmed"),
   "the redesign Send button explains why it is off (F17): a hint shows while the required box is under 5 characters": (src) => /rdChange\.trim\(\)\.length < 5 \? <p className="subtle" data-testid="redesign-send-hint">/.test(src.changes) && /disabled=\{sending \|\| loading \|\| !projectId \|\| rdChange\.trim\(\)\.length < 5\}/.test(src.changes),
   "redesign is a design change request with the same options": (src) => src.changes.includes('target_request_type: "design"') && src.changes.includes("redesignDescription(input)") && src.changes.includes('data-testid="redesign-panel"'),
-  "a redesign link shows only once the website is approved": (src) => /\["approved", "active", "overdue"\]\.includes\(clientDecisionStatus\) \? <p><a className="icon-btn" data-testid="redesign-link"/.test(src.portal),
+  "a redesign link shows only once the website is approved": (src) => /websiteAccepted = [^\n]*\["approved", "active", "overdue"\]\.includes\(clientDecisionStatus\)/.test(src.portal) && /\bwebsiteAccepted \? \(\s*<section aria-label="What do you want to do\?"[\s\S]{0,900}data-testid="redesign-link"/.test(src.portal),
 };
 const real = { portal, signup, owner, changes };
 for (const [name, test] of Object.entries(wiring)) check(name, test(real));

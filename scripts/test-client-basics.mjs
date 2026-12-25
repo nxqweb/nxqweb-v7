@@ -43,7 +43,8 @@ await ok("the labelled messages match the labels the database sorts by", () => {
 await ok("a question about a setup that was already sent keeps its answer box", () => {
   const page = read("src/pages/ClientPortal.tsx");
   assert.match(page, /const answeringMoreInfo = clientDecisionStatus === "needs_owner_review" && Boolean\(targetedMoreInfoRequest\);/);
-  assert.match(page, /\{\(!setupComplete \|\| answeringMoreInfo\) && targetedMoreInfoRequest && targetedMoreInfoField \? \(/);
+  assert.match(page, /const showTargetedQuestion = \(!setupComplete \|\| answeringMoreInfo\) && Boolean\(targetedMoreInfoRequest\) && Boolean\(targetedMoreInfoField\);/);
+  assert.match(page, /\{showTargetedQuestion && targetedMoreInfoRequest && targetedMoreInfoField \? \(/);
   assert.ok(page.includes("notes.split(/NXQ (?:TARGETED )?MORE INFO REQUEST/)[0]"));
 });
 await ok("every notice the database writes for the owner or the client can become an email", () => {

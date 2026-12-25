@@ -1,19 +1,19 @@
 import { useEffect, useState } from "react";
-import { ArrowLeft, Bell, FileText, Globe2, KeyRound, Mail, Moon, Save, ShieldCheck, Sun } from "lucide-react";
+import { ArrowLeft, KeyRound, Mail, Moon, Save, Sun } from "lucide-react";
 import { ClientPlanManagement } from "../components/ClientPlanManagement";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
 import { chooseTheme, currentTheme, type Theme } from "../lib/theme";
 import { TwoStepCard } from "../components/TwoStepCard";
 import { passwordIsRight } from "../lib/twoStep";
 
-type ClientDomainRow = { id: string; domain_name: string; status: string; };
-
 export function ClientSettings() {
-  const [email, setEmail] = useState(""); const [newEmail, setNewEmail] = useState(""); const [newPassword, setNewPassword] = useState(""); const [confirmPassword, setConfirmPassword] = useState(""); const [currentPassword, setCurrentPassword] = useState(""); const [emailCurrentPassword, setEmailCurrentPassword] = useState(""); const [domains, setDomains] = useState<ClientDomainRow[]>([]);
+  const [email, setEmail] = useState(""); const [newEmail, setNewEmail] = useState(""); const [newPassword, setNewPassword] = useState(""); const [confirmPassword, setConfirmPassword] = useState(""); const [currentPassword, setCurrentPassword] = useState(""); const [emailCurrentPassword, setEmailCurrentPassword] = useState("");
   const [theme, setTheme] = useState<Theme>(currentTheme);
   const [loading, setLoading] = useState(true); const [savingEmail, setSavingEmail] = useState(false); const [savingPassword, setSavingPassword] = useState(false); const [message, setMessage] = useState(""); const [error, setError] = useState("");
 
   useEffect(() => { void loadSettings(); }, []);
+  // "Change plan" links end in #plan. The page draws itself after the browser looked for that spot, so it goes there itself.
+  useEffect(() => { if (!loading && window.location.hash === "#plan") document.getElementById("plan")?.scrollIntoView(); }, [loading]);
 
   async function loadSettings() {
     setLoading(true); setError("");
@@ -21,12 +21,6 @@ export function ClientSettings() {
     const sessionResult = await supabase.auth.getSession(); const session = sessionResult.data.session;
     if (!session) { window.location.replace("/portal/login"); return; }
     const currentEmail = session.user.email || ""; setEmail(currentEmail); setNewEmail(currentEmail);
-    const domainResult = await supabase.rpc("current_client_domain_page", {
-      target_limit: 50,
-      target_cursor_requested_at: null,
-      target_cursor_id: null,
-    });
-    if (domainResult.error) setError("Domain settings could not be loaded right now."); else setDomains((domainResult.data || []) as ClientDomainRow[]);
     setLoading(false);
   }
 
@@ -64,21 +58,19 @@ export function ClientSettings() {
 
   return (
     <main className="nxq-page"><section className="portal-shell">
-      <div className="panel-title panel-title-row"><div className="panel-title"><Save size={22}/><div><h1>Client settings</h1><p className="subtle">Manage your account, plan, appearance, security, notifications, files, and domain.</p></div></div><a className="icon-btn" href="/client"><ArrowLeft size={16}/> Back to portal</a></div>
+      <div className="panel-title panel-title-row"><div className="panel-title"><Save size={22}/><div><h1>Settings</h1><p className="subtle">Your sign-in, how the portal looks, and your plan.</p></div></div><a className="icon-btn" href="/client"><ArrowLeft size={16}/> Back to portal</a></div>
       {error ? <div className="auth-error" role="alert">{error}</div> : null}{message ? <div className="auth-success" role="status">{message}</div> : null}{loading ? <div className="empty-state" role="status">Loading settings...</div> : null}
       {!loading ? <div className="owner-detail-grid">
-        <ClientPlanManagement />
-        <section className="panel panel-wide"><div className="panel-title">{theme === "dark" ? <Moon size={20}/> : <Sun size={20}/>}<div><h2>Appearance</h2><p className="subtle">Choose the portal theme saved on this device.</p></div></div><button className="wide-btn" type="button" onClick={() => { const next = theme === "dark" ? "light" : "dark"; chooseTheme(next); setTheme(next); }}>{theme === "dark" ? <Sun size={16}/> : <Moon size={16}/>} Switch to {theme === "dark" ? "light" : "dark"} mode</button></section>
-
-        <section className="panel panel-wide"><div className="panel-title"><ShieldCheck size={20}/><div><h2>Terium account & workspace controls</h2><p className="subtle">Dedicated pages keep sensitive controls separate from the main portal.</p></div></div><div className="client-control-row"><a className="icon-btn" href="/client/security-privacy"><ShieldCheck size={16}/> Security & privacy</a><a className="icon-btn" href="/client/notifications"><Bell size={16}/> Notifications</a><a className="icon-btn" href="/client/files"><FileText size={16}/> Files</a><a className="icon-btn" href="/client/domain"><Globe2 size={16}/> Domain</a></div></section>
-
         <section className="panel panel-wide"><div className="panel-title"><Mail size={20}/><div><h2>Email</h2><p className="subtle">Current login: {email || "Not available"}</p></div></div><label className="auth-label" htmlFor="client-settings-email">New email address</label><input className="auth-input" id="client-settings-email" type="email" value={newEmail} onChange={event => setNewEmail(event.target.value)} autoComplete="email"/><label className="auth-label" htmlFor="client-settings-email-current">Current password</label><input className="auth-input" id="client-settings-email-current" type="password" value={emailCurrentPassword} onChange={event => setEmailCurrentPassword(event.target.value)} autoComplete="current-password"/><button className="wide-btn" type="button" disabled={savingEmail} onClick={() => void updateEmail()}><Mail size={16}/> {savingEmail ? "Requesting change..." : "Change email"}</button></section>
 
         <section className="panel panel-wide"><div className="panel-title"><KeyRound size={20}/><div><h2>Password</h2><p className="subtle">Use at least 10 characters and avoid reused passwords.</p></div></div><div className="setup-form-grid"><label><span>Current password</span><input className="auth-input" type="password" value={currentPassword} onChange={event => setCurrentPassword(event.target.value)} autoComplete="current-password"/></label><label><span>New password</span><input className="auth-input" type="password" value={newPassword} onChange={event => setNewPassword(event.target.value)} autoComplete="new-password"/></label><label><span>Confirm new password</span><input className="auth-input" type="password" value={confirmPassword} onChange={event => setConfirmPassword(event.target.value)} autoComplete="new-password"/></label></div><button className="wide-btn" type="button" disabled={savingPassword} onClick={() => void updatePassword()}><KeyRound size={16}/> {savingPassword ? "Updating password..." : "Change password"}</button></section>
 
         <TwoStepCard why="Optional, and a good idea: besides your password you type a code from an app on your phone or computer. A stolen password alone then opens nothing." />
 
-        <section className="panel panel-wide"><div className="panel-title"><Globe2 size={20}/><div><h2>Domain management</h2><p className="subtle">Connected and pending domains for this client workspace.</p></div></div>{domains.length === 0 ? <div className="empty-state">No domain yet.</div> : domains.map(domain => <div className="owner-message-card" key={domain.id}><strong>{domain.domain_name}</strong><span className="subtle">Status: {domain.status.replaceAll("_", " ")}</span></div>)}<a className="wide-btn" href="/client/domain"><Globe2 size={16}/> Open domain status & automation</a></section>
+        <section className="panel panel-wide"><div className="panel-title">{theme === "dark" ? <Moon size={20}/> : <Sun size={20}/>}<div><h2>Appearance</h2><p className="subtle">Light or dark, saved on this device.</p></div></div><button className="icon-btn" type="button" onClick={() => { const next = theme === "dark" ? "light" : "dark"; chooseTheme(next); setTheme(next); }}>{theme === "dark" ? <Sun size={16}/> : <Moon size={16}/>} Switch to {theme === "dark" ? "light" : "dark"} mode</button></section>
+
+        <div id="plan"><ClientPlanManagement /></div>
+        <p className="subtle settings-elsewhere">Looking for something else? <a href="/client/billing">Billing</a>, <a href="/client/notifications">Notifications</a>, <a href="/client/security-privacy">Security and privacy</a>, <a href="/client/files">Files</a>, <a href="/client/domain">Domain</a>.</p>
       </div> : null}
     </section></main>
   );

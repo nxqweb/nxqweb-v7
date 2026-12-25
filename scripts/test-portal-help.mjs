@@ -21,7 +21,9 @@ check("an unknown question is offered to the team and invents nothing", (() => {
 check("an empty question just asks for one", asked("  ").matched === null && !asked("  ").offerTeam);
 check("the assistant says plainly that it is not a person or a live AI", /not a person/i.test(asked("are you a bot").text) && /prepared list/i.test(read("src/lib/assistantAnswers.ts")));
 check("what goes to the team is labelled, flat text and length-limited", teamMessage("hello\n\n  world").startsWith("[Assistant question] hello world") && teamMessage("x".repeat(5000)).length <= "[Assistant question] ".length + maxTeamQuestionLength);
-check("suggested questions each get a real answer", suggestedQuestions.length >= 3 && suggestedQuestions.every((q) => asked(q).matched !== null));
+const suggestionSets = [true, false].flatMap((website) => [true, false].flatMap((store) => [true, false].map((live) => ({ website, store, live, questions: suggestedQuestions({ website, store, live }) }))));
+check("suggested questions each get a real answer", suggestionSets.every((set) => set.questions.length >= 1 && set.questions.length <= 4 && set.questions.every((q) => asked(q).matched !== null)), suggestionSets.flatMap((set) => set.questions).filter((q) => asked(q).matched === null).join(", "));
+check("suggested questions fit what the client has", suggestionSets.every((set) => { const all = set.questions.join(" "); return (set.store || !/product|store|orders/.test(all)) && (set.website || !/website|domain/.test(all)) && !(set.live && /How long/.test(all)); }));
 
 // ---- problem report
 const ok = { category: "broken", text: "I pressed Save and nothing happened.", path: "/client/commerce/products", width: 390, height: 800 };
@@ -35,7 +37,7 @@ check("four plain categories", problemCategories.length === 4 && problemCategori
 const portal = read("src/pages/ClientPortal.tsx");
 const chat = read("src/components/AssistantChat.tsx");
 const report = read("src/components/ReportProblem.tsx");
-check("the portal shows the assistant (with its own 'Message a person' mode) and no loose message box", /<AssistantChat canSend=\{Boolean\(client\)\} sendToTeam=\{sendToTeam\} \/>/.test(portal) && !/Type your message here/.test(portal) && !/Message support/.test(portal));
+check("the portal shows the assistant (with its own 'Message a person' mode) and no loose message box", /<AssistantChat canSend=\{Boolean\(client\)\} suggestions=\{suggestedQuestions\(\{ website: hasWebsite, store: hasStore, live: siteIsLive \}\)\} sendToTeam=\{sendToTeam\} \/>/.test(portal) && !/Type your message here/.test(portal) && !/Message support/.test(portal));
 check("nothing reaches the team unless the client presses a send button (assistant answer button, or Send in person mode)", /const question = turn\.offerTeam \?\? turn\.offerPerson;/.test(chat) && /sendToTeam\(teamMessage\(question\)\)/.test(chat) && /sendToTeam\(personMessage\(clean\)\)/.test(chat) && (chat.match(/sendToTeam\(/g) || []).length === 2 && /onClick=\{\(\) => void send\(turn\)\}/.test(chat) && /function submit\(\) \{ if \(mode === "person"\) void sendToPerson\(draft\); else ask\(draft\); \}/.test(chat));
 check("talk to a human (audit P0): a 'Message a person' mode that says it reaches a real person, and every answered question can still go to a person", /Message a person/.test(chat) && /This goes to a real person on the Terium team, not the assistant/.test(chat) && /offerPerson: !reply\.offerTeam && reply\.matched \? clean : undefined/.test(chat) && /Not what I needed: send my question to a person/.test(chat));
 check("Enter never sends a message to a person by accident (only the Send button does)", /if \(mode === "assistant" && event\.key === "Enter" && !event\.shiftKey\)/.test(chat));
@@ -49,7 +51,7 @@ check("report errors are announced and tied to the box", /role="alert"/.test(rep
 // ---- help words
 const termKeys = Object.keys(helpTerms);
 check("each help word has a short plain meaning", termKeys.length >= 10 && termKeys.every((k) => helpTerms[k].meaning.length > 30 && helpTerms[k].meaning.length < 260));
-const used = [...new Set(["src/pages/ClientBusinessSeo.tsx", "src/pages/ClientBusinessAnalytics.tsx", "src/pages/ClientPortal.tsx", "src/pages/PublicHome.tsx"].flatMap((f) => [...read(f).matchAll(/(?:<HelpTerm term="|help: ")([a-zA-Z]+)"/g)].map((m) => m[1])))];
+const used = [...new Set(["src/pages/ClientBusinessSeo.tsx", "src/pages/ClientBusinessAnalytics.tsx", "src/pages/ClientPortal.tsx", "src/components/ConnectDomainForm.tsx", "src/pages/PublicHome.tsx"].flatMap((f) => [...read(f).matchAll(/(?:<HelpTerm term="|help: ")([a-zA-Z]+)"/g)].map((m) => m[1])))];
 check("every help word used on a page exists, and SEO, analytics, conversion and domain are explained", used.every((u) => termKeys.includes(u)) && ["seo", "analytics", "conversion", "domain"].every((u) => used.includes(u)), used.join(","));
 const help = read("src/components/HelpTerm.tsx");
 check("the ? button is a real button with a name, expanded state and Escape", /<button type="button"/.test(help) && /aria-expanded=\{open\}/.test(help) && /aria-label=\{`What is \$\{entry\.name\}\?`\}/.test(help) && /event\.key === "Escape"/.test(help));

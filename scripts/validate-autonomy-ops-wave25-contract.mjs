@@ -7,6 +7,7 @@ const migration = read("supabase/migrations/185_tenant_safe_client_mutations.sql
 const leads = read("src/pages/ClientBusinessLeads.tsx");
 const locations = read("src/pages/ClientBusinessLocations.tsx");
 const portal = read("src/pages/ClientPortal.tsx");
+const upload = read("src/components/ClientFileUpload.tsx");
 const ci = read(".github/workflows/ci-mega-extended.yml");
 
 const files = [];
@@ -41,8 +42,8 @@ const checks = [
   ["Location and services insert in one transaction", locationFunction.includes("insert into public.client_locations") && locationFunction.includes("insert into public.client_location_services")],
   ["Location fields and service count are bounded", locationFunction.includes("between 2 and 120") && locationFunction.includes("at most 30 services") && locationFunction.includes("length(area_value)>500")],
   ["Location creation records automatic SEO audit evidence", locationFunction.includes("client_location_created") && locationFunction.includes("'atomic',true")],
-  ["Portal registers uploaded metadata through one RPC", portal.includes('rpc("current_client_register_uploaded_file"') && !portal.includes('.from("client_files").insert')],
-  ["Portal blocks unsupported and oversized files before upload", portal.includes("allowedFileTypes") && portal.includes("25 * 1024 * 1024")],
+  ["Portal registers uploaded metadata through one RPC", upload.includes('rpc("current_client_register_uploaded_file"') && !(portal + upload).includes('.from("client_files").insert')],
+  ["Portal blocks unsupported and oversized files before upload", upload.includes("allowedFileTypes") && upload.includes("25 * 1024 * 1024")],
   ["File registration derives tenant and validates exact path", fileFunction.includes("auth_user_id=auth.uid()") && fileFunction.includes("split_part(path_value,'/',1)<>client_row.id::text")],
   ["File registration proves storage object exists", fileFunction.includes("from storage.objects") && fileFunction.includes("Uploaded storage object was not found")],
   ["File registration is replay safe", fileFunction.includes("pg_advisory_xact_lock") && fileFunction.includes("already registered")],

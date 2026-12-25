@@ -71,7 +71,7 @@ export function TwoStepCard({ why }: { why: string }) {
           <input autoComplete="one-time-code" className="auth-input" id="two-step-setup-code" inputMode="numeric" onChange={(event) => setCode(cleanCode(event.target.value))} placeholder="123456" value={code} />
           <div className="client-control-row"><button className="wide-btn" disabled={busy} onClick={() => void finish()} type="button">{busy ? "Checking..." : "Turn it on"}</button><button className="icon-btn" onClick={() => setSetup(null)} type="button">Cancel</button></div>
         </div>
-      ) : steps ? <button className="wide-btn" disabled={busy} onClick={() => void begin()} type="button"><ShieldCheck size={16} /> {steps.length ? "Add another device" : "Set up two-step login"}</button> : null}
+      ) : steps ? <button className="icon-btn" disabled={busy} onClick={() => void begin()} type="button"><ShieldCheck size={16} /> {steps.length ? "Add another device" : "Set up two-step login"}</button> : null}
     </section>
   );
 }

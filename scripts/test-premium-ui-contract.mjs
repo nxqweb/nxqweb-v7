@@ -43,14 +43,14 @@ check("the example site on the home page is labeled as an example", /Example sit
 check("the Trusted-by list ships empty and renders nothing while empty", /clientResults: ClientResult\[\] = \[\];/.test(proof) && /if \(clientResults\.length === 0\) return null;/.test(trusted));
 check("home has no external links or scripts", !/https?:\/\//.test(home.replace(/\/\/ .*$/gm, "")) );
 
-// ---- client "at a glance" graph: real data only ----
-const glance = read("src/components/ClientOverviewGraph.tsx");
+// ---- the card on top of the client home: real data only ----
+const homeStep = read("src/lib/homeNextStep.ts") + read("src/lib/homeWarnings.ts");
 const topCards = read("src/components/ClientPortalTopCards.tsx");
-check("client overview graph reads no backend and invents no numbers", !/supabase|fetch\(|Math\.random/.test(glance));
-check("unknown journey or action values show a dash, never zero or a green state", glance.includes('percent === null ? "—"') && glance.includes('attentionCount === null ? "—"'));
-check("overview graph is fed from state the portal already loaded", topCards.includes("<ClientOverviewGraph") && topCards.includes("journey={effectiveJourney}") && topCards.includes("billingLabel={billingState.title}"));
+check("the words for the top card read no backend and invent no numbers", !/supabase|fetch\(|Math\.random/.test(homeStep));
+check("a value that could not be read is said out loud, never shown as fine", topCards.includes("could not be verified") && topCards.includes("instead of guessing") && topCards.includes('billingStateLoad === "ready" ? billing?.billing_status ?? null : null') && topCards.includes('healthStateLoad === "ready" ? health?.health ?? null : null'));
+check("the top card is fed from the journey the portal already loaded", topCards.includes("homeNextStep(effectiveJourney, health?.production_url)") && topCards.includes("<ClientJourneySummaryCard step={nextStep}"));
 
-check("clients see their Terium ID and client ID, with a pending state, from already-loaded health data", glance.includes("Your Terium ID") && glance.includes("Terium Web client ID") && glance.includes('"Pending setup"') && topCards.includes("clientCode={health?.client_code") && topCards.includes("nxqId={health?.nxq_id"));
+check("clients see their Terium ID on the Account page, only when the database has one", /\.\.\.\(teriumId \? \[\["Terium ID", teriumId\]/.test(read("src/components/AccountDetails.tsx")));
 check("Enterprise public price is $300+ and it lists Everything in Intelligence", read("src/lib/productCatalog.ts").includes('priceLabel: "$300+/mo"') && /key: "enterprise"[\s\S]*?"Everything in Intelligence"/.test(read("src/lib/productCatalog.ts")));
 
 // ---- founding-client program: honest, text only ----

@@ -33,7 +33,7 @@ const checks = [
   ["Owner command center treats failed reads as unknown rather than zero", commandCenter.includes('type SourceState = "idle" | "loading" | "ready" | "error"') && commandCenter.includes("Unknown values are shown as unavailable instead of zero")],
   ["Client portal exposes Business leads, changes, locations, analytics, SEO and reports", ["/client/business/leads", "/client/business/changes", "/client/business/locations", "/client/business/analytics", "/client/business/seo", "/client/business/reports"].every((route) => businessDashboard.includes(route))],
   ["Business workspace does not surface provider error text", !businessDashboard.includes("problem.message") && businessDashboard.includes("could not be verified right now")],
-  ["Client action center preserves denial hard stop", clientTopCards.includes("Website setup was not approved") && clientTopCards.includes("!denied")],
+  ["Client action center preserves denial hard stop", clientTopCards.includes("Website setup was not approved") && clientTopCards.includes("denied ? null : homeNextStep(") && clientTopCards.includes("denied ? [] : homeWarnings(")],
   ["Public pricing remains 50 / 100 / 150 / 300+", ["$50/mo", "$100/mo", "$150/mo", "$300+/mo"].every((price) => productCatalog.includes(price))],
   ["Only launch-authorized product-family statuses are publicly selectable", productCatalog.includes('family.status === "available" || family.status === "beta"')],
   ["Public frontend is using the agency design system", main.includes("import('./styles/agencyStyles')") && agencyStyles.includes('import "./agency/tokens.css"') && agencyTokens.includes("--tint:") && agencyTokens.includes('data-nxq-theme="dark"')],

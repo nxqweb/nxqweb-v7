@@ -62,10 +62,14 @@ export const commerceQuickLinks: QuickLinkItem[] = [
 
 export type QuickLinkSet = { id: string; title: string; intro: string; links: QuickLinkItem[] };
 
-// Which set (if any) belongs on a page. Only the portal home and the Commerce pages get one.
-export function quickLinksForPath(pathname: string, options: { assistant?: boolean; attention?: boolean; booking?: boolean; members?: boolean } = {}): QuickLinkSet | null {
+// Every page of the client portal this client can open. "Find anything" on the portal home searches these; the tabs and More lead to the same pages.
+export function portalLinks(options: { assistant?: boolean; attention?: boolean; booking?: boolean; members?: boolean } = {}): QuickLinkItem[] {
+  return [...portalQuickLinks.slice(0, 17), ...(options.assistant ? [assistantQuickLink] : []), ...(options.attention ? [attentionQuickLink] : []), ...(options.booking ? [bookingQuickLink] : []), ...(options.members ? [membersQuickLink] : []), ...portalQuickLinks.slice(17)];
+}
+
+// Which set of cards (if any) belongs at the bottom of a page. Only the Commerce pages get one: the portal home has the tabs, More and "Find anything" already.
+export function quickLinksForPath(pathname: string): QuickLinkSet | null {
   const path = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
-  if (path === "/client") return { id: "portal", title: "Everything in your portal", intro: "Tap any card to go straight there.", links: [...portalQuickLinks.slice(0, 17), ...(options.assistant ? [assistantQuickLink] : []), ...(options.attention ? [attentionQuickLink] : []), ...(options.booking ? [bookingQuickLink] : []), ...(options.members ? [membersQuickLink] : []), ...portalQuickLinks.slice(17)] };
   if (path === "/client/commerce" || path.startsWith("/client/commerce/")) return { id: "commerce", title: "Everything in your store", intro: "Tap any card to go straight there.", links: commerceQuickLinks };
   return null;
 }

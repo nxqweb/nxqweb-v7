@@ -6,7 +6,7 @@ import type { MyProducts } from "./myProducts";
 export type PortalTabKey = "home" | "website" | "store" | "booking" | "members" | "receptionist" | "shield" | "account";
 // `needs`: the page exists only while that switch is on (see switchesOn in portalHas.ts).
 export type PortalSwitch = "designer" | "assistant" | "attention" | "google" | "bookingLive" | "membersLive" | "receptionistLive" | "summaryLive";
-export type PortalPage = { href: string; label: string; needs?: PortalSwitch };
+export type PortalPage = { href: string; label: string; needs?: PortalSwitch; quiet?: boolean };
 export type PortalTab = { key: PortalTabKey; href: string; label: string; pages: PortalPage[]; alsoHere?: string[] };
 
 export const portalTabs: PortalTab[] = [
@@ -16,20 +16,20 @@ export const portalTabs: PortalTab[] = [
     { href: "/client/design", label: "Design", needs: "designer" },
     { href: "/client/business/leads", label: "Leads" },
     { href: "/client/business/changes", label: "Changes" },
-    { href: "/client/business/reports", label: "Reports" },
+    { href: "/client/business/reports", label: "Reports", quiet: true },
     { href: "/client/business/analytics", label: "Analytics" },
     { href: "/client/business/seo", label: "SEO" },
-    { href: "/client/business/funnel", label: "Lead funnel" },
+    { href: "/client/business/funnel", label: "Lead funnel", quiet: true },
     { href: "/client/domain", label: "Domain" },
-    { href: "/client/assistant", label: "My assistant", needs: "assistant" },
+    { href: "/client/assistant", label: "My assistant", needs: "assistant", quiet: true },
     { href: "/client/reviews", label: "Reviews" },
     { href: "/client/google", label: "Google", needs: "google" },
     { href: "/client/files", label: "Files" },
-    { href: "/client/business/locations", label: "Locations" },
-    { href: "/client/attention", label: "Attention map", needs: "attention" },
-    { href: "/client/health", label: "Health" },
-    { href: "/client/journey", label: "Journey" },
-    { href: "/client/history", label: "What we did" },
+    { href: "/client/business/locations", label: "Locations", quiet: true },
+    { href: "/client/attention", label: "Attention map", needs: "attention", quiet: true },
+    { href: "/client/health", label: "Health", quiet: true },
+    { href: "/client/journey", label: "Journey", quiet: true },
+    { href: "/client/history", label: "What we did", quiet: true },
   ] },
   // The store pages bring their own menu (CommerceNav), so the bar does not repeat it.
   { key: "store", href: "/client/commerce", label: "Store", pages: [], alsoHere: ["/client/commerce/"] },

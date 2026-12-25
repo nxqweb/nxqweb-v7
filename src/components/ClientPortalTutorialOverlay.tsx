@@ -5,28 +5,16 @@ const tutorialKey = "nxq-client-portal-tutorial-v2-complete";
 
 const steps = [
   {
-    title: "Welcome to your Terium Web workspace",
-    body: "This portal is the home for your website, messages, files, billing, domain setup, and ongoing website health.",
+    title: "Welcome to your portal",
+    body: "The card on top always says what happens now: your next step, or what we are doing for you. When there is nothing to do, it says so.",
   },
   {
-    title: "Follow website progress here",
-    body: "Your Website Journey shows a truthful setup-to-launch timeline. It separates the exact actions we need from you from work Terium is already handling.",
+    title: "Everything has a tab",
+    body: "Your website, store or booking, your account and your files each have a tab. Not sure where something is? Type it into Find anything at the bottom of this page.",
   },
   {
-    title: "Every page is one tap away",
-    body: "Scroll to the bottom of your portal home: each page is a card with a short description, so you never have to remember an address. If you have an online store, its pages have the same cards at the bottom.",
-  },
-  {
-    title: "Messages and files stay with the client record",
-    body: "Use the portal for website requests, questions, approvals that genuinely require you, and files related to your business website.",
-  },
-  {
-    title: "Domain and account settings",
-    body: "Settings keeps your login, appearance, plan, and domain information together. Domain automation will show a clear action-required message only when your registrar needs something Terium cannot do yet.",
-  },
-  {
-    title: "Your Terium ID goes beyond Terium Web",
-    body: "Your Terium ID is your shared identity across future Terium products. Products that need stronger identity proof can ask you to add verification without creating a separate Terium account.",
+    title: "A person is one message away",
+    body: "Ask the assistant for a quick answer, or pick \"Message a person\" and our team replies right here on this page.",
   },
 ];
 

@@ -8,6 +8,7 @@ import {
   ShieldAlert,
   ShieldCheck,
 } from "lucide-react";
+import { ClientFileUpload } from "../components/ClientFileUpload";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
 
 type FileRow = {
@@ -196,6 +197,8 @@ export function ClientFiles() {
         </div>
 
         {error ? <div className="auth-error">{error}</div> : null}
+        <ClientFileUpload onUploaded={load} />
+
         {loading ? <div className="empty-state">Loading files...</div> : null}
 
         {!loading && !verified ? (
@@ -203,7 +206,7 @@ export function ClientFiles() {
         ) : null}
 
         {!loading && verified && files.length === 0 ? (
-          <div className="empty-state">No client files yet.</div>
+          <div className="empty-state">Nothing here yet. What you upload shows up in this list.</div>
         ) : null}
 
         {!loading && verified && files.length > 0 ? (

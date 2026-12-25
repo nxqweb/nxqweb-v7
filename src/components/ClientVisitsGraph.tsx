@@ -67,7 +67,7 @@ export function ClientVisitsGraph() {
           </div>
         </div>
         {state.kind === "graph" ? <a className="icon-btn" href="/client/business/analytics">All analytics</a> : null}
-        {state.kind === "upgrade" ? <a className="icon-btn" href="/client/settings">Plan options</a> : null}
+        {state.kind === "upgrade" ? <a className="icon-btn" href="/client/settings#plan">Plan options</a> : null}
       </div>
       {state.kind === "graph" && !state.empty ? <DailyTrendChart title="Page views per day, last 14 days" points={state.points} valueLabel="views" /> : null}
     </section>

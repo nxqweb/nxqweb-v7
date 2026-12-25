@@ -9,12 +9,14 @@ const architecture = read("supabase/migrations/243_launch_architecture_freeze_ti
 const growthArchitecture = read("supabase/migrations/244_launch_architecture_freeze_growth_enterprise_qa.sql");
 const runbook = read("docs/LAUNCH_HARDENING_CHECKLIST.md");
 
+const domainForm = read("src/components/ConnectDomainForm.tsx");
+
 const checks = [
   ["brand name is environment-configurable", config.includes("VITE_COMPANY_NAME") && config.includes("VITE_PRODUCT_NAME")],
   ["support address is environment-configurable", config.includes("VITE_SUPPORT_EMAIL")],
   ["domain policy is centralized", config.includes("clientDomainPolicy") && config.includes('ownership: "client_owned"')],
   ["client UI says NXQ never owns domains", domainPage.includes("does not sell, register, own or renew domains today")],
-  ["client retains registrar access", portal.includes("registrar access") && portal.includes("registrar password")],
+  ["client retains registrar access", domainForm.includes("registrar access") && domainForm.includes("registrar password")],
   ["database restricts domains to client-owned", migration.includes("domain_type = 'client_owned'")],
   ["database requires ownership confirmation", migration.includes("ownership_confirmed is true")],
   ["database trigger guards future writes", migration.includes("before insert or update of domain_type, ownership_confirmed")],

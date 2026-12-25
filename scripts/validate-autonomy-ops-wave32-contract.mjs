@@ -3,6 +3,7 @@ import fs from "node:fs";
 const read = (file) => fs.readFileSync(file, "utf8").replaceAll("\r\n", "\n");
 const migration = read("supabase/migrations/190_client_launch_journey_read_model.sql");
 const summary = read("src/components/ClientJourneySummaryCard.tsx");
+const nextStep = read("src/lib/homeNextStep.ts");
 const topCards = read("src/components/ClientPortalTopCards.tsx");
 const page = read("src/pages/ClientLaunchJourney.tsx");
 const app = read("src/App.tsx");
@@ -25,10 +26,10 @@ const checks = [
   ["Six launch milestones are returned", ["'setup'","'review'","'plan'","'build'","'launch'","'care'"].every((key) => migration.includes(key))],
   ["Function permission excludes anonymous callers", migration.includes("revoke all on function public.current_client_launch_journey() from public, anon") && migration.includes("grant execute on function public.current_client_launch_journey() to authenticated, service_role")],
   ["Portal summary uses the server journey model", topCards.includes('supabase.rpc("current_client_launch_journey")') && topCards.includes("ClientJourneySummaryCard")],
-  ["Summary clearly separates client work from Terium work", summary.includes("Your next step") && summary.includes("Terium is handling this")],
+  ["Summary clearly separates client work from Terium work", summary.includes("{step.kicker}") && nextStep.includes("Your next step") && nextStep.includes("We are on it")],
   ["Full journey renders truthful milestones and requirements", page.includes("journey.milestones.map") && page.includes("journey.requirements.map") && page.includes("Progress changes only when the real workflow evidence changes")],
   ["Journey has a dedicated client route", app.includes('path === "/client/journey"') && app.includes("ClientLaunchJourneyPage")],
-  ["Tutorial teaches the action-ownership model", tutorial.includes("separates the exact actions we need from you from work Terium is already handling")],
+  ["Tutorial teaches the action-ownership model", tutorial.includes("your next step, or what we are doing for you")],
   ["Existing frontend direct-mutation security gate remains active", security.includes("Frontend has no direct Supabase table mutations")],
 ];
 

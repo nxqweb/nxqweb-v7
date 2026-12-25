@@ -1,40 +1,24 @@
-import { ArrowRight, CheckCircle2, CircleAlert, Clock3, Route } from "lucide-react";
-import type { ClientLaunchJourney } from "../lib/clientJourney";
+import { ArrowRight, Check, CircleAlert, ExternalLink } from "lucide-react";
+import type { HomeNextStep } from "../lib/homeNextStep";
 
-type Props = {
-  journey: ClientLaunchJourney;
-};
-
-export function ClientJourneySummaryCard({ journey }: Props) {
-  const clientAction = journey.next_action.owner === "client";
-  const tone = journey.client_status === "denied" ? "danger" : journey.attention_required ? "warning" : "info";
-
+// The one card on top of the portal home: what happens now, at most one main button, and four stages from "Tell us" to "Live".
+export function ClientJourneySummaryCard({ step }: { step: HomeNextStep }) {
   return (
-    <section className={`notice-card portal-decision-notice journey-summary-card ${tone}`}>
-      <div className="journey-summary-heading">
-        <div className="panel-title">
-          {journey.client_status === "denied" ? <CircleAlert size={21} /> : journey.progress_percent === 100 ? <CheckCircle2 size={21} /> : <Route size={21} />}
-          <div>
-            <span className="journey-kicker">Website journey · {journey.progress_percent}%</span>
-            <strong>{journey.stage_title}</strong>
-            <p>{journey.stage_detail}</p>
-          </div>
-        </div>
-        <a className="icon-btn" href="/client/journey">View full journey <ArrowRight size={15} /></a>
-      </div>
-
-      <div className="journey-progress" role="progressbar" aria-label="Website journey progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={journey.progress_percent}>
-        <span style={{ width: `${Math.max(0, Math.min(100, journey.progress_percent))}%` }} />
-      </div>
-
-      <div className={`journey-next-action ${clientAction ? "client-action" : "nxq-action"}`}>
-        {clientAction ? <CircleAlert size={17} /> : <Clock3 size={17} />}
-        <div>
-          <span>{clientAction ? "Your next step" : "Terium is handling this"}</span>
-          <strong>{journey.next_action.title}</strong>
-          <p>{journey.next_action.detail}</p>
-        </div>
-        <a className="icon-btn" href={journey.next_action.href}>{clientAction ? "Open" : "Details"}</a>
+    <section aria-labelledby="home-next-title" className="panel panel-wide home-next" data-testid="home-next-step" data-your-turn={step.yourTurn}>
+      <p className="eyebrow">{step.yourTurn ? <CircleAlert aria-hidden size={16} /> : null} {step.kicker}</p>
+      <h2 id="home-next-title">{step.title}</h2>
+      <p className="home-next-detail">{step.detail}</p>
+      <ol aria-label="Your website, step by step" className="home-stages">
+        {step.stages.map((stage) => (
+          <li aria-current={stage.state === "now" ? "step" : undefined} data-state={stage.state} key={stage.label}>
+            <span aria-hidden className="home-stage-dot">{stage.state === "done" ? <Check size={14} /> : null}</span>
+            <span>{stage.label}{stage.state === "done" ? <span className="sr-only"> (done)</span> : null}</span>
+          </li>
+        ))}
+      </ol>
+      <div className="home-next-actions">
+        {step.button ? <a className="wide-btn" href={step.button.href} {...(step.button.outside ? { target: "_blank", rel: "noopener noreferrer" } : {})}>{step.button.label} {step.button.outside ? <ExternalLink aria-hidden size={16} /> : <ArrowRight aria-hidden size={16} />}</a> : null}
+        <a className="home-quiet-link" href="/client/journey">See every step</a>
       </div>
     </section>
   );
