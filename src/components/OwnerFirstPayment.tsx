@@ -2,10 +2,11 @@ import { useMemo, useState } from "react";
 import { BadgeDollarSign } from "lucide-react";
 import { supabase } from "../lib/supabaseClient";
 import { formatUsd as formatMoney } from "../lib/format";
+import { checkTax } from "../lib/planPayment";
 import { canMarkFirstPayment, checkFirstPayment, FIRST_PAYMENT_METHODS } from "../lib/firstPayment";
 
 type WaitingClient = { id: string; business_name: string; monthly_price: number; billing_status: string; qa_only: boolean | null };
-type PaymentForm = { amount: string; method: string; reference: string };
+type PaymentForm = { amount: string; method: string; reference: string; tax: string };
 
 // Owner card on /owner/billing: new clients waiting for their first payment. After the money arrives by hand, the owner records how it came and
 // switches billing to Active through a guarded owner function, which also saves the payment to the client's payment list. Nothing is charged, and the client is NOT labeled complimentary.
@@ -16,18 +17,20 @@ export function OwnerFirstPayment({ clients, onDone }: { clients: WaitingClient[
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   if (waiting.length === 0) return null;
-  const formFor = (c: WaitingClient): PaymentForm => forms[c.id] ?? { amount: Number(c.monthly_price) > 0 ? String(Number(c.monthly_price)) : "", method: "", reference: "" };
+  const formFor = (c: WaitingClient): PaymentForm => forms[c.id] ?? { amount: Number(c.monthly_price) > 0 ? String(Number(c.monthly_price)) : "", method: "", reference: "", tax: "" };
   const setForm = (c: WaitingClient, patch: Partial<PaymentForm>) => setForms((all) => ({ ...all, [c.id]: { ...formFor(c), ...patch } }));
 
   async function mark(client: WaitingClient) {
     if (!supabase || busyId) return;
     const checked = checkFirstPayment(formFor(client));
     if (!checked.ok) { setErrors((e) => ({ ...e, [client.id]: checked.error })); return; }
+    const tax = checkTax(formFor(client).tax, checked.amount);
+    if (!tax.ok) { setErrors((e) => ({ ...e, [client.id]: tax.error })); return; }
     setErrors((e) => ({ ...e, [client.id]: "" }));
     const sure = window.confirm([
       `Mark the first payment as received for ${client.business_name}?`,
       "",
-      `${formatMoney(checked.amount)} via ${checked.method}.`,
+      `${formatMoney(checked.amount)} via ${checked.method}${tax.tax > 0 ? `, of which ${formatMoney(tax.tax)} is sales tax` : ""}.`,
       "Billing switches to Active and the client can request their website. They count as a paying customer.",
       "This does not charge anyone and does not approve the client.",
     ].join("\n"));
@@ -48,10 +51,14 @@ export function OwnerFirstPayment({ clients, onDone }: { clients: WaitingClient[
         billing_note: checked.note,
       });
     }
+    // The tax only changes what the receipt shows, so a problem here never undoes the payment.
+    const saved = result.data as { already_applied?: boolean; payment_record_id?: string } | null;
+    const taxMissing = tax.tax > 0 && !result.error && saved?.already_applied !== true
+      && (!saved?.payment_record_id || Boolean((await supabase.rpc("owner_set_payment_tax", { target_payment_id: saved.payment_record_id, target_tax_amount: tax.tax })).error));
     setBusyId(null);
     if (result.error) { setErrors((e) => ({ ...e, [client.id]: "Billing could not be switched on. Nothing changed. Refresh and try again." })); return; }
-    const repeated = (result.data as { already_applied?: boolean } | null)?.already_applied === true;
-    await onDone(repeated ? `${client.business_name}: billing was already Active, so nothing was added.` : `${client.business_name}: first payment recorded, billing is Active.`);
+    const repeated = saved?.already_applied === true;
+    await onDone(repeated ? `${client.business_name}: billing was already Active, so nothing was added.` : `${client.business_name}: first payment recorded, billing is Active.${taxMissing ? " The sales tax could not be saved, so the receipt shows only the total." : ""}`);
   }
 
   return (
@@ -75,6 +82,7 @@ export function OwnerFirstPayment({ clients, onDone }: { clients: WaitingClient[
               </div>
               <div className="setup-form-grid">
                 <label><span>Amount received</span><input className="auth-input" inputMode="decimal" maxLength={12} value={form.amount} disabled={busy} onChange={(e) => setForm(client, { amount: e.target.value })} /></label>
+                <label><span>Of that, sales tax (optional)</span><input className="auth-input" inputMode="decimal" maxLength={12} value={form.tax} disabled={busy} onChange={(e) => setForm(client, { tax: e.target.value })} /></label>
                 <label><span>How it arrived</span><select className="auth-input" value={form.method} disabled={busy} onChange={(e) => setForm(client, { method: e.target.value })}><option value="">Choose...</option>{FIRST_PAYMENT_METHODS.map((m) => <option key={m}>{m}</option>)}</select></label>
                 <label><span>Reference (optional)</span><input className="auth-input" maxLength={80} value={form.reference} disabled={busy} onChange={(e) => setForm(client, { reference: e.target.value })} /></label>
               </div>
