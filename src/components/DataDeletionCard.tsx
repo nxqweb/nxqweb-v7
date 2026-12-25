@@ -3,7 +3,7 @@ import { Trash2 } from "lucide-react";
 import { deletionLine, stepsByHand, type OwnerDeletions } from "../lib/deletionWords";
 import { supabase } from "../lib/supabaseClient";
 
-const WAITS: [string, string][] = [["", "Never by itself"], ["90", "After 90 days"], ["180", "After 6 months"], ["365", "After 1 year"]];
+const WAITS: [string, string][] = [["", "Never by itself"], ["30", "After 30 days"], ["90", "After 90 days"], ["180", "After 6 months"], ["365", "After 1 year"]];
 
 // The owner's side of "delete my data": the switch, who is planned, and what is left to remove by hand in other services. Hidden until the database update is in.
 export function DataDeletionCard() {
