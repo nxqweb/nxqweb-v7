@@ -40,7 +40,7 @@ import { PlanPayCard } from "../components/PlanPayCard";
 import { paymentRequestMessage } from "../lib/planPayment";
 import { activationRequestMessage } from "../lib/assistantAnswers";
 import { HelpTerm } from "../components/HelpTerm";
-import { clearPendingReferral } from "../lib/referralCode";
+import { signOutToLogin } from "../lib/signOut";
 import { blockAnswer, inlineReportLines, lineAnswer, NO_SERVICE_AREA, serviceAreaAnswer } from "../lib/setupReportLines";
 import { COLON_STAND_IN, REVIEWS_LABEL, reviewsReportText } from "../../supabase/functions/_shared/reviews.mjs";
 import { COLON_STAND_IN as LINK_COLON_STAND_IN, CREATOR_LINKS_LABEL, creatorLinksReportText } from "../../supabase/functions/_shared/creator-links.mjs";
@@ -402,18 +402,6 @@ export function ClientPortal() {
     setFilesVerified(false);
     setClientDomains([]);
     setDomainsVerified(false);
-  }
-
-  async function handleLogout() {
-    if (!supabase) return;
-    clearPendingReferral();
-
-    await Promise.race([
-      supabase.auth.signOut(),
-      new Promise((resolve) => window.setTimeout(resolve, 800)),
-    ]);
-
-    window.location.replace("/portal/login");
   }
 
   // keepNotice: the caller just showed a success message ("submitted") that the reload must not erase. keepForms: a background refresh (for example the chat history)
@@ -1339,7 +1327,7 @@ export function ClientPortal() {
             <a className="icon-btn" href="/client/reviews">Get reviews</a>
             {siteAssistantGateway ? <a className="icon-btn" href="/client/assistant">My assistant</a> : null}
             <button className="icon-btn" onClick={toggleNxqTheme} type="button">{nxqTheme === "dark" ? "Light mode" : "Dark mode"}</button>
-            <button className="icon-btn" onClick={handleLogout} type="button"><LogOut size={16} /> Log out</button>
+            <button className="icon-btn" onClick={() => void signOutToLogin()} type="button"><LogOut size={16} /> Log out</button>
           </div>
         </div>
 

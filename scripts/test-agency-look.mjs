@@ -3,6 +3,7 @@
 import fs from "node:fs";
 import { ownerLinks } from "../src/lib/ownerLinks.ts";
 import { circuitSize, circuitWires, pulseSpeed } from "../src/lib/circuitPulse.ts";
+import { portalTabs } from "../src/lib/portalTabs.ts";
 import { glassKind } from "../src/lib/theme.ts";
 
 let failures = 0;
@@ -94,7 +95,7 @@ check("every link in the owner's page list is a real page, listed once", ownerLi
 const ownerPages = [...app.matchAll(/path === "(\/owner[^"]*)"/g)].map((m) => m[1]).filter((p) => p !== "/owner/login");
 const missing = ownerPages.filter((p) => !ownerLinks.some((l) => l.href === p));
 check("every owner page is in that list, so none can only be reached by typing its address", missing.length === 0, missing.join(", "));
-const tabs = [...bar.matchAll(/href: "(\/(?:client|owner)[^"]*)", label/g)].map((m) => m[1]);
+const tabs = [...[...bar.matchAll(/href: "(\/(?:client|owner)[^"]*)", label/g)].map((m) => m[1]), ...portalTabs.flatMap((tab) => [tab.href, ...tab.pages.map((page) => page.href)])];
 check("every tab in the bar goes to a real page", tabs.length >= 8 && tabs.every(routed), tabs.filter((t) => !routed(t)).join(", "));
 check("Guide me and Report a problem sit in the bar, not on top of the page", ["ReportProblem", "GuideMe"].every((c) => read(`src/components/${c}.tsx`).includes('getElementById("portal-bar-actions")')) && bar.includes('id="portal-bar-actions"'));
 
