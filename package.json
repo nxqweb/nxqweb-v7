@@ -152,6 +152,7 @@
     "test:store-filters": "node scripts/test-store-filters.mjs",
     "test:store-search": "node scripts/test-store-search.mjs",
     "test:store-experience": "node scripts/test-store-experience.mjs",
+    "test:store-bubbles": "node scripts/test-store-bubbles.mjs",
     "test:store": "node scripts/run-store-tests.mjs",
     "test:store-white-label": "node scripts/test-store-white-label.mjs",
     "test:shopper-account": "node scripts/test-shopper-account.mjs",
