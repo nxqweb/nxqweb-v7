@@ -8,6 +8,8 @@ import { authReason } from "../lib/authMessages";
 import { takeReturnPage } from "../lib/returnPage";
 import { TwoStepCode } from "../components/TwoStepCode";
 import { owesCode } from "../lib/twoStep";
+import { staffLoginsOn, unmarkStaff } from "../lib/staffConfig";
+import { openAsStaff } from "../lib/staffDoor";
 import { ResendConfirmation } from "../components/ResendConfirmation";
 
 export function PortalLogin() {
@@ -65,6 +67,7 @@ export function PortalLogin() {
   async function openPortal(userId: string) {
     if (!supabase) return;
     setIsSubmitting(true);
+    unmarkStaff();
     const ownerResult = await supabase
       .from("owner_users")
       .select("id")
@@ -104,9 +107,17 @@ export function PortalLogin() {
       return;
     }
 
+    const staff = staffLoginsOn ? await openAsStaff(supabase, userId) : null;
+    if (staff?.open) {
+      setStatusMessage("Welcome. Opening your team's portal...");
+      window.location.href = takeReturnPage("client");
+      return;
+    }
+
     await supabase.auth.signOut();
     setErrorMessage(
-      `This login exists, but it is not linked to a ${appConfig.companyName} owner or client profile yet.`
+      staff?.message ||
+      `This login exists, but it is not linked to a ${appConfig.companyName} owner or client profile yet.${staffLoginsOn ? " If a business invited you, open their invitation link on this device first." : ""}`
     );
   }
 

@@ -5,6 +5,7 @@ import { PremiumBackdrop } from "./components/PremiumBackdrop";
 import { normalizePath } from "./lib/pageMeta";
 import { named } from "./lib/namedPage";
 import { innerPath, sitePlace } from "./lib/sitePlace";
+import { staffMark } from "./lib/staffConfig";
 
 // The parts around the portal and owner pages come in their own files: the public site needs none of them.
 const portalParts = () => import("./components/portalParts");
@@ -70,6 +71,7 @@ const PublicBookingRoute = named(() => import("./pages/PublicBookingRoute"), "Pu
 const ClientSecurityPrivacy = named(() => import("./pages/ClientSecurityPrivacy"), "ClientSecurityPrivacy");
 const ClientSettings = named(() => import("./pages/ClientSettings"), "ClientSettings");
 const ClientWebsiteHealth = named(() => import("./pages/ClientWebsiteHealth"), "ClientWebsiteHealth");
+const ClientTeamRoute = named(() => import("./pages/ClientTeamRoute"), "ClientTeamRoute");
 const ClientValueHistory = named(() => import("./pages/ClientValueHistory"), "ClientValueHistory");
 const OwnerAutomationHealth = named(() => import("./pages/OwnerAutomationHealth"), "OwnerAutomationHealth");
 const OwnerBillingLifecycle = named(() => import("./pages/OwnerBillingLifecycle"), "OwnerBillingLifecycle");
@@ -112,9 +114,15 @@ const PublicPlans = named(() => import("./pages/PublicPlans"), "PublicPlans");
 const PublicExamples = named(() => import("./pages/PublicExamples"), "PublicExamples");
 const ResetPassword = named(() => import("./pages/ResetPassword"), "ResetPassword");
 const WebsiteAround = named(() => import("./components/WebsiteAround"), "WebsiteAround"); // a client's own menu around their store and booking page
+const PortalJoin = named(() => import("./pages/PortalJoin"), "PortalJoin");
+const StaffPortal = named(() => import("./components/StaffPortal"), "StaffPortal"); // the portal of a staff member (lib/staffConfig.ts)
 const NotFound = named(() => import("./pages/NotFound"), "NotFound");
 
-function AppRoutes() {
+// A staff member's login (lib/staffConfig.ts) opens the same pages through their own frame, which shows only what their role reaches.
+const onStaffSide = () => /^\/client(\/|$)/.test(window.location.pathname) && staffMark() !== "";
+function AppRoutes() { return onStaffSide() ? <StaffPortal><PageRoutes /></StaffPortal> : <PageRoutes />; }
+
+function PageRoutes() {
   const path = innerPath(normalizePath(window.location.pathname));
   if (path === "/owner/login") { window.location.replace("/portal/login"); return null; }
   if (path === "/owner/product-families") return <OwnerProtectedRoute><OwnerProductFamilies /></OwnerProtectedRoute>;
@@ -149,6 +157,7 @@ function AppRoutes() {
 
   if (path === "/client/account") return <ClientAccount />;
   if (path === "/client/billing") return <ClientBillingStatus />;
+  if (path === "/client/team") return <ClientTeamRoute />;
   if (path === "/client/health") return <ClientWebsiteHealth />;
   if (path === "/client/shield") return <ClientShield />;
   if (path === "/client/history") return <ClientValueHistory />;
@@ -212,6 +221,7 @@ function AppRoutes() {
   if (path === "/portal/login") return <PortalLogin />;
   if (path === "/portal/signup") return <PortalSignup />;
   if (path === "/portal/check-email") return <CheckEmail />;
+  if (path === "/portal/join") return <PortalJoin />;
   if (path === "/portal/forgot-password") return <ForgotPassword />;
   if (path === "/portal/reset-password") return <ResetPassword />;
   if (path === "/portal") return <PortalLanding />;
@@ -237,14 +247,14 @@ function Around({ children }: { children: ReactNode }) {
 function App() {
   const place = sitePlace();
   if (place) return <Suspense fallback={null}><WebsiteAround place={place}><div id="main-content" tabIndex={-1}><AppErrorBoundary><Suspense fallback={<main className="nxq-page store-theme"><div className="empty-state" role="status">Loading…</div></main>}><AppRoutes /></Suspense></AppErrorBoundary></div></WebsiteAround></Suspense>;
-  const inPortal = /^\/client(\/|$)/.test(window.location.pathname);
+  const inPortal = /^\/client(\/|$)/.test(window.location.pathname) && !onStaffSide();
   return (
     <>
       {hasBackdrop(window.location.pathname) ? <PremiumBackdrop /> : null}
       {inPortal ? <Around><PortalBar area="client" /></Around> : null}
       <div id="main-content" tabIndex={-1}><AppErrorBoundary><Suspense fallback={<main className="nxq-page"><div className="empty-state" role="status">Loading Terium…</div></main>}>{signedInPage.test(window.location.pathname) ? <TwoStepGate><AppRoutes /></TwoStepGate> : <AppRoutes />}</Suspense></AppErrorBoundary>{inPortal ? <Around><QuickLinksFooter /></Around> : null}</div>
-      {window.location.pathname.startsWith("/client") ? <Around><ReportProblem /><ReferralClaimer /></Around> : null}
-      {window.location.pathname.startsWith("/client/commerce") ? <Around><GuideMe /></Around> : null}
+      {inPortal ? <Around><ReportProblem /><ReferralClaimer /></Around> : null}
+      {inPortal && window.location.pathname.startsWith("/client/commerce") ? <Around><GuideMe /></Around> : null}
     </>
   );
 }

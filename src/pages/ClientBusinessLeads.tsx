@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { ArrowLeft, CircleAlert, Phone, RefreshCcw, Target } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
+import { isMainLogin, mayChange } from "../lib/staffAccess";
 
 type Lead = {
   id: string;
@@ -104,7 +105,7 @@ export function ClientBusinessLeads() {
       <section className="portal-shell">
         <div className="panel-title panel-title-row">
           <div className="panel-title"><Target size={22}/><div><h1>Leads</h1><p className="subtle">Website inquiries, urgency, qualification, and conversion status.</p></div></div>
-          <div className="client-control-row"><a className="icon-btn" href="/client/business"><ArrowLeft size={16}/> Business</a><button className="icon-btn" disabled={loading || loadingMore} onClick={() => void load(filter, false, 0)} type="button"><RefreshCcw size={16}/> Refresh</button></div>
+          <div className="client-control-row">{isMainLogin() ? <a className="icon-btn" href="/client/business"><ArrowLeft size={16}/> Business</a> : null}<button className="icon-btn" disabled={loading || loadingMore} onClick={() => void load(filter, false, 0)} type="button"><RefreshCcw size={16}/> Refresh</button></div>
         </div>
 
         {error ? <div className="auth-error" role="alert">{error}</div> : null}
@@ -114,7 +115,7 @@ export function ClientBusinessLeads() {
 
         {loading ? <div className="empty-state" role="status">Loading your leads...</div> : null}
 
-        {!loading && verified ? <div style={{ display: "grid", gap: "1rem" }}>{leads.length === 0 ? <div className="empty-state">No leads in this view yet.</div> : leads.map((lead) => <article className="panel" key={lead.id}><div className="panel-title panel-title-row"><div><strong>{lead.contact_name || "Website visitor"}</strong><p className="subtle">{lead.lead_code} · {new Date(lead.created_at).toLocaleString()} · Score {lead.lead_score}</p></div>{["urgent", "emergency"].includes(lead.urgency) ? <span className="status-summary"><CircleAlert size={15}/> {lead.urgency}</span> : null}</div>{lead.service_key ? <p><strong>Service:</strong> {lead.service_key}</p> : null}{lead.message ? <p>{lead.message}</p> : null}<p className="subtle">{lead.contact_email || ""}{lead.contact_email && lead.contact_phone ? " · " : ""}{lead.contact_phone || ""}</p><div className="client-control-row">{lead.contact_phone ? <a className="icon-btn" href={`tel:${lead.contact_phone}`}><Phone size={15}/> Call</a> : null}<select aria-label={`Status for ${lead.lead_code}`} className="auth-input" disabled={Boolean(busyId) || lead.status === "archived"} value={lead.status} onChange={(event) => void setStatus(lead, event.target.value)}>{statuses.map((status) => <option key={status} value={status}>{status.replaceAll("_", " ")}</option>)}</select></div>{busyId === lead.id ? <p className="subtle">Saving securely...</p> : null}</article>)}{hasMore ? <button className="wide-btn" disabled={loadingMore || Boolean(busyId)} onClick={() => void load(filter, true, nextOffset)} type="button">{loadingMore ? "Loading…" : "Load more leads"}</button> : null}</div> : null}
+        {!loading && verified ? <div style={{ display: "grid", gap: "1rem" }}>{leads.length === 0 ? <div className="empty-state">No leads in this view yet.</div> : leads.map((lead) => <article className="panel" key={lead.id}><div className="panel-title panel-title-row"><div><strong>{lead.contact_name || "Website visitor"}</strong><p className="subtle">{lead.lead_code} · {new Date(lead.created_at).toLocaleString()} · Score {lead.lead_score}</p></div>{["urgent", "emergency"].includes(lead.urgency) ? <span className="status-summary"><CircleAlert size={15}/> {lead.urgency}</span> : null}</div>{lead.service_key ? <p><strong>Service:</strong> {lead.service_key}</p> : null}{lead.message ? <p>{lead.message}</p> : null}<p className="subtle">{lead.contact_email || ""}{lead.contact_email && lead.contact_phone ? " · " : ""}{lead.contact_phone || ""}</p><div className="client-control-row">{lead.contact_phone ? <a className="icon-btn" href={`tel:${lead.contact_phone}`}><Phone size={15}/> Call</a> : null}<select aria-label={`Status for ${lead.lead_code}`} className="auth-input" disabled={Boolean(busyId) || lead.status === "archived" || !mayChange("leads")} value={lead.status} onChange={(event) => void setStatus(lead, event.target.value)}>{statuses.map((status) => <option key={status} value={status}>{status.replaceAll("_", " ")}</option>)}</select></div>{busyId === lead.id ? <p className="subtle">Saving securely...</p> : null}</article>)}{hasMore ? <button className="wide-btn" disabled={loadingMore || Boolean(busyId)} onClick={() => void load(filter, true, nextOffset)} type="button">{loadingMore ? "Loading…" : "Load more leads"}</button> : null}</div> : null}
       </section>
     </main>
   );

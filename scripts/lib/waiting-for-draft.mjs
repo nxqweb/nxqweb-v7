@@ -26,6 +26,10 @@ export const WAITING_FOR_DRAFT = {
     "client_block_my_receptionist_caller", "client_delete_my_calendar_event", "client_delete_my_note", "client_end_my_calendar_link", "client_mark_my_receptionist_call", "client_my_calendar_link_since",
     "client_my_receptionist_calls", "client_my_summary", "client_new_my_calendar_link", "client_save_my_calendar_event", "client_save_my_note", "client_save_my_receptionist_options",
   ],
+  "src/lib/staffDoor.ts": ["my_staff_access", "staff_do", "accept_staff_invite"], // draft 76, and staffLoginsOn is off
+  "src/lib/teamApi.ts": ["client_team", "client_invite_staff", "client_cancel_staff_invite", "client_change_staff", "client_remove_staff", "client_set_staff_two_step"], // draft 76, and staffLoginsOn is off
+  "src/components/StaffPortal.tsx": ["staff_leave"], // draft 76, and staffLoginsOn is off
+  "src/components/OwnerStaffSeats.tsx": ["owner_staff_seats", "owner_save_staff_seats"], // draft 76
   "src/components/OwnerHouseSite.tsx": ["owner_house_site_overview", "owner_watch_house_site"], // draft 57
   "src/components/OwnerCaughtFiles.tsx": ["owner_caught_files", "owner_retry_file_checks"], // draft 59
   "src/lib/storePhotoUpload.ts": ["current_client_register_store_photo", "list_my_store_photos", "hide_my_store_photo_notice"], // draft 59

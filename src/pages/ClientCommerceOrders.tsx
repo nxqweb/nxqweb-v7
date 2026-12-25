@@ -9,6 +9,7 @@ import { OrderRefund } from "../components/OrderRefund";
 import { cardOrderNote } from "../lib/storeCard";
 import { customerEmail } from "../lib/orderCustomerEmail";
 import { PackingSlip } from "../components/PackingSlip";
+import { isMainLogin, mayChange } from "../lib/staffAccess";
 import { packingSlip, type PackingSlipData } from "../lib/packingSlip";
 
 type OrderItem = {
@@ -230,11 +231,11 @@ export function ClientCommerceOrders() {
         <button className="icon-btn" disabled={loading || Boolean(busy)} onClick={loadOrders} type="button"><RefreshCcw size={16} /> Refresh</button>
       </div>
 
-      <section className="panel panel-wide">
+      {isMainLogin() ? <section className="panel panel-wide">
         <div className="panel-title"><PackageCheck size={20} /><div><h2>Client-managed orders</h2><p className="subtle">Routine order updates stay in your portal. Payment confirmation here only records money you have independently verified as received; this screen does not charge a customer.</p></div></div>
         <button className="wide-btn" disabled={Boolean(busy)} onClick={createTestOrder} type="button"><Plus size={16} /> {busy === "create" ? "Creating practice order..." : "Create practice order"}</button>
         <p className="subtle" style={{ textAlign: "center", marginTop: ".75rem" }}>Testing only: no payment, email, shipment, provider activation, or live checkout is triggered.</p>
-      </section>
+      </section> : null}
 
       {error ? <div className="auth-error">{error}</div> : null}
       {message ? <div className="auth-success">{message}</div> : null}
@@ -247,7 +248,7 @@ export function ClientCommerceOrders() {
       </div></section>
 
       {loading ? <div className="empty-state">Loading orders...</div> : verified && sortedOrders.length === 0 ? (
-        <div className="empty-state">No orders yet. Place a practice order from your store, or press Create practice order above.</div>
+        <div className="empty-state">{isMainLogin() ? "No orders yet. Place a practice order from your store, or press Create practice order above." : "No orders yet."}</div>
       ) : verified ? sortedOrders.map((order) => {
         const draft = drafts[order.id] || { status: order.fulfillment_status, tracking: order.tracking_number || "", note: order.fulfillment_note || "" };
         const isOpen = Boolean(expanded[order.id]);
@@ -263,8 +264,10 @@ export function ClientCommerceOrders() {
             </div>
             {going?.card ? <p className="subtle" data-testid="order-card-note" style={{ marginBottom: ".75rem" }}>{cardOrderNote(going.card, formatMoney(going.card.refunded, order.currency))}</p> : null}
             {hold ? <p className="subtle" data-testid="order-hold" style={{ marginBottom: ".75rem" }}>{hold}</p> : null}
+            {mayChange("money") ? <>
             {canConfirmByHand(order, going) ? <button className="wide-btn" disabled={Boolean(busy)} onClick={() => void confirmPayment(order)} type="button"><BadgeCheck size={16} /> {busy === `pay-${order.id}` ? "Confirming..." : "Confirm payment received"}</button> : null}
             {canConfirmLate(going, order.payment_status === "paid", order.is_test, wasAutoCancelled(order.events)) ? <button className="wide-btn" data-testid="confirm-late" disabled={Boolean(busy)} onClick={() => void confirmLatePayment(order)} type="button"><BadgeCheck size={16} /> {busy === `late-${order.id}` ? "Reopening..." : "The money arrived: reopen and mark paid"}</button> : null}
+            </> : null}
             <button aria-expanded={isOpen} className="wide-btn" disabled={Boolean(busy)} onClick={() => setExpanded((current) => ({ ...current, [order.id]: !isOpen }))} type="button"><ChevronDown size={16} /> {isOpen ? "Hide order details" : "Open order details"}</button>
             {isOpen ? <div style={{ marginTop: "1rem" }}>
               <div className="settings-grid">
@@ -280,7 +283,7 @@ export function ClientCommerceOrders() {
                 {going.shippingTotal > 0 ? <p>Shipping charged: {formatMoney(going.shippingTotal, order.currency)} (already in the total)</p> : null}
                 {going.note ? <p style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>Customer's note: {going.note}</p> : null}
               </article> : null}
-              {going?.card?.state === "paid" ? <OrderRefund orderId={order.id} orderNumber={order.order_number} currency={order.currency} total={Number(order.total)} refunded={going.card.refunded} sent={["shipped", "delivered"].includes(order.fulfillment_status)} onDone={async (words) => { await loadOrders(); setMessage(words); }} /> : null}
+              {isMainLogin() && going?.card?.state === "paid" ? <OrderRefund orderId={order.id} orderNumber={order.order_number} currency={order.currency} total={Number(order.total)} refunded={going.card.refunded} sent={["shipped", "delivered"].includes(order.fulfillment_status)} onDone={async (words) => { await loadOrders(); setMessage(words); }} /> : null}
               {order.is_test ? null : <button className="icon-btn" data-testid="print-slip" type="button" style={{ marginTop: "1rem" }} onClick={() => setPrinting(packingSlip(order, going, (iso) => new Date(iso).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" })))}><Printer size={16} /> Print packing slip</button>}
               {mail ? <div data-testid="order-customer-email" style={{ marginTop: "1rem" }}>
                 <a className="icon-btn" href={mail.href}><Mail size={16} /> {mail.label}</a>
@@ -289,13 +292,13 @@ export function ClientCommerceOrders() {
               <h3 style={{ marginTop: "1rem" }}>Items</h3>
               {order.items.map((item) => <article className="settings-card" key={item.id} style={{ marginBottom: ".75rem" }}><strong>{item.product_name}</strong><p>{item.variant_title || "Default"}{item.sku ? ` · ${item.sku}` : ""}</p><p>{item.quantity} × {formatMoney(item.unit_price, order.currency)} = {formatMoney(item.line_total, order.currency)}</p></article>)}
               <div className="setup-form-grid">
-                <label><span>Fulfillment status</span><select className="auth-input" disabled={Boolean(busy)} value={draft.status} onChange={(e) => setDrafts((current) => ({ ...current, [order.id]: { ...draft, status: e.target.value } }))}>{statusOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-                <label><span>Tracking number</span><input className="auth-input" disabled={Boolean(busy)} placeholder="Optional tracking number" value={draft.tracking} onChange={(e) => setDrafts((current) => ({ ...current, [order.id]: { ...draft, tracking: e.target.value } }))} /></label>
+                <label><span>Fulfillment status</span><select className="auth-input" disabled={Boolean(busy) || !mayChange("orders")} value={draft.status} onChange={(e) => setDrafts((current) => ({ ...current, [order.id]: { ...draft, status: e.target.value } }))}>{statusOptions.filter(([value]) => value !== "refunded" || mayChange("money") || order.fulfillment_status === value).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+                <label><span>Tracking number</span><input className="auth-input" disabled={Boolean(busy) || !mayChange("orders")} placeholder="Optional tracking number" value={draft.tracking} onChange={(e) => setDrafts((current) => ({ ...current, [order.id]: { ...draft, tracking: e.target.value } }))} /></label>
               </div>
               <div className="setup-form-grid" style={{ gridTemplateColumns: "1fr" }}>
-                <label><span>Fulfillment note</span><textarea className="auth-input" disabled={Boolean(busy)} placeholder="Pickup instructions, shipping note, cancellation reason..." rows={4} value={draft.note} onChange={(e) => setDrafts((current) => ({ ...current, [order.id]: { ...draft, note: e.target.value } }))} /></label>
+                <label><span>Fulfillment note</span><textarea className="auth-input" disabled={Boolean(busy) || !mayChange("orders")} placeholder="Pickup instructions, shipping note, cancellation reason..." rows={4} value={draft.note} onChange={(e) => setDrafts((current) => ({ ...current, [order.id]: { ...draft, note: e.target.value } }))} /></label>
               </div>
-              <button className="wide-btn" disabled={Boolean(busy)} onClick={() => saveOrder(order)} type="button">{busy === order.id ? "Saving order..." : "Save order update"}</button>
+              {mayChange("orders") ? <button className="wide-btn" disabled={Boolean(busy)} onClick={() => saveOrder(order)} type="button">{busy === order.id ? "Saving order..." : "Save order update"}</button> : null}
               <h3 style={{ marginTop: "1.25rem" }}>Order history</h3>
               {order.events.length === 0 ? <div className="empty-state">No order history yet.</div> : order.events.map((event) => <article className="settings-card" key={event.id} style={{ marginBottom: ".75rem" }}><strong>{humanize(event.event_type)}</strong><p>{event.from_status ? `${humanize(event.from_status)} → ` : ""}{event.to_status ? humanize(event.to_status) : ""}</p>{event.note ? <p>{event.note}</p> : null}<p>{new Date(event.created_at).toLocaleString("en-US")}</p></article>)}
             </div> : null}

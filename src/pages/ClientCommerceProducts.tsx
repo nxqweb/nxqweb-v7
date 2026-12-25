@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, Boxes, FileSpreadsheet, PackagePlus, Plus, Save, Trash2 } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
+import { isMainLogin, mayChange } from "../lib/staffAccess";
 import { OptionalSection } from "../components/OptionalSection";
 import { ProductImageManager } from "../components/ProductImageManager";
 import { ListFinder, ListMore } from "../components/ListFinder";
@@ -284,26 +285,28 @@ export function ClientCommerceProducts() {
               <p className="subtle">Add a product with a name, a price and how many you have. Everything else is optional.</p>
             </div>
           </div>
-          <a className="icon-btn" href="/client/commerce/import">
+          {isMainLogin() ? <a className="icon-btn" href="/client/commerce/import">
             <FileSpreadsheet size={16} /> Bring in a spreadsheet
-          </a>
-          <a className="icon-btn" href="/client/commerce">
+          </a> : null}
+          {isMainLogin() ? <a className="icon-btn" href="/client/commerce">
             <ArrowLeft size={16} /> Commerce dashboard
-          </a>
+          </a> : null}
         </div>
 
         <div className="notice-card">
-          Products you save here stay private drafts. A product only shows in your store after you press Make visible on the Live store page.
+          {isMainLogin()
+            ? "Products you save here stay private drafts. A product only shows in your store after you press Make visible on the Live store page."
+            : "Products you save here stay private drafts. A product only shows in the store after somebody shows it on the Show or hide page."}
         </div>
 
         {error ? <div className="auth-error" role="alert">{error}</div> : null}
         {message ? <div className="auth-success">{message}</div> : null}
 
-        {talkGateway ? <ProductTalkBox gateway={talkGateway} smartSorter={smartSorter} existingNames={products.map((product) => product.name)} renderPhotos={(productId) => <ProductImageManager productId={productId} />} onSaved={() => void loadProducts()} /> : null}
+        {isMainLogin() && talkGateway ? <ProductTalkBox gateway={talkGateway} smartSorter={smartSorter} existingNames={products.map((product) => product.name)} renderPhotos={(productId) => <ProductImageManager productId={productId} />} onSaved={() => void loadProducts()} /> : null}
 
         {loading ? <div className="empty-state">Loading product drafts...</div> : null}
         {!loading && verified ? <>
-        <section className="panel panel-wide" data-tour="product-form">
+        {mayChange("products") ? <section className="panel panel-wide" data-tour="product-form">
           <div className="panel-title">
             <Save size={20} />
             <div>
@@ -377,7 +380,7 @@ export function ClientCommerceProducts() {
             <button className="wide-btn" data-tour="product-save" type="button" disabled={saving} onClick={saveProduct}><Save size={16} /> {saving ? "Saving..." : "Save product draft"}</button>
             {editing ? <button className="icon-btn" type="button" disabled={saving} onClick={resetDraft}>Cancel edit</button> : null}
           </div>
-        </section>
+        </section> : null}
 
         <section className="panel panel-wide">
           <div className="panel-title"><PackagePlus size={20} /><div><h2>Product drafts</h2><p className="subtle">{products.length} verified product{products.length === 1 ? "" : "s"}</p></div></div>
@@ -395,7 +398,7 @@ export function ClientCommerceProducts() {
                     <strong>{product.name}</strong>
                     <p>${Number(product.base_price || 0).toFixed(2)} · {variants.length} variant{variants.length === 1 ? "" : "s"}</p>
                     <p>On hand: {onHand} · Available: {available}</p>
-                    <button className="icon-btn" type="button" disabled={saving} onClick={() => editProduct(product)}>Edit product</button>
+                    {mayChange("products") ? <button className="icon-btn" type="button" disabled={saving} onClick={() => editProduct(product)}>Edit product</button> : null}
                   </article>
                 );
               })}

@@ -1,0 +1,16 @@
+/* The staff side of the portal and the Team page. Colors and corners come from the tokens. */
+.staff-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr)); gap: 16px; margin: 0 0 24px; }
+.staff-card { min-height: 88px; margin: 0; color: var(--ink); }
+.staff-card:hover { text-decoration: none; background: var(--card-2); }
+.staff-card > *, .staff-person > * { display: block; }
+.staff-person { margin-bottom: 8px; overflow-wrap: anywhere; }
+.staff-person + .icon-btn { align-self: center; justify-self: start; }
+.staff-note { position: relative; z-index: 2; width: min(1120px, calc(100% - 32px)); margin: 16px auto 0; }
+.staff-roles { display: grid; gap: 8px; margin: 16px 0 0; padding: 0; border: 0; }
+.staff-role { display: flex; align-items: flex-start; gap: 12px; min-height: 44px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius-m); cursor: pointer; }
+.staff-role:has(input:checked) { border-color: var(--ink-2); background: var(--fill); }
+.staff-role input { width: 20px; height: 20px; margin: 2px 0 0; flex: none; }
+.staff-role span { display: grid; gap: 2px; }
+.staff-log { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
+.staff-log li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; padding: 10px 0; border-top: 1px solid var(--line); }
+.staff-log li:first-child { border-top: 0; }
