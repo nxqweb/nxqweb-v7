@@ -203,10 +203,36 @@ await ctx.close();
 ok("an account without the assistant just sees that it is not switched on", /not switched on for your account yet/.test((await page.locator("body").textContent()) || "") && (await page.getByTestId("assistant-add").count()) === 0);
 await ctx.close();
 
+// ---------- AI answers
+({ page, ctx } = await open(1000, "?state=full"));
+ok("without the AI part nothing about AI answers shows", (await page.getByTestId("assistant-ai").count()) === 0);
+await ctx.close();
+({ page, ctx } = await open(1000, "?state=full&ai=1"));
+await page.getByLabel("Turn AI answers on").waitFor();
+ok("AI answers start off, and the page says own answers come first and what the AI knows", !(await page.getByLabel("Turn AI answers on").isChecked()) && /always come first/.test(await page.getByTestId("assistant-ai").textContent()) && /already public/.test(await page.getByTestId("assistant-ai").textContent()));
+await page.fill("#assistant-ai-rules", "Never talk about the move");
+await page.getByLabel("Turn AI answers on").check();
+await page.getByTestId("assistant-ai-notice").waitFor();
+ok("the switch saves only the switch: typed words are kept in the box but not saved", (await calls(page)).includes("ai:true:") && (await page.inputValue("#assistant-ai-rules")) === "Never talk about the move");
+ok("AI on while the assistant itself is off: it says visitors see nothing", /assistant itself is still off/.test(await page.getByTestId("assistant-ai").textContent()));
+await page.getByRole("button", { name: "Save this" }).click();
+await page.waitForFunction(() => window.assistantSim.calls.some((call) => call === "ai:true:Never talk about the move"));
+ok("the month's counts are shown in plain words", /41 questions answered by AI/.test(await page.getByTestId("assistant-ai-counts").textContent()) && /1 visitor who wanted a person/.test(await page.getByTestId("assistant-ai-counts").textContent()));
+await page.fill("#assistant-ai-rules", "<b>x</b>");
+await page.getByRole("button", { name: "Save this" }).click();
+ok("a refused save says why and keeps the words", /plain text/.test(await page.getByTestId("assistant-ai-error").textContent()) && (await page.inputValue("#assistant-ai-rules")) === "<b>x</b>");
+if (process.env.SHOT) { await page.fill("#assistant-ai-rules", "Never talk about the move"); await page.getByRole("button", { name: "Save this" }).click(); await page.getByTestId("assistant-ai-notice").waitFor(); await page.getByTestId("assistant-ai").screenshot({ path: `${process.env.SHOT}/my-assistant-ai.png` }); }
+await ctx.close();
+({ page, ctx } = await open(1000, "?state=full&ai=fail"));
+await page.getByTestId("assistant-ai").getByRole("button", { name: "Try again" }).click();
+ok("if only the AI part cannot load, the rest of the page works and Try again brings it back", await page.getByLabel("Turn AI answers on").waitFor().then(() => true, () => false) && (await page.getByTestId("assistant-entry").count()) === 2);
+await ctx.close();
+
 // ---------- phone sizes and accessibility
 if (!axeSource && !skipAxe) ok("the accessibility scan ran (set AXE=path/to/axe.min.js, or SKIP_AXE=1 to skip knowingly)", false);
 for (const width of [390, 360]) {
-  ({ page, ctx } = await open(width, "?state=full"));
+  ({ page, ctx } = await open(width, "?state=full&ai=1"));
+  await page.getByLabel("Turn AI answers on").waitFor();
   await page.getByTestId("assistant-add").click();
   ok(`${width}px: nothing scrolls sideways with the form open`, (await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)) <= 0);
   ok(`${width}px: the main buttons and inputs are at least 44px tall`, await page.locator(".assistant-page button.wide-btn, .assistant-page input.auth-input, .assistant-page .icon-btn").evaluateAll((nodes) => nodes.filter((n) => n.offsetParent !== null).every((n) => n.getBoundingClientRect().height >= 44)));
