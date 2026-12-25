@@ -16,6 +16,9 @@ export const WAITING_FOR_DRAFT = {
   "src/lib/storePhotoUpload.ts": ["current_client_register_store_photo", "list_my_store_photos", "hide_my_store_photo_notice"], // draft 59
   "supabase/functions/_shared/file-check.ts": ["finish_client_file_check", "nxq_leftover_upload_copies"], // draft 59
   "supabase/functions/check-my-upload/index.ts": ["claim_client_file_check"], // draft 59
+  "src/lib/dataDeletion.ts": ["confirm_current_account_deletion"], // draft 64
+  "src/components/DeleteMyData.tsx": ["cancel_current_account_deletion"], // draft 64
+  "src/components/DataDeletionCard.tsx": ["owner_data_deletions"], // draft 64
   "supabase/functions/remove-locked-file/index.ts": ["finish_locked_file_removal"], // draft 59
 };
 // Draft files whose NEW tables are already read by code that refuses to run without them, or that goes on as if they were empty (scripts/test-select-columns-exist.mjs and validate-autonomy-ops-wave23-contract.mjs read them).

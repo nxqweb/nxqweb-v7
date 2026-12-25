@@ -69,7 +69,8 @@ for (const [name, kind] of [["PublicCommerceStorefront", "order"], ["PublicComme
   const text = read(`src/pages/${name}.tsx`);
   check(`${name}: it asks the check first and stops on a no`, text.includes(`await checkPublicForm("${kind}"`) && /if \(!guard\.allowed\) \{[^}]*setError\(guard\.message\);[^}]*return; \}/.test(text) && text.indexOf("checkPublicForm(\"") < text.indexOf("withFormPass(supabase"));
 }
-check("sign-in, signup and password reset send the bot-check token once there is a key", ["PortalLogin", "PortalSignup", "ForgotPassword", "ClientSettings", "PublicShopperAccount"].every((name) => /await authBotCheck\(\)/.test(read(`src/pages/${name}.tsx`))));
+check("sign-in, signup and password reset send the bot-check token once there is a key", ["PortalLogin", "PortalSignup", "ForgotPassword", "PublicShopperAccount"].every((name) => /await authBotCheck\(\)/.test(read(`src/pages/${name}.tsx`)))
+  && /await passwordIsRight\(/.test(read("src/pages/ClientSettings.tsx")) && /await authBotCheck\(\)/.test(read("src/lib/twoStep.ts")));
 const bot = read("src/lib/botCheck.ts");
 check("the bot check sleeps without its public key", /if \(!siteKey\) return "";/.test(bot));
 const csp = read("netlify.toml");

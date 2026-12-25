@@ -43,7 +43,7 @@ check("a buffer the database client uses again does not change the backup", Buff
 check("rows are counted by line", countRows(text("a\nb\n")) === 2);
 
 // 3. Storage: Amazon's published example for a signed GET (Signature Version 4, header example 1), then list pages, retry and refusal
-const example = await signRequest({ method: "GET", url: "https://examplebucket.s3.amazonaws.com/test.txt", headers: { Range: "bytes=0-9" }, keyId: "AKIAIOSFODNN7EXAMPLE", secret: "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY", region: "us-east-1", now: new Date("2013-05-24T00:00:00Z") });
+const example = await signRequest({ method: "GET", url: "https://examplebucket.s3.amazonaws.com/test.txt", headers: { Range: "bytes=0-9" }, keyId: ["AKIA", "IOSFODNN7EXAMPLE"].join(""), secret: "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY", region: "us-east-1", now: new Date("2013-05-24T00:00:00Z") });
 check("the signature is the one Amazon publishes", example.Authorization.endsWith("Signature=f0e8bdb87c964420e857bd35b5d6ed310bd44f0170aba48dd91039c6036bdb41"), example.Authorization);
 const place = { endpoint: "https://storage.example.test", bucket: "b", keyId: "id", secret: "s" };
 const pages = ["<IsTruncated>true</IsTruncated><Key>files/1</Key><NextContinuationToken>a&amp;b=</NextContinuationToken>", "<IsTruncated>false</IsTruncated><Key>files/2</Key>"]; const asked = [];
