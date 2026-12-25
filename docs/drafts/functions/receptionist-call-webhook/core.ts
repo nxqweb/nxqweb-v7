@@ -205,6 +205,21 @@ function cleanedDetails(collected: CollectedDetails, outcomeIn: string, urgentKe
   return { name, number, reason, outcome, requestedStart, urgency: effectiveUrgency(reason, collected.urgency, urgentKeywords) };
 }
 
+// Never settles above what was reserved (the reservation system refuses that).
+async function settleCost(event: { providerCallId: string; costCents: number | null }, callId: string, deps: Pick<EndDeps, "reservedCents" | "finalizeCost">, config: Pick<Config, "providerKey">, alerts: Alert[]): Promise<void> {
+  const key = costKey(config.providerKey, event.providerCallId);
+  let reserved: number | null;
+  try { reserved = await deps.reservedCents(key); } catch { reserved = null; }
+  if (reserved === null) alerts.push({ type: "cost_reservation_missing", callId: callId, detail: {} });
+  else {
+    try {
+      if (event.costCents === null) { alerts.push({ type: "cost_unknown", callId: callId, detail: { reserved_cents: reserved } }); await deps.finalizeCost(key, null); }
+      else if (event.costCents > reserved) { alerts.push({ type: "cost_overrun", callId: callId, detail: { actual_cents: event.costCents, reserved_cents: reserved } }); await deps.finalizeCost(key, reserved); }
+      else await deps.finalizeCost(key, event.costCents);
+    } catch { alerts.push({ type: "cost_finalize_failed", callId: callId, detail: {} }); }
+  }
+}
+
 export async function handleCallEnded(event: Extract<CallEvent, { type: "call_ended" }>, deps: EndDeps, config: Pick<Config, "providerKey">): Promise<EndResult> {
   const alerts: Alert[] = [];
   let call: Awaited<ReturnType<EndDeps["findCall"]>>;
@@ -225,19 +240,21 @@ export async function handleCallEnded(event: Extract<CallEvent, { type: "call_en
   // Not settled means NOTHING was billed or created; the provider retries and the finish is idempotent.
   if (!finished || finished.ok !== true) return { ok: false, retry: true, reason: String(finished?.reason || "finish_refused").slice(0, 60), alerts };
 
-  // Settle the platform cost reservation only after the call is safely recorded. Never above what was reserved (the reservation system refuses that).
-  const key = costKey(config.providerKey, event.providerCallId);
-  let reserved: number | null;
-  try { reserved = await deps.reservedCents(key); } catch { reserved = null; }
-  if (reserved === null) alerts.push({ type: "cost_reservation_missing", callId: call.id, detail: {} });
-  else {
-    try {
-      if (event.costCents === null) { alerts.push({ type: "cost_unknown", callId: call.id, detail: { reserved_cents: reserved } }); await deps.finalizeCost(key, null); }
-      else if (event.costCents > reserved) { alerts.push({ type: "cost_overrun", callId: call.id, detail: { actual_cents: event.costCents, reserved_cents: reserved } }); await deps.finalizeCost(key, reserved); }
-      else await deps.finalizeCost(key, event.costCents);
-    } catch { alerts.push({ type: "cost_finalize_failed", callId: call.id, detail: {} }); }
-  }
+  // Settle the platform cost reservation only after the call is safely recorded. When the price comes later the reservation stays held, which is the safe side.
+  if (event.costLater !== true) await settleCost(event, call.id, deps, config, alerts);
   return { ok: true, status: finished.already_applied ? "already_applied" : "settled", alerts, billedMinutes: finished.billed_minutes, leadId: finished.lead_id ?? null, bookingRequestId: finished.booking_request_id ?? null };
+}
+
+// The price of a call, for phone companies that send it after the call. Settling twice is harmless: the reservation is closed once.
+export async function handleCallCost(event: Extract<CallEvent, { type: "call_cost" }>, deps: Pick<EndDeps, "findCall" | "reservedCents" | "finalizeCost">, config: Pick<Config, "providerKey">): Promise<EndResult> {
+  const alerts: Alert[] = [];
+  let call: Awaited<ReturnType<EndDeps["findCall"]>>;
+  try { call = await deps.findCall(config.providerKey, event.providerCallId); } catch { return { ok: false, retry: true, reason: "database_unavailable", alerts }; }
+  if (!call || call.status === "blocked") return { ok: true, status: "ignored", reason: call ? "call_blocked" : "unknown_call", alerts };
+  // The price can overtake the end of the call: the phone company tries again.
+  if (call.status === "active") return { ok: false, retry: true, reason: "call_not_finished", alerts };
+  await settleCost(event, call.id, deps, config, alerts);
+  return { ok: true, status: "settled", alerts };
 }
 
 // ---------- calls whose "ended" event never came ----------
