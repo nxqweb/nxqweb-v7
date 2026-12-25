@@ -45,16 +45,16 @@ check("only an active or past-due plan counts as confirmed", paymentConfirmed("a
 check("everything else is not confirmed", ["not_configured", "activation_pending", "freeze_review", "cancelled", "", null, undefined, 5].every((v) => !paymentConfirmed(v)));
 
 // ---- drafts
-const parsed = parseDraft(JSON.stringify({ industry: "Granite", typedSignature: "Jo Smith", agreementAccepted: true, services: "s".repeat(9000), colourMode: "neon", seo: "yes", smoothScroll: false, evil: "x", locations: 5 }));
+const parsed = parseDraft(JSON.stringify({ industry: "Granite", typedSignature: "Jo Smith", agreementAccepted: true, services: "s".repeat(19000), colourMode: "neon", seo: "yes", smoothScroll: false, evil: "x", locations: 5 }));
 check("a draft keeps only known fields of the right type", parsed.industry === "Granite" && parsed.smoothScroll === false && !("evil" in parsed) && !("locations" in parsed) && parsed.seo === undefined);
 check("a draft NEVER stores the signature or the agreement", !("typedSignature" in parsed) && !("agreementAccepted" in parsed) && !DRAFT_TEXT_KEYS.some((k) => /signature|agreement/i.test(k)));
-check("a draft caps long text and normalizes a bad colour mode", parsed.services.length === 5000 && parsed.colourMode === "recommend");
+check("a draft caps long text and normalizes a bad colour mode", parsed.services.length === 10000 && parsed.colourMode === "recommend");
 check("broken or hostile storage gives an empty draft, not a crash", ["{", "null", "[]", "5", "", undefined].every((raw) => Object.keys(parseDraft(raw)).length === 0));
 check("serialize then parse is stable", JSON.stringify(parseDraft(serializeDraft({ industry: "A", seo: true }))) === JSON.stringify({ industry: "A", seo: true }));
 check("the customer reviews and links boxes are kept in the draft too (audit P0: a refresh used to wipe them)", (() => { const d = parseDraft(serializeDraft({ reviewsText: "Great - Sam", creatorLinksText: "Shop - https://x.example" })); return d.reviewsText === "Great - Sam" && d.creatorLinksText === "Shop - https://x.example"; })());
 {
   const portal = fs.readFileSync("src/pages/ClientPortal.tsx", "utf8");
-  check("the setup form saves and restores the reviews and links boxes", /reviewsText, creatorLinksText, design, colourMode, seo: seoPreference/.test(portal) && /setReviewsText\(text\("reviewsText"\)\)/.test(portal) && /setCreatorLinksText\(text\("creatorLinksText"\)\)/.test(portal));
+  check("the setup form saves and restores the reviews, service details and links boxes", /reviewsText, serviceDetailsText, creatorLinksText, design, colourMode, seo: seoPreference/.test(portal) && /setServiceDetailsText\(text\("serviceDetailsText"\)\)/.test(portal) && /setReviewsText\(text\("reviewsText"\)\)/.test(portal) && /setCreatorLinksText\(text\("creatorLinksText"\)\)/.test(portal));
 }
 {
   const portal = fs.readFileSync("src/pages/ClientPortal.tsx", "utf8");

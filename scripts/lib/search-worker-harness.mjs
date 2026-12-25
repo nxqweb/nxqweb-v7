@@ -101,6 +101,8 @@ export async function runScenarios(scenarios) {
         if (method === "DELETE") { delete branchOf(JSON.parse(init.body).branch)[file[2]]; return Response.json({}); }
         const files = branchOf(url.searchParams.get("ref"));
         if (file[2] === "") return Response.json(Object.keys(files).filter((name) => !name.includes("/")).map((name) => ({ name, sha: "s", type: "file" })));
+        const inside = Object.keys(files).filter((name) => name.startsWith(`${file[2]}/`)).map((name) => name.slice(file[2].length + 1).split("/"));
+        if (inside.length) return Response.json([...new Set(inside.map(([name]) => name))].map((name) => ({ name, sha: "s", type: inside.some((parts) => parts[0] === name && parts.length > 1) ? "dir" : "file" })));
         return files[file[2]] ? Response.json({ content: files[file[2]], sha: "s" }) : new Response("{}", { status: 404 });
       }
       if (url.host === "api.netlify.com") {
@@ -109,7 +111,7 @@ export async function runScenarios(scenarios) {
         return Response.json(url.pathname.endsWith("/builds") ? { id: "b1" } : site);
       }
       // The client's own website, served from the branch.
-      const path = url.pathname === "/" ? "index.html" : url.pathname.slice(1);
+      const path = `${url.pathname}${url.pathname.endsWith("/") ? "index.html" : ""}`.slice(1);
       if (fault.closed?.includes(url.pathname)) return new Response("", { status: 500 });
       const content = branches[served][path];
       return content ? new Response(fault.replace && path.endsWith(".html") ? toText(content).replaceAll(...fault.replace) : toText(content)) : new Response("<h1>Not found</h1>", { status: 404 });
@@ -128,7 +130,7 @@ export async function runScenarios(scenarios) {
       const body = await res.json();
       if (step.run === "build" && res.ok) branches.main = { ...branches["safe/site"] };
       const branch = step.run === "website_project_seo_refresh" ? Object.keys(branches).find((name) => name.startsWith("safe/seo-")) : "safe/site";
-      const files = Object.fromEntries(Object.entries(branches[branch] || {}).filter(([name]) => /^[a-z]+\.(html|xml|txt)$/.test(name)).map(([name, content]) => [name, toText(content)]));
+      const files = Object.fromEntries(Object.entries(branches[branch] || {}).filter(([name]) => /^(?:[a-z]+\.(?:html|xml|txt)|site\.config\.js|service\/.+)$/.test(name)).map(([name, content]) => [name, toText(content)]));
       runs.push(structuredClone({ status: res.status, body, files, issues: db.tables.business_seo_issues, artifacts: db.tables.project_seo_artifacts, config: db.tables.project_deployment_configs[0], step: db.tables.website_automation_steps[0].output }));
       served = "main";
     }

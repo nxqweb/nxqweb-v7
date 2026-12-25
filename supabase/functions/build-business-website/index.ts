@@ -13,6 +13,7 @@ import { PLAIN_PAGES, PLAIN_SHARED, plainPageBase64 } from "../_shared/plain-pag
 import { reviewsConfigExtra } from "../_shared/reviews.mjs";
 import { creatorLinksConfigExtra } from "../_shared/creator-links.mjs";
 import { applyPageCopyToBase64, pageCopyConfigExtra } from "../_shared/page-copy.mjs";
+import { SERVICE_FOLDER, chooseServicePages, servicePageHtml, withServiceLinks } from "../_shared/service-pages.mjs";
 import { applySectionsToBase64, sectionFilesFor } from "../_shared/site-sections.mjs";
 import { finishPageBase64 } from "../_shared/page-text.mjs";
 import { originFromNetlifySite, pagePath, robotsText, siteMap, sitePaths } from "../_shared/search-files.mjs";
@@ -267,13 +268,13 @@ async function upsertRepoFile(owner: string, repo: string, branch: string, path:
   return body;
 }
 
-async function listRepoDirectory(owner: string, repo: string, branch: string, path: string, token: string) {
+async function listRepoDirectory(owner: string, repo: string, branch: string, path: string, token: string, kind: "file" | "dir" = "file") {
   const res = await timedFetch(`https://api.github.com/repos/${owner}/${repo}/contents/${path}?ref=${encodeURIComponent(branch)}`, { headers: githubHeaders(token) });
   if (res.status === 404) return [] as { name: string; sha: string }[];
   if (!res.ok) throw new Error(`GitHub folder lookup failed for ${path} (${res.status}).`);
   const body = await readJson(res);
   return (Array.isArray(body) ? body : [])
-    .filter((item: JsonRecord) => item && item.type === "file" && typeof item.name === "string" && typeof item.sha === "string")
+    .filter((item: JsonRecord) => item && item.type === kind && typeof item.name === "string" && typeof item.sha === "string")
     .map((item: JsonRecord) => ({ name: String(item.name), sha: String(item.sha) }));
 }
 
@@ -739,7 +740,10 @@ async function processBuild(admin: AdminClient, job: AutomationJob) {
 
   await updateStep(admin, runId, "generate_website_draft", "running");
   // Options a crawler or the first paint must see WITHOUT running scripts (a "no search listing" tag, a light-only page) are written into index.html itself.
-  const siteConfig = buildSiteConfig(projectRes.data.build_plan as JsonRecord, runtimeConfig);
+  // Growth and up: a service the client wrote enough about gets its own page, and its card links to it (service-pages.mjs has the rules).
+  const plainConfig = buildSiteConfig(projectRes.data.build_plan as JsonRecord, runtimeConfig);
+  const servicePages = chooseServicePages(projectRes.data.build_plan, plainConfig.services);
+  const siteConfig = withServiceLinks(plainConfig, servicePages);
   const pageOptions = { ...normalizeSiteOptions((projectRes.data.build_plan as JsonRecord).site_options), theme_key: siteConfig.design.themeKey };
   // The real title, description, share tags, structured data and headline are also written into the saved page itself, so link previews and crawlers that do not run scripts see them (audit F3).
   const staticFacts = staticSeoFacts(siteConfig);
@@ -796,9 +800,24 @@ async function processBuild(admin: AdminClient, job: AutomationJob) {
     await assertProviderMutationAllowed(admin, job);
     await upsertRepoFile(configRes.data.github_owner, configRes.data.github_repo, sourceBranch, file, content, token, `Terium Business ${multiPage ? "v2" : "v1"}: sync ${file}`);
   }
+  for (const page of servicePages) {
+    const html = servicePageHtml({ page, all: siteConfig.services, business: siteConfig.business, primaryCta: siteConfig.brand.primaryCta, options: pageOptions, origin, listed });
+    await assertProviderMutationAllowed(admin, job);
+    await upsertRepoFile(configRes.data.github_owner, configRes.data.github_repo, sourceBranch, `${SERVICE_FOLDER}/${page.slug}/index.html`, encodeBase64(html), token, `Terium: service page ${page.slug}`);
+  }
+  // A service that was taken off the list, or a plan without these pages, must not leave an old page behind. Only the one file we write is ever removed.
+  const oldServicePages: string[] = [];
+  for (const folder of await listRepoDirectory(configRes.data.github_owner, configRes.data.github_repo, sourceBranch, SERVICE_FOLDER, token, "dir")) {
+    if (servicePages.some((page) => page.slug === folder.name) || !/^[a-z0-9-]+$/.test(folder.name)) continue;
+    const old = (await listRepoDirectory(configRes.data.github_owner, configRes.data.github_repo, sourceBranch, `${SERVICE_FOLDER}/${folder.name}`, token)).find((file) => file.name === "index.html");
+    if (!old) continue;
+    await assertProviderMutationAllowed(admin, job);
+    await deleteRepoFile(configRes.data.github_owner, configRes.data.github_repo, sourceBranch, `${SERVICE_FOLDER}/${folder.name}/index.html`, old.sha, token, `Terium: remove service page ${folder.name}`);
+    oldServicePages.push(folder.name);
+  }
   const locationPages = await admin.from("client_location_pages").select("canonical_path").eq("project_id", job.project_id).in("status", ["ready", "published"]);
   if (locationPages.error) throw new Error(`Location pages could not be read: ${locationPages.error.message}`);
-  const paths = sitePaths(multiPage ? pageIds : ["home"], (locationPages.data || []).map((row) => row.canonical_path));
+  const paths = sitePaths(multiPage ? pageIds : ["home"], [...servicePages.map((page) => page.path), ...(locationPages.data || []).map((row) => row.canonical_path)]);
   const map = listed ? siteMap(origin, paths) : null;
   await assertProviderMutationAllowed(admin, job);
   await upsertRepoFile(configRes.data.github_owner, configRes.data.github_repo, sourceBranch, "robots.txt", encodeBase64(robotsText(map ? origin : "")), token, "Terium: refresh robots.txt");
@@ -811,15 +830,15 @@ async function processBuild(admin: AdminClient, job: AutomationJob) {
   const gallery = await publishGalleryPhotos(admin, job, configRes.data.github_owner, configRes.data.github_repo, sourceBranch, token);
   const brand = await publishBrandPictures(admin, job, configRes.data.github_owner, configRes.data.github_repo, sourceBranch, token);
   const withPages = <T extends JsonRecord>(config: T): T => (multiPage ? { ...config, schemaVersion: "nxq-business-v2", pages: pagesConfig(pageIds) } as T : config);
-  const generatedConfig = `export const siteConfig = ${JSON.stringify(withPages(applyBrandConfig(buildSiteConfig(projectRes.data.build_plan as JsonRecord, runtimeConfig, { gallery: gallery.config }), brand.config)), null, 2)};\n`;
+  const generatedConfig = `export const siteConfig = ${JSON.stringify(withPages(applyBrandConfig(withServiceLinks(buildSiteConfig(projectRes.data.build_plan as JsonRecord, runtimeConfig, { gallery: gallery.config }), servicePages), brand.config)), null, 2)};\n`;
   await assertProviderMutationAllowed(admin, job);
   await upsertRepoFile(configRes.data.github_owner, configRes.data.github_repo, sourceBranch, "site.config.js", encodeBase64(generatedConfig), token, "Terium: generate client website config");
   const expectedPreviewCommitSha = await getBranchSha(configRes.data.github_owner, configRes.data.github_repo, sourceBranch, token);
   if (!expectedPreviewCommitSha) throw new Error("Generated preview branch commit could not be resolved.");
-  await updateStep(admin, runId, "generate_website_draft", "completed", { blueprint: template, legal_pages: legalPages, page_words: wordsReport, search_files: { address: origin, listed, site_map_pages: map ? paths.length : 0 }, ...(multiPage ? { pages: pageIds, page_reports: pageReports } : {}), expected_preview_commit_sha: expectedPreviewCommitSha, gallery_photos: gallery.published, gallery_skipped: gallery.skipped, brand_pictures: brand.published, brand_skipped: brand.skipped });
+  await updateStep(admin, runId, "generate_website_draft", "completed", { blueprint: template, legal_pages: legalPages, page_words: wordsReport, search_files: { address: origin, listed, site_map_pages: map ? paths.length : 0 }, ...(multiPage ? { pages: pageIds, page_reports: pageReports, service_pages: servicePages.map((page) => page.slug), service_pages_removed: oldServicePages } : {}), expected_preview_commit_sha: expectedPreviewCommitSha, gallery_photos: gallery.published, gallery_skipped: gallery.skipped, brand_pictures: brand.published, brand_skipped: brand.skipped });
 
   await updateStep(admin, runId, "run_quality_checks", "running");
-  const generated = withPages(applyBrandConfig(buildSiteConfig(projectRes.data.build_plan as JsonRecord, runtimeConfig, { gallery: gallery.config }), brand.config));
+  const generated = withPages(applyBrandConfig(withServiceLinks(buildSiteConfig(projectRes.data.build_plan as JsonRecord, runtimeConfig, { gallery: gallery.config }), servicePages), brand.config));
   const quality = {
     business_name: Boolean(generated.business.name),
     services: generated.services.length > 0,

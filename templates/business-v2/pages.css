@@ -33,6 +33,17 @@
 .place-services > h2 { margin: 0 0 26px; color: var(--text); font-size: clamp(1.8rem, 4vw, 3rem); line-height: 1.08; letter-spacing: -.035em; }
 .place-services .service-card { min-height: 0; }
 
+.place-words { max-width: 780px; margin: 0 0 56px; color: var(--text-soft); font-size: 1.06rem; line-height: 1.75; }
+.place-words h2, .place-more h2 { margin: 0 0 20px; color: var(--text); font-size: clamp(1.6rem, 3.4vw, 2.4rem); line-height: 1.12; letter-spacing: -.03em; }
+.place-words p { margin: 0 0 18px; }
+.place-words ul { margin: 0 0 22px; padding-inline-start: 1.25em; }
+.place-words li { margin: 0 0 8px; }
+.place-words li::marker { color: var(--accent); }
+.place-more { display: block; padding: 0 0 96px; }
+.place-more ul { display: flex; flex-wrap: wrap; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.place-more a { display: inline-flex; align-items: center; min-height: 48px; padding: 0 20px; border: 1px solid var(--line); border-radius: var(--r-card, 16px); color: var(--text); background: var(--panel); font-weight: 700; text-decoration: none; }
+.place-more a:hover { border-color: var(--accent); }
+
 /* The opening the client picked, in its short form for these pages. */
 :root[data-opening="centered"] .place-top, :root[data-opening="centered"] .plain-card, :root[data-style="signature"]:not([data-opening]) .place-top { text-align: center; }
 :root[data-opening="centered"] .place-top :is(h1, .place-lead), :root[data-style="signature"]:not([data-opening]) .place-top :is(h1, .place-lead) { margin-inline: auto; }

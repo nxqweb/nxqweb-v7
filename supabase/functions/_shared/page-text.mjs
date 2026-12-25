@@ -5,6 +5,7 @@
 import { normalizeCreatorLinks } from "./creator-links.mjs";
 import { normalizeReviews } from "./reviews.mjs";
 import { applyMainAddress } from "./search-files.mjs";
+import { isServicePath } from "./service-pages.mjs";
 
 const record = (value) => (value && typeof value === "object" && !Array.isArray(value) ? value : {});
 const list = (value) => (Array.isArray(value) ? value : []);
@@ -56,7 +57,7 @@ export function applyPageText(html, config) {
     edit("service-grid", (attributes) => {
       const asked = Number(/data-limit="(\d+)"/.exec(attributes)?.[1]);
       const limit = Number.isInteger(asked) && asked >= 1 && asked <= 8 ? asked : 8;
-      return [attributes, services.slice(0, limit).map((service, index) => `<article class="service-card"><span>${String(index + 1).padStart(2, "0")}</span><h3>${esc(service.title)}</h3><p>${esc(service.description)}</p></article>`).join("")];
+      return [attributes, services.slice(0, limit).map((service, index) => `<article class="service-card"><span>${String(index + 1).padStart(2, "0")}</span><h3>${isServicePath(service.page) ? `<a href="${service.page}">${esc(service.title)}</a>` : esc(service.title)}</h3><p>${esc(service.description)}</p></article>`).join("")];
     });
   }
 
