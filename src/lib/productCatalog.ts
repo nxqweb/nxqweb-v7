@@ -408,7 +408,7 @@ export const productTiers: ProductTierDefinition[] = [
       "Custom page and location scope",
       "Advanced reporting and workflows",
       "Multi-location and team requirements",
-      "Custom routing and permissions",
+      "Custom routing; staff logins and permissions are planned, not available yet",
       "Higher usage and support needs",
       "Custom integrations when approved",
     ],
