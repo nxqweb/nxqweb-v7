@@ -10,7 +10,9 @@ import type { BookingLook } from "../lib/bookingLook";
 import { bookingConfirmation, type BookingConfirmation } from "../lib/bookingConfirmation";
 
 // The public "request an appointment" page (/book/<slug>). It sends a REQUEST: nothing is confirmed, paid or emailed by Terium Web. The business replies itself.
-export function PublicBooking({ slug, gateway }: { slug: string; gateway: PublicBookingGateway | null }) {
+// ticket: only on a client's website that also has a shop. The visitor can put the time on one ticket with the things they buy and give their details once, at the checkout.
+export type BookingTicket = { times: number; checkout: string; shop: string; add: (time: { id: string; serviceKey: string; serviceName: string; startIso: string; timeZone: string; staffKey: string; personName: string }) => string };
+export function PublicBooking({ slug, gateway, ticket }: { slug: string; gateway: PublicBookingGateway | null; ticket?: BookingTicket }) {
   const [page, setPage] = useState<BookingPage | null>(null);
   const [look, setLook] = useState<BookingLook | null>(null); // the client's own colors and layout; null = the standard page
   const [state, setState] = useState<"loading" | "ready" | "closed" | "failed">("loading");
@@ -28,6 +30,7 @@ export function PublicBooking({ slug, gateway }: { slug: string; gateway: Public
   const [done, setDone] = useState<{ requestCode: string; confirmation: BookingConfirmation } | null>(null);
   const [checkNow, setCheckNow] = useState<{ code: string; email: string; nonce: number } | null>(null);
   const [copied, setCopied] = useState(false);
+  const [ticketNote, setTicketNote] = useState("");
   const keyRef = useRef(newIdempotencyKey());
   const [nowMs, setNowMs] = useState(() => Date.now());
   const doneRef = useRef<HTMLHeadingElement>(null);
@@ -107,6 +110,13 @@ export function PublicBooking({ slug, gateway }: { slug: string; gateway: Public
     }
     setBusy(false);
   }
+  function putOnTicket() {
+    if (!ticket || !page || !service || !startIso) return;
+    const problem = ticket.add({ id: newIdempotencyKey(), serviceKey, serviceName: service.name, startIso, timeZone: page.timezone, staffKey, personName: people.find((p) => p.staffKey === staffKey)?.displayName ?? "" });
+    setTicketNote(problem || `${service.name} is on your ticket. It is not sent yet: that happens at the checkout.`);
+    if (!problem) { touch(); setStartIso(""); setDayKey(""); }
+    window.setTimeout(() => document.getElementById("book-ticket")?.focus(), 0);
+  }
   async function copyCode(code: string) {
     try { await navigator.clipboard.writeText(code); setCopied(true); } catch { setCopied(false); }
   }
@@ -138,6 +148,10 @@ export function PublicBooking({ slug, gateway }: { slug: string; gateway: Public
       ) : (
         <form className="panel panel-wide booking-form" onSubmit={(event) => void submit(event)} noValidate data-testid="booking-form">
           {error ? <div className="auth-error" role="alert">{error}</div> : null}
+          {ticket && (ticket.times > 0 || ticketNote) ? <div className="notice-card ticket-bar" id="book-ticket" tabIndex={-1} role="status" data-testid="book-ticket">
+            <p>{ticketNote || `You have ${ticket.times} ${ticket.times === 1 ? "time" : "times"} on your ticket.`}</p>
+            <div className="client-control-row"><a className="wide-btn" href={ticket.checkout}>Go to checkout</a><a className="icon-btn" href={ticket.shop}>Look in the shop</a></div>
+          </div> : null}
           <p className="subtle">Pick a service and a time that works for you. Times are in the business's time zone ({zoneName}). {page.displayName} will confirm with you directly.</p>
 
           {look ? <BookingServiceChoices describedBy={errors.service ? "err-service" : undefined} invalid={Boolean(errors.service)} onPick={pickService} services={page.services} value={serviceKey} /> : <>
@@ -175,6 +189,10 @@ export function PublicBooking({ slug, gateway }: { slug: string; gateway: Public
                   ))}
                 </div>
               </fieldset> : null}
+              {ticket && startIso ? <div className="ticket-offer" data-testid="ticket-offer">
+                <p><strong>Getting something from the shop too?</strong> Put this time on your ticket and give your details once, at the checkout.</p>
+                <button className="icon-btn" type="button" onClick={putOnTicket}>Add to my ticket</button>
+              </div> : null}
               {errors.time ? <p className="field-error" id="err-time" role="alert">{errors.time}</p> : null}
             </>}
           </> : null}

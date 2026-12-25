@@ -43,3 +43,19 @@
 .website-around .store-theme:not([data-branded], .booking-look) :is(.store-field-error) { color: color-mix(in srgb, #d8341d 62%, var(--text)) !important; }
 .website-around .store-theme .store-dialog { color-scheme: inherit; }
 @media (prefers-reduced-motion: reduce) { .website-around * { transition: none !important; } }
+
+/* One ticket: the times a visitor asked for, each with its date torn off like a real ticket (src/components/store/TicketTimes.tsx). */
+.store-theme .ticket-times { display: grid; gap: 12px; width: 100%; margin: 14px 0; padding: 0; list-style: none; text-align: left; }
+.store-theme .ticket-times li { display: grid; grid-template-columns: 72px minmax(0, 1fr) auto; align-items: center; gap: 0 14px; min-height: 84px; padding-right: 10px; border: 1px solid var(--store-line); border-radius: 14px; background: var(--store-surface); }
+.store-theme .ticket-times li > div { padding: 10px 0; min-width: 0; overflow-wrap: anywhere; }
+.store-theme .ticket-times p { margin: 2px 0 0; }
+.store-theme .ticket-stub { align-self: stretch; display: grid; align-content: center; justify-items: center; border-right: 2px dashed var(--store-line); line-height: 1.1; }
+.store-theme .ticket-stub small { font-size: .85rem; font-weight: 700; color: var(--store-accent-dark); }
+.store-theme .ticket-stub strong { font-size: 1.7rem; }
+.store-theme .ticket-waiting { display: flex; align-items: center; gap: 6px; font-weight: 700; color: var(--store-accent-dark); }
+.store-theme .ticket-waiting svg { flex: none; }
+.ticket-offer { display: grid; justify-items: start; gap: 10px; margin: 16px 0; padding: 14px 16px; border: 1px dashed var(--line); border-radius: var(--r-small, 12px); }
+.ticket-offer p, .ticket-bar p { margin: 0; }
+.ticket-bar { display: grid; gap: 12px; }
+.ticket-bar:focus { outline: none; }
+.website-around .store-theme .store-thanks .subtle a { color: var(--store-accent-dark) !important; text-decoration: underline; text-underline-offset: 3px; }

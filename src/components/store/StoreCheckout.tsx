@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type InputHTMLAttributes, type ReactNode } from "react";
 import { ArrowLeft, CreditCard, Lock, ShoppingCart, Store } from "lucide-react";
 import { cartCount, formatMoney, productImages, type CartLine, type CheckoutForm } from "../../lib/storeCatalog";
+import { timeLabel, type SiteTicket } from "../../lib/siteTicket";
+import { TicketTimes } from "./TicketTimes";
 import { addressLimits, type AddressParts, type CheckoutProblem, type CheckoutProblems } from "../../lib/storeCheckout";
 import type { DeliveryMethod } from "../../lib/storeShipping";
 
@@ -23,6 +25,7 @@ export function StoreCheckout(props: {
   signedIn: boolean; saveToAccount: boolean;
   onField: (key: "name" | "email" | "phone", value: string) => void; onPlace: (key: keyof AddressParts, value: string) => void; onNote: (value: string) => void;
   onDelivery: (value: DeliveryMethod) => void; onChangeAddress: () => void; onSaveToAccount: (value: boolean) => void;
+  ticket?: { value: SiteTicket; waiting: boolean; onKeepAt: (id: string) => void; onRemove: (id: string) => void }; // only on a website with a booking page
   onSubmit: () => void; onOtherWay: () => void; onBack: () => void; onEditCart: () => void;
 }) {
   const { cart, currency, shipping, form, place, problems, way, busy } = props;
@@ -31,8 +34,11 @@ export function StoreCheckout(props: {
   const [summaryOpen, setSummaryOpen] = useState(() => window.matchMedia?.("(min-width: 900px)").matches ?? true);
   const [extrasOpen] = useState(() => Boolean(form.phone || props.note)); // open by itself only when something is already in it
   const total = props.subtotal + shipping.fee;
-  const card = way === "card" || way === "test-card";
-  const count = cartCount(cart);
+  const times = props.ticket?.value.times ?? [];
+  const waiting = Boolean(props.ticket?.waiting);
+  const onlyTimes = cart.length === 0 && times.length > 0; // nothing to pay: one button that sends the request
+  const card = !onlyTimes && (way === "card" || way === "test-card");
+  const count = cartCount(cart) + times.length;
   const placeBox = (key: keyof AddressParts, label: string, autoComplete: string, extra: Partial<BoxProps> = {}) =>
     <Box id={`field-${key}`} label={label} autoComplete={`shipping ${autoComplete}`} maxLength={addressLimits[key]} value={place[key]} problem={problems[key as CheckoutProblem]} onValue={(value) => props.onPlace(key, value)} {...extra} />;
 
@@ -40,10 +46,11 @@ export function StoreCheckout(props: {
     <button className="store-quiet store-back" type="button" onClick={props.onBack}><ArrowLeft size={16} /> Back to the shop</button>
     <h2 id="checkout-title" ref={heading} tabIndex={-1}>Checkout</h2>
     {props.notice}
-    {cart.length === 0 ? <div className="store-checkout-empty"><ShoppingCart size={30} aria-hidden="true" /><p>Your cart is empty.</p><button className="wide-btn" type="button" onClick={props.onBack}>Find something you like</button></div> : <div className="store-checkout-grid">
-      <div className="store-summary" role="group" aria-label="Your order">
+    {cart.length === 0 && !onlyTimes ? <div className="store-checkout-empty"><ShoppingCart size={30} aria-hidden="true" /><p>{props.ticket ? "Your ticket is empty." : "Your cart is empty."}</p><button className="wide-btn" type="button" onClick={props.onBack}>Find something you like</button></div> : <div className="store-checkout-grid">
+      <div className="store-summary" role="group" aria-label={props.ticket ? "Your ticket" : "Your order"}>
         <details open={summaryOpen} onToggle={(event) => setSummaryOpen(event.currentTarget.open)}>
-          <summary><span>Your order ({count} {count === 1 ? "item" : "items"})</span><strong>{formatMoney(total, currency)}</strong></summary>
+          <summary><span>{props.ticket ? "Your ticket" : "Your order"} ({count} {count === 1 ? "item" : "items"})</span><strong>{onlyTimes ? "" : formatMoney(total, currency)}</strong></summary>
+          {props.ticket ? <TicketTimes times={times} waitAt={waiting ? props.ticket.value.waitAt : ""} waiting="Your order waits for you here." onRemove={props.ticket.onRemove} /> : null}
           <ul>{cart.map((item) => {
             const photo = productImages(item.product)[0];
             return <li key={item.variant.id}>
@@ -52,15 +59,15 @@ export function StoreCheckout(props: {
               <strong>{formatMoney(item.variant.price * item.quantity, currency)}</strong>
             </li>;
           })}</ul>
-          <button className="store-quiet" type="button" onClick={props.onEditCart}>Edit cart</button>
-          <div data-testid="store-shipping-lines">
+          <button className="store-quiet" type="button" onClick={props.onEditCart}>{props.ticket ? "Edit ticket" : "Edit cart"}</button>
+          {onlyTimes ? <p className="subtle">Nothing is charged. The business confirms the time with you.</p> : <div data-testid="store-shipping-lines">
             {shipping.on ? <>
               <p className="store-total-row"><span>Subtotal</span><span>{formatMoney(props.subtotal, currency)}</span></p>
               <p className="store-total-row"><span>{shipping.delivery === "pickup" ? "Pickup" : "Shipping"}</span><span>{shipping.fee > 0 ? formatMoney(shipping.fee, currency) : "Free"}</span></p>
               {shipping.hint ? <p className="subtle">{shipping.hint}</p> : null}
             </> : null}
             <p className="store-total-row store-total-final"><span>Total</span><strong>{formatMoney(total, currency)}</strong></p>
-          </div>
+          </div>}
         </details>
       </div>
 
@@ -74,8 +81,9 @@ export function StoreCheckout(props: {
         {shipping.pickupAllowed ? <fieldset className="store-delivery-choice" data-testid="store-delivery-choice">
           <legend>How do you want to get it?</legend>
           <label><input type="radio" name="delivery" checked={shipping.delivery === "ship"} onChange={() => props.onDelivery("ship")} /> <span>Ship it to me</span></label>
-          <label><input type="radio" name="delivery" checked={shipping.delivery === "pickup"} onChange={() => props.onDelivery("pickup")} /> <span>I will pick it up (free)</span></label>
-          {shipping.delivery === "pickup" && shipping.pickupNote ? <p className="subtle">{shipping.pickupNote}</p> : null}
+          <label><input type="radio" name="delivery" checked={shipping.delivery === "pickup" && !waiting} onChange={() => { props.ticket?.onKeepAt(""); props.onDelivery("pickup"); }} /> <span>I will pick it up (free)</span></label>
+          {times.map((time) => <label key={time.id}><input type="radio" name="delivery" checked={waiting && props.ticket?.value.waitAt === time.id} onChange={() => { props.ticket?.onKeepAt(time.id); props.onDelivery("pickup"); }} /> <span>Keep it for me at {timeLabel(time)} (free)</span></label>)}
+          {shipping.delivery === "pickup" && !waiting && shipping.pickupNote ? <p className="subtle">{shipping.pickupNote}</p> : null}
         </fieldset> : null}
 
         {props.addressNeeded ? <fieldset data-testid="store-address">
@@ -99,12 +107,14 @@ export function StoreCheckout(props: {
         {props.signedIn ? <label className="store-check"><input type="checkbox" checked={props.saveToAccount} onChange={(event) => props.onSaveToAccount(event.target.checked)} /><span>Save these details to my account for next time</span></label> : null}
 
         {props.error}
-        <button className="wide-btn store-pay" disabled={busy || props.waiting} type="submit">{way === "email" ? "Email my order" : card ? <><CreditCard size={20} aria-hidden="true" /> {busy ? "Opening the card page..." : `Pay ${formatMoney(total, currency)} by card`}</> : busy ? "Creating order..." : `Place order · ${formatMoney(total, currency)}`}</button>
+        <button className="wide-btn store-pay" disabled={busy || props.waiting} type="submit">{onlyTimes ? busy ? "Sending..." : "Send my request" : way === "email" ? "Email my order" : card ? <><CreditCard size={20} aria-hidden="true" /> {busy ? "Opening the card page..." : `Pay ${formatMoney(total, currency)} by card`}</> : busy ? "Creating order..." : `Place order · ${formatMoney(total, currency)}`}</button>
         <div className="store-card-note" data-testid={card ? "store-card-note" : undefined}>
-          {way === "test-card" ? <p className="notice-card"><strong>Test mode.</strong> No real money moves and real cards are refused.</p> : null}
+          {onlyTimes ? <p className="subtle">This is a request, not a confirmed appointment. Your name and contact details go to {props.storeName} so they can reply.</p> : null}
+          {times.length > 0 && !onlyTimes ? <p className="subtle">Your {times.length === 1 ? "time is" : "times are"} asked for as soon as you press the button. {props.storeName} still has to confirm, and you only pay for the products.</p> : null}
+          {card && way === "test-card" ? <p className="notice-card"><strong>Test mode.</strong> No real money moves and real cards are refused.</p> : null}
           {card ? <p className="subtle"><Lock size={14} aria-hidden="true" /> Next you pay on Stripe's secure page with a card, Apple Pay or Google Pay. The money goes straight to {props.storeName}. This page never sees your card.</p> : null}
-          {way === "link" ? <p className="subtle">{props.otherWays ? `You pay with ${props.otherWays} on the next screen.` : "The next screen shows how to pay."}</p> : null}
-          {way === "email" ? <p className="subtle">The shop confirms prices and availability when it replies.</p> : null}
+          {!onlyTimes && way === "link" ? <p className="subtle">{props.otherWays ? `You pay with ${props.otherWays} on the next screen.` : "The next screen shows how to pay."}</p> : null}
+          {!onlyTimes && way === "email" ? <p className="subtle">The shop confirms prices and availability when it replies.</p> : null}
           {card && props.otherWays ? <button className="store-quiet" type="button" disabled={busy || props.waiting} onClick={props.onOtherWay}>Use {props.otherWays} instead</button> : null}
         </div>
       </form>

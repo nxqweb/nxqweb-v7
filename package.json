@@ -183,6 +183,7 @@
     "test:premium-ui": "node scripts/test-premium-ui-contract.mjs",
     "test:first-page": "node scripts/test-first-page.mjs",
     "test:site-parts": "node scripts/test-site-parts.mjs",
+    "test:site-ticket": "node scripts/test-site-ticket.mjs",
     "test:guide-tour": "node scripts/test-guide-tour.mjs",
     "test:analytics-chart": "node scripts/test-analytics-chart-contract.mjs",
     "test:ci-parity": "node scripts/run-ci-parity.mjs",

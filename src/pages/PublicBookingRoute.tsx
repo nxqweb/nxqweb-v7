@@ -1,7 +1,10 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { PublicBooking } from "./PublicBooking";
 import { publicBookingGateway } from "../lib/bookingConfig";
-import { innerPath, sitePlace } from "../lib/sitePlace";
+import { innerPath, shownPath, sitePlace } from "../lib/sitePlace";
+import { checkoutPath } from "../lib/storeCheckout";
+import { supabase } from "../lib/supabaseClient";
+import { useSiteTicket } from "../lib/useSiteTicket";
 import { siteLook } from "../lib/siteLook";
 
 // The public "request an appointment" page at /book/<name>. No sign-in. The name comes from the address. While the one switch (src/lib/bookingConfig.ts) is null the page says the
@@ -19,7 +22,17 @@ function pageGateway() {
 
 export function PublicBookingRoute() {
   const [gateway] = useState(pageGateway);
+  const ticket = useSiteTicket();
+  const shop = sitePlace()?.shop ?? "";
+  // The ticket is finished on the shop's checkout, so it is only offered while that shop is really open. No answer means no offer; asking for a time works either way.
+  const [shopOpen, setShopOpen] = useState(false);
+  useEffect(() => {
+    if (!ticket.on || !supabase) return;
+    let alive = true;
+    void supabase.rpc("get_public_store_status", { store_slug_value: shop }).then((answer) => { if (alive && !answer.error && (answer.data as { accepting?: unknown } | null)?.accepting === true) setShopOpen(true); });
+    return () => { alive = false; };
+  }, [ticket.on, shop]);
   const slug = slugFromPath(innerPath(window.location.pathname));
   if (!slug.trim()) return <main className="nxq-page"><section className="portal-shell"><h1>Appointment requests</h1><div className="empty-state" role="status">This booking link is not complete. If someone sent you this link, please contact them another way.</div></section></main>;
-  return <PublicBooking slug={slug} gateway={gateway} />;
+  return <PublicBooking slug={slug} gateway={gateway} ticket={ticket.on && shopOpen ? { times: ticket.ticket.times.length, checkout: checkoutPath(shop), shop: shownPath(`/store/${shop}`), add: ticket.add } : undefined} />;
 }

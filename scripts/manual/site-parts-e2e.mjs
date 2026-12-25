@@ -1,6 +1,6 @@
 // Real-browser check: a client's website with their store at /shop and their booking page at /book, all on the client's own address. Two small servers stand in for the client's website (the real
 // template, with the menu links and forwarding rules the builder writes) and for our app (the real build with the real edge function). Every database question is answered here; nothing external is contacted.
-// Run: node scripts/manual/site-parts-e2e.mjs   (SHOT=dir saves pictures; DIST=dir reuses a finished build)
+// Run: node scripts/manual/site-parts-e2e.mjs   (SHOT=dir saves pictures; DIST=dir reuses a finished build; ONLY=ticket runs only the checks that mention it)
 import { createRequire } from "node:module";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -92,6 +92,7 @@ const flat = (text) => text.replace(/\s+/g, " ").trim();
 const wide = { width: 1280, height: 900 }, phone = { width: 390, height: 844 };
 
 async function visit(server, address, viewport, work, { javaScriptEnabled = true } = {}) {
+  if (process.env.ONLY && !work.toString().includes(process.env.ONLY)) return;
   const context = await browser.newContext({ javaScriptEnabled, viewport, reducedMotion: "reduce", deviceScaleFactor: process.env.SHOT ? 2 : 1 });
   const page = await context.newPage();
   page.setDefaultTimeout(8000);
@@ -101,7 +102,7 @@ async function visit(server, address, viewport, work, { javaScriptEnabled = true
   page.on("request", (request) => { const url = new URL(request.url()); if (url.protocol.startsWith("http")) asked.push(url); });
   await page.route(/^https:/, (route) => route.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "authorization,apikey,content-type,x-client-info,content-profile,accept-profile,x-supabase-api-version" }, body: JSON.stringify(answers[route.request().url().split("/rpc/")[1]] ?? null) }));
   await page.goto(base(server) + address);
-  try { await work(page, { errors, asked }); } catch (error) { ok(`${address} at ${viewport.width} wide`, false, error.message.split("\n").slice(0, 3).join(" ")); }
+  try { await work(page, { errors, asked }); } catch (error) { if (process.env.SHOT) await page.screenshot({ path: path.join(process.env.SHOT, "failed.png") }).catch(() => {}); ok(`${address} at ${viewport.width} wide`, false, error.message.split("\n").slice(0, 3).join(" ")); }
   await context.close();
 }
 const shot = (page, name) => (process.env.SHOT ? page.screenshot({ path: path.join(process.env.SHOT, `${name}.png`), fullPage: true }) : null);
@@ -193,7 +194,7 @@ async function pretendCard(page, server) {
   await page.route("**/functions/v1/store-card-checkout", async (route) => {
     if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
     const body = JSON.parse(route.request().postData() || "{}"), origin = (await route.request().allHeaders()).origin ?? "";
-    card.actions.push(body.action); card.origins.push(origin);
+    card.actions.push(body.action); card.origins.push(origin); if (body.customer) card.customer = body.customer;
     let answer = { ok: true, state: card.state, order_number: "MM-1", total: 24, currency: "USD", test: true };
     if (body.action === "start") answer = await startCardOrder({ slug: body.store, items: body.items, customer: body.customer, from: origin === base(server) ? onFile : origin }, deps, { secretKey: ["sk", "test", "Pretend0000000000000000"].join("_"), liveAllowed: false, siteUrl: app });
     if (body.action === "leave") answer = { ...answer, state: "closed" };
@@ -226,6 +227,81 @@ for (const [lookName, server, viewport, size] of [["light", light, wide, "comput
   ok(`${label}: keep shopping leads to the shop on the website with an empty cart`, page.url().startsWith(`${home}/shop`) && !(await page.evaluate(() => JSON.stringify({ ...localStorage }).includes("v1"))), page.url());
   ok(`${label}: no script errors, and nothing went to our own address`, !errors.length && asked.every((url) => url.origin !== app), errors.slice(0, 3).join(" | "));
 }));
+// One ticket: a time from the booking page and a mug from the shop, one checkout, paid by card, the mug waits at the class.
+const rpcAnswers = async (page, extra) => {
+  const asked = [];
+  // The list of free times "cannot be read" here, so the page offers every time inside the opening hours.
+  for (const [name, answer] of Object.entries({ get_public_booking_slots: { refuse: "not here" }, ...extra })) await page.route(`**/rpc/${name}`, (route) => {
+    const headers = { "access-control-allow-origin": "*", "access-control-allow-headers": "*" };
+    if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers });
+    const body = JSON.parse(route.request().postData() || "{}"), result = typeof answer === "function" ? answer(body) : answer;
+    asked.push([name, body]);
+    return route.fulfill({ status: result?.refuse ? 400 : 200, contentType: "application/json", headers, body: JSON.stringify(result?.refuse ? { message: result.refuse, code: "P0001" } : result) });
+  });
+  return (name) => asked.filter(([item]) => item === name).map(([, body]) => body);
+};
+const pickup = { mode: "flat", flat_fee: 6, free_over: null, pickup_allowed: true, pickup_note: "Side door." };
+const pickTime = async (page, service, nth = 1) => {
+  await page.goto(new URL("/book", page.url()).href); await seen(page, "Wheel class");
+  await page.getByRole("radio", { name: new RegExp(service) }).check({ force: true });
+  await page.locator("#book-day").selectOption({ index: nth });
+  await page.locator(".booking-slot input").nth(2).check({ force: true });
+};
+for (const [lookName, server, viewport, size] of [["light", light, wide, "computer"], ["dark", dark, phone, "phone"], ["light", light, phone, "phone"]]) jobs.push(visit(server, "/shop", viewport, async (page, { errors }) => {
+  const label = `one ticket on the ${lookName} website, ${size}`, home = base(server);
+  const card = await pretendCard(page, server);
+  let taken = false;
+  const calls = await rpcAnswers(page, { get_public_store_status: { accepting: true }, get_public_store_shipping: pickup, submit_public_booking_request: () => (taken ? { refuse: "That time is no longer available. Please choose another." } : { request_code: "BOOK-ABC123DEF456", status: "requested" }) });
+  await pickTime(page, "Wheel class");
+  await shot(page, `${lookName}-${size}-7-add-time`);
+  await page.getByRole("button", { name: "Add to my ticket" }).click();
+  await page.getByTestId("book-ticket").waitFor();
+  ok(`${label}: a time goes on the ticket without asking for a name, and nothing is sent yet`, calls("submit_public_booking_request").length === 0 && await fits(page) && !(await faint(page)).length, (await faint(page)).slice(0, 4).join(" | "));
+  await page.getByRole("link", { name: "Look in the shop" }).click(); await seen(page, "Speckled mug");
+  await page.getByRole("button", { name: /add to cart/i }).first().click();
+  const drawer = page.getByTestId("store-drawer"); await drawer.waitFor(); await page.waitForTimeout(350);
+  await shot(page, `${lookName}-${size}-8-ticket`);
+  const held = flat(await drawer.innerText());
+  ok(`${label}: the ticket holds the time and the mug, and reads well`, /Your ticket \(2\)/.test(held) && held.includes("Wheel class") && held.includes("Speckled mug") && await drawer.evaluate((el) => el.scrollWidth <= el.clientWidth + 1) && !(await faint(page)).length, `${held.slice(0, 160)} ${(await faint(page)).slice(0, 4).join(" | ")}`);
+  await drawer.getByRole("button", { name: "Checkout" }).click();
+  await page.getByLabel(/Keep it for me at Wheel class/).check();
+  ok(`${label}: the mug can wait at the class, free, and no address is asked for`, await page.getByTestId("store-address").count() === 0 && (await page.getByTestId("store-shipping-lines").textContent()).includes("Free"));
+  await page.locator("#field-email").fill("sam@example.com"); await page.locator("#field-name").fill("Sam Shopper");
+  await page.waitForTimeout(200); await shot(page, `${lookName}-${size}-9-ticket-checkout`);
+  ok(`${label}: the checkout fits and reads well`, await fits(page) && !(await faint(page)).length, (await faint(page)).slice(0, 6).join(" | "));
+  taken = true;
+  await page.getByRole("button", { name: /by card/i }).click();
+  await page.getByText(/That time was just taken/).waitFor();
+  ok(`${label}: a time that was just taken is said before anybody pays`, !card.actions.includes("start"));
+  taken = false;
+  await page.getByRole("button", { name: /by card/i }).click(); await page.waitForURL("https://checkout.stripe.com/**");
+  const request = calls("submit_public_booking_request").at(-1);
+  ok(`${label}: the business gets the request with the products named, and the order names the appointment`, request.contact_name_value === "Sam Shopper" && /pick up their shop order at this appointment: 1 x Speckled mug/.test(request.notes_value) && card.customer.delivery_method === "pickup" && /^KEEP FOR THE APPOINTMENT: Wheel class, .*\(BOOK-ABC123DEF456\)/.test(card.customer.note), `${request.notes_value} / ${card.customer?.note}`);
+  await page.locator("#left").click(); await page.getByTestId("card-left").waitFor();
+  const before = calls("submit_public_booking_request").length;
+  await page.getByRole("button", { name: /by card/i }).click(); await page.waitForURL("https://checkout.stripe.com/**");
+  ok(`${label}: leaving the card page and trying again never asks for the time twice`, calls("submit_public_booking_request").length === before);
+  card.state = "paid"; await page.locator("#paid").click(); await page.getByTestId("card-paid").waitFor(); await page.waitForTimeout(300);
+  await shot(page, `${lookName}-${size}-10-ticket-paid`);
+  const thanks = flat(await page.getByTestId("card-paid").innerText());
+  ok(`${label}: the last page shows the paid mug, the time with its code, and that it is not confirmed yet`, ["BOOK-ABC123DEF456", "Speckled mug", "Your order waits for you here", "still has to confirm"].every((part) => thanks.includes(part)) && await fits(page) && !(await faint(page)).length, `${thanks.slice(0, 300)} ${(await faint(page)).slice(0, 4).join(" | ")}`);
+  ok(`${label}: afterwards the ticket is empty, no personal words stay behind, no script errors`, await page.evaluate(() => !/ticket|sam@/i.test(JSON.stringify({ ...localStorage, ...sessionStorage }))) && !errors.length, errors.slice(0, 2).join(" | "));
+}));
+jobs.push(visit(light, "/shop", phone, async (page) => {
+  const calls = await rpcAnswers(page, { get_public_store_status: { accepting: true }, submit_public_booking_request: { request_code: "BOOK-ONLYTIME0001", status: "requested" } });
+  await pickTime(page, "Glaze night"); await page.getByRole("button", { name: "Add to my ticket" }).click(); await pickTime(page, "Wheel class", 2); await page.getByRole("button", { name: "Add to my ticket" }).click();
+  await page.getByRole("link", { name: "Go to checkout" }).click();
+  await page.locator("#field-email").fill("sam@example.com"); await page.locator("#field-name").fill("Sam Shopper");
+  await page.getByRole("button", { name: "Send my request" }).click(); await page.getByTestId("ticket-asked").waitFor(); await page.waitForTimeout(200);
+  await shot(page, "light-phone-11-only-times");
+  ok("a ticket with only times: one button sends both, nothing is paid", calls("submit_public_booking_request").length === 2 && (await page.getByTestId("ticket-times").locator("li").count()) === 2 && await fits(page) && !(await faint(page)).length, (await faint(page)).join(" | "));
+}));
+jobs.push(visit(light, "/shop", wide, async (page) => {
+  await rpcAnswers(page, { get_public_store_status: null });
+  await pickTime(page, "Wheel class");
+  ok("a shop that is not open: no ticket is offered, asking for a time works as before", await page.getByTestId("ticket-offer").count() === 0 && await page.getByRole("button", { name: "Send request" }).isVisible());
+}));
+jobs.push(visit(own, "/book/maple-moss", wide, async (page) => { await rpcAnswers(page, { get_public_store_status: { accepting: true } }); await page.locator("#book-service").waitFor(); ok("on our own address the booking page has no ticket", await page.getByText(/my ticket/i).count() === 0); }));
 const words = async (page) => flat(await page.locator("body").innerText());
 jobs.push(visit(light, "/shop", wide, async (page) => {
   const html = await page.content();

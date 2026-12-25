@@ -28,7 +28,7 @@ check("typed details come back exactly as typed, and run out after a day", at ==
 check("broken or strange stored text is ignored or made safe", ["{", "null", "[]", "5", null, '{"at":"x"}'].every((text) => c.restoreDetails(text, 2000) === null) && c.restoreDetails('{"at":1,"name":7,"place":"x","delivery":"drone","note":null}', 2)?.name === "" && c.restoreDetails(JSON.stringify({ at: 1, name: "x".repeat(999) }), 2).name.length === 160);
 
 const page = read("src/pages/PublicCommerceStorefront.tsx");
-check("details stay in this tab only, never in lasting storage, and are removed when an order goes through", !/localStorage\.[a-zA-Z]+\(keptDetailsKey/.test(page) && (page.match(/sessionStorage\.[a-zA-Z]+\(keptDetailsKey\(slug\)/g) || []).length === 3 && (page.match(/ forgetDetails\(\);/g) || []).length === 3);
+check("details stay in this tab only, never in lasting storage, and are removed when an order goes through", !/localStorage\.[a-zA-Z]+\(keptDetailsKey/.test(page) && (page.match(/sessionStorage\.[a-zA-Z]+\(keptDetailsKey\(slug\)/g) || []).length === 3 && (page.match(/ forgetDetails\(\);/g) || []).length === 4);
 check("an address from the shopper's account is not copied into the browser", !/address: form\.address/.test(page.slice(page.indexOf("serializeDetails({"), page.indexOf("Date.now()))", page.indexOf("serializeDetails({")))));
 check("the other ways to pay read like a sentence", c.listWays([]) === "" && c.listWays(["PayPal"]) === "PayPal" && c.listWays(["PayPal", "Venmo"]) === "PayPal or Venmo" && c.listWays(["PayPal", "Venmo", "a payment link"]) === "PayPal, Venmo or a payment link");
 check("the thank-you page greets by first name only", c.firstName("  Sam  Shopper ") === "Sam" && c.firstName("") === "");

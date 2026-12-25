@@ -1,10 +1,12 @@
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useId, useRef, type ReactNode } from "react";
 import { Minus, Plus, ShoppingCart, Store, Trash2, X } from "lucide-react";
+import { siteBookingPage } from "../../lib/sitePlace";
 import { cartCount, cartTotal, formatMoney, productImages, stockLabel, variantStock, type CartLine } from "../../lib/storeCatalog";
 
 // The cart, sliding in from the side as soon as something is added. A native <dialog>, like the product view, so Escape, the focus trap and the backdrop come for free.
-export function StoreCartDrawer({ cart, currency, message, shippingNote, checkoutLabel, onQuantity, onCheckout, onClose }: {
+export function StoreCartDrawer({ cart, currency, message, shippingNote, checkoutLabel, times, timeCount = 0, onQuantity, onCheckout, onClose }: {
   cart: CartLine[]; currency: string; message: string; shippingNote: string; checkoutLabel: string;
+  times?: ReactNode; timeCount?: number; // on a website with a booking page the cart is a ticket that also holds times
   onQuantity: (variantId: string, delta: number) => void; onCheckout: () => void; onClose: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -21,12 +23,13 @@ export function StoreCartDrawer({ cart, currency, message, shippingNote, checkou
     <dialog ref={ref} className="store-drawer" id="store-cart" aria-labelledby={titleId} data-testid="store-drawer" onClose={onClose} onClick={(event) => { if (event.target === ref.current) close(); }}>
       <div className="store-drawer-card">
         <header className="store-drawer-top">
-          <h2 id={titleId}>Your cart{count > 0 ? ` (${count})` : ""}</h2>
-          <button type="button" className="icon-btn store-round-btn" onClick={close} aria-label="Close the cart"><X size={18} /></button>
+          <h2 id={titleId}>{times === undefined ? "Your cart" : "Your ticket"}{count + timeCount > 0 ? ` (${count + timeCount})` : ""}</h2>
+          <button type="button" className="icon-btn store-round-btn" onClick={close} aria-label={times === undefined ? "Close the cart" : "Close the ticket"}><X size={18} /></button>
         </header>
         <p className="store-drawer-note" role="status">{message}</p>
         <div className="store-drawer-lines">
-          {cart.length === 0 ? <div className="store-drawer-empty"><ShoppingCart size={30} aria-hidden="true" /><p>Your cart is empty.</p></div> : cart.map((item) => {
+          {times}
+          {cart.length === 0 ? timeCount > 0 ? null : <div className="store-drawer-empty"><ShoppingCart size={30} aria-hidden="true" /><p>{times === undefined ? "Your cart is empty." : "Your ticket is empty."}</p></div> : cart.map((item) => {
             const max = variantStock(item.variant).max;
             const photo = productImages(item.product)[0];
             return <article className="store-cart-line" key={item.variant.id}>
@@ -49,9 +52,10 @@ export function StoreCartDrawer({ cart, currency, message, shippingNote, checkou
           {cart.length > 0 ? <>
             <p className="store-total-row"><span>Subtotal</span><strong>{formatMoney(cartTotal(cart), currency)}</strong></p>
             {shippingNote ? <p className="subtle">{shippingNote}</p> : null}
-            <button className="wide-btn" type="button" onClick={() => { close(); onCheckout(); }}>{checkoutLabel}</button>
           </> : null}
-          <button className={cart.length > 0 ? "store-quiet" : "wide-btn"} type="button" onClick={close}>Keep shopping</button>
+          {cart.length + timeCount > 0 ? <button className="wide-btn" type="button" onClick={() => { close(); onCheckout(); }}>{checkoutLabel}</button> : null}
+          {times === undefined ? null : <a className="store-quiet" href={siteBookingPage}>Add a time</a>}
+          <button className={cart.length + timeCount > 0 ? "store-quiet" : "wide-btn"} type="button" onClick={close}>Keep shopping</button>
         </footer>
       </div>
     </dialog>

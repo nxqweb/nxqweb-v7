@@ -27,8 +27,8 @@ check("the shopper account page sets a store-named title and restores it", /docu
 check("title effects sit before the early returns (hooks stay in a stable order)", store.indexOf("document.title = name") < store.indexOf("if (loading) return") && account.indexOf("document.title =") < account.indexOf("if (accountsEnabled === null) return"));
 
 // ---- shopping flow
-check("the header cart button opens the cart and names the item count for screen readers", /className="store-cart-link" type="button" onClick=\{\(\) => setDrawerOpen\(true\)\} aria-label=\{`Cart, \$\{itemCount\} \$\{itemCount === 1 \? "item" : "items"\}`\}/.test(store));
-check("a sticky View cart bar shows only while browsing with something in the cart", /\{browsing && canOrder && itemCount > 0 \? <button className="store-cart-bar" type="button" onClick=\{\(\) => setDrawerOpen\(true\)\}/.test(store) && /View cart · \{itemCount\} \{itemCount === 1 \? "item" : "items"\} · \{formatMoney\(total, currency\)\}/.test(store));
+check("the header cart button opens the cart and names the item count for screen readers", /className="store-cart-link" type="button" onClick=\{\(\) => setDrawerOpen\(true\)\} aria-label=\{`\$\{ticket\.on \? "Ticket" : "Cart"\}, \$\{onTicket\} \$\{onTicket === 1 \? "item" : "items"\}`\}/.test(store));
+check("a sticky View cart bar shows only while browsing with something in the cart", /\{browsing && canOrder && itemCount > 0 \? <button className="store-cart-bar" type="button" onClick=\{\(\) => setDrawerOpen\(true\)\}/.test(store) && /View \{ticket\.on \? "ticket" : "cart"\} · \{itemCount\} \{itemCount === 1 \? "item" : "items"\}\{times\.length > 0 \? [^}]*\}[^}]*\}[^}]*\} · \{formatMoney\(total, currency\)\}/.test(store));
 const themeCss = fs.readFileSync("src/styles/storefront-theme.css", "utf8");
 check("the bar is fixed to the bottom, leaves room so it never hides the last content, and is scoped to store pages", /\.store-theme \.store-cart-bar \{[^}]*position: fixed;[^}]*bottom: 12px;/.test(themeCss) && /\.store-theme \.portal-shell \{ padding-bottom: 88px; \}/.test(themeCss));
 check("after ordering, the customer sees three plain next steps and can copy the order number", /data-testid="store-next-steps"/.test(store) && /Pay with a button above and put order number/.test(store) && /The shop confirms your payment once it arrives/.test(store) && /Keep your order number\. Use it if you contact the shop/.test(store) && /copyOrderNumber/.test(store) && /navigator\.clipboard\.writeText\(order\.order_number\)/.test(store) && /Could not copy automatically\. Please write down your order number\./.test(store));
@@ -41,7 +41,7 @@ check("the readiness page says it is optional preparation", /data-testid="readin
 
 const tutorial = fs.readFileSync("src/pages/ClientCommerceTutorial.tsx", "utf8");
 const dashboardPage = fs.readFileSync("src/pages/ClientCommerceDashboard.tsx", "utf8");
-check("the header cart link only shows while browsing (after an order there is no cart to jump to)", /\{browsing && canOrder \? <button className="store-cart-link"/.test(store));
+check("the header cart link only shows while browsing (after an order there is no cart to jump to)", /\{browsing && \(canOrder \|\| times\.length > 0\) \? <button className="store-cart-link"/.test(store));
 check("the guide's step count in the intro text follows the real number of steps", /\{launchGuideSteps\.length\} short steps from an empty store/.test(tutorial) && /\{launchGuideSteps\.length\} short steps, from an empty store/.test(dashboardPage) && !/Six short steps/.test(tutorial + dashboardPage));
 
 console.log(failures ? `\n${failures} check(s) failed.` : "\nAll store-polish checks passed (offline).");
