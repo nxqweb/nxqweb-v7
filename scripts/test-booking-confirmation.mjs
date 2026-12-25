@@ -32,6 +32,10 @@ ok("it never claims an email was sent", () => {
   assert.match(c.noEmailNote, /No confirmation email is sent yet/);
   assert.ok(![...c.nextSteps, c.noEmailNote].some((s) => /we (emailed|sent you)|check your inbox|was emailed/i.test(s)));
 });
+ok("an email is only promised when the business sends them and the visitor left an address", () => {
+  assert.match(bookingConfirmation({ ...base, emailsAnswers: true }).noEmailNote, /^You get an email when .+ answers/);
+  assert.match(bookingConfirmation({ ...base, emailsAnswers: true, email: "" }).noEmailNote, /No confirmation email/);
+});
 ok("a bad time or zone never crashes the summary", () => {
   assert.equal(formatRequestedTime("not a date", "UTC"), "");
   assert.match(formatRequestedTime(base.startIso, "Not/AZone"), /\(UTC\)$/);

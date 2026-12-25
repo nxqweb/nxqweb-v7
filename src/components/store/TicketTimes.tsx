@@ -27,7 +27,7 @@ export function TicketAsked({ times, businessName, onKeepShopping }: { times: Ti
     <h2>Request sent</h2>
     <p>{businessName} has your request and still has to confirm it. Nothing was charged.</p>
     <TicketTimes times={times} />
-    <p className="subtle">No confirmation email is sent yet, so keep your code. <a href={siteBookingPage}>Check or cancel it on the booking page.</a></p>
+    <p className="subtle">Keep your code. <a href={siteBookingPage}>Check or cancel your time on the booking page.</a></p>
     <button className="wide-btn" type="button" onClick={onKeepShopping}>Back to the shop</button>
   </section>;
 }
