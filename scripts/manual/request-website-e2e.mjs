@@ -55,7 +55,7 @@ await page.goto(`${base}/client`, { waitUntil: "networkidle" });
 await page.waitForSelector("[data-testid=request-website-card]", { timeout: 15000 });
 const card = (await page.getByTestId("request-website-card").textContent()) || "";
 ok("a new client sees a Request your website card with three steps, not a long form", /1\. Account/.test(card) && /2\. Plan/.test(card) && /3\. Request your website/.test(card) && (await page.locator("#industry").count()) === 0);
-ok("the plan step says plainly that it is not active and who confirms it", /Not active yet/.test(card) && /confirms payment by hand/.test(card));
+ok("the plan step says plainly that it is not active and what to do after paying", /Not active yet/.test(card) && /a person will switch it on/.test(card));
 if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/request-card.png`, fullPage: true });
 await page.getByTestId("request-website-button").click();
 await page.waitForSelector("#industry");

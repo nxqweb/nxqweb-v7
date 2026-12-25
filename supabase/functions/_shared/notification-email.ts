@@ -44,7 +44,8 @@ export type EmailStore = {
   insertEmailDelivery: (row: EmailDeliveryInsert) => Promise<void>;
 };
 
-// Conservative on purpose: money events, a file that was held back, a customer request, and the owner alerts that need a human.
+// Conservative on purpose: money events, a file that was held back, a customer request, a moment that waits for the client (a question, a reply, a domain),
+// their site going live, and the owner alerts that need a human.
 // Extend this list deliberately; everything else stays in-app. business_setup_denied is NOT here: the database paid-capability guard (migration 246) refuses
 // every external send for a client that is not approved with active billing, and a denied client never is, so that email could never be sent.
 export const CLIENT_EMAIL_TEMPLATES: ReadonlySet<string> = new Set([
@@ -56,6 +57,14 @@ export const CLIENT_EMAIL_TEMPLATES: ReadonlySet<string> = new Set([
   "new_order",
   "new_lead",
   "urgent_new_lead",
+  "account_more_info_needed",
+  "account_team_message",
+  "business_production_published",
+  "business_domain_connected",
+  "business_domain_action_required",
+  "booking_request_new",
+  "booking_request_cancelled",
+  "website_change_status", // only when the change needs an answer, see emailedTemplate()
 ]);
 
 // A website visitor types their own name and message into a client's contact form. That text must never reach an email sent from our domain (a visitor could write
@@ -63,13 +72,42 @@ export const CLIENT_EMAIL_TEMPLATES: ReadonlySet<string> = new Set([
 const FIXED_EMAIL_COPY: Readonly<Record<string, { subject: string; body: string }>> = {
   new_order: { subject: "New store order", body: "You have a new order in your store. Sign in to your Terium portal to see it and confirm payment." },
   new_lead: { subject: "New website lead", body: "You have a new inquiry from your website. Sign in to your Terium portal to read it and reply." },
+  account_more_info_needed: { subject: "We need one more detail for your website", body: "We have a question about your website setup. Sign in to your Terium portal to answer it, and we go on right after." },
+  account_team_message: { subject: "New message from Terium", body: "The Terium team wrote to you. Sign in to your Terium portal to read it and reply." },
+  business_production_published: { subject: "Your website is live and up to date", body: "The newest version of your website is online. Sign in to your Terium portal to see it." },
+  business_domain_connected: { subject: "Your domain is connected", body: "Your own web address now opens your website. Sign in to your Terium portal to see it." },
+  business_domain_action_required: { subject: "Your domain needs a step from you", body: "Your web address is not connected yet and needs a step from you. Sign in to your Terium portal to see exactly what to do." },
+  booking_request_new: { subject: "New booking request", body: "You have a new booking request from your website. Sign in to your Terium portal to see it and answer." },
+  booking_request_cancelled: { subject: "A booking was cancelled", body: "A customer cancelled a booking. Sign in to your Terium portal to see which one." },
+  website_change_status: { subject: "Your website change needs an answer", body: "We need an answer from you before we can go on with your website change. Sign in to your Terium portal to read the question." },
+  account_owner_new_signup: { subject: "New client signed up", body: "A new client made an account. Sign in to your Terium owner pages to see who it is." },
+  account_owner_client_paid: { subject: "A client says they have paid", body: "A client pressed \"I have paid\". Check that the money arrived, then switch their plan on from the Billing page of your owner pages." },
+  account_owner_payment_received: { subject: "A client paid", body: "A client's payment arrived. Sign in to your Terium owner pages and open Billing to see their status." },
+  account_owner_payment_link: { subject: "A client asked how to pay", body: "A client is ready to pay and asked for a payment link. Sign in to your Terium owner pages to reply." },
+  account_owner_cancel_request: { subject: "A client asked to cancel", body: "A client asked to cancel their plan. Sign in to your Terium owner pages to reply." },
+  account_owner_client_message: { subject: "New message from a client", body: "A client wrote to you. Sign in to your Terium owner pages to read it and reply." },
+  account_owner_setup_sent: { subject: "A website setup waits for your review", body: "A client sent their website setup. Sign in to your Terium owner pages to look at it and approve it." },
+  account_owner_plan_change: { subject: "A client asked to change their plan", body: "A client asked for a different plan. Sign in to your Terium owner pages to decide." },
   urgent_new_lead: { subject: "Urgent new website lead", body: "You have an urgent inquiry from your website. Sign in to your Terium portal to read it and reply." },
 };
 
 export const OWNER_EMAIL_TEMPLATES: ReadonlySet<string> = new Set([
   "billing_freeze_review_owner_attention",
   "billing_processor_connection_required",
+  "account_owner_new_signup",
+  "account_owner_client_paid",
+  "account_owner_payment_received",
+  "account_owner_payment_link",
+  "account_owner_cancel_request",
+  "account_owner_client_message",
+  "account_owner_setup_sent",
+  "account_owner_plan_change",
 ]);
+
+// A website change sends a status notice at every step. Only the step that waits for the client is worth an email.
+function emailedTemplate(source: DeliveryRow): boolean {
+  return CLIENT_EMAIL_TEMPLATES.has(source.template_key) && (source.template_key !== "website_change_status" || source.metadata?.status === "needs_info");
+}
 
 export const MAX_OWNER_RECIPIENTS = 5;
 const BLOCKED_CLIENT_STATUSES: ReadonlySet<string> = new Set(["archived", "dormant"]);
@@ -97,7 +135,7 @@ export async function ensureEmailCopies(store: EmailStore, source: DeliveryRow, 
 
   let recipients: string[];
   if (source.recipient_kind === "client") {
-    if (!CLIENT_EMAIL_TEMPLATES.has(source.template_key)) return { created: 0, skipped: "template_not_emailed" };
+    if (!emailedTemplate(source)) return { created: 0, skipped: "template_not_emailed" };
     if (!source.client_id) return { created: 0, skipped: "no_client" };
     const client = await store.getClient(source.client_id);
     if (!client) return { created: 0, skipped: "client_not_found" };
