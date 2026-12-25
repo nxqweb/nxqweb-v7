@@ -7,6 +7,7 @@ import { OwnerStripeCustomerLinks } from "../components/OwnerStripeCustomerLinks
 import { OwnerFirstPayment } from "../components/OwnerFirstPayment";
 import { OwnerPaymentDates } from "../components/OwnerPaymentDates";
 import { OwnerAiAllowances } from "../components/OwnerAiAllowances";
+import { OwnerStaffSeats } from "../components/OwnerStaffSeats";
 import { OwnerPlanPaymentSettings } from "../components/OwnerPlanPaymentSettings";
 
 type BillingStatus =
@@ -308,6 +309,7 @@ export function OwnerBillingLifecycle() {
 
         {!loading ? <OwnerPlanPaymentSettings /> : null}
         {!loading ? <OwnerAiAllowances /> : null}
+        {!loading ? <OwnerStaffSeats /> : null}
 
         {!loading ? <OwnerStripeCustomerLinks clients={clients} /> : null}
 

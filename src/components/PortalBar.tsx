@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { BrandLogo } from "./BrandLogo";
 import { Activity, CalendarClock, CircleUserRound, Ellipsis, Globe, House, Phone, ShieldCheck, ShoppingBag, Target, Users, X, type LucideIcon } from "lucide-react";
-import { assistantQuickLink, bookingQuickLink, commerceQuickLinks, membersQuickLink, portalQuickLinks, todayQuickLink } from "../lib/quickLinks";
+import { assistantQuickLink, bookingQuickLink, commerceQuickLinks, membersQuickLink, portalQuickLinks, teamQuickLink, todayQuickLink } from "../lib/quickLinks";
 import { ownerLinks } from "../lib/ownerLinks";
 import { appConfig } from "../lib/appConfig";
 import { readPortalHas, switchesOn } from "../lib/portalHas";
@@ -27,7 +27,7 @@ function currentTab(tabs: Tab[], path: string): string {
 }
 
 // The pages of the tab you are on, in one row under the tabs. On a phone the row slides sideways, so the current page is brought into view.
-function TabPages({ label, pages, path }: { label: string; pages: PortalPage[]; path: string }) {
+export function TabPages({ label, pages, path }: { label: string; pages: Pick<PortalPage, "href" | "label">[]; path: string }) {
   const row = useRef<HTMLElement | null>(null);
   useEffect(() => {
     const box = row.current;
@@ -69,6 +69,7 @@ export function PortalBar({ area }: { area: "client" | "owner" }) {
   const links: SheetLink[] = isClient ? [
     ...portalQuickLinks,
     ...(switchesOn.assistant ? [assistantQuickLink] : []),
+    ...(switchesOn.team ? [teamQuickLink] : []),
     ...(shows("booking") ? [bookingQuickLink, todayQuickLink] : []),
     ...(shows("members") ? [membersQuickLink] : []),
     ...(shows("store") ? commerceQuickLinks.map((link) => (link.label === "Dashboard" ? { ...link, label: "Store dashboard" } : link)) : []),

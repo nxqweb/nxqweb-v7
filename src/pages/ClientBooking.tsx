@@ -9,6 +9,7 @@ import { BookingLookCard } from "../components/BookingLookCard";
 import { BookingParallelSlots } from "../components/BookingParallelSlots";
 import { BookingStaffList } from "../components/BookingStaffList";
 import { appointmentForRequest, friendlyAppointmentError, groupAppointmentsByDay, type AppointmentRow } from "../lib/bookingAppointments";
+import { isMainLogin, mayChange } from "../lib/staffAccess";
 import { bookingStatusLabel, emptyBookingSetup, friendlyOwnerBookingError, type BookingRequestRow, type BookingRequestStatus, type BookingSetup, type OwnerBookingGateway } from "../lib/bookingGateway";
 
 // Request-only booking for the business: set up the page, then answer the requests that come in. Nothing here confirms, charges or messages anyone.
@@ -163,6 +164,7 @@ export function ClientBooking({ gateway }: { gateway: OwnerBookingGateway | null
   }
 
   const ready = setup.hasWorkspace;
+  const main = isMainLogin(), may = mayChange("bookings"); // staff see requests and appointments; the page, services and hours stay with the main account
   // Booking is its own product (decision G1). Without it the screen says so instead of offering a setup button the database would refuse.
   const notInPlan = loaded && !noBusiness && !setup.available;
   return (
@@ -186,7 +188,8 @@ export function ClientBooking({ gateway }: { gateway: OwnerBookingGateway | null
         </section>
       ) : null}
 
-      {gateway && loaded && !ready && !noBusiness && !notInPlan ? (
+      {gateway && loaded && !ready && !noBusiness && !notInPlan && !main ? <div className="empty-state">Booking is not set up yet. The main account of the business does that.</div> : null}
+      {gateway && loaded && !ready && !noBusiness && !notInPlan && main ? (
         <section className="panel panel-wide" data-testid="booking-start">
           <h2>Start taking appointment requests</h2>
           <p className="subtle">Choose your time zone. You can change everything later.</p>
@@ -197,7 +200,7 @@ export function ClientBooking({ gateway }: { gateway: OwnerBookingGateway | null
       ) : null}
 
       {gateway && loaded && ready ? <>
-        <section className="panel panel-wide" data-testid="booking-status">
+        {main ? <section className="panel panel-wide" data-testid="booking-status">
           <h2>Your booking page is {setup.publicEnabled ? "on" : "off"}</h2>
           {setup.publicEnabled && publicUrl ? <>
             <label className="auth-label" htmlFor="book-link"><span>Link to share</span></label>
@@ -209,11 +212,13 @@ export function ClientBooking({ gateway }: { gateway: OwnerBookingGateway | null
             {!setup.services.some((x) => x.active) ? <p className="auth-error" role="status" data-testid="booking-no-active-service">Your page shows as closed to visitors until at least one service is shown. Show a service below.</p> : null}
           </> : <p className="subtle">Fill in the page name, address, a service and your hours below, then turn it on.</p>}
           <button className="icon-btn" type="button" disabled={Boolean(busy)} onClick={() => void run("public", async () => adopt(await gateway.setPublic(!setup.publicEnabled)), setup.publicEnabled ? "Your page is off. Visitors can no longer send requests." : "Your page is on. Share the link.")}>{setup.publicEnabled ? "Turn page off" : "Turn page on"}</button>
-        </section>
+        </section> : null}
 
+        {main ? <>
         {gateway.parallel ? <BookingParallelSlots api={gateway.parallel} /> : null}
 
         {gateway.staff ? <BookingStaffList api={gateway.staff} /> : null}
+        </> : null}
 
         {appointmentsApi ? (
           <section className="panel panel-wide" data-testid="booking-appointments" aria-labelledby="appt-title">
@@ -229,7 +234,7 @@ export function ClientBooking({ gateway }: { gateway: OwnerBookingGateway | null
                     return (
                       <li className="settings-card" data-testid="booking-appointment" key={appointment.id}>
                         <strong>{formatSlot(appointment.startsAtMs, setup.timezone).replace(/^[A-Za-z]+, [A-Za-z]+ \d+, /, "")}</strong> to {formatSlot(appointment.endsAtMs, setup.timezone).replace(/^[A-Za-z]+, [A-Za-z]+ \d+, /, "")} · {who}{known?.service ? ` · ${known.service}` : ""}{known?.staff ? ` · with ${known.staff}` : ""}
-                        <div><button aria-label={`Cancel the appointment for ${who}`} className="icon-btn" type="button" disabled={Boolean(busy)} onClick={() => cancelAppointment(appointment, who)}>Cancel appointment</button></div>
+                        {may ? <div><button aria-label={`Cancel the appointment for ${who}`} className="icon-btn" type="button" disabled={Boolean(busy)} onClick={() => cancelAppointment(appointment, who)}>Cancel appointment</button></div> : null}
                       </li>
                     );
                   })}
@@ -251,23 +256,24 @@ export function ClientBooking({ gateway }: { gateway: OwnerBookingGateway | null
               <div>{row.serviceName || "Service removed"} · {Number.isNaN(Date.parse(row.requestedStartAt)) ? "" : formatSlot(Date.parse(row.requestedStartAt), row.timezone || setup.timezone, true)}{row.staffName ? <> · asked for <strong data-testid="booking-request-person">{row.staffName}</strong></> : null}</div>
               <div className="subtle">{row.contactEmail ? <a href={`mailto:${row.contactEmail}`}>{row.contactEmail}</a> : null}{row.contactEmail && row.contactPhone ? " · " : ""}{row.contactPhone ? <a href={`tel:${row.contactPhone.replace(/[^0-9+]/g, "")}`}>{row.contactPhone}</a> : null}</div>
               {row.notes ? <p className="subtle">“{row.notes}”</p> : null}
-              <label className="auth-label" htmlFor={`note-${row.id}`}><span>Your note (only you see this)</span></label>
-              <input id={`note-${row.id}`} className="auth-input" maxLength={500} value={notes[row.id] ?? row.ownerNote} onChange={(e) => setNotes((c) => ({ ...c, [row.id]: e.target.value }))} />
+              <label className="auth-label" htmlFor={`note-${row.id}`}><span>{main ? "Your note (only you see this)" : "Note (only the team sees this)"}</span></label>
+              <input id={`note-${row.id}`} className="auth-input" disabled={!may} maxLength={500} value={notes[row.id] ?? row.ownerNote} onChange={(e) => setNotes((c) => ({ ...c, [row.id]: e.target.value }))} />
               {appointmentsApi && appointmentForRequest(appointments, row.id) ? <p className="auth-success" data-testid="booking-request-confirmed"><strong>Confirmed.</strong> Declining or cancelling this request also cancels the appointment and frees the time.</p> : null}
-              <div className="review-actions">
+              {may ? <div className="review-actions">
                 {appointmentsApi && !appointmentForRequest(appointments, row.id) && (row.status === "requested" || row.status === "needs_review") ? <button className="wide-btn" type="button" disabled={Boolean(busy)} onClick={() => confirmRequest(row)}>Confirm this time</button> : null}
                 <button className="icon-btn" type="button" disabled={Boolean(busy)} onClick={() => updateRequest(row, "needs_review")}>I'm on it</button>
                 <button className="icon-btn" type="button" disabled={Boolean(busy)} onClick={() => updateRequest(row, "declined")}>Decline</button>
                 <button className="icon-btn" type="button" disabled={Boolean(busy)} onClick={() => updateRequest(row, "cancelled")}>Mark cancelled</button>
                 <button className="icon-btn" type="button" disabled={Boolean(busy)} onClick={() => updateRequest(row, "requested")}>Mark new</button>
-                <button className="icon-btn" type="button" disabled={Boolean(busy)} onClick={() => removeRequest(row)}><Trash2 size={16} /> Delete</button>
-              </div>
+                {main ? <button className="icon-btn" type="button" disabled={Boolean(busy)} onClick={() => removeRequest(row)}><Trash2 size={16} /> Delete</button> : null}
+              </div> : null}
             </article>
           ))}
           {requests.length >= 200 ? <p className="subtle" data-testid="booking-requests-capped">Showing the newest 200 requests. Delete old ones to see earlier ones.</p> : null}
           <p className="subtle">{appointmentsApi ? "Reply to each person yourself by email or phone. Confirming a time only blocks it on your calendar. Terium Web does not message customers, send reminders or take payments." : "Reply to each person yourself by email or phone. Terium Web does not confirm appointments, send reminders or take payments."}</p>
         </section>
 
+        {main ? <>
         <section className="panel panel-wide" data-testid="booking-page-settings">
           <h2>Your page</h2>
           <label className="auth-label" htmlFor="bk-name"><span>Page name (customers see this)</span></label>
@@ -340,6 +346,7 @@ export function ClientBooking({ gateway }: { gateway: OwnerBookingGateway | null
           ))}
           <button className="wide-btn" type="button" disabled={Boolean(busy)} onClick={saveHours}>{busy === "hours" ? "Saving..." : "Save opening hours"}</button>
         </section>
+        </> : null}
       </> : null}
     </section></main>
   );

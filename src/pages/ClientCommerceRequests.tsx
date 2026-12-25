@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { ChevronDown, ChevronUp, Mail, MessageSquareText, RefreshCw, Save, Settings2, TestTube2 } from "lucide-react";
 import { CommerceNav } from "../components/CommerceNav";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
+import { isMainLogin, mayChange, staffBusiness } from "../lib/staffAccess";
 import { mailtoHref, requestReplyDraft, splitInspirationLink } from "../lib/commerceRequestExtras";
 
 type RequestSettings = {
@@ -79,7 +80,7 @@ const initialSettings: RequestSettings = {
 export function ClientCommerceRequests() {
   const [settings, setSettings] = useState<RequestSettings>(initialSettings);
   const [requests, setRequests] = useState<CustomerRequest[]>([]);
-  const [storeName, setStoreName] = useState("");
+  const [storeName, setStoreName] = useState(staffBusiness);
   const [loading, setLoading] = useState(true);
   const [verified, setVerified] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -206,7 +207,7 @@ export function ClientCommerceRequests() {
 
         {!loading && verified ? (
           <div className="owner-detail-grid">
-            <section className="panel panel-wide">
+            {isMainLogin() ? <section className="panel panel-wide">
               <div className="panel-title-row">
                 <div className="panel-title">
                   <Settings2 size={20} />
@@ -257,7 +258,7 @@ export function ClientCommerceRequests() {
                   <button className="wide-btn" type="button" disabled={saving} onClick={() => void saveSettings()}><Save size={16} /> {saving ? "Saving..." : "Save request settings"}</button>
                 </div>
               ) : null}
-            </section>
+            </section> : null}
 
             <section className="panel panel-wide">
               <div className="panel-title"><MessageSquareText size={20} /><div><h2>Submitted requests</h2><p className="subtle">These are managed by the store owner, not approved by Terium. A request is not an order and does not authorize payment.</p></div></div>
@@ -265,11 +266,11 @@ export function ClientCommerceRequests() {
               {requests.map((request) => <RequestCard key={request.id} request={request} disabled={saving} onSave={updateRequest} storeName={storeName} />)}
             </section>
 
-            <details className="panel panel-wide">
+            {isMainLogin() ? <details className="panel panel-wide">
               <summary style={{ cursor: "pointer", fontWeight: 700 }}>Testing tools</summary>
               <div className="panel-title" style={{ marginTop: "1rem" }}><TestTube2 size={20} /><div><h2>Protected workflow test</h2><p className="subtle">Creates a private test request only. It does not contact anyone, create an order, charge money, activate a provider, or publish a storefront.</p></div></div>
               <button className="icon-btn" disabled={saving} type="button" onClick={() => void createTestRequest()}><TestTube2 size={16} /> Create protected test request</button>
-            </details>
+            </details> : null}
           </div>
         ) : null}
       </section>
@@ -317,16 +318,16 @@ function RequestCard({ request, onSave, disabled, storeName }: { request: Custom
           {request.reference_images.map((file) => (
             <p className="subtle" key={file.client_file_id}>
               {file.file_name} · {file.scan_status === "clean" && file.quarantine_status === "released" ? "security scan passed" : "restricted pending security approval"}
-              {file.scan_status === "clean" && file.quarantine_status === "released" ? <>{" "}<button className="icon-btn" type="button" disabled={viewing === file.client_file_id} onClick={() => void viewPicture(file.client_file_id)}>{viewing === file.client_file_id ? "Opening..." : "View picture"}</button></> : null}
+              {isMainLogin() && file.scan_status === "clean" && file.quarantine_status === "released" ? <>{" "}<button className="icon-btn" type="button" disabled={viewing === file.client_file_id} onClick={() => void viewPicture(file.client_file_id)}>{viewing === file.client_file_id ? "Opening..." : "View picture"}</button></> : null}
             </p>
           ))}
         </div>
       ) : null}
       <div className="setup-form-grid">
-        <label><span>Status</span><select className="auth-input" disabled={disabled} value={status} onChange={(event) => setStatus(event.target.value)}>{statusOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-        <label><span>Store note</span><input className="auth-input" disabled={disabled} value={note} onChange={(event) => setNote(event.target.value)} placeholder="Internal note or response summary" /></label>
+        <label><span>Status</span><select className="auth-input" disabled={disabled || !mayChange("orders")} value={status} onChange={(event) => setStatus(event.target.value)}>{statusOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+        <label><span>Store note</span><input className="auth-input" disabled={disabled || !mayChange("orders")} value={note} onChange={(event) => setNote(event.target.value)} placeholder="Internal note or response summary" /></label>
       </div>
-      <button className="wide-btn" disabled={disabled} type="button" onClick={() => void onSave(request, status, note)}><Save size={16} /> Save request update</button>
+      {mayChange("orders") ? <button className="wide-btn" disabled={disabled} type="button" onClick={() => void onSave(request, status, note)}><Save size={16} /> Save request update</button> : null}
       {pictureError ? <div className="auth-error" role="alert">{pictureError}</div> : null}
       {replyHref ? <p><a className="icon-btn" href={replyHref} data-testid="email-customer"><Mail size={16} /> Email {request.customer_name.split(" ")[0] || "customer"} (opens your email app with a draft to edit)</a></p> : <p className="subtle">No usable email address on this request, so use the preferred contact: {request.preferred_contact_method || "not provided"}.</p>}
     </article>

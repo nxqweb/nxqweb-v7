@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Boxes, CircleHelp, ClipboardCheck, ClipboardList, Eye, FileText, Gauge, Images, LayoutDashboard, MessageSquareText, PackagePlus, ShoppingBag, Store, Tags } from "lucide-react";
+import { isMainLogin } from "../lib/staffAccess";
 
 // Everyday pages first (they are what fits on a phone screen), advanced pages after. On a computer the advanced pages sit behind a
 // "More pages" button; on a phone the whole menu is one swipeable row.
@@ -33,6 +34,7 @@ export function CommerceNav() {
     try { navRef.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: "nearest", inline: "center" }); } catch { /* cosmetic only */ }
   }, []);
 
+  if (!isMainLogin()) return null; // staff have their own bar with only their pages
   return (
     <nav aria-label="Commerce workspace navigation" className="panel panel-wide commerce-nav" ref={navRef}>
       <div className="commerce-nav-grid">

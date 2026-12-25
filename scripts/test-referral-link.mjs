@@ -29,7 +29,7 @@ const app = read("src/App.tsx");
 const rewards = read("src/pages/ClientRewards.tsx");
 check("the signup page reads ?ref, remembers it, tells the visitor, and saves it with the new account", /referralCodeFromSearch\(window\.location\.search\)/.test(signup) && /savePendingReferral\(referralCode\)/.test(signup) && /\.\.\.\(referralCode \? \{ referral_code: referralCode \} : \{\}\)/.test(signup) && /data-testid="referral-note"/.test(signup));
 check("the share link the rewards page hands out uses the same ?ref= name the signup reads", /\/portal\/signup\?ref=\$\{data\.profile\.referral_code\}/.test(rewards));
-check("the claimer runs on client pages only and shows nothing", /startsWith\("\/client"\) \? <Around><ReportProblem \/><ReferralClaimer \/><\/Around>/.test(app) && /return null;/.test(claimer));
+check("the claimer runs on client pages only and shows nothing", /\{inPortal \? <Around><ReportProblem \/><ReferralClaimer \/><\/Around>/.test(app) && /return null;/.test(claimer));
 check("the claimer calls the existing database function with its real argument name", /rpc\("nxq_claim_referral", \{ target_referral_code: code \}\)/.test(claimer));
 check("a code is applied once per person: a done flag is checked first and set after success or a final answer", /claimedReferralKey\(user\.id\)\)\) return/.test(claimer) && /!result\.error \|\| claimOutcome\(result\.error\.message\) === "done"/.test(claimer) && claimedReferralKey("u1") === "nxq-referral-done-v1-u1" && pendingReferralKey === "nxq-pending-referral-v1");
 check("two overlapping runs cannot both claim (guard flag, released at the end)", /let attempting = false;/.test(claimer) && /if \(attempting \|\| /.test(claimer) && /finally \{ attempting = false; \}/.test(claimer));

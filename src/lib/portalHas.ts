@@ -11,6 +11,7 @@ import { screenAttentionGateway } from "./screenAttentionMapConfig";
 import { siteDesignerOn } from "./siteDesignerConfig";
 import { siteAssistantGateway } from "./siteAssistantConfig";
 import { supabase } from "./supabaseClient";
+import { teamApi } from "./teamConfig";
 
 export const switchesOn: Record<PortalSwitch, boolean> = {
   designer: siteDesignerOn,
@@ -21,6 +22,7 @@ export const switchesOn: Record<PortalSwitch, boolean> = {
   membersLive: Boolean(ownerMembershipGateway),
   receptionistLive: Boolean(receptionistGateway),
   summaryLive: Boolean(summaryGateway),
+  team: Boolean(teamApi),
 };
 
 const freshFor = 5 * 60_000; // ask again after five minutes, and on every visit to the portal home

@@ -3,6 +3,7 @@ import { ArrowLeft, Images } from "lucide-react";
 import { CommerceNav } from "../components/CommerceNav";
 import { ProductImageManager } from "../components/ProductImageManager";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
+import { isMainLogin } from "../lib/staffAccess";
 
 type ProductRow = {
   id: string;
@@ -77,13 +78,13 @@ export function ClientCommerceProductImages() {
               <p className="subtle">Upload, remove, and reorder real storefront images from your phone or computer.</p>
             </div>
           </div>
-          <a className="icon-btn" href="/client/commerce">
+          {isMainLogin() ? <a className="icon-btn" href="/client/commerce">
             <ArrowLeft size={16} /> Commerce dashboard
-          </a>
+          </a> : null}
         </div>
 
         <div className="notice-card">
-          Upload up to 8 JPG, PNG, WEBP, or GIF photos per product. Photos stay private until you make the product visible on the Live store page.
+          Upload up to 8 JPG, PNG, WEBP, or GIF photos per product. {isMainLogin() ? "Photos stay private until you make the product visible on the Live store page." : "Photos stay private until somebody shows the product on the Show or hide page."}
         </div>
 
         {error ? <div className="auth-error" role="alert">{error}</div> : null}
