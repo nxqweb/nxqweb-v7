@@ -1,4 +1,4 @@
-import { ArrowRight, Gift, Sparkles } from "lucide-react";
+import { ArrowRight, Sparkles } from "lucide-react";
 import { appConfig } from "../lib/appConfig";
 import { foundingProgram } from "../lib/foundingProgram";
 
@@ -18,19 +18,12 @@ export function FoundingClientProgram() {
         <p className="px-sub" data-px-reveal>
           We are choosing a small group of businesses to help us shape Terium Web. Every spot is approved by hand, and you see the written terms before anything starts.
         </p>
-        <div className="px-grid3">
+        <div className="px-grid3 px-grid-pair">
           <article className="px-card" data-px-reveal data-px-spot>
             <Sparkles size={24} />
             <h3>{foundingProgram.testerSpots} testing spots</h3>
             <p>
-              {foundingProgram.testerDiscountPercent}% off for {foundingProgram.testerMonths} months. In return we ask for honest feedback and, only if you agree in writing, permission to share your results.
-            </p>
-          </article>
-          <article className="px-card" data-px-reveal data-px-spot>
-            <Gift size={24} />
-            <h3>{foundingProgram.freeSpots} founding spots</h3>
-            <p>
-              Free service under written terms. Terms apply, including that service can end if Terium Web stops operating. You will see the full terms before you accept.
+              {foundingProgram.testerDiscountPercent}% off for {foundingProgram.testerMonths} months. In return we ask for honest feedback and, only if you agree in writing, permission to share your results. Terms apply, and you will see them in full before you accept.
             </p>
           </article>
           <article className="px-card" data-px-reveal data-px-spot>

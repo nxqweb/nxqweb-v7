@@ -64,7 +64,7 @@ export function PublicExamples() {
       <div className="px-wrap">
         <div className="px-cta-band" data-px-reveal>
           <h2>Want one for your business?</h2>
-          <p className="px-sub">Tell us what you do and where. We set it up with you and look after it every month. The first month is free for new local clients.</p>
+          <p className="px-sub">Tell us what you do and where. We set it up with you and look after it every month. You can see a preview of your site before you pay.</p>
           <div className="px-btns">
             <a className="px-btn px-gold" data-px-wipe href="/contact">Talk to us <ArrowRight size={16} /></a>
             <a className="px-btn px-ghost" data-px-wipe href="/plans">See plans</a>

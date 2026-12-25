@@ -46,7 +46,7 @@ export function OwnerOutreachCard() {
             <article className="outreach-card" key={index} aria-hidden={index === 0 ? undefined : true} data-testid="outreach-card">
               <h3>{result.name}</h3>
               <p className="outreach-lead">Simple, good-looking websites for local businesses, set up and looked after for you.</p>
-              <p className="outreach-offer"><strong>First month free.</strong> After that $50 to $150 a month. Cancel any time.</p>
+              <p className="outreach-offer"><strong>See a preview before you pay.</strong> Plans are $50 to $150 a month. Cancel any time.</p>
               <ReviewQr value={result.plansUrl} label={`Scan to see the plans at ${result.siteHost}`} />
               <p className="outreach-scan">Scan to see plans, or visit <strong>{result.siteHost}/plans</strong></p>
               {result.phone ? <p className="outreach-phone">Call or text <strong>{result.phone}</strong></p> : null}

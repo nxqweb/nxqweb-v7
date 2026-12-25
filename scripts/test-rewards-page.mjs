@@ -36,6 +36,7 @@ check("the invite link is the same ?ref= link the signup page reads", /\/portal\
 check("the three steps use the program's real numbers, not fixed ones", /friendDiscount = wholeDollars\(program\.first_month_discount, 10\)/.test(page) && /reward = wholeDollars\(program\.reward, 10\)/.test(page) && /holdDays/.test(page) && /\{friendDiscount\} off/.test(page) && /\{reward\} off/.test(page));
 check("a closed program says so kindly and the code box is disabled", /Referrals are not open yet\. Your link is saved/.test(page) && /!program\.enabled/.test(page) && /Codes can be added once referrals open/.test(page));
 check("form boxes have real labels (link, code, grant statement) and messages are announced", /htmlFor="rewards-link"/.test(page) && /aria-label="Referral code"/.test(page) && /htmlFor="grant-statement"/.test(page) && /role="alert"/.test(page) && /role="status"/.test(page));
+check("the free grant is hidden unless someone already has it or the owner opens it again", /\{data\.grant_award \|\| data\.grant_application \|\| program\.grant_enrollment_open \? <OptionalSection/.test(page));
 check("the rarely needed parts are tucked away (code entry, grant, history)", (page.match(/<OptionalSection/g) || []).length === 3);
 check("jargon from the old page is gone from everything a person can read", ![...page.matchAll(/>([^<>{}]+)</g)].map((m) => m[1]).concat([...page.matchAll(/(?:title|hint|placeholder|aria-label)="([^"]+)"/g)].map((m) => m[1])).some((text) => /attribut|ledger|non-transferable|bounded|cohort|verified payment clears/i.test(text)));
 

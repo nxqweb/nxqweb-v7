@@ -58,8 +58,9 @@ const founding = read("src/components/FoundingClientProgram.tsx");
 const foundingCfg = read("src/lib/foundingProgram.ts");
 check("founding program shows no counter or invented scarcity", !/spots? (?:left|remaining)|only \d+ left|hurry|last chance|\d+ of \d+ (?:taken|claimed)/i.test(founding));
 check("founding program says terms apply and spots are hand-approved", /Terms apply/.test(founding) && /approved by hand/.test(founding));
-check("founding program numbers come from one config and it can be switched off", /testerSpots: 5/.test(foundingCfg) && /testerDiscountPercent: 50/.test(foundingCfg) && /testerMonths: 12/.test(foundingCfg) && /freeSpots: 10/.test(foundingCfg) && /enabled: true/.test(foundingCfg) && founding.includes("if (!foundingProgram.enabled) return null"));
+check("founding program numbers come from one config and it can be switched off", /testerSpots: 5/.test(foundingCfg) && /testerDiscountPercent: 50/.test(foundingCfg) && /testerMonths: 12/.test(foundingCfg) && /enabled: true/.test(foundingCfg) && founding.includes("if (!foundingProgram.enabled) return null"));
 check("apply is a plain email link to the support address, with no form or tracking", founding.includes("mailto:${appConfig.supportEmail}") && !/fetch\(|supabase|<form/i.test(founding));
+check("nothing free is promised: no free spots, no free month (owner decision 2026-12-24: pay first)", !/freeSpots|free service|founding spots/i.test(founding) && !/^\s*freeSpots/m.test(foundingCfg) && !/month is free|free month|first month/i.test(read("src/pages/PublicExamples.tsx") + home + read("src/pages/PublicPlans.tsx")));
 check("home page includes the founding program section", home.includes("<FoundingClientProgram />"));
 
 const ownerGraph = read("src/components/OwnerOverviewGraph.tsx");

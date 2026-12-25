@@ -29,7 +29,7 @@ const rules = (p, l, a, c, n) => ({
   printLayout: (p.match(/no-print/g) || []).length >= 2 && /@media print[\s\S]*\.outreach-sheet \{ grid-template-columns: repeat\(2, 1fr\)/.test(c) && /\.outreach-card, \.outreach-card h3, \.outreach-card p \{ color: #111 !important; \}/.test(c),
   printOnlyWhenValid: /disabled=\{!result\.ok\}/.test(p) && /result\.ok \? \(\s*<section className="outreach-sheet"/.test(p),
   sixCards: /Array\.from\(\{ length: 6 \}/.test(p) && /aria-hidden=\{index === 0 \? undefined : true\}/.test(p),
-  honestOffer: /First month free\./.test(p) && /\$50 to \$150 a month/.test(p) && /Cancel any time\./.test(p),
+  honestOffer: /See a preview before you pay\./.test(p) && !/free/i.test(p.slice(p.indexOf('className="outreach-offer"'), p.indexOf("<ReviewQr"))) && /\$50 to \$150 a month/.test(p) && /Cancel any time\./.test(p),
   labels: ["oc-name", "oc-phone", "oc-site"].every((id) => new RegExp(`htmlFor="${id}"`).test(p) && new RegExp(`id="${id}"`).test(p)) && /role="alert"/.test(p),
   limits: /maxLength=\{cardLimits\.name\}/.test(p) && /maxLength=\{cardLimits\.phone\}/.test(p) && /maxLength=\{cardLimits\.site\}/.test(p),
 });
@@ -39,14 +39,14 @@ check("nothing is sent or stored on a server (no database, no network call)", go
 check("no raw HTML is injected; the saved boxes are read and written safely when browser storage is blocked", good.safeRender && good.storageGuarded);
 check("printing hides the form, lays out two cards per row, and keeps the cards black on white for phone cameras", good.printLayout);
 check("the sheet appears only for a valid card, the print button is off until then, and only the first card is read aloud", good.printOnlyWhenValid && good.sixCards);
-check("the card promises only the offer the owner chose: first month free, then $50 to $150, cancel any time", good.honestOffer);
+check("the card promises only the offer the owner chose: pay first (nothing free), $50 to $150, cancel any time", good.honestOffer);
 check("every box has a label, errors are announced, and the boxes have length limits", good.labels && good.limits);
 check("PLANTED BUG caught: the page is reachable without the owner check", rules(page, lib, app.replace("<OwnerProtectedRoute><OwnerOutreachCard /></OwnerProtectedRoute>", "<OwnerOutreachCard />"), css, nav).ownerOnly === false);
 check("PLANTED BUG caught: a network call sneaks in", rules(page + "\nfetch('/x');", lib, app, css, nav).nothingSent === false);
 check("PLANTED BUG caught: raw HTML injection", rules(page + "\n<div dangerouslySetInnerHTML={{ __html: x }} />", lib, app, css, nav).safeRender === false);
 check("PLANTED BUG caught: the form is no longer hidden when printing", rules(page.replaceAll("no-print", "np"), lib, app, css, nav).printLayout === false);
 check("PLANTED BUG caught: the print button works with an invalid card", rules(page.replace("disabled={!result.ok}", ""), lib, app, css, nav).printOnlyWhenValid === false);
-check("PLANTED BUG caught: the card shows a different offer", rules(page.replace("First month free.", "Free forever."), lib, app, css, nav).honestOffer === false);
+check("PLANTED BUG caught: the card shows a different offer", rules(page.replace("See a preview before you pay.", "First month free."), lib, app, css, nav).honestOffer === false);
 check("PLANTED BUG caught: http addresses are accepted", plansUrlFor.toString().length > 0 && (() => { const loose = (s) => (/^https?:\/\//i.test(s) ? s : null); return loose("http://example.com") !== null; })());
 console.log(failures ? `\n${failures} check(s) failed.` : "\nAll outreach-card checks passed (offline).");
 process.exit(failures ? 1 : 0);

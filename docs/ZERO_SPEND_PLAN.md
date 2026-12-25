@@ -27,8 +27,8 @@ This file is the reference for that period. Prices and free-tier terms of outsid
 | Booking payments (Stripe Connect), shopper accounts (needs email confirmation at volume), referral credits on invoices | Stripe live / email domain | Off; booking stays request-only; guest checkout; referral credits stay dormant |
 
 ## 3. Getting paid with no card (manual, simple, honest)
-- Agree the price in writing (the outreach kit's written summary email). After the free month, the client pays you directly by a method both of you are comfortable with (cash, check, bank transfer, or a payment app). Check each app's own rules about business payments, and keep a simple record (date, client, amount, what it was for) for taxes. This is not tax or legal advice.
-- Keep one habit: on the day someone says yes, put the day-30 invoice date in your phone calendar. A free first month needs no code: no invoice until day 30.
+- Agree the price in writing (the outreach kit's written summary email). The client pays the first month before the site is built (owner decision 2026-12-24), directly by a method both of you are comfortable with (cash, check, bank transfer, or a payment app). Check each app's own rules about business payments, and keep a simple record (date, client, amount, what it was for) for taxes. This is not tax or legal advice.
+- Keep one habit: on the day a payment arrives, put the next payment date in your phone calendar.
 - NXQX's Stripe customer link screen and the sandbox stay as they are; nothing live is connected.
 
 ## 4. What to do month by month (all free)
@@ -36,7 +36,7 @@ This file is the reference for that period. Prices and free-tier terms of outsid
 |---|---|---|
 | Now to Oct 22 | Nothing risky. Optional: build the first 30-50 businesses list | Owner |
 | Oct 22+ | Deploy day (four migrations, functions, one site deploy), practice order, then tell the candle client | Owner + Claude |
-| Months 1-2 | In-person and phone outreach with the printed card; aim for 3-5 pilot clients on the free first month; get the candle shop's written OK for a short case study | Owner |
+| Months 1-2 | In-person and phone outreach with the printed card; aim for 3-5 pilot clients who pay the first month up front; get the candle shop's written OK for a short case study | Owner |
 | Months 2-4 | Convert pilots to paying; fix every surprise they hit (friction list); promote Booking and/or Membership only if a real client asks for it | Owner + Claude |
 | Months 3-6 | Keep clients few and happy; collect referrals by hand; record what clients ask for (this is the feature list for when money exists) | Owner |
 | Months 6-9 | Use real revenue (even small) to decide the purchase order in section 5 | Owner |

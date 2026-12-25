@@ -28,7 +28,7 @@
 ### Decisions recorded 2026-11-12 (owner took the recommended defaults; see `docs/OWNER_DECISION_SHEET.md`)
 - **B1 cancel:** the owner switches the live site OFF by hand (the take-down to-do from migration 285 exists); data kept 30 days.
 - **B2 deletion:** the client asks in the portal; the owner verifies by replying from the account email and runs the deletion by hand. No automated deleter before the lawyer read.
-- **B3 free first month / founding discounts:** tracked by hand on the lifecycle screen; no auto-invoicing until Stripe is live.
+- **B3 free first month / founding discounts:** CHANGED 2026-12-24: no free month and no free spots, first payment before the build. The 50% testing spots stay. Before: tracked by hand on the lifecycle screen; no auto-invoicing until Stripe is live.
 - **B4 product lines:** sell Business now; Commerce and Menu request-only; do NOT sell Booking, Membership or Property yet.
 - **B5 SSL expiry check:** parked; Netlify renews certificates itself; the owner looks at Netlify by hand monthly.
 
@@ -46,7 +46,7 @@
 | C9 | Turn the photo panel on (after A6 and a Scanii usage check) | no |
 
 ## D. Recommended order
-1. **Now (pilot, no spend):** finish the candle store practice order, then onboard 2-5 local clients by hand using `docs/NEXT_LOCAL_CLIENT_PLAYBOOK.md`. Promise only what exists: "I build it, host it, handle changes for you, you see your leads in your portal, the first month is free."
+1. **Now (pilot, no spend):** finish the candle store practice order, then onboard 2-5 local clients by hand using `docs/NEXT_LOCAL_CLIENT_PLAYBOOK.md`. Promise only what exists: "I build it, host it, handle changes for you, you see your leads in your portal, and you see a preview before you pay."
 2. **First paid step, once there is revenue:** A1 (live Stripe) and A3 (email). These remove the two manual chores that hurt most (billing and lead notices).
 3. **Then A2 (AI key)**, then C1 (chatbot), C8 (AI Desk save switch), and the AI-written monthly review.
 4. **Before the public launch:** A4 (production), A5 (legal), A6 (scanner), B1/B2 decisions, A8 (10 clean runs and your sign-off).

@@ -126,7 +126,8 @@ export function ClientRewards() {
             : (data.referrals || []).map((row) => <div className="owner-message-card" key={row.id}><strong>{referralStatusSentence(row.status, row.hold_until)}</strong><span className="subtle rewards-meta">Joined with your link on {new Date(row.attributed_at).toLocaleDateString()}</span></div>)}
         </section>
 
-        <OptionalSection defaultOpen={Boolean(data.grant_award || data.grant_application)} title="Founding Business Grant" hint="A small group of early clients may be chosen for a managed website grant.">
+        {/* The free grant is not offered any more (owner, 2026-12-24). Shown only to someone who already applied or was chosen, or if the owner opens it again. */}
+        {data.grant_award || data.grant_application || program.grant_enrollment_open ? <OptionalSection defaultOpen={Boolean(data.grant_award || data.grant_application)} title="Founding Business Grant" hint="A small group of early clients may be chosen for a managed website grant.">
           <p className="subtle">Ten clients chosen by the owner among the first 10,000 paying clients. One basic website per business, up to {wholeDollars(program.grant_monthly_cost_cap, 50)} of Terium cost a month. No cash value, and it does not cover domains, ads or outside fees.</p>
           {data.grant_award ? <div className="auth-success" role="status">{grantStatusSentence(data.grant_award.status)}</div>
             : data.grant_application ? <div className="status-summary">{grantStatusSentence(data.grant_application.status, data.grant_application.cohort_position)}</div>
@@ -136,7 +137,7 @@ export function ClientRewards() {
               <p className="subtle">{statement.trim().length} of at least 30 characters</p>
               <button className="wide-btn" type="button" disabled={busy || statement.trim().length < 30} onClick={() => void call("nxq_submit_founding_grant_application", { target_statement: statement }, "Application sent. We will review it.")}><ShieldCheck size={16} /> Send application</button>
             </> : <div className="empty-state">Applications are not open yet.</div>}
-        </OptionalSection>
+        </OptionalSection> : null}
 
         <OptionalSection defaultOpen={false} title="Credit history" hint="Every credit added or used on your account.">
           {(data.ledger || []).length === 0 ? <div className="empty-state">No credit entries yet.</div>
