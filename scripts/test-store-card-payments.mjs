@@ -76,6 +76,7 @@ function pretendDb(opts = {}) {
   const note = (name, value) => { calls.push([name, value]); if (opts.fail === name) throw new Error("db down"); };
   const deps = (fake) => ({
     createOrder: async (input) => { note("createOrder", input); if (opts.refuse) return { ok: false, message: opts.refuse }; if (row.status === "none") row.status = "creating"; return { ok: true, order: { ...row } }; },
+    websites: async (slug) => { note("websites", slug); return slug === row.store_slug ? opts.websites ?? [] : []; },
     sessionOpened: async (id, session) => { note("sessionOpened", session); row.session_id = session; row.status = "open"; return opts.notRecorded !== true; },
     paid: async (session, account) => {
       note("paid", session);
@@ -115,6 +116,31 @@ const basket = { slug: "card-shop", items: [], customer: {} };
   check("pressing pay twice gives the same page, never a second payment", again.ok && again.url === first.url && w.fake.sessions.size === 1);
   w.fake.payNow("cs_test_Pretend1"); w.db.row.status = "paid";
   check("a paid checkout cannot be paid again", (await core.startCardOrder(basket, w.deps, config())).reason === "already_paid");
+}
+// ---------------------------------------------------------------- coming back to the client's own website
+{
+  const HOME = "https://maple.example.com"; const ours = "https://stores.example.test/store/card-shop";
+  const back = async (from, opts = { websites: [`${HOME}/`] }) => {
+    const w = world(opts); const result = await core.startCardOrder({ ...basket, from }, w.deps, config());
+    const form = new URLSearchParams(w.fake.log[0]?.body ?? ""); return { w, result, done: form.get("success_url"), left: form.get("cancel_url") };
+  };
+  const home = await back(HOME);
+  check("a shopper who pays on the client's own website comes back to the shop there, paid or not", home.result.ok && home.done === `${HOME}/shop?card=done&session={CHECKOUT_SESSION_ID}` && home.left === `${HOME}/shop?card=back`, home.done);
+  const strangers = ["https://evil.example", `${HOME}.evil.example`, "https://maple.example.com@evil.example", "https://evil.example/https://maple.example.com", "http://maple.example.com", `${HOME}:8443`, `${HOME}/other`, "https://abc123--maple.example.com", "https://www.maple.example.com", "null", "", "javascript:alert(1)"];
+  const sent = []; for (const from of strangers) sent.push(await back(from));
+  check("any address that is not on file for this client is ignored: the payment works and leads to our own address", sent.every((s) => s.result.ok && s.done === `${ours}?card=done&session={CHECKOUT_SESSION_ID}` && s.left === `${ours}?card=back`), strangers.filter((_, i) => !sent[i].done?.startsWith(`${ours}?`)).join());
+  const none = await back(HOME, { websites: [] }); const odd = await back("https://evil.example", { websites: ["http://evil.example", "https://evil.example/page", "evil.example", null] });
+  check("a client without a website, or with an address on file that is not a plain https one, gets our own address", none.done.startsWith(`${ours}?`) && odd.done.startsWith(`${ours}?`));
+  const own = await back("https://stores.example.test", { fail: "websites" });
+  check("on our own address nothing is looked up and nothing changed", own.result.ok && own.w.db.did("websites") === 0 && own.done.startsWith(`${ours}?`));
+  const unread = await back(HOME, { fail: "websites" });
+  check("the addresses cannot be read: try again, with no order made and no stock held", !unread.result.ok && unread.result.retry && unread.w.db.did("createOrder") === 0 && unread.w.fake.log.length === 0);
+  const slow = world({ websites: [HOME] }, { on: (r, n) => (n === 1 ? "down" : null) });
+  await core.startCardOrder({ ...basket, from: HOME }, slow.deps, config()); const retried = await core.startCardOrder({ ...basket, from: HOME }, slow.deps, config());
+  check("the same checkout sent twice is word for word the same request to Stripe", retried.ok && slow.fake.log[0].body === slow.fake.log[1].body && slow.fake.log[0].headers["Idempotency-Key"] === slow.fake.log[1].headers["Idempotency-Key"]);
+  check("only websites count: a store-only project has no shop page to come back to", core.websitesOnFile([{ production_url: HOME, github_repo: "maple-website" }, { production_url: "https://b.example.com", github_repo: "maple-storefront" }, { production_url: null, github_repo: "c" }, { production_url: "https://d.example.com", github_repo: null }]).join() === `${HOME},https://d.example.com`);
+  const checkoutFunction = read("supabase/functions/store-card-checkout/index.ts"); const runtime = read("supabase/functions/_shared/store-card/runtime.ts");
+  check("the function reads the address from the browser's own Origin line and the list only by this store's client", /from: req\.headers\.get\("origin"\)/.test(checkoutFunction) && !/body\??\.(from|site|return|origin)/.test(checkoutFunction) && /from\("commerce_storefronts"\)\.select\("client_id"\)\.eq\("store_slug", slug\)/.test(runtime) && /from\("project_deployment_configs"\)[^;]*\.eq\("client_id", store\.data\.client_id\)/.test(runtime));
 }
 {
   const w = world({}, { on: (r, n) => (n === 1 ? "down" : null) });

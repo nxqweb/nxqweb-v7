@@ -33,12 +33,13 @@ A client's website shows their store at `/shop` and their booking page at `/book
 - **App:** `src/lib/sitePlace.ts` translates the addresses, `src/components/WebsiteAround.tsx` draws the menu, `src/lib/siteLook.ts` reads the look. A shop with a look of its own (such as the glass bubble store) keeps it; only the menu around it follows the website.
 - **Kept apart:** only `/shop`, `/book` and the app's script and picture folders are passed on. Portal, owner and sign-in pages do not exist on a client's address, and shoppers never sign in there: "My account" opens on our own address.
 - **Search:** on a client's address our own address is never named as the main one (`on-site` in `netlify/edge-functions/public-words.ts`).
+- **Paying by card:** the shopper comes back to `/shop` on the website they paid from (owner's yes, 2026-12-25). Only to an address that our own functions saved for this store's client (`project_deployment_configs.production_url`), compared as a whole; any other address leads to the store on our own address, as before. The browser cannot choose. Code: `shopAddress` in `supabase/functions/_shared/store-card/core.ts`.
 
 Needs: a functions deploy, a site publish, the setting `NXQ_CHECKOUT_RETURN_BASE_URL` (already used by card payments), then a rebuild of the client's website. No database change.
 
 Known limits:
 - Opening or closing a store or booking page changes the menu only at the next build of the website. Until then a closed page says in plain words that it is not available.
-- After paying by card the shopper comes back to the store on our own address. Bringing them back to the client's address changes the payment code and waits for the owner's decision.
+- A website that is not published yet has no address on file, so a test payment from its preview comes back to the store on our own address.
 - A moving background of the website is not drawn behind the shop and booking pages; they use its light or dark and its colors.
 - Forwarding was tested with a stand-in for Netlify, not on Netlify itself.
 

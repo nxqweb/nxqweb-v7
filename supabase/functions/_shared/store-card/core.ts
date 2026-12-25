@@ -8,6 +8,7 @@ import {
   readAccount, readAccountLink, readEvent, readKeyMode, readRefund, readRefundList, readSession, sessionPattern, signatureOk,
   type KeyMode, type SessionFacts, type StripeAnswer, type StripeRequest,
 } from "./stripe.ts";
+import { siteOrigin } from "../search-files.mjs";
 
 export type CardOrder = {
   payment_id: string; order_id: string; order_number: string; account_id: string; livemode: boolean; status: string; session_id: string | null; amount_minor: number; currency: string;
@@ -20,6 +21,8 @@ type Outcome = { ok: boolean; known?: boolean; reason?: string; bounced_before?:
 export type Deps = {
   // message is set only when the database refused on purpose, with words meant for the shopper
   createOrder: (input: { slug: string; items: unknown; customer: unknown; live: boolean }) => Promise<{ ok: true; order: CardOrder } | { ok: false; message: string }>;
+  // The website addresses on file for the client who owns this store. Only our own functions write them; no client and no shopper can.
+  websites: (slug: string) => Promise<string[]>;
   sessionOpened: (paymentId: string, sessionId: string) => Promise<boolean>;
   paid: (session: SessionFacts, accountId: string) => Promise<Outcome>;
   closed: (input: { paymentId: string | null; sessionId: string | null; accountId: string; outcome: "expired" | "cancelled" | "failed" }) => Promise<Outcome>;
@@ -48,7 +51,7 @@ const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{1
 function setup(config: Config): { ok: true; mode: KeyMode; site: string } | Refusal {
   const key = readKeyMode(config.secretKey, config.liveAllowed);
   if (!key.ok) return no(key.reason);
-  // Shoppers and clients only ever come back to this one address, set by the platform. A caller can never choose it.
+  // Clients come back to this one address, set by the platform. Shoppers too, unless they pay on the client's own website (shopAddress below).
   try { const url = new URL(config.siteUrl); if (url.protocol === "https:" && !url.username && !url.password) return { ok: true, mode: key.mode, site: url.origin }; } catch { /* below */ }
   return no("site_address_invalid");
 }
@@ -63,10 +66,26 @@ export type ShopperResult = { ok: true; state: "pay"; url: string; session_id: s
 const seen = (order: CardOrder, state: "paid" | "open" | "closed", url = ""): ShopperResult =>
   ({ ok: true, state, order_number: order.order_number, total: Number(order.total ?? 0), currency: order.currency, test: !order.livemode, ...(url ? { url } : {}) });
 
-export async function startCardOrder(input: { slug: string; items: unknown; customer: unknown }, deps: Deps, config: Config): Promise<ShopperResult> {
+// The websites among a client's projects. A store-only project (its repository ends in "-storefront") is a store by itself and has no /shop page to come back to.
+export const websitesOnFile = (rows: { production_url: string | null; github_repo: string | null }[]) =>
+  rows.filter((row) => row.production_url && !/-storefront$/i.test(row.github_repo ?? "")).map((row) => row.production_url as string);
+
+// Where the shopper comes back to: the store on our own address, or the shop on the client's own website when they pay from there. "from" is only a question: an address
+// that is not on file for THIS store's client gets our own address, never a refusal and never a redirect to somewhere unknown.
+async function shopAddress(from: string, slug: string, ours: string, deps: Deps): Promise<string> {
+  const asked = siteOrigin(from);
+  const website = asked && asked !== ours && (await deps.websites(slug)).some((address) => siteOrigin(address) === asked);
+  return website ? `${asked}/shop` : `${ours}/store/${slug}`;
+}
+
+export async function startCardOrder(input: { slug: string; items: unknown; customer: unknown; from?: string }, deps: Deps, config: Config): Promise<ShopperResult> {
   const ready = setup(config);
   if (!ready.ok) return ready;
   if (!slugPattern.test(input.slug || "") || input.slug.length > 120) return no("store_invalid");
+
+  // Asked before anything is saved or held. No answer means "try again" and not our own address: the same payment sent to Stripe twice must name the same address both times.
+  let store: string;
+  try { store = await shopAddress(input.from ?? "", input.slug, ready.site, deps); } catch { return no("website_not_read", true); }
 
   let placed;
   try { placed = await deps.createOrder({ slug: input.slug, items: input.items, customer: input.customer, live: ready.mode === "live" }); } catch { return no("order_not_saved", true); }
@@ -84,7 +103,6 @@ export async function startCardOrder(input: { slug: string; items: unknown; cust
     return no("start_again");
   }
 
-  const store = `${ready.site}/store/${order.store_slug}`;
   const page = await ask(deps, () => buildSessionRequest(config.secretKey, {
     paymentId: order.payment_id, accountId: order.account_id, currency: order.currency, amountMinor: order.amount_minor, shippingMinor: order.shipping_minor, lines: order.lines,
     orderNumber: order.order_number, email: order.email, expiresAt: order.expires_at, successUrl: `${store}?card=done&session={CHECKOUT_SESSION_ID}`, cancelUrl: `${store}?card=back`,
