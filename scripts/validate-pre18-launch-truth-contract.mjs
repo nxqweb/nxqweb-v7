@@ -76,8 +76,8 @@ const checks = [
   ],
   [
     "Client domain policy remains BYO and never asks NXQ to own or renew the client domain",
-    domainStatus.includes("purchase it from a registrar in your own name first") &&
-      domainStatus.includes("does not sell, register, own, renew, or take registrar credentials"),
+    domainStatus.includes("buy it in your own name at any domain company") &&
+      domainStatus.includes("does not sell, register, own or renew domains today, and never asks for your password there"),
   ],
   [
     "Owner command center treats failed operational reads as unavailable instead of healthy zeroes",

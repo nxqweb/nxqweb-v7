@@ -12,7 +12,7 @@ export const portalSearchPhrases: SearchPhrase[] = [
   { href: "/client/billing", phrases: ["invoice", "receipt", "pay", "payment", "cancel plan", "change plan", "upgrade"] },
   { href: "/client/business/leads", phrases: ["contacts", "messages", "who contacted me", "enquiries"] },
   { href: "/client/business/changes", phrases: ["edit my website", "change my site", "update text", "redesign"] },
-  { href: "/client/domain", phrases: ["web address", "url", "dot com", "custom domain"] },
+  { href: "/client/domain", phrases: ["web address", "url", "dot com", "custom domain", "find a domain", "buy a domain", "domain name ideas"] },
   { href: "/client/security-privacy", phrases: ["delete my data", "download my data", "export my data", "privacy"] },
   { href: "/client/shield", phrases: ["security", "spam", "bots", "hacked", "is my site safe", "is my site down", "backup", "ssl"] },
   { href: "/client/members", phrases: ["membership", "member list", "renewals"] },

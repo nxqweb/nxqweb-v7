@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { ArrowLeft, Check, CheckCircle2, CircleAlert, Clock3, Globe2, RefreshCcw, ShieldAlert } from "lucide-react";
-import { domainSafetyRules, getDomainGuide } from "../lib/domainGuides";
+import { DomainNameFinder } from "../components/DomainNameFinder";
+import { domainSafetyRules, getDomainGuide, readDnsInstructions } from "../lib/domainGuides";
 import { clientDomainPolicy } from "../lib/appConfig";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
 
@@ -129,15 +130,19 @@ export function ClientDomainStatus() {
           <div className="empty-state">
             <Globe2 size={22} />
             <strong>No domain submitted yet</strong>
-            <p>You can submit the domain you already own from Settings. If you do not have one, purchase it from a registrar in your own name first; Terium Web does not sell, register, own, renew, or take registrar credentials for client domains.</p>
-            <a className="wide-btn" href="/client/settings" style={{ width: "auto" }}>Open domain settings</a>
+            <p>Already own a domain? Enter it on your dashboard, under Domain setup, and we connect it for you. If you don't have one, find a name below and buy it in your own name at any domain company, then enter it there. Terium Web does not sell, register, own or renew domains today, and never asks for your password there.</p>
+            <a className="wide-btn" href="/client#domain-setup" style={{ width: "auto" }}>Connect my domain</a>
           </div>
         ) : null}
 
+        {!loading && !error && !domains.some((domain) => domain.status !== "failed") ? <DomainNameFinder /> : null}
+
         <div className="domain-guide-list">
           {domains.map((domain) => {
-            const connected = domain.automation_state === "connected" && ["active", "ready"].includes(domain.ssl_status);
-            const action = domain.automation_state === "action_required" || Boolean(domain.action_required_message);
+            const denied = domain.status === "failed";
+            const instructions = readDnsInstructions(domain.dns_instructions);
+            const connected = !denied && domain.automation_state === "connected" && ["active", "ready"].includes(domain.ssl_status);
+            const action = !denied && !connected && (domain.automation_state === "action_required" || Boolean(domain.action_required_message));
             const guide = getDomainGuide(domain.registrar_name, domain.dns_provider);
             return (
               <article className={`panel domain-guide-card ${connected ? "connected" : action ? "action-required" : "checking"}`} key={domain.id}>
@@ -149,7 +154,7 @@ export function ClientDomainStatus() {
                       <p className="subtle">DNS {label(domain.dns_status)} · SSL {label(domain.ssl_status)}</p>
                     </div>
                   </div>
-                  <span className="status-summary">{connected ? "connected" : action ? "action required" : "Terium checking"}</span>
+                  <span className="status-summary">{denied ? "stopped" : connected ? "connected" : action ? "action required" : "Terium checking"}</span>
                 </div>
 
                 {connected ? (
@@ -178,7 +183,13 @@ export function ClientDomainStatus() {
                     {domain.dns_instructions ? (
                       <div className="domain-exact-instructions">
                         <span>Exact Terium Web instructions</span>
-                        <pre>{domain.dns_instructions}</pre>
+                        {instructions.records.length ? (
+                          <table className="domain-record-table">
+                            <thead><tr><th scope="col">Type</th><th scope="col">Name</th><th scope="col">Value</th></tr></thead>
+                            <tbody>{instructions.records.map((record) => <tr key={`${record.type}-${record.name}`}><td data-label="Type">{record.type}</td><td data-label="Name">{record.name}</td><td data-label="Value">{record.value}</td></tr>)}</tbody>
+                          </table>
+                        ) : null}
+                        {instructions.rest ? <pre>{instructions.rest}</pre> : null}
                       </div>
                     ) : (
                       <div className="auth-error">The exact DNS record is still being prepared. Do not guess or change records yet.</div>
@@ -191,21 +202,23 @@ export function ClientDomainStatus() {
                   </section>
                 ) : null}
 
-                {!connected && !action ? (
+                {denied ? <p>We stopped this domain, so it isn't connected to your website. Send us a message if you think that's a mistake, or enter a different domain from your dashboard.</p> : null}
+
+                {!connected && !action && !denied ? (
                   <div className="domain-checking-state">
                     <Clock3 size={18} />
                     <div><strong>Terium Web is checking automatically</strong><p>No change is required unless this card switches to Action required.</p></div>
                   </div>
                 ) : null}
 
-                {domain.automation_error && !action ? <p className="subtle">Last automatic check needs another retry. Terium will keep the detailed provider error internal.</p> : null}
+                {domain.automation_error && !action && !denied ? <p className="subtle">Last automatic check needs another retry. Terium will keep the detailed provider error internal.</p> : null}
                 <div className="domain-meta-grid">
                   <span><strong>Registrar</strong>{domain.registrar_name || "Not specified"}</span>
                   <span><strong>DNS provider</strong>{domain.dns_provider || "Not specified"}</span>
                   <span><strong>Last checked</strong>{domain.last_checked_at ? new Date(domain.last_checked_at).toLocaleString() : "Not checked yet"}</span>
                   <span><strong>Next automatic check</strong>{domain.next_check_at ? new Date(domain.next_check_at).toLocaleString() : "Not scheduled"}</span>
                 </div>
-                <button className="wide-btn" type="button" disabled={busy === domain.id || !domain.automation_enabled || connected} onClick={() => void recheck(domain)}>
+                <button className="wide-btn" type="button" disabled={busy === domain.id || !domain.automation_enabled || connected || denied} onClick={() => void recheck(domain)}>
                   <RefreshCcw size={16} /> {busy === domain.id ? "Queuing fresh check..." : connected ? "Domain connected" : "I made the change — check again"}
                 </button>
               </article>

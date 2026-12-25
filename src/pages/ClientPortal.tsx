@@ -1220,30 +1220,15 @@ export function ClientPortal() {
   }
 
   function getDomainStatusLabel(status: string) {
-    const normalizedStatus = status.toLowerCase();
-    if (normalizedStatus === "owner_review") return "Domain request under review";
-    if (normalizedStatus === "waiting_dns") return "Domain approved - DNS setup pending";
-    if (normalizedStatus === "connected") return "Domain connected";
-    if (normalizedStatus === "failed") return "Domain request needs attention";
-    return formatStatus(status);
-  }
-
-  function getDomainSummaryTitle(status: string) {
-    const normalizedStatus = status.toLowerCase();
-    if (normalizedStatus === "owner_review") return "Domain request under review";
-    if (normalizedStatus === "waiting_dns") return "Domain approved";
-    if (normalizedStatus === "connected") return "Domain connected";
-    if (normalizedStatus === "failed") return "Domain needs attention";
-    return "Domain request received";
+    if (status === "connected") return "Domain connected";
+    if (status === "failed") return "Domain stopped";
+    return "Connecting your domain";
   }
 
   function getDomainSummaryMessage(status: string) {
-    const normalizedStatus = status.toLowerCase();
-    if (normalizedStatus === "owner_review") return "We received your domain request and are reviewing it before DNS setup begins.";
-    if (normalizedStatus === "waiting_dns") return "Your domain was approved. DNS setup is the next step, and instructions will stay visible below.";
-    if (normalizedStatus === "connected") return "Your domain is connected to your website.";
-    if (normalizedStatus === "failed") return "This domain request needs attention. Ask the assistant below or check the notes.";
-    return "We received your domain request and will place updates below.";
+    if (status === "connected") return "Your domain is connected to your website.";
+    if (status === "failed") return "We stopped this domain. You can enter a different one, or send us a message.";
+    return "We're connecting your domain. Open Domain status for the settings to enter where you bought it. It goes live by itself after that.";
   }
 
   async function submitDomainRequest() {
@@ -1251,11 +1236,11 @@ export function ClientPortal() {
     setErrorMessage("");
 
     if (!supabase) {
-      setErrorMessage("Domain requests are temporarily unavailable. Please try again later.");
+      setErrorMessage("Connecting a domain is temporarily unavailable. Please try again later.");
       return;
     }
     if (!client) {
-      setErrorMessage("Your client profile must be loaded before a domain request can be submitted.");
+      setErrorMessage("Your client profile must be loaded before you can connect a domain.");
       return;
     }
 
@@ -1279,11 +1264,11 @@ export function ClientPortal() {
       });
 
       if (domainResult.error) {
-        setErrorMessage("The domain request could not be submitted. No DNS or ownership changes were made.");
+        setErrorMessage("The domain could not be saved. Nothing about it was changed.");
         return;
       }
 
-      setNotice("Domain request submitted for review.");
+      setNotice("Got it. Open Domain status in a few minutes for the settings to enter where you bought the domain.");
       setDomainName("");
       setDomainRegistrar("");
       setDomainDnsProvider("");
@@ -1291,7 +1276,7 @@ export function ClientPortal() {
       setDomainOwnershipConfirmed(false);
       await loadClientPortalData({ keepNotice: true });
     } catch {
-      setErrorMessage("The domain request could not be submitted. No DNS or ownership changes were made.");
+      setErrorMessage("The domain could not be saved. Nothing about it was changed.");
     } finally {
       setIsSubmittingDomain(false);
     }
@@ -1539,13 +1524,13 @@ export function ClientPortal() {
             <section className="panel panel-wide setup-complete-card"><div className="panel-title"><CheckCircle2 size={20} /><h2>Website setup submitted</h2></div><p className="subtle">Your website setup sheet has been submitted for review. The setup form is now out of the way, and this portal will focus on project messages, files, approvals, and progress updates.</p>{["approved", "active", "overdue"].includes(clientDecisionStatus) ? <p><a className="icon-btn" data-testid="redesign-link" href="/client/business/changes?mode=redesign">Redesign my website</a></p> : null}</section>
           )}
 
-          <section className="panel panel-wide domain-panel">
+          <section className="panel panel-wide domain-panel" id="domain-setup">
             <div className="panel-title"><CheckCircle2 size={20} /><h2>Domain setup</h2></div>
             {!domainsVerified ? (
               <div className="empty-state">Domain status could not be verified right now. Domain controls stay unavailable until a successful refresh.</div>
-            ) : !hasDomainRequests ? (
+            ) : !hasDomainRequests || latestDomain?.status === "failed" ? (
               <div className="domain-connect-card">
-                <div className="domain-connect-copy"><strong>Connect a domain you own</strong><p>Add the domain you want connected to your website. We can help with setup, but you keep ownership and can repoint it later.</p></div>
+                <div className="domain-connect-copy"><strong>Connect a domain you own</strong><p>Add the domain you want connected to your website. We can help with setup, but you keep ownership and can repoint it later.</p><p>Don't have one yet? <a href="/client/domain">Find a domain name</a>.</p></div>
                 <p className="subtle">Not sure what these words mean? Domain<HelpTerm term="domain" /> Registrar<HelpTerm term="registrar" /> DNS provider<HelpTerm term="dns" /> You can leave the ones you do not know empty and we will help.</p>
                 <div className="domain-form-grid">
                   <label className="domain-field"><span>Domain name</span><input placeholder="example.com" value={domainName} onChange={(event) => setDomainName(event.target.value)} /></label>
@@ -1554,15 +1539,15 @@ export function ClientPortal() {
                   <label className="domain-field domain-field-wide"><span>Domain notes</span><textarea placeholder="Tell us if this domain already has email, a live website, or special DNS setup." value={domainNotes} onChange={(event) => setDomainNotes(event.target.value)} /></label>
                 </div>
                 <label className="domain-ownership-box"><input checked={domainOwnershipConfirmed} onChange={(event) => setDomainOwnershipConfirmed(event.target.checked)} type="checkbox" /><span>I confirm I purchased and own or control this domain. I keep ownership, renewal responsibility, and registrar access. Terium Web only provides DNS instructions, verifies the connection, and monitors SSL; Terium Web will never ask for my registrar password or take ownership of the domain.</span></label>
-                <button className="wide-btn" disabled={isSubmittingDomain || !client} onClick={() => void submitDomainRequest()} type="button">{isSubmittingDomain ? "Submitting domain..." : "Submit domain request"}</button>
+                <button className="wide-btn" disabled={isSubmittingDomain || !client} onClick={() => void submitDomainRequest()} type="button">{isSubmittingDomain ? "Saving..." : "Connect my domain"}</button>
               </div>
             ) : (
-              <div className="domain-summary-card"><strong>{getDomainSummaryTitle(latestDomain?.status || "")}</strong><p>{getDomainSummaryMessage(latestDomain?.status || "")}</p></div>
+              <div className="domain-summary-card"><strong>{getDomainStatusLabel(latestDomain?.status || "")}</strong><p>{getDomainSummaryMessage(latestDomain?.status || "")}</p><p><a href="/client/domain">Open Domain status</a></p></div>
             )}
 
             {domainsVerified ? <div className="domain-status-list">
-              {clientDomains.length === 0 ? <div className="empty-state">No domain requests yet.</div> : null}
-              {clientDomains.map((domain) => <article className="domain-status-card" key={domain.id}><div className="domain-status-top"><strong>{domain.domain_name}</strong><span>{getDomainStatusLabel(domain.status)}</span></div><p className="domain-meta">Registrar: {domain.registrar_name || "Not provided"} | DNS: {domain.dns_provider || "Not provided"}</p>{domain.dns_instructions ? <p className="domain-instructions">{domain.dns_instructions}</p> : <p className="domain-instructions">Waiting for review / DNS instructions.</p>}</article>)}
+              {clientDomains.length === 0 ? <div className="empty-state">No domain yet.</div> : null}
+              {clientDomains.map((domain) => <article className="domain-status-card" key={domain.id}><div className="domain-status-top"><strong>{domain.domain_name}</strong><span>{getDomainStatusLabel(domain.status)}</span></div><p className="domain-meta">Registrar: {domain.registrar_name || "Not provided"} | DNS: {domain.dns_provider || "Not provided"}</p>{domain.dns_instructions ? <p className="domain-instructions">{domain.dns_instructions}</p> : <p className="domain-instructions">The settings to enter show up here in a few minutes.</p>}</article>)}
             </div> : null}
           </section>
 

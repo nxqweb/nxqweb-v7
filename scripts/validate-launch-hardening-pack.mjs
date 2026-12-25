@@ -13,7 +13,7 @@ const checks = [
   ["brand name is environment-configurable", config.includes("VITE_COMPANY_NAME") && config.includes("VITE_PRODUCT_NAME")],
   ["support address is environment-configurable", config.includes("VITE_SUPPORT_EMAIL")],
   ["domain policy is centralized", config.includes("clientDomainPolicy") && config.includes('ownership: "client_owned"')],
-  ["client UI says NXQ never owns domains", domainPage.includes("does not sell, register, own, renew")],
+  ["client UI says NXQ never owns domains", domainPage.includes("does not sell, register, own or renew domains today")],
   ["client retains registrar access", portal.includes("registrar access") && portal.includes("registrar password")],
   ["database restricts domains to client-owned", migration.includes("domain_type = 'client_owned'")],
   ["database requires ownership confirmation", migration.includes("ownership_confirmed is true")],

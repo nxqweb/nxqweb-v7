@@ -27,3 +27,17 @@ export const domainSafetyRules = [
   "Do not change nameservers unless Terium Web explicitly says the connection requires it.",
   "Leave TTL on Auto or the provider default unless the Terium Web instructions specify another value.",
 ];
+
+export type DnsRecord = { type: string; name: string; value: string };
+
+/** Reads the lines supabase/functions/_shared/domain-records.mjs writes. Anything it does not know stays as plain words in `rest`. */
+export function readDnsInstructions(text: string | null): { records: DnsRecord[]; rest: string } {
+  const records: DnsRecord[] = [];
+  const rest: string[] = [];
+  for (const line of (text || "").split("\n")) {
+    const found = /^Type: (\S+) \| Name: (\S+) \| Value: (\S+)$/.exec(line.trim());
+    if (found) records.push({ type: found[1], name: found[2], value: found[3] });
+    else if (line.trim()) rest.push(line.trim());
+  }
+  return { records, rest: rest.join("\n") };
+}

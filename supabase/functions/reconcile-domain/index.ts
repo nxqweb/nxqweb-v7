@@ -1,5 +1,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { constantTimeEqual } from "../_shared/constant-time-equal.ts";
+import { domainInstructions, domainRecords, mainAddress, netlifyHost } from "../_shared/domain-records.mjs";
+import { requirePublicHttpsUrl } from "../_shared/outbound-security.ts";
 
 type JsonRecord = Record<string, unknown>;
 type AutomationJob = {
@@ -59,6 +61,29 @@ async function readJson(res: Response): Promise<JsonRecord | null> {
   const text = await res.text();
   if (!text) return null;
   try { return JSON.parse(text); } catch { return { message: text }; }
+}
+
+// Only someone who controls the domain can point it at this one website, so this record is the proof. No person has to approve a domain.
+async function pointsAtWebsite(domain: string, host: string, records: Array<{ type: string; name: string }>) {
+  const main = mainAddress(domain);
+  const name = records.some((record) => record.name === "www") ? `www.${main}` : main;
+  const res = await timedFetch(`https://dns.google/resolve?name=${encodeURIComponent(name)}&type=CNAME`, { headers: { Accept: "application/json" } });
+  const body = await readJson(res);
+  if (!res.ok || !body) throw new Error(`The domain settings could not be looked up (${res.status}).`);
+  const answers = Array.isArray(body.Answer) ? body.Answer as Array<{ type?: number; data?: string }> : [];
+  return answers.some((answer) => answer.type === 5 && String(answer.data || "").toLowerCase().replace(/\.$/, "") === host);
+}
+
+// Netlify puts its own request id on every answer, also behind a proxy such as Cloudflare, so this tells "still our site" from "points somewhere else".
+async function opensOnNetlify(domain: string) {
+  try {
+    const url = requirePublicHttpsUrl(`https://${domain}`, "Connected domain");
+    const res = await timedFetch(url.toString(), { redirect: "manual" });
+    await res.body?.cancel();
+    return res.headers.has("x-nf-request-id");
+  } catch {
+    return false;
+  }
 }
 
 const netlifyHeaders = (token: string) => ({
@@ -138,7 +163,7 @@ Deno.serve(async (request) => {
       admin.from("clients").select("id,status,business_name").eq("id", job.client_id).single(),
       admin.from("owner_approval_requests").select("id").eq("client_id", job.client_id)
         .eq("request_type", "website_setup_review").eq("status", "accepted").limit(1).maybeSingle(),
-      admin.from("client_domains").select("id,client_id,domain_name,automation_enabled,automation_state,provider_adapter,provider_connection_ref")
+      admin.from("client_domains").select("id,client_id,domain_name,status,automation_enabled,automation_state,dns_status,provider_adapter,provider_connection_ref")
         .eq("id", domainId).eq("client_id", job.client_id).single(),
       admin.from("project_deployment_configs").select("project_id,client_id,netlify_site_id,production_url,last_deployment_status")
         .eq("project_id", job.project_id).eq("client_id", job.client_id).maybeSingle(),
@@ -149,6 +174,35 @@ Deno.serve(async (request) => {
     if (!["approved", "active"].includes(String(clientRes.data.status))) throw new Error("Client is not eligible for domain automation.");
     if (domainRes.error || !domainRes.data) throw new Error(domainRes.error?.message || "Domain request not found.");
     if (!domainRes.data.automation_enabled) throw new Error("Domain automation is disabled for this domain.");
+
+    const finish = async (result: JsonRecord) => {
+      const completed = await admin.rpc("complete_external_automation_job_v2", {
+        target_job_id: job.id,
+        target_lock_token: job.lock_token,
+        worker_name: workerName,
+        target_result: { domain_id: domainId, ...result },
+      });
+      if (completed.error) throw new Error(completed.error.message);
+      return response({ ok: true, domain_id: domainId, ...result });
+    };
+
+    // The owner stopped this domain. It comes off the website, and nothing starts it again except the owner.
+    const stopped = domainRes.data.status === "failed";
+    const saveStopped = async () => {
+      const saved = await admin.from("client_domains").update({
+        automation_enabled: false,
+        automation_state: "stopped",
+        dns_status: "unknown",
+        ssl_status: "unknown",
+        automation_error: null,
+        action_required_message: null,
+        last_checked_at: new Date().toISOString(),
+      }).eq("id", domainId).eq("client_id", job.client_id);
+      if (saved.error) throw new Error(`Stopped domain state persistence failed: ${saved.error.message}`);
+      return await finish({ domain_connected: false, stopped: true });
+    };
+    if (stopped && !deploymentRes.error && !deploymentRes.data?.netlify_site_id) return await saveStopped();
+
     if (deploymentRes.error || !deploymentRes.data?.netlify_site_id) throw new Error("Netlify deployment configuration is not ready for this domain.");
 
     const domain = normalizeDomain(domainRes.data.domain_name);
@@ -161,7 +215,69 @@ Deno.serve(async (request) => {
     const site = await readJson(siteLookup);
     if (!siteLookup.ok) throw new Error(`Netlify site lookup failed (${siteLookup.status}): ${String(site?.message || "Unknown error")}`);
 
-    if (site?.custom_domain !== domain) {
+    const host = netlifyHost(site);
+    if (!host) throw new Error("Netlify did not return the website's own address.");
+    const records = domainRecords(domain, host);
+    const instructions = domainInstructions(records);
+
+    if (stopped) {
+      if (site?.custom_domain === domain) {
+        const detach = await timedFetch(`https://api.netlify.com/api/v1/sites/${encodeURIComponent(siteId)}`, {
+          method: "PATCH",
+          headers: netlifyHeaders(netlifyToken),
+          body: JSON.stringify({ custom_domain: null }),
+        });
+        const detached = await readJson(detach);
+        if (!detach.ok || detached?.custom_domain === domain) throw new Error(`Netlify custom-domain removal failed (${detach.status}): ${String(detached?.message || "The domain is still attached.")}`);
+      }
+      const ownUrl = `https://${host}`;
+      const deployment = await admin.from("project_deployment_configs").update({ production_url: ownUrl })
+        .eq("project_id", job.project_id).eq("client_id", job.client_id).eq("production_url", `https://${domain}`);
+      if (deployment.error) throw new Error(`Deployment URL persistence failed: ${deployment.error.message}`);
+      const maintenance = await admin.from("website_maintenance_plans").update({ monitored_url: ownUrl })
+        .eq("project_id", job.project_id).eq("client_id", job.client_id).eq("monitored_url", `https://${domain}`);
+      if (maintenance.error) throw new Error(`Maintenance URL persistence failed: ${maintenance.error.message}`);
+      return await saveStopped();
+    }
+
+    // A domain that is already live: look, and change nothing while it still opens the website. One bad look can be a hiccup, so only the second in a row counts.
+    if (domainRes.data.automation_state === "connected" && site?.custom_domain === domain) {
+      const opens = await opensOnNetlify(domain);
+      const lost = !opens && domainRes.data.dns_status === "rechecking";
+      const actionMessage = `${domain} stopped opening your website. Check that the domain is still paid for and that the settings below are still there. Terium will recheck automatically.`;
+      const looked = await admin.from("client_domains").update({
+        last_checked_at: new Date().toISOString(),
+        next_check_at: new Date(Date.now() + (opens ? 24 * 60 : 15) * 60 * 1000).toISOString(),
+        dns_status: opens ? "verified" : lost ? "pending" : "rechecking",
+        ...(lost ? {
+          status: "waiting_dns",
+          automation_state: "action_required",
+          ssl_status: "waiting_for_dns",
+          action_required_message: actionMessage,
+          dns_instructions: instructions || null,
+        } : {}),
+      }).eq("id", domainId).eq("client_id", job.client_id);
+      if (looked.error) throw new Error(`Domain recheck persistence failed: ${looked.error.message}`);
+      const result = await finish({ domain_name: domain, domain_connected: !lost, opens_website: opens });
+      if (lost) {
+        await admin.from("notification_deliveries").insert({
+          client_id: job.client_id,
+          project_id: job.project_id,
+          channel: "in_app",
+          recipient_kind: "client",
+          template_key: "business_domain_action_required",
+          subject: "Your domain stopped opening your website",
+          body: actionMessage,
+          priority: "high",
+          metadata: { domain_id: domainId, domain_name: domain },
+        });
+      }
+      return result;
+    }
+
+    const proven = await pointsAtWebsite(domain, host, records);
+
+    if (proven && site?.custom_domain !== domain) {
       const updateSite = await timedFetch(`https://api.netlify.com/api/v1/sites/${encodeURIComponent(siteId)}`, {
         method: "PATCH",
         headers: netlifyHeaders(netlifyToken),
@@ -171,26 +287,31 @@ Deno.serve(async (request) => {
       if (!updateSite.ok) throw new Error(`Netlify custom-domain assignment failed (${updateSite.status}): ${String(updateBody?.message || "Unknown error")}`);
     }
 
-    const provisioningState = await admin.from("client_domains").update({
-      automation_state: "ssl_provisioning",
-      dns_status: "checking",
-      ssl_status: "provisioning",
-      last_checked_at: new Date().toISOString(),
-      automation_error: null,
-      action_required_message: null,
-    }).eq("id", domainId).eq("client_id", job.client_id);
-    if (provisioningState.error) throw new Error(`Domain provisioning state persistence failed: ${provisioningState.error.message}`);
+    let sslRes: Response | null = null;
+    let sslBody: JsonRecord | null = null;
+    if (proven) {
+      const provisioningState = await admin.from("client_domains").update({
+        automation_state: "ssl_provisioning",
+        dns_status: "checking",
+        ssl_status: "provisioning",
+        last_checked_at: new Date().toISOString(),
+        automation_error: null,
+        action_required_message: null,
+      }).eq("id", domainId).eq("client_id", job.client_id);
+      if (provisioningState.error) throw new Error(`Domain provisioning state persistence failed: ${provisioningState.error.message}`);
 
-    const sslRes = await timedFetch(`https://api.netlify.com/api/v1/sites/${encodeURIComponent(siteId)}/ssl`, {
-      method: "POST",
-      headers: netlifyHeaders(netlifyToken),
-      body: "{}",
-    });
-    const sslBody = await readJson(sslRes);
+      sslRes = await timedFetch(`https://api.netlify.com/api/v1/sites/${encodeURIComponent(siteId)}/ssl`, {
+        method: "POST",
+        headers: netlifyHeaders(netlifyToken),
+        body: "{}",
+      });
+      sslBody = await readJson(sslRes);
+    }
 
-    if (sslRes.ok) {
+    if (sslRes?.ok) {
       const liveUrl = `https://${domain}`;
       const connectedState = await admin.from("client_domains").update({
+        status: "connected",
         automation_state: "connected",
         dns_status: "verified",
         ssl_status: "active",
@@ -241,20 +362,22 @@ Deno.serve(async (request) => {
       return response({ ok: true, domain_id: domainId, domain_name: domain, connected: true, production_url: liveUrl });
     }
 
-    if (sslRes.status === 422) {
+    if (!sslRes || sslRes.status === 422) {
       const providerConnected = Boolean(domainRes.data.provider_adapter && domainRes.data.provider_connection_ref);
       const actionMessage = providerConnected
         ? "The registrar adapter is connected, but DNS is not pointing to Netlify yet. Terium will keep reconciling automatically."
-        : `Point ${domain} to the Terium/Netlify site using your registrar's DNS settings. Terium will recheck automatically; no second owner approval is needed.`;
+        : `Enter the settings below where you bought ${domain}. Terium will recheck automatically and tell you when it is live.`;
 
       const pendingState = await admin.from("client_domains").update({
+        status: "waiting_dns",
         automation_state: providerConnected ? "dns_pending" : "action_required",
         dns_status: "pending",
         ssl_status: "waiting_for_dns",
         last_checked_at: new Date().toISOString(),
         next_check_at: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
-        automation_error: String(sslBody?.message || "Netlify is waiting for DNS."),
+        automation_error: proven ? String(sslBody?.message || "Netlify is waiting for DNS.") : "The domain does not point at this website yet.",
         action_required_message: actionMessage,
+        dns_instructions: instructions || null,
       }).eq("id", domainId).eq("client_id", job.client_id);
       if (pendingState.error) throw new Error(`Pending DNS state persistence failed: ${pendingState.error.message}`);
 

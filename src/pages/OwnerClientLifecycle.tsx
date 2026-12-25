@@ -1,6 +1,7 @@
 import { plainError } from "../lib/plainError";
 import { useEffect, useState } from "react";
 import { ArrowLeft, RefreshCcw } from "lucide-react";
+import { OwnerClientDomains } from "../components/OwnerClientDomains";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
 import {
   createClientLifecycleGateway, emptyOverview, firstMonthLabel, firstMonthTone, validNote,
@@ -155,6 +156,8 @@ export function OwnerClientLifecycle() {
           </label>
           <button className="icon-btn" type="button" disabled={busy || !cancelId || !validNote(cancelNote)} onClick={() => void run(() => gateway!.cancel(cancelId, cancelNote), `Cancel ${cancelName}? Their billing and new submissions stop, and you get a take-down to-do.`)}>Cancel client</button>
         </section>
+
+        <OwnerClientDomains />
 
         {cancelled.length > 0 ? (
           <section className="panel panel-wide" data-testid="reactivate-client">
