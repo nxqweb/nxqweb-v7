@@ -1,0 +1,52 @@
+/* The client's Account page. Colors come from the agency tokens (src/styles/agency/tokens.css); every state is a word, color only supports it. */
+.account-page { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.account-page > .panel { margin: 0; }
+.account-plan, .account-links { grid-column: 1 / -1; }
+.account-page a:not(.icon-btn, .wide-btn) { text-decoration: underline; }
+
+.account-plan-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+.account-plan-head h2 { margin: 4px 0; font-size: clamp(1.8rem, 4vw, 2.4rem); line-height: 1.1; letter-spacing: -.02em; }
+.account-kicker { color: var(--ink-2); font-size: .9rem; }
+.account-page .account-price { margin: 0; color: var(--ink); font-size: 1.05rem; }
+.account-page h3 { margin: 20px 0 10px; font-size: 1rem; }
+.account-includes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 10px 24px; margin: 0; padding: 0; list-style: none; }
+.account-includes li { display: flex; gap: 10px; align-items: flex-start; color: var(--ink); line-height: 1.45; }
+.account-includes svg { flex: none; margin-top: 3px; color: var(--green-ink); }
+
+.account-pill { flex: none; padding: 5px 12px; border-radius: 999px; font-size: .88rem; font-weight: 600; white-space: nowrap; }
+.account-pill.good { background: var(--green-soft); color: var(--green-ink); }
+.account-pill.waiting { background: var(--fill); color: var(--ink); }
+.account-pill.problem { background: var(--orange-soft); color: var(--orange-ink); }
+
+.account-rows, .account-usage { margin: 8px 0 0; padding: 0; list-style: none; }
+.account-rows li { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 12px 0; border-top: 1px solid var(--line); }
+.account-rows li:first-child { border-top: 0; }
+.account-rows li > div:first-child { min-width: 0; overflow-wrap: anywhere; }
+.account-rows li strong, .account-rows li span:not(.account-pill) { display: block; }
+.account-rows li span:not(.account-pill) { color: var(--ink-2); font-size: .9rem; }
+.account-side { display: flex; flex: none; align-items: center; gap: 10px; }
+.account-payments .account-side, .account-side:has(> strong) { display: block; text-align: right; }
+.account-page .account-next { margin: 8px 0; color: var(--ink); }
+
+.account-usage { display: grid; gap: 18px; }
+.account-usage-top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; color: var(--ink); }
+.account-usage .subtle { margin: 6px 0 0; font-size: .88rem; }
+.account-bar { height: 10px; margin-top: 8px; border-radius: 999px; background: var(--fill-strong); overflow: hidden; }
+.account-bar span { display: block; height: 100%; border-radius: inherit; background: var(--tint); }
+.account-bar.full span { background: var(--orange-ink); }
+
+.account-facts { margin: 8px 0 16px; }
+.account-facts > div { display: grid; grid-template-columns: minmax(110px, 34%) minmax(0, 1fr); gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+.account-facts > div:first-child { border-top: 0; }
+.account-facts dt { color: var(--ink-2); }
+.account-facts dd { margin: 0; color: var(--ink); overflow-wrap: anywhere; }
+
+.account-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.account-plan .account-actions { margin-top: 20px; }
+.account-page .account-actions > * { width: auto; }
+.account-links { display: flex; flex-wrap: wrap; gap: 8px; }
+
+@media (max-width: 880px) {
+  .account-page { grid-template-columns: minmax(0, 1fr); }
+  .account-links { display: grid; }
+}

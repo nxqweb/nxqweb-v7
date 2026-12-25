@@ -65,9 +65,10 @@ ok("the search box has a label, is a search form and announces results politely"
   assert.match(bar, /aria-live="polite"/);
   assert.match(bar, /maxLength=\{80\}/);
 });
-ok("closed products stay hidden from search (Booking and Members only when the client has them)", () => {
+ok("closed products stay hidden from search (Booking, Members and the store only when the client has them)", () => {
+  assert.match(bar, /showsProduct\(products, "commerce"\)/);
   assert.match(bar, /showsProduct\(products, "booking"\)/);
-  assert.match(bar, /showsProduct\(products, "members"\)/);
+  assert.match(bar, /showsProduct\(products, "membership"\)/);
   assert.match(bar, /hasBooking \? \[bookingQuickLink, todayQuickLink\]/);
 });
 ok("the booking count is only asked for when the client has Booking, and a failure stays quiet", () => {

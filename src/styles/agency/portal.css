@@ -502,6 +502,20 @@ dialog::backdrop { background: rgba(0, 0, 0, .35); -webkit-backdrop-filter: blur
 .portal-tab svg { display: none; }
 .portal-tab:hover { color: var(--ink); text-decoration: none; }
 .portal-tab[aria-current="page"] { background: var(--fill); color: var(--ink); font-weight: 600; }
+/* A client's tabs look like the tabs of a browser: the open one is joined to the row of its own pages underneath. */
+.portal-bar-client .portal-bar-inner { align-items: flex-end; }
+.portal-bar-client :is(.portal-bar-brand, .portal-bar-actions) { align-self: center; }
+.portal-bar-client .portal-tabs { min-width: 0; margin-inline: 0 auto; padding-top: 8px; }
+.portal-bar-client .portal-tab { gap: 8px; min-height: 44px; padding: 8px 14px 10px; border-radius: 14px 14px 0 0; white-space: nowrap; }
+.portal-bar-client .portal-tab svg { display: block; width: 17px; height: 17px; flex: none; }
+.portal-bar-client .portal-tab:hover { background: var(--fill); }
+.portal-bar-client .portal-tab[aria-current="page"] { background: var(--fill-strong); }
+.portal-pages { position: relative; display: flex; gap: 4px; padding: 6px max(24px, calc((100% - 1120px) / 2)); overflow-x: auto; scrollbar-width: none; background: var(--fill-strong); }
+.portal-pages::-webkit-scrollbar { display: none; }
+.portal-page { display: inline-flex; flex: none; align-items: center; min-height: 44px; padding: 6px 14px; border-radius: 999px; color: var(--ink); font-size: .92rem; }
+.portal-page:hover { background: var(--fill); text-decoration: none; }
+.portal-page[aria-current="page"] { background: var(--card); font-weight: 600; }
+.portal-more-tabs { display: none; }
 .portal-bar-actions { display: flex; align-items: center; gap: 8px; }
 .portal-bar-actions .report-problem-btn { position: static; min-height: 44px; }
 .portal-bar-actions .report-problem-btn .report-problem-label { white-space: nowrap; }
@@ -557,6 +571,14 @@ dialog::backdrop { background: rgba(0, 0, 0, .35); -webkit-backdrop-filter: blur
   .portal-tab { flex-direction: column; gap: 3px; min-height: 50px; padding: 4px 2px; border-radius: 12px; color: var(--ink-2); font-size: .72rem; font-weight: 500; }
   .portal-tab svg { display: block; width: 24px; height: 24px; }
   .portal-tab[aria-current="page"] { background: none; color: var(--link); }
+  .portal-bar-client .portal-bar-inner { align-items: center; }
+  .portal-bar-client .portal-tabs { margin: 0; padding-top: 6px; }
+  .portal-bar-client .portal-tab { gap: 3px; min-height: 50px; padding: 4px 2px; border-radius: 12px; }
+  .portal-bar-client .portal-tab svg { width: 24px; height: 24px; }
+  .portal-bar-client .portal-tab:is(:hover, [aria-current="page"]) { background: none; }
+  .portal-tab-rest { display: none; }
+  .portal-pages { padding: 4px 12px; }
+  .portal-more-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 4px 16px 12px; }
   .portal-bar-actions .report-problem-btn { width: 44px; padding: 0; background: none; }
   .portal-bar-actions .report-problem-btn .report-problem-label { display: none; }
   .portal-bar-actions .report-problem-btn svg { width: 20px; height: 20px; }
@@ -588,4 +610,4 @@ dialog::backdrop { background: rgba(0, 0, 0, .35); -webkit-backdrop-filter: blur
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
 }
-@media print { .portal-bar, .portal-tabs, .quick-links-footer { display: none !important; } }
+@media print { .portal-bar, .portal-tabs, .portal-pages, .quick-links-footer { display: none !important; } }
