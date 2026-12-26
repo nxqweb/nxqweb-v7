@@ -1,4 +1,4 @@
--- DRAFT, not applied. Client domains without an approval step (owner decision, 2026-12-25): a client enters a domain and it connects by itself once the domain
+-- 335 (promoted from draft 53, owner yes 2026-12-25; NOT applied until the guarded staging run). Client domains without an approval step (owner decision, 2026-12-25): a client enters a domain and it connects by itself once the domain
 -- points at their website, which only someone who controls the domain can do (checked by the reconcile-domain function, not here). The owner can still stop one.
 --   1. submit_domain_connection_request: no approval card any more.
 --   2. owner_set_client_domain_stopped: new, owner only. Stops a domain, or allows it again.
@@ -6,7 +6,7 @@
 --   4. current_client_launch_journey: the domain step can turn complete (it waited for a word the worker never writes).
 -- Functions 1, 3 and 4 were last defined in migration 332; their grants stay as they are. No table changes.
 -- Deploy the reconcile-domain function of the same commit FIRST: the older one attaches a domain without checking who controls it.
--- When promoting: the regression test of migration 332 expects the old approval text in function 1. Update that test in the same commit.
+-- The regression test of migration 332 expected the old approval text in function 1; it was updated in the same commit.
 
 -- 1
 CREATE OR REPLACE FUNCTION public.submit_domain_connection_request(requested_domain_name text, requested_registrar_name text DEFAULT NULL::text, requested_dns_provider text DEFAULT NULL::text, requested_client_notes text DEFAULT NULL::text, ownership_confirmed boolean DEFAULT false)

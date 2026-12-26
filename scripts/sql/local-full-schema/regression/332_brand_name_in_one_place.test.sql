@@ -12,7 +12,7 @@ declare
     'nxq_create_due_sales_followup_drafts','prepare_notification_digests','provision_commerce_onboarding','queue_due_domain_reconciliation',
     'queue_new_order_owner_notification','record_billing_notification','request_targeted_more_info','resolve_domain_connection_review',
     'resolve_owner_commerce_review','route_data_subject_request','run_automation_worker','save_my_commerce_intake','save_my_commerce_product_images',
-    'save_my_commerce_website_content','submit_current_account_data_request','submit_current_client_website_setup','submit_domain_connection_request'];
+    'save_my_commerce_website_content','submit_current_account_data_request','submit_current_client_website_setup']; -- submit_domain_connection_request left this list with migration 335: it writes no message any more
 begin
   -- 1. today's names are unchanged
   if public.brand_company_name() <> 'Terium' or public.brand_product_name() <> 'Terium Web' then raise exception 'migration 332: the helpers must return today''s names'; end if;
@@ -35,7 +35,7 @@ begin
   end loop;
   -- the saved markers readers depend on are still there
   if not exists (select 1 from pg_proc where proname = 'submit_current_client_website_setup' and prosrc like '%NXQ WEB WEBSITE SETUP REPORT%') then raise exception 'migration 332: the setup-report marker must be kept'; end if;
-  if not exists (select 1 from pg_proc where proname = 'submit_domain_connection_request' and prosrc like '%NXQ DOMAIN CONNECTION REVIEW%') then raise exception 'migration 332: the domain review marker must be kept'; end if;
+  if exists (select 1 from pg_proc where proname = 'submit_domain_connection_request' and prosrc like '%DOMAIN CONNECTION REVIEW%') then raise exception 'migration 335: a new domain must not write an approval card any more'; end if;
 
   -- 4. the two look-ups still find messages written with the OLD wording, and with any future name
   if not exists (select 1 from pg_proc where proname = 'run_automation_worker' and prosrc like '%message like ''Your project is approved. \% has started your onboarding workflow%') then raise exception 'migration 332: the welcome look-up must match any brand word'; end if;

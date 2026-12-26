@@ -1,6 +1,6 @@
 # Safety check for every upload
 
-Built 2026-12-25 on the owner's request. **Not live:** it waits for migration 334 (was draft 59), a functions deploy and a site publish, each with the owner's yes.
+Built 2026-12-25 on the owner's request. **Not live:** migration 334 (was draft 59) is on staging since 2026-12-26 (UTC, run #375); it still waits for a functions deploy and a site publish, each with the owner's yes.
 
 ## What happens to an upload
 

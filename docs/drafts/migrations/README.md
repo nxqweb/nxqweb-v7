@@ -45,7 +45,6 @@ gate: it needs the owner's explicit approval and the guarded staging workflow.
 | `56_site_assistant_ai.sql` | AI answers for the "Ask a question" button (2026-12-25): the client's own switch (starts off), what the AI must not talk about, counts per day without any words, and server-only functions that hand out one business's public facts. After draft 54. NOT applied. Sidecar test passes | `docs/drafts/functions/site-assistant-ai/README.md` |
 | `62_site_designs.sql` | Where the AI designer keeps each client's words, designs and pick, a short lock so two open tabs cannot ask the AI at once, and the marks of all other clients' designs (used to keep two sites from looking alike). Server only: row security without a policy. NOT applied. Sidecar test passes | handoff, "AI designer" |
 | `58_store_design_in_look.sql` | A store's look can name its own page design (2026-12-25). Adds one allowed value, `design: "bubbles"`, to the look rules; `owner_set_store_look` keeps a saved design when only colors or the logo change; and writes the design for the one shop whose shipped logo turns it on today, so uploading its own logo later does not lose it. The shop itself can never set a design. The pages work without it. NOT applied. Sidecar test passes | handoff, "glass bubble store" |
-| `53_client_domains_automatic.sql` | Client domains connect without an approval card (2026-12-25, owner decision): the client enters one, the worker attaches it once it points at their website, the owner can stop it, and a live domain is looked at daily. Four functions, no table change. Deploy the `reconcile-domain` function of the same commit first, and update the 332 regression test when promoting. NOT applied. Sidecar test passes | handoff, "Client domains" |
 
 
 Note: drafts 14, 20, 21 and 22 were promoted to real migrations 306, 307, 308 and 309 on 2026-12-11 (owner approved in chat; local proof only, NOT applied to Supabase; the receptionist webhook function stays a draft in `docs/drafts/functions/`).
@@ -171,4 +170,6 @@ Draft 52 (first payment into the payment records) was promoted on 2026-12-25 (UT
 
 Draft 38 (company name in one place, now Terium) was promoted on 2026-12-24 (owner said yes in chat) to real migration `332_brand_name_in_one_place` and APPLIED to staging the same day (run #370); its test now lives in `scripts/sql/local-full-schema/regression/`.
 
-Draft 59 (every upload passes the safety check first) was promoted on 2026-12-26 (UTC, owner said yes in chat) to real migration `334_photo_safety_gate`; its test now lives in `scripts/sql/local-full-schema/regression/`. NOT applied until the guarded run.
+Draft 59 (every upload passes the safety check first) was promoted on 2026-12-26 (UTC, owner said yes in chat) to real migration `334_photo_safety_gate`; its test now lives in `scripts/sql/local-full-schema/regression/`. APPLIED to staging 2026-12-26 (UTC), run #375.
+
+Draft 53 (client domains connect without an approval card) was promoted on 2026-12-26 (UTC, owner said yes in chat) to real migration `335_client_domains_automatic`; its test now lives in `scripts/sql/local-full-schema/regression/`. NOT applied until the guarded run.
