@@ -1,4 +1,4 @@
-// Browser check of changing a product customers can already see, against a PRETEND backend: with the database of today (it hides the product) and with draft 81 (it stays visible).
+// Browser check of changing a product customers can already see, against a PRETEND backend: with the database of today (it hides the product) and with migration 351 (it stays visible).
 // Run the app first (VITE_SUPABASE_URL=https://pretend.supabase.test VITE_SUPABASE_ANON_KEY=pretend npx vite --port 5199), then: node scripts/manual/product-form-e2e.mjs [folder for pictures]
 import { createRequire } from "node:module";
 import fs from "node:fs";
@@ -48,7 +48,7 @@ const variant = (id, title, more = {}) => ({ id, title, sku: "", price: 8, inven
 const product = { id: "11111111-0000-4000-8000-000000000001", name: "Lavender soap", status: "active", product_type: "physical", base_price: 8, sku: null, featured: false, attributes: [],
   variants: [variant("aaaaaaaa-0000-4000-8000-000000000001", "Small"), variant("aaaaaaaa-0000-4000-8000-000000000002", "Gone", { is_active: false })] };
 
-for (const [name, answer, words] of [["today", "draft", "hidden from your store now"], ["with draft 81", "active", "Customers see the change now."]]) {
+for (const [name, answer, words] of [["today", "draft", "hidden from your store now"], ["with migration 351", "active", "Customers see the change now."]]) {
   const { page, seen } = await open("/client/commerce/products", { get_my_commerce_catalog: () => ({ products: [product] }), save_my_commerce_product: () => ({ id: product.id, status: answer }) }, { signedIn: true });
   await page.getByText("Visible in your store").waitFor();
   await page.getByRole("button", { name: "Edit product" }).click();
