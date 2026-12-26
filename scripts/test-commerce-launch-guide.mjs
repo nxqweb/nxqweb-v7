@@ -58,7 +58,7 @@ check("tutorial page does not write to the database", !/\.rpc\(|\.from\(/.test(p
 const dash = fs.readFileSync("src/pages/ClientCommerceDashboard.tsx", "utf8");
 check("dashboard shows the nudge with a dismiss button", dash.includes("shouldShowGuidePrompt(") && dash.includes("Don't remind me again") && dash.includes('href="/client/commerce/tutorial"'));
 
-check("the home card names the first undone step with its own button", dash.includes("nextStepCard(") && dash.includes('data-testid="next-step-card"') && dash.includes("href={card.step.href}"));
+check("the home card names the first undone step with its own button", dash.includes("nextStepCard(") && dash.includes('data-testid="next-step-card"') && dash.includes("href={guideCard.step.href}"));
 {
   const fresh = nextStepCard([]);
   check("a fresh store is told to start with setup (step 1)", fresh.step.id === "setup" && fresh.number === 1 && fresh.count === 0);

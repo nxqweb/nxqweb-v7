@@ -9,6 +9,7 @@ import { nextPayment, payCardFor, planIncludes, planStatus, planTitle, productLi
 import { formatUsd } from "../lib/format";
 import { paymentRequestMessage } from "../lib/planPayment";
 import { signOutToLogin } from "../lib/signOut";
+import { whatClientHas } from "../lib/portalTabs";
 import { supabase } from "../lib/supabaseClient";
 import "../styles/account.css";
 
@@ -112,7 +113,7 @@ export function ClientAccount() {
             <Products account={account} />
             <Usage account={account} />
             <PaymentReceipts businessName={account.client.businessName} />
-            <AccountDetails client={account.client} onSaved={(contactName, contactPhone) => setAccount({ ...account, client: { ...account.client, contactName, contactPhone } })} signInEmail={account.signInEmail} teriumId={account.teriumId} website={account.website} websiteRead={account.websiteRead} />
+            <AccountDetails client={account.client} onSaved={(contactName, contactPhone) => setAccount({ ...account, client: { ...account.client, contactName, contactPhone } })} signInEmail={account.signInEmail} teriumId={account.teriumId} website={account.website} websiteExpected={whatClientHas(account.products, { liveWebsite: false, receptionist: false })?.website !== false} websiteRead={account.websiteRead} />
             <nav aria-label="Account settings" className="panel panel-wide account-links">{settingsLinks.map(({ href, label, icon: Icon }) => <a className="icon-btn" href={href} key={href}><Icon size={18} aria-hidden /> {label}</a>)}</nav>
           </div>
         ) : null}

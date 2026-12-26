@@ -18,8 +18,9 @@ const keys = (h, switches = all) => tabsFor(h, switches).map((tab) => tab.key).j
 
 // ---------- which tabs ----------
 check("a website client gets Website and Shield, nothing they did not buy", keys(has([row("business")])) === "home website shield account");
-check("a store client gets Store, and no Website tab while no website of theirs is live", keys(has([row("commerce")])) === "home store shield account");
+check("a store client gets Store, and no Website tab while no website of theirs is live", keys(has([row("commerce")])) === "home store account");
 check("a store client whose website is live gets both", keys(has([row("commerce")], { liveWebsite: true })) === "home website store shield account");
+check("Shield watches a website; a store client gets it once the form guard watches their forms too (2026-12-26: it only said there is no website yet)", keys(has([row("commerce")]), { ...all, formGuard: true }) === "home store shield account");
 check("website, store and booking together give a tab each", keys(has([row("business"), row("commerce"), row("booking")])) === "home website store booking shield account");
 check("a paused product keeps its tab, a cancelled one loses it", keys(has([row("business"), row("booking", "paused"), row("commerce", "cancelled")])) === "home website booking shield account");
 check("the receptionist tab needs both the switch and the client's own yes", keys(has([row("business")], { receptionist: true })).includes("receptionist") && !keys(has([row("business")], { receptionist: true }), { ...all, receptionistLive: false }).includes("receptionist") && !keys(has([row("business")])).includes("receptionist"));

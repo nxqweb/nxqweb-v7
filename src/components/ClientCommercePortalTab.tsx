@@ -9,6 +9,7 @@ type CommerceAccess = {
 
 export function ClientCommercePortalTab() {
   const [access, setAccess] = useState<CommerceAccess | null>(null);
+  const [storeStatus, setStoreStatus] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -21,7 +22,11 @@ export function ClientCommercePortalTab() {
 
       const result = await supabase.rpc("get_my_commerce_access");
       if (!active || result.error) return;
+      const clientId = (await supabase.from("clients").select("id").eq("auth_user_id", sessionResult.data.session.user.id).maybeSingle()).data?.id as string | undefined;
+      const store = clientId ? await supabase.from("commerce_storefronts").select("status").eq("client_id", clientId).limit(1).maybeSingle() : null;
+      if (!active) return;
 
+      setStoreStatus(store?.error ? "" : (store?.data?.status as string | undefined) ?? "");
       setAccess((result.data as CommerceAccess) || null);
     }
 
@@ -35,7 +40,8 @@ export function ClientCommercePortalTab() {
   if (!access?.allowed) return null;
 
   const setupStatus = access.setup_status || "draft";
-  const setupNeedsAttention = ["draft", "needs_more_info"].includes(setupStatus);
+  const storeIsOpen = storeStatus === "active";
+  const setupNeedsAttention = !storeIsOpen && ["draft", "needs_more_info"].includes(setupStatus); // an open store is past the setup form, even if the form was never sent
 
   return (
     <section aria-label="Your store" className="panel panel-wide" data-testid="home-store-card">
@@ -44,7 +50,9 @@ export function ClientCommercePortalTab() {
         <div>
           <h2>Your store</h2>
           <p className="subtle">
-            {setupNeedsAttention
+            {storeIsOpen
+              ? "Your store is open. Products, orders and everything else about it are here."
+              : setupNeedsAttention
               ? "New here? The guide walks you through it. You only need a store name to begin, and the rest of the setup form is optional."
               : setupStatus === "submitted"
                 ? "We have your store setup and are checking it. You can add products in the meantime."

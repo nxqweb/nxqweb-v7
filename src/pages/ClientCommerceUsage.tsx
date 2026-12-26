@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Gauge, RefreshCcw } from "lucide-react";
 import { CommerceNav } from "../components/CommerceNav";
+import { startingProducts } from "../lib/accountUsage";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
 
 type UsageSummary = {
@@ -13,6 +14,8 @@ type UsageSummary = {
   products_remaining: number;
   images_remaining: number;
   resets_at: string;
+  products_total?: number;
+  start_products_left?: number;
 };
 
 function percent(used: number, limit: number) {
@@ -95,6 +98,8 @@ export function ClientCommerceUsage() {
     setLoading(false);
   }
 
+  const starting = usage ? startingProducts(usage) : null;
+
   return (
     <main className="nxq-page">
       <section className="portal-shell">
@@ -102,9 +107,9 @@ export function ClientCommerceUsage() {
           <Gauge size={22} />
           <div>
             <h1>
-              Commerce usage
+              Your plan's limits
             </h1>
-            <p className="subtle">See verified monthly product and product-image usage for your Commerce workspace.</p>
+            <p className="subtle">How many products and photos you added this month, and how many your plan includes.</p>
           </div>
         </div>
 
@@ -115,18 +120,24 @@ export function ClientCommerceUsage() {
         </button>
 
         {error ? <div className="auth-error" role="alert">{error}</div> : null}
-        {loading ? <div className="empty-state">Loading Commerce usage...</div> : null}
+        {loading ? <div className="empty-state">Loading your limits...</div> : null}
 
         {!loading && verified && usage ? (
           <div className="portal-grid" style={{ marginTop: "1rem" }}>
             <article className="panel">
               <h2>New products</h2>
+              {starting ? <>
+                <div className="status-summary"><strong>{starting.value} products</strong></div>
+                <UsageBar used={usage.products_total ?? 0} limit={(usage.products_total ?? 0) + (usage.start_products_left ?? 0)} />
+                <p className="subtle">{starting.note}</p>
+              </> : <>
               <div className="status-summary">
                 <strong>{usage.products_used} of {usage.monthly_product_limit} used</strong><br />
                 {usage.products_remaining} remaining · {percent(usage.products_used, usage.monthly_product_limit)}%
               </div>
               <UsageBar used={usage.products_used} limit={usage.monthly_product_limit} />
               <p className="subtle">Editing an existing product or changing inventory does not use this allowance.</p>
+              </>}
             </article>
 
             <article className="panel">
@@ -140,8 +151,8 @@ export function ClientCommerceUsage() {
             </article>
 
             <article className="panel panel-wide">
-              <h2>Monthly reset</h2>
-              <p className="subtle">Your verified allowances reset on {new Date(usage.resets_at).toLocaleDateString()}. Existing products remain editable after a limit is reached.</p>
+              <h2>When the month starts again</h2>
+              <p className="subtle">Your monthly numbers start again on {new Date(usage.resets_at).toLocaleDateString()}. You can always edit the products you have.</p>
             </article>
           </div>
         ) : null}

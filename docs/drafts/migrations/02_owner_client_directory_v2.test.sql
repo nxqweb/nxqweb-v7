@@ -27,7 +27,7 @@ do $$ declare n int; code text; nid text; found_ct int; v1 int; v2 int; extra js
   if n < 3 then raise exception 'expected at least 3 clients, got %', n; end if;
   declare bad record; begin
     select d.business_name, d.client_code, d.nxq_id into bad from public.owner_client_directory_page_v2(100, null, null, null, null) d
-      where d.client_code is null or d.nxq_id is null or d.client_code !~ '^WEB-[0-9A-F]{12}$' or d.nxq_id !~ '^NXQ-[0-9A-F]{16}$' limit 1;
+      where d.client_code is null or d.nxq_id is null or d.client_code !~ '^WEB-[0-9A-F]{12}$' or d.nxq_id !~ '^(NXQ|TER)-[0-9A-F]{16}$' limit 1;
     if found then raise exception 'malformed or missing identifier: % | % | %', bad.business_name, bad.client_code, bad.nxq_id; end if;
   end;
 

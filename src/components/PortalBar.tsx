@@ -6,7 +6,7 @@ import { ownerLinks } from "../lib/ownerLinks";
 import { appConfig } from "../lib/appConfig";
 import { readPortalHas, switchesOn } from "../lib/portalHas";
 import { readKnownHas } from "../lib/portalStoreTab";
-import { hasUntilKnown, phoneTabKeys, tabForPath, tabsFor, type PortalHas, type PortalPage, type PortalTabKey } from "../lib/portalTabs";
+import { hasUntilKnown, pageGroups, phoneTabKeys, tabForPath, tabsFor, type PortalHas, type PortalPage, type PortalTabKey } from "../lib/portalTabs";
 
 type Tab = { href: string; label: string; icon: LucideIcon; onPhone?: boolean };
 type SheetLink = { href: string; label: string; hint: string };
@@ -76,6 +76,7 @@ export function PortalBar({ area }: { area: "client" | "owner" }) {
     ...(shows("members") ? [membersQuickLink] : []),
     ...(shows("store") ? commerceQuickLinks.map((link) => (link.label === "Dashboard" ? { ...link, label: "Store dashboard" } : link)) : []),
   ] : ownerLinks;
+  const groups = isClient ? pageGroups(links, clientTabs) : [{ label: "", links }];
   const restOnPhone = tabs.filter((tab) => tab.onPhone === false);
 
   return (
@@ -93,9 +94,14 @@ export function PortalBar({ area }: { area: "client" | "owner" }) {
         <dialog aria-labelledby="portal-more-title" className="portal-more" onClose={() => setOpen(false)} ref={sheetRef}>
           <div className="portal-more-head"><h2 id="portal-more-title">All pages</h2><button aria-label="Close" className="icon-btn" onClick={() => sheetRef.current?.close()} type="button"><X aria-hidden="true" size={18} /></button></div>
           {restOnPhone.length ? <nav aria-label="More tabs" className="portal-more-tabs">{restOnPhone.map(({ href, label, icon: Icon }) => <a className="icon-btn" href={href} key={href}><Icon aria-hidden="true" size={18} />{label}</a>)}</nav> : null}
-          <ul className="portal-more-list">
-            {links.map(({ href, label, hint }) => <li key={href}><a aria-current={path === href ? "page" : undefined} href={href}>{label}<small>{hint}</small></a></li>)}
-          </ul>
+          {groups.map((group) => (
+            <section key={group.label}>
+              {group.label ? <h3 className="portal-more-group">{group.label}</h3> : null}
+              <ul className="portal-more-list">
+                {group.links.map(({ href, label, hint }) => <li key={href}><a aria-current={path === href ? "page" : undefined} href={href}>{label}<small>{hint}</small></a></li>)}
+              </ul>
+            </section>
+          ))}
         </dialog>
       ) : null}
     </header>

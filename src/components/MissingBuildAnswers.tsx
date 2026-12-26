@@ -36,7 +36,7 @@ export function MissingBuildAnswers() {
   const others = missing.filter((key) => !TYPED_HERE.includes(key));
   return (
     <section className="notice-card warning" aria-label="Your website is waiting for an answer" data-testid="missing-answers">
-      <strong>Your website is waiting for {missingWords(missing)}.</strong>
+      <strong>We still need {missingWords(missing)} for your website.</strong>
       <p>We cannot build it without {missing.length === 1 ? "this" : "these"}.</p>
       {missing.includes("contact_phone") ? <label className="auth-label"><span>Business phone</span><input autoComplete="tel" className="auth-input" maxLength={40} onChange={(event) => setPhone(event.target.value)} placeholder="Example: (555) 123-4567" type="tel" value={phone} /></label> : null}
       {missing.includes("service_area") ? <label className="auth-label"><span>Town or area you work in</span><input className="auth-input" maxLength={500} onChange={(event) => setArea(event.target.value)} placeholder="Example: Sacramento, Roseville and Folsom" value={area} /></label> : null}

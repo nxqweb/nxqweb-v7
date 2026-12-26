@@ -160,6 +160,21 @@ export function nextStepIndex(done: string[]): number {
   return index === -1 ? 0 : index;
 }
 
+// What the store itself proves, on top of what was ticked in this browser: an open store is past the setup, whoever opened it and on whichever device.
+export type StoreFacts = { status?: string; products?: number; photos?: boolean; setupSent?: boolean; orders?: boolean };
+export function provenSteps(done: string[], facts: StoreFacts): string[] {
+  const open = facts.status === "active";
+  const proven = [
+    ...(open || facts.setupSent ? ["setup"] : []),
+    ...((facts.products ?? 0) > 0 ? ["product"] : []),
+    ...(facts.photos ? ["photos"] : []),
+    ...(open ? ["live", "open"] : []),
+    ...(facts.orders ? ["test-order", "orders"] : []),
+    ...((facts.products ?? 0) > 1 ? ["more"] : []),
+  ];
+  return launchGuideSteps.map((step) => step.id).filter((id) => done.includes(id) || proven.includes(id));
+}
+
 // The "Next step" card on the Commerce home: the first step not yet done, with its own button. A store that already has products counts the product step as done.
 export function nextStepCard(done: string[], productCount = 0) {
   const effective = productCount > 0 && !done.includes("product") ? [...done, "product"] : done;

@@ -5,7 +5,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 const WORDS: Record<string, [string, string]> = {
   contact_name: ["your name", "contact name"], contact_email: ["your email", "email"], contact_phone: ["your business phone", "business phone"],
   business_type: ["your industry", "industry"], service_area: ["the town or area you work in", "town or service area"], services: ["your services", "services"],
-  goals: ["what makes you different", "what makes them different"], desired_style: ["your style", "style"],
+  goals: ["what makes you different", "what makes them different"], desired_style: ["the style you like", "style"],
 };
 export const TYPED_HERE = ["contact_phone", "service_area"]; // the ones a client can fill in on the card itself
 

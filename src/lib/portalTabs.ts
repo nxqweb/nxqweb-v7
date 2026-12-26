@@ -5,7 +5,7 @@ import type { MyProducts } from "./myProducts";
 
 export type PortalTabKey = "home" | "website" | "store" | "booking" | "members" | "receptionist" | "shield" | "account";
 // `needs`: the page exists only while that switch is on (see switchesOn in portalHas.ts).
-export type PortalSwitch = "designer" | "assistant" | "attention" | "google" | "bookingLive" | "membersLive" | "receptionistLive" | "summaryLive" | "team";
+export type PortalSwitch = "designer" | "assistant" | "attention" | "google" | "bookingLive" | "membersLive" | "receptionistLive" | "summaryLive" | "team" | "formGuard";
 export type PortalPage = { href: string; label: string; needs?: PortalSwitch; quiet?: boolean };
 export type PortalTab = { key: PortalTabKey; href: string; label: string; pages: PortalPage[]; alsoHere?: string[] };
 
@@ -79,10 +79,28 @@ export function tabsFor(has: PortalHas, switches: Partial<Record<PortalSwitch, b
     booking: has.booking && switches.bookingLive === true,
     members: has.members && switches.membersLive === true,
     receptionist: has.receptionist && switches.receptionistLive === true,
-    shield: has.website || has.store || has.booking,
+    shield: has.website || (switches.formGuard === true && (has.store || has.booking)), // until the form guard is on, Shield only watches a website
     account: true,
   };
   return portalTabs.filter((tab) => show[tab.key]).map((tab) => ({ ...tab, pages: tab.pages.filter((page) => !page.needs || switches[page.needs] === true) }));
+}
+
+// Pages of the Website tab that also help a client who has no website of ours: sending files, and asking for reviews.
+const goodForEverybody = ["/client/files", "/client/reviews"];
+
+// Does this page belong to something the client has? "All pages" and "Find anything" leave out the rest, so a store client is not sent to pages about a website they never bought.
+// Every page still opens by its own address.
+export function fitsClient(href: string, tabs: PortalTab[]): boolean {
+  const key = tabForPath(href);
+  return key === null || goodForEverybody.includes(href) || tabs.some((tab) => tab.key === key);
+}
+
+// "All pages", one group per tab in the order of the tabs. What belongs to no shown tab comes last.
+export function pageGroups<T extends { href: string }>(links: T[], tabs: PortalTab[]): { label: string; links: T[] }[] {
+  const mine = links.filter((link) => fitsClient(link.href, tabs));
+  const groups = tabs.map((tab) => ({ label: tab.label, links: mine.filter((link) => tabForPath(link.href) === tab.key) }));
+  const rest = mine.filter((link) => !groups.some((group) => group.links.includes(link)));
+  return [...groups, { label: "Also for you", links: rest }].filter((group) => group.links.length > 0);
 }
 
 export function tabForPath(path: string): PortalTabKey | null {
