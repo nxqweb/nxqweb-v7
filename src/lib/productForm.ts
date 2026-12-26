@@ -1,6 +1,6 @@
 // What the product form sends for sizes and scents, and what it says after saving. Pure, tested in scripts/test-product-form.mjs.
 
-// A choice that was taken out while an order still needed it is only switched off (draft 81). The form does not show it again.
+// A choice that was taken out while an order still needed it is only switched off (migration 351). The form does not show it again.
 export function shownVariants<T extends { is_active?: boolean | null }>(variants: T[] | null | undefined): T[] {
   return (variants || []).filter((variant) => variant.is_active !== false);
 }

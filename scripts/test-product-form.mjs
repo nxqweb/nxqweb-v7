@@ -20,7 +20,7 @@ check("a new product says it is not visible yet", /cannot see/.test(savedWords(f
 
 const page = fs.readFileSync("src/pages/ClientCommerceProducts.tsx", "utf8");
 check("the page uses these rules", ["savedWords(", "shownVariants(", "variantsToSave("].every((name) => page.includes(name)) && !page.includes("Nothing was published to a live storefront"));
-const draft = "docs/drafts/migrations/81_edit_a_live_product.sql";
+const draft = "supabase/migrations/351_edit_a_live_product.sql";
 if (fs.existsSync(draft)) {
   const sql = fs.readFileSync(draft, "utf8");
   check("the database reads the shown number and keeps the address", sql.includes("inventory_quantity_shown") && !/update public\.commerce_products\s+set name = product_name,\s+slug/.test(sql));

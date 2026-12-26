@@ -1,4 +1,4 @@
--- DRAFT 81 (2026-12-26, NOT applied): changing a product no longer takes it out of the store. No table or column changes.
+-- 351 (promoted from draft 81, owner yes 2026-12-26; NOT applied until the guarded staging run): changing a product no longer takes it out of the store. No table or column changes.
 -- 1. Until now, saving a change to a product that customers could see hid it from the store, gave it a new web address, and threw its sizes and scents away to make new ones.
 --    With them went their stock per location, their stock history and the link from open orders, so stock was counted wrong after that. Two products with the same name could not be
 --    saved at all. Now a visible product stays visible, its address stays, and every choice is changed in place.
