@@ -195,4 +195,4 @@ Draft 81 (changing a product customers can see) was promoted on 2026-12-26 (UTC,
 
 Draft 80 (service comes back after paying again) was promoted on 2026-12-26 (UTC, owner said yes in chat) to real migration `352_service_comes_back`; its test now lives in `scripts/sql/local-full-schema/regression/`. APPLIED to staging 2026-12-26 (UTC), run #386.
 
-Draft 79 (automatic messages in plain words) was promoted on 2026-12-26 (UTC, owner said yes in chat) to real migration `353_plain_messages`; its test now lives in `scripts/sql/local-full-schema/regression/`. NOT applied until the guarded run.
+Draft 79 (automatic messages in plain words) was promoted on 2026-12-26 (UTC, owner said yes in chat) to real migration `353_plain_messages`; its test now lives in `scripts/sql/local-full-schema/regression/`. APPLIED to staging 2026-12-26 (UTC), run #388.
