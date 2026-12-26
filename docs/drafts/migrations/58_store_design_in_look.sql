@@ -1,4 +1,5 @@
 -- Draft 58: a store's look can name its one-of-a-kind design (src/lib/storeDesigns.ts). NOT promoted, NOT applied; needs the owner's yes.
+-- ON HOLD since 2026-12-26: the shop went back to the normal page. The update at the end would switch the bubble design on again, so remove it before any use.
 -- Why: today the store page finds the glass bubble design by the shipped logo file of the shop it was made for. If that shop uploads its own logo, or the owner picks another file, the page
 -- would fall back to the normal layout. With this the design is saved in the look itself and stays, whatever the logo is.
 -- What: (1) the look may hold "design", from a fixed list (only "bubbles" for now); only the owner can set it. (2) Saving colors on the owner's look page keeps the design that is there.

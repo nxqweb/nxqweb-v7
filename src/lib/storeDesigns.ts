@@ -3,11 +3,9 @@
 //   bubbles: every product floats in a glass soap bubble over a warm golden-hour sky, and the candle in the logo burns (src/components/store/bubbles).
 export type StoreDesign = "bubbles";
 const designs: readonly StoreDesign[] = ["bubbles"];
-// Until the look in the database can name its design (draft 58), a design is found by the shipped logo file of the shop it was made for.
-const byLogo: Record<string, StoreDesign> = { "/brand/light-of-the-world-logo-v2.webp": "bubbles" };
+// No shop uses one right now: the shop "bubbles" was made for went back to the normal page (owner, 2026-12-26). A design only shows when a look in the database names it, and that needs draft 58.
 
 export function storeDesignFor(lookRow: unknown): StoreDesign | null {
   const look = lookRow && typeof lookRow === "object" && !Array.isArray(lookRow) ? (lookRow as Record<string, unknown>) : {};
-  const named = designs.find((design) => design === look.design);
-  return named ?? (typeof look.logo === "string" && Object.hasOwn(byLogo, look.logo) ? byLogo[look.logo] : null);
+  return designs.find((design) => design === look.design) ?? null;
 }

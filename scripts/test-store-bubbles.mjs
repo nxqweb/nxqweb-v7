@@ -9,7 +9,7 @@ const { planPhoto, fitInBubble, findFlame, bubbleSeed } = await import("../src/l
 
 // ---- whose design it is
 const shopLogo = "/brand/light-of-the-world-logo-v2.webp";
-check("the shop it was made for gets it, by name or by its shipped logo", storeDesignFor({ logo: shopLogo }) === "bubbles" && storeDesignFor({ design: "bubbles", logo: "/brand/other.png" }) === "bubbles");
+check("a look gets it only by name; the shop it was made for shows the normal page again", storeDesignFor({ logo: shopLogo }) === null && storeDesignFor({ design: "bubbles", logo: "/brand/other.png" }) === "bubbles");
 check("every other look, unknown name or odd value keeps the normal page", [null, undefined, 5, "x", [], {}, { design: "x" }, { design: ["bubbles"] }, { logo: "/brand/other.png" }, { logo: "constructor" }, { logo: 5 }].every((row) => storeDesignFor(row) === null));
 
 // ---- photos: painted by hand, one number per pixel is enough
