@@ -34,7 +34,7 @@ export const launchGuideSteps: LaunchGuideStep[] = [
     doThis: [
       "Enter the product name, base price, and a short description.",
       "Scroll to Variant 1 and enter the same price, plus how many you have on hand.",
-      "Press Save product draft. It then appears under Product drafts.",
+      "Press Save product draft. It then appears under Your products.",
     ],
     watchOut: "The variant Price and On hand boxes start at 0. Leave them at 0 and the product shows as $0 or sold out.",
     href: "/client/commerce/products",
