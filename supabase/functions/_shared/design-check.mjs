@@ -83,17 +83,23 @@ const COMMON = new Set("around people everyone always never every really nice go
 // Words that are this business's own: from what the client said, minus the words every business uses.
 export const ownWords = (facts) => new Set(words(facts).filter((w) => w.length > 3 && !COMMON.has(w) && !COMMON.has(w.replace(/['\u2019]?s$/, ""))));
 
-// design: { look, copy, sections }. facts: everything the client told us, as one text. Returns the reasons, worst first; an empty list means it may be shown.
-export function shelfProblems(design, facts, { trade = "", askedPurple = /\b(purple|violet|lavender|lilac|indigo)\b/i.test(facts) } = {}) {
-  const problems = []; const copy = design?.copy ?? {}; const known = knownNumbers(facts);
-  const parts = [...Object.values(copy).flat(3), ...(design?.sections ?? []).flatMap((s) => JSON.stringify(s, (key, value) => (["kind", "look", "after", "id"].includes(key) ? undefined : value)).match(/(?<=":|\[|,)"(?:[^"\\]|\\.)*"(?!:)/g) ?? []).map((t) => JSON.parse(t))].map((t) => (typeof t === "string" ? t : Object.values(t ?? {}).join(" . "))).filter(Boolean);
-  const all = parts.join(" . ");
+// What no text on a client's site may say, whoever wrote it: filler, numbers and promises the client never gave. parts: one text per line or block.
+export function wordProblems(parts, facts) {
+  const problems = []; const known = knownNumbers(facts);
   for (const part of parts) {
     const filler = fillerRule.exec(part); if (filler) problems.push(`"${filler[0]}" is a filler phrase. Say what really happens instead.`);
     const strange = numbersNotIn(part, known); if (strange.length) problems.push(`The number ${strange[0]} did not come from the client. Leave it out.`);
     for (const [label, rule, support] of PROMISES) { const claim = rule.exec(part); if (claim && !support.test(facts)) problems.push(`"${claim[0]}" is a promise the client never made (${label}). Leave it out.`); }
     if (/[\u2014]|!{1,}.*!/.test(part)) problems.push("No long dashes and no piles of exclamation marks.");
   }
+  return [...new Set(problems)];
+}
+// design: { look, copy, sections }. facts: everything the client told us, as one text. Returns the reasons, worst first; an empty list means it may be shown.
+export function shelfProblems(design, facts, { trade = "", askedPurple = /\b(purple|violet|lavender|lilac|indigo)\b/i.test(facts) } = {}) {
+  const problems = []; const copy = design?.copy ?? {};
+  const parts = [...Object.values(copy).flat(3), ...(design?.sections ?? []).flatMap((s) => JSON.stringify(s, (key, value) => (["kind", "look", "after", "id"].includes(key) ? undefined : value)).match(/(?<=":|\[|,)"(?:[^"\\]|\\.)*"(?!:)/g) ?? []).map((t) => JSON.parse(t))].map((t) => (typeof t === "string" ? t : Object.values(t ?? {}).join(" . "))).filter(Boolean);
+  const all = parts.join(" . ");
+  problems.push(...wordProblems(parts, facts));
   const own = ownWords(facts); const tradeWords = new Set(words(trade).flatMap((w) => [w, `${w}s`, w.replace(/s$/, "")])); const opening = words(`${copy.headline ?? ""} ${copy.subheadline ?? ""}`).filter((w) => !tradeWords.has(w)); // the name of the trade alone does not make it theirs
   if (own.size > 3 && !opening.some((w) => own.has(w) || own.has(w.replace(/s$/, "")) || own.has(`${w}s`))) problems.push("The opening could stand on any site. Use something only this client told us.");
   const used = new Set(words(all).filter((w) => own.has(w))); const wanted = Math.min(6, Math.floor(own.size * 0.4));

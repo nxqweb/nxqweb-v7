@@ -33,3 +33,6 @@ supabase/.temp/
 .env.*
 !.env.example
 supabase/.env*
+
+# The browser walk of the website designer makes this one itself
+scripts/manual/harness/drawn-pictures.json

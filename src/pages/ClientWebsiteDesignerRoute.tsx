@@ -1,13 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { ClientWebsiteDesigner } from "./ClientWebsiteDesigner";
-import { brandPreviewUrl, siteBrandGateway } from "../lib/siteBrandConfig";
-import { readSavedLogo } from "../lib/savedLook";
 import { createSiteDesigner } from "../lib/siteDesigner";
 import { siteDesignerOn } from "../lib/siteDesignerConfig";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
 
 // Connects "Design my website" (/client/design) to the server. While the switch (src/lib/siteDesignerConfig.ts) is off the page says so and nothing is read.
-const savedLogo = () => readSavedLogo(siteBrandGateway, brandPreviewUrl);
 
 export function ClientWebsiteDesignerRoute() {
   const [ready, setReady] = useState(!siteDesignerOn);
@@ -24,5 +21,5 @@ export function ClientWebsiteDesignerRoute() {
     return () => { alive = false; };
   }, []);
   if (!ready) return <main className="nxq-page"><section className="portal-shell"><div className="empty-state" role="status">Loading...</div></section></main>;
-  return <ClientWebsiteDesigner db={supabase} designer={designer} logo={savedLogo} />;
+  return <ClientWebsiteDesigner db={supabase} designer={designer} />;
 }

@@ -13,7 +13,7 @@ begin
   if c1 is null or c2 is null then raise exception 'client fixtures missing'; end if;
 
   foreach who in array array['anon', 'authenticated'] loop
-    foreach fn in array array['public.nxq_site_design_take(uuid, integer)', 'public.nxq_site_design_save(uuid, uuid, jsonb, jsonb, boolean)', 'public.nxq_site_design_marks(uuid)'] loop
+    foreach fn in array array['public.nxq_site_design_take(uuid, integer)', 'public.nxq_site_design_save(uuid, uuid, jsonb, jsonb, boolean)', 'public.nxq_site_design_marks(uuid)', 'public.nxq_site_drawing_put(uuid, uuid, text, jsonb)', 'public.nxq_site_drawing_get(uuid, text)'] loop
       if has_function_privilege(who, fn, 'execute') then raise exception '% may call %', who, fn; end if;
     end loop;
     if has_table_privilege(who, 'public.nxq_site_designs', 'select') or has_table_privilege(who, 'public.nxq_site_designs', 'insert') then raise exception '% reaches the table', who; end if;
@@ -37,6 +37,19 @@ begin
   -- a crashed visit lets go by itself
   second_ := public.nxq_site_design_take(c1); update public.nxq_site_designs set busy_until = now() - interval '1 second' where client_id = c1;
   if (public.nxq_site_design_take(c1)->>'busy')::boolean then raise exception 'an old lock still holds'; end if;
+
+  -- drawings: only with the lock, a new one never replaces the kept one by itself
+  second_ := public.nxq_site_design_take(c2);
+  if public.nxq_site_drawing_put(c2, gen_random_uuid(), 'put', '{"v":1}') then raise exception 'a drawing without the lock'; end if;
+  if public.nxq_site_drawing_put(c2, (second_->>'token')::uuid, 'take') then raise exception 'took a drawing that is not there'; end if;
+  if not public.nxq_site_drawing_put(c2, (second_->>'token')::uuid, 'put', '{"v":1,"n":1}') then raise exception 'could not put a drawing'; end if;
+  if public.nxq_site_drawing_get(c2) is not null or public.nxq_site_drawing_get(c2, 'new')->>'n' is distinct from '1' then raise exception 'a new drawing was not kept apart'; end if;
+  if not public.nxq_site_drawing_put(c2, (second_->>'token')::uuid, 'take') then raise exception 'could not take the new drawing'; end if;
+  if public.nxq_site_drawing_get(c2)->>'n' is distinct from '1' or public.nxq_site_drawing_get(c2, 'new') is not null then raise exception 'taking the new drawing'; end if;
+  perform public.nxq_site_drawing_put(c2, (second_->>'token')::uuid, 'put', '{"v":1,"n":2}'); perform public.nxq_site_drawing_put(c2, (second_->>'token')::uuid, 'drop');
+  if public.nxq_site_drawing_get(c2)->>'n' is distinct from '1' or public.nxq_site_drawing_get(c2, 'new') is not null then raise exception 'dropping the new drawing'; end if;
+  if public.nxq_site_drawing_get(c1) is not null then raise exception 'a drawing of another client'; end if;
+  begin perform public.nxq_site_drawing_put(c2, (second_->>'token')::uuid, 'burn'); raise exception 'an unknown act went through'; exception when others then if sqlerrm <> 'Invalid drawing request.' then raise; end if; end;
 
   if public.nxq_site_design_marks(c1) <> '[]'::jsonb or public.nxq_site_design_marks(c2) <> '[{"v":1,"bg":"one"}]'::jsonb then raise exception 'marks of the wrong clients'; end if;
 end $$;

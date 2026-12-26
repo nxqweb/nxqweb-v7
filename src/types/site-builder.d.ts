@@ -64,7 +64,7 @@ declare module "*/site-sections.mjs" {
 }
 
 declare module "*/design-parts.mjs" {
-  export const LIMITS: Readonly<Record<"words" | "likes" | "answer" | "change" | "questions" | "designs" | "rounds" | "tries" | "calls", number>>;
+  export const LIMITS: Readonly<Record<"words" | "likes" | "answer" | "change" | "questions" | "designs" | "ideas" | "idea_rounds" | "rounds" | "tries" | "calls", number>>;
   export function planSections(design: { sections: import("*/site-sections.mjs").SiteSection[]; copy: Record<string, unknown> }, pages?: string[] | null): import("*/site-sections.mjs").SiteSection[];
   export function siteOptionsFrom(design: { look: Record<string, unknown> }): { color_mode: string; logo_spot: string; site_style: string; design: import("*/design-mixer.mjs").SiteDesign };
 }

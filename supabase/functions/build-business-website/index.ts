@@ -4,6 +4,8 @@ import type { DynamicDatabase } from "../_shared/dynamic-database.ts";
 import { applyStaticSeoToBase64, staticSeoFacts } from "../_shared/static-seo.mjs";
 import { TEMPLATES, applyPageToBase64, choosePages, filesFor, pageIdForFile, pagesConfig, templateFor } from "../_shared/multi-page.mjs";
 import { getBusinessIndustryPreset, getPresetServiceDescription } from "../_shared/business-industry-presets.ts";
+import { parse as parseScript } from "npm:acorn@8.17.0";
+import { drawnSite } from "../_shared/drawn-build.mjs";
 import * as defaultCopy from "../_shared/business-default-copy.ts";
 import { realAnswer, realLines } from "../_shared/blank-answers.mjs";
 import { constantTimeEqual } from "../_shared/constant-time-equal.ts";
@@ -702,6 +704,13 @@ async function readSiteParts(admin: AdminClient, job: AutomationJob, owner: stri
   return { ours, show: ours ? show : { ...show, shop: "", book: "" } };
 }
 
+async function readDrawnSite(admin: AdminClient, clientId: string) {
+  const found = await admin.rpc("nxq_site_drawing_get", { target_client_id: clientId, which: "kept" });
+  if (found.error) throw new Error(`The client's drawing could not be read: ${found.error.message}`);
+  if (!found.data) throw new Error("The plan has a drawn home page, but the drawing is not there.");
+  return drawnSite(record(found.data).files, { parse: parseScript });
+}
+
 async function processBuild(admin: AdminClient, job: AutomationJob) {
   const [clientRes, projectRes, configRes, approvalRes] = await Promise.all([
     admin.from("clients").select("id,status,business_name").eq("id", job.client_id).single(),
@@ -791,6 +800,10 @@ async function processBuild(admin: AdminClient, job: AutomationJob) {
   const pageIds: string[] = multiPage ? choosePages(record(buildPlanRecord.information_architecture).pages, String(buildPlanRecord.product_tier_key ?? "")) : [];
   const plannedFiles: string[] = multiPage ? [...filesFor(pageIds).pages, ...filesFor(pageIds).shared, ...fontFilesFor(pageOptions.design), ...sceneFilesFor(pageOptions.design), ...sectionFilesFor(buildPlanRecord.custom_sections)] : blueprintFiles;
   const pageReports: JsonRecord = {};
+  // A home page the AI drew for this client alone (design-client-site). It takes the place of the template's home page; every other page stays ours and takes its colors and lettering.
+  // It is read and checked again here. A plan that promises one and does not have it stops the build: the client must never get a different page than the one they said yes to.
+  const drawn = buildPlanRecord.drawn_site ? await readDrawnSite(admin, String(job.client_id)) : null;
+  if (drawn && !multiPage) throw new Error("A drawn home page needs the website template with several pages.");
   // Search engines and AI assistants: every page carries its own words in the saved file, and the site has a site map and robots.txt (search-files.mjs has the rules).
   const wordsReport: JsonRecord = {};
   // The client's store and booking page on this same address (site-parts.mjs has the rules). Nothing to show, or no address of ours known: the website is built exactly as before.
@@ -804,8 +817,10 @@ async function processBuild(admin: AdminClient, job: AutomationJob) {
     return menu.base64;
   };
   for (const file of plannedFiles) {
+    if (drawn && file === "index.html") continue; // written further down, when the logo and the photos are known
     const fetched = await fetchBlueprintFile(file, templateToken, template);
     let content = fetched;
+    if (drawn && file === "styles.css") content = encodeBase64(new TextDecoder().decode(Uint8Array.from(atob(fetched.replace(/\s/g, "")), (c) => c.charCodeAt(0))) + drawn.pagesStyle);
     const pageId: string | null = multiPage ? pageIdForFile(file) : null;
     if (pageId) {
       // Every page gets the static options (such as "hide from search" and light mode) and its own title, description and share tags; the home page's report keeps the shape the proof step already reads.
@@ -868,6 +883,16 @@ async function processBuild(admin: AdminClient, job: AutomationJob) {
       await assertProviderMutationAllowed(admin, job);
       if (content) await upsertRepoFile(configRes.data.github_owner, configRes.data.github_repo, sourceBranch, file, encodeBase64(content), token, "Terium: shop and booking on this address");
       else if (old) await deleteRepoFile(configRes.data.github_owner, configRes.data.github_repo, sourceBranch, file, old.sha, token, "Terium: shop and booking are off");
+    }
+  }
+  if (drawn) {
+    const finalConfig = withServiceLinks(withPages(applyBrandConfig(buildSiteConfig(buildPlanRecord, runtimeConfig, { gallery: gallery.config }), brand.config)), servicePages);
+    const saved = drawn.home(finalConfig, { pageIds, parts: parts.show, talksTo: [leadEndpoint, analyticsEndpoint, assistantEndpoint] });
+    const page = applyPageToBase64(applyStaticOptionsToBase64(encodeBase64(saved), pageOptions), { ...staticFacts, title: drawn.look.title, description: drawn.look.description }, "home", pageIds);
+    staticSeoReport = { applied: page.seo.applied, skipped: page.seo.skipped };
+    for (const file of [...drawn.files.map((f) => ({ path: f.path, content: "base64" in f ? f.base64 : encodeBase64(f.text) })), { path: "index.html", content: finishPage(page.base64, "home") }]) {
+      await assertProviderMutationAllowed(admin, job);
+      await upsertRepoFile(configRes.data.github_owner, configRes.data.github_repo, sourceBranch, file.path, file.content, token, `Terium: the client's own home page, ${file.path}`);
     }
   }
   const generatedConfig = `export const siteConfig = ${JSON.stringify(withServiceLinks(withPages(applyBrandConfig(buildSiteConfig(projectRes.data.build_plan as JsonRecord, runtimeConfig, { gallery: gallery.config }), brand.config)), servicePages), null, 2)};\n`;

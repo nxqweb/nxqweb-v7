@@ -1,20 +1,22 @@
-// design-client-site: a signed-in, paying CLIENT describes their website and gets three designs made for them, picks one and asks for changes. The steps are in _shared/ai-designer-steps.mjs.
-// Nothing is built or published here. Every AI call is held against the client's monthly allowance first (draft 54) and settled at its real cost. Switched OFF by default (503).
+// design-client-site: a signed-in, paying CLIENT describes their website, picks one of three ideas, and Claude draws their home page from zero in a sealed room (_shared/drawing-room.mjs). The steps are in _shared/ai-designer-steps.mjs.
+// Nothing is built or published here. Every AI call and every drawing is held against the client's monthly allowance first (draft 54) and settled at its real cost. Switched OFF by default (503).
 // Settings and the order to switch it on: docs/drafts/functions/design-client-site/README.md.
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { parse } from "npm:acorn@8.17.0";
 import { ANTHROPIC_PROTOCOL, anthropicHeaders, anthropicOutput, anthropicPayload } from "../_shared/anthropic-messages.ts";
 import { requirePublicHttpsUrl } from "../_shared/outbound-security.ts";
 import { readBusiness, setupField } from "../_shared/client-brief-facts.mjs";
 import { COLOR_REPORT_LABEL } from "../_shared/design-mixer.mjs";
-import { maxMicros, MODELS, realMicros, STEPS } from "../_shared/ai-designer.mjs";
+import { maxMicros, MODELS, realMicros, STEPS } from "../_shared/ai-prices.mjs";
 import { choosePages } from "../_shared/multi-page.mjs";
 import { suggestedPages } from "../_shared/page-plan.mjs";
 import { withTwoStep } from "../_shared/two-step.ts";
+import { drawingRoom } from "../_shared/drawing-room.mjs";
 import { designStep, publicView, readWork } from "../_shared/ai-designer-steps.mjs";
 
-type Request_ = { step: keyof typeof STEPS; system: string; user: string; schema: Record<string, unknown> };
+type Request_ = { step: keyof typeof STEPS; system: string; user: string; schema: Record<string, unknown>; pictures?: { wide: string[]; phone: string[] } };
 type Asked = { state: "answered"; output: unknown } | { state: "stopped"; reason: string } | { state: "failed" };
-const AI_TIMEOUT_MS = 130_000; // a function may run for 150 seconds; the lock in the database is a little longer than that
+const AI_TIMEOUT_MS: Record<string, number> = { questions: 60_000, ideas: 130_000, review: 80_000 }; // a function may run for 150 seconds, and a review comes after a download; the lock in the database is a little longer than that
 const optional = (name: string) => Deno.env.get(name)?.trim() || "";
 const setting = (name: string) => { const value = optional(name); if (!value) throw new Error(`Missing protected setting: ${name}`); return value; };
 const switchedOn = () => optional("SITE_DESIGNER_ENABLED").toLowerCase() === "true";
@@ -39,15 +41,16 @@ async function askClaude(admin: Admin, clientId: string, request: Request_, key:
   if (optional("NXQ_AI_MODEL_PROVIDER_PROTOCOL") !== ANTHROPIC_PROTOCOL || !token) return { state: "stopped", reason: "switched_off" };
   const url = requirePublicHttpsUrl(optional("NXQ_AI_MODEL_PROVIDER_URL"), "AI model provider URL").toString();
   const { who, maxTokens, effort } = STEPS[request.step];
-  const most = maxMicros(request.step, request.system, request.user);
+  const most = maxMicros(request.step, request.system, request.user, (request.pictures?.wide.length ?? 0) + (request.pictures?.phone.length ?? 0));
   const held = await call(admin, "nxq_ai_hold", { target_client_id: clientId, target_feature: "site_designer", target_max_micros: most, target_hold_key: key });
   if (held?.allowed !== true) return { state: "stopped", reason: String(held?.reason || "switched_off") };
   if (held.repeated === true) return { state: "failed" }; // never pay for the same call twice
   let cost: number | null = most; // until we know better the whole hold counts
-  const controller = new AbortController(); const timer = setTimeout(() => controller.abort(), AI_TIMEOUT_MS);
+  const controller = new AbortController(); const timer = setTimeout(() => controller.abort(), AI_TIMEOUT_MS[request.step]);
   try {
+    const pictures = [...request.pictures?.wide ?? [], ...request.pictures?.phone ?? []].map((data) => ({ type: "image", source: { type: "base64", media_type: "image/jpeg", data } }));
     const payload = anthropicPayload({ model: MODELS[who].model, system: request.system, user: request.user, schema: request.schema, maxTokens });
-    const answer = await fetch(url, { method: "POST", redirect: "error", signal: controller.signal, headers: anthropicHeaders(token), body: JSON.stringify({ ...payload, output_config: { ...payload.output_config, effort } }) });
+    const answer = await fetch(url, { method: "POST", redirect: "error", signal: controller.signal, headers: anthropicHeaders(token), body: JSON.stringify({ ...payload, ...(pictures.length ? { messages: [{ role: "user", content: [...pictures, { type: "text", text: request.user }] }] } : {}), output_config: { ...payload.output_config, effort } }) });
     const text = await answer.text();
     if (!answer.ok) { cost = null; return { state: "failed" }; } // turned down before doing any work
     const root = JSON.parse(text.slice(0, 512_000));
@@ -61,6 +64,11 @@ async function askClaude(admin: Admin, clientId: string, request: Request_, key:
   }
 }
 
+// The money for a drawing: held in full before the room opens, settled when it is finished, in a later request.
+async function holdFor(admin: Admin, clientId: string, key: string, micros: number): Promise<string> {
+  const held = await call(admin, "nxq_ai_hold", { target_client_id: clientId, target_feature: "site_designer", target_max_micros: Math.ceil(micros), target_hold_key: `${clientId}:${key}` });
+  return held?.allowed === true && held.repeated !== true ? "" : String(held?.reason || "switched_off");
+}
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: headers() });
   if (req.method !== "POST") return reply({ ok: false, reason: "post_only" }, 405);
@@ -87,10 +95,16 @@ Deno.serve(async (req) => {
     const taken = await call(admin, "nxq_site_design_take", { target_client_id: clientId });
     if (taken.busy) return reply({ ok: body.action === "state", reason: "busy", ...publicView(readWork(taken.work), business), busy: true });
     const save = async (work: unknown, mark: unknown, finished = false) => { if (await call(admin, "nxq_site_design_save", { target_client_id: clientId, lock_token: taken.token, new_work: work, new_mark: mark ?? null, finished }) !== true) throw new Error("the lock was lost"); };
+    const token = optional("NXQ_AI_MODEL_PROVIDER_TOKEN"); const drawing = async (act: string, value: unknown = null) => { if (await call(admin, "nxq_site_drawing_put", { target_client_id: clientId, lock_token: taken.token, act, new_drawing: value }) !== true) throw new Error("the lock was lost"); };
     try {
       return reply(await designStep(body, {
         business, work: taken.work, save: (work: unknown, mark?: unknown) => save(work, mark),
         ask: (request: Request_, key: string) => askClaude(admin, clientId, request, `${clientId}:${key}`),
+        hold: (key: string, micros: number) => (!token || optional("NXQ_AI_MODEL_PROVIDER_PROTOCOL") !== ANTHROPIC_PROTOCOL ? Promise.resolve("switched_off") : holdFor(admin, clientId, key, micros)),
+        settle: (key: string, micros: number | null) => call(admin, "nxq_ai_settle", { target_client_id: clientId, target_hold_key: `${clientId}:${key}`, target_actual_micros: micros === null ? null : Math.round(micros) }),
+        roomKey: (key: string) => `${taken.token}:${key}`, // tells Anthropic nothing about who the client is
+        room: drawingRoom({ token, fetch }), parse, now: Date.now,
+        store: { put: (value: unknown) => drawing("put", value), take: () => drawing("take"), drop: () => drawing("drop"), get: (which: string) => call(admin, "nxq_site_drawing_get", { target_client_id: clientId, which }) },
         others: async () => await call(admin, "nxq_site_design_marks", { target_client_id: clientId }) ?? [],
       }));
     } finally {

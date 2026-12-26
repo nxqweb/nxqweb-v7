@@ -48,11 +48,13 @@ check("the loop finder works", loopBodies("a(); for (const x of y) { await fetch
 
 for (const [file, stops] of Object.entries({ ...KNOWN, ...DRAFTS })) {
   const source = fs.readFileSync(place(file), "utf8");
-  if (stops.calls) check(`${file}: at most ${stops.calls.most} AI calls for one job, ever`, fs.readFileSync(path.join(root, stops.calls.in), "utf8").includes(`calls: ${stops.calls.most} }`) && fs.readFileSync(path.join(root, stops.calls.stopIn), "utf8").includes(stops.calls.stop));
+  if (stops.calls) check(`${file}: at most ${stops.calls.most} AI calls for one job, ever`, fs.readFileSync(path.join(root, stops.calls.in), "utf8").match(/\bcalls: (\d+)/)?.[1] === String(stops.calls.most) && fs.readFileSync(path.join(root, stops.calls.stopIn), "utf8").includes(stops.calls.stop));
   check(`${file}: one AI call per run, not in a loop`, (source.match(/await fetch\(/g) ?? []).length === 1 && !loopBodies(source).some((body) => body.includes("fetch(")));
   check(`${file}: the call has a time limit and an output limit`, /setTimeout\(\(\) => controller\.abort\(\)/.test(source) && /signal: controller\.signal/.test(source) && fs.readFileSync(stops.mostIn ? path.join(root, stops.mostIn) : place(file), "utf8").includes(stops.most));
   if (stops.money === "held") check(`${file}: money is held before the call`, source.includes(stops.by) && (file.startsWith("answer-site-question") || source.indexOf(stops.by) < source.indexOf("await fetch(")));
 }
+const room = fs.readFileSync(`${root}/_shared/drawing-room.mjs`, "utf8"); const rooms = [...room.matchAll(/call\("POST", "\/sessions"[^\n]*/g)].map((m) => m[0]);
+check("a drawing room (an AI that works on its own for up to an hour) is only ever opened with a hard stop in dollars, in one place", rooms.length === 1 && rooms[0].includes("budget: limit(cap)") && /max_list_cost/.test(room) && !files.some((file) => /\/v1\/sessions/.test(fs.readFileSync(path.join(root, file), "utf8"))));
 const worker = fs.readFileSync(`${root}/prepare-build-plan/index.ts`, "utf8");
 check("the two job-based ones only run from a job the database started and paid for", fs.readFileSync(`${root}/classify-business-change-request/index.ts`, "utf8").includes("claim_next_external_automation_job") && worker.includes("claim_next_external_automation_job_v2"));
 const migrations = fs.readdirSync("supabase/migrations").sort().map((file) => fs.readFileSync(`supabase/migrations/${file}`, "utf8")).join("\n");

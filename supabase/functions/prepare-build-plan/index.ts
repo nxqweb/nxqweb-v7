@@ -4,14 +4,14 @@ import { REVIEWS_LABEL, parseReviews } from "../_shared/reviews.mjs";
 import { SERVICE_DETAILS_LABEL, parseServiceDetails } from "../_shared/service-pages.mjs";
 import { TOWN_DETAILS_LABEL, parseTownDetails } from "../_shared/town-pages.mjs";
 import { CREATOR_LINKS_LABEL, parseCreatorLinks } from "../_shared/creator-links.mjs";
-import { normalizePageCopy, pageCopyFor } from "../_shared/page-copy.mjs";
+import { pageCopyFor } from "../_shared/page-copy.mjs";
 import { assertGroundedMarketingClaims } from "../_shared/ai-grounding.mjs";
 import { adapterHasNoAi, markDeskPlanUsed, rejectDeskPlan, resolveDeskPlan } from "../_shared/ai-desk-plan.mjs";
 import { siteOptionsFromReport } from "../_shared/site-options.mjs";
 import { finishDesign } from "../_shared/design-mixer.mjs";
 import { realAnswer, realLines } from "../_shared/blank-answers.mjs";
 import { cleanServices, planTaskInput } from "../_shared/plan-input.mjs";
-import { factText, planSections, siteOptionsFrom, strategyFrom } from "../_shared/ai-designer.mjs";
+import { drawnPlan } from "../_shared/drawn-build.mjs";
 import { finishedDesign } from "../_shared/ai-designer-steps.mjs";
 import { limitPages, suggestedPages } from "../_shared/page-plan.mjs";
 import { PAGE_LABELS, TEMPLATES, choosePages } from "../_shared/multi-page.mjs";
@@ -277,25 +277,14 @@ function validateAiStrategy(value: unknown, services: string[], pages: string[],
   return validated;
 }
 
-type ClientDesign = NonNullable<ReturnType<typeof finishedDesign>>;
-// The design this client finished with the AI designer, if any. Before draft 62 is applied there is no such table, and then nobody has one.
-async function clientDesign(admin: AdminClient, clientId: string, business: Parameters<typeof finishedDesign>[1]): Promise<ClientDesign | null> {
+// The home page this client finished with the AI designer, if any. Before draft 62 is applied there is no such table, and then nobody has one.
+async function clientDesign(admin: AdminClient, clientId: string): Promise<ReturnType<typeof finishedDesign>> {
   const found = await admin.from("nxq_site_designs").select("work").eq("client_id", clientId).maybeSingle();
   if (found.error) {
     if (["42P01", "PGRST205"].includes(String(found.error.code))) return null;
     throw new Error(`The client's design could not be read: ${found.error.message}`);
   }
-  return finishedDesign(found.data?.work, business);
-}
-// null = these words do not pass the planner's own rules; the look still counts and the words are written the usual way.
-function designedAnswer(made: ClientDesign, requestFingerprint: string, services: string[], pages: string[]): AiAdapterResult | null {
-  const { facts } = made;
-  try {
-    return validateAiStrategy({ schema_version: adapterSchemaVersion, request_fingerprint: requestFingerprint, confidence: 1, risk_flags: [], strategy: strategyFrom(made.design, facts, pages) }, services, pages, { business_name: facts.name, business_type: facts.type, service_area: facts.area, services: facts.services, goals: factText(facts) });
-  } catch (error) {
-    console.warn("The words of a client's design were not used:", error instanceof Error ? error.message : "unknown reason");
-    return null;
-  }
+  return finishedDesign(found.data?.work);
 }
 
 async function sha256(value: unknown) {
@@ -518,11 +507,10 @@ Deno.serve(async (request) => {
     let adapterReused = false;
     let deskPlanId = "";
 
-    // A client who made their site with the AI designer already has the words and the look. They go through the same validator as any other answer, and nothing is paid a second time.
-    const made = await clientDesign(admin, job.client_id, { name: businessName, type: businessType, area: serviceArea, services, goals });
-    const madeWords = made?.words ? designedAnswer(made, inputFingerprint, services, pages) : null;
+    // A client who had their home page drawn brings its picture, layout and words along; the plan below is for the other pages, which take its colors and lettering.
+    const made = await clientDesign(admin, job.client_id);
 
-    if (existingPlan && !madeWords) {
+    if (existingPlan) {
       buildPlan = existingPlan;
       adapterReused = true;
     } else {
@@ -539,8 +527,7 @@ Deno.serve(async (request) => {
         product_tier_key: tierKey,
       });
       let aiResult: AiAdapterResult | null = null;
-      if (madeWords) aiResult = madeWords;
-      else if (adapterConfigured) {
+      if (adapterConfigured) {
         aiResult = await requestAiStrategy(adapterUrl, adapterToken, inputFingerprint, aiInput, services, pages);
       }
       if (!aiResult) {
@@ -638,7 +625,6 @@ Deno.serve(async (request) => {
         },
         created_at: new Date().toISOString(),
       };
-      if (madeWords) buildPlan.ai_enrichment = { ...record(buildPlan.ai_enrichment), ai_source: "client_design" };
     }
 
     // The client's look options (colour mode, SEO, smooth scrolling, the design mixer with what they skipped filled in) are carried on every plan, reused or new, so changing them never needs a new AI answer.
@@ -653,8 +639,11 @@ Deno.serve(async (request) => {
     buildPlan = { ...buildPlan, creator_links: parseCreatorLinks(setupField(setupFields, CREATOR_LINKS_LABEL)) };
     // Heading wording that fits the kind of business (creators get creator wording; everyone else gets none, so the default words stay). No AI is involved.
     buildPlan = { ...buildPlan, page_copy: pageCopyFor({ businessType, industry: setupField(setupFields, "Industry") }) };
-    // A design the client made with the AI designer replaces the look and the headings, and brings its own sections. A plan without one has no "custom_sections" line at all.
-    if (made) buildPlan = { ...buildPlan, site_options: finishDesign({ ...buildPlan.site_options as JsonRecord, ...siteOptionsFrom(made.design) }, { businessName, businessType }), page_copy: normalizePageCopy(made.design.copy), custom_sections: planSections(made.design, choosePages(pages, tierKey)), information_architecture: { ...record(buildPlan.information_architecture), primary_cta: made.design.copy.button } };
+    // A drawn home page (its files stay in the database, build-business-website puts them into the website). No moving background and no color of our own next to it. A plan without one has no "drawn_site" line at all.
+    if (made) {
+      const drawn = drawnPlan(made); const options = buildPlan.site_options as JsonRecord;
+      buildPlan = { ...buildPlan, website_template: TEMPLATES.v2, drawn_site: drawn, site_options: { ...options, color_mode: drawn.mode, site_style: "modern", design: { ...record(options.design), scene: "", brand_color: "", recipe: null } } };
+    }
 
     const projectSave = await admin.from("projects").update({
       build_plan: buildPlan,

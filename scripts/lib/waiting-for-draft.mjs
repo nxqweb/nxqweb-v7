@@ -9,6 +9,7 @@ export const WAITING_FOR_DRAFT = {
   "src/lib/accountContact.ts": ["update_my_contact_details"], // draft 61
   "src/lib/siteAssistantAi.ts": ["get_my_assistant_ai", "save_my_assistant_ai"], // draft 56, and siteAssistantAiOn is off
   "supabase/functions/answer-site-question/ai.ts": ["site_assistant_ai_on", "site_assistant_ai_context", "site_assistant_ai_note", "nxq_ai_hold", "nxq_ai_settle"], // drafts 54 and 56, and SITE_ASSISTANT_AI_ENABLED is off
+  "supabase/functions/build-business-website/index.ts": ["nxq_site_drawing_get"], // draft 62; only asked for a plan with a drawn home page, and those need the table of the same draft
   "src/lib/receptionistSupabaseGateway.ts": [ // draft 60
     "client_block_my_receptionist_caller", "client_delete_my_calendar_event", "client_delete_my_note", "client_end_my_calendar_link", "client_mark_my_receptionist_call", "client_my_calendar_link_since",
     "client_my_receptionist_calls", "client_my_summary", "client_new_my_calendar_link", "client_save_my_calendar_event", "client_save_my_note", "client_save_my_receptionist_options",
