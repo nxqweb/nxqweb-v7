@@ -885,9 +885,9 @@ async function processBuild(admin: AdminClient, job: AutomationJob) {
       else if (old) await deleteRepoFile(configRes.data.github_owner, configRes.data.github_repo, sourceBranch, file, old.sha, token, "Terium: shop and booking are off");
     }
   }
+  const generated = withServiceLinks(withPages(applyBrandConfig(buildSiteConfig(projectRes.data.build_plan as JsonRecord, runtimeConfig, { gallery: gallery.config }), brand.config)), servicePages);
   if (drawn) {
-    const finalConfig = withServiceLinks(withPages(applyBrandConfig(buildSiteConfig(buildPlanRecord, runtimeConfig, { gallery: gallery.config }), brand.config)), servicePages);
-    const saved = drawn.home(finalConfig, { pageIds, parts: parts.show, talksTo: [leadEndpoint, analyticsEndpoint, assistantEndpoint] });
+    const saved = drawn.home(generated, { pageIds, parts: parts.show, talksTo: [leadEndpoint, analyticsEndpoint, assistantEndpoint] });
     const page = applyPageToBase64(applyStaticOptionsToBase64(encodeBase64(saved), pageOptions), { ...staticFacts, title: drawn.look.title, description: drawn.look.description }, "home", pageIds);
     staticSeoReport = { applied: page.seo.applied, skipped: page.seo.skipped };
     for (const file of [...drawn.files.map((f) => ({ path: f.path, content: "base64" in f ? f.base64 : encodeBase64(f.text) })), { path: "index.html", content: finishPage(page.base64, "home") }]) {
@@ -903,7 +903,6 @@ async function processBuild(admin: AdminClient, job: AutomationJob) {
   await updateStep(admin, runId, "generate_website_draft", "completed", { blueprint: template, legal_pages: legalPages, page_words: wordsReport, site_parts: { shop: Boolean(parts.show.shop), book: Boolean(parts.show.book), own_rules_kept: !parts.ours, links: partLinks }, search_files: { address: origin, listed, site_map_pages: map ? paths.length : 0 }, location_pages: extra.locations.length, extra_pages_removed: extraSaved.removed, ...(multiPage ? { pages: pageIds, page_reports: pageReports, service_pages: servicePages.map((page: { slug: string }) => page.slug), town_pages: extra.towns.map((page: { slug: string }) => page.slug) } : {}), expected_preview_commit_sha: expectedPreviewCommitSha, gallery_photos: gallery.published, gallery_skipped: gallery.skipped, brand_pictures: brand.published, brand_skipped: brand.skipped });
 
   await updateStep(admin, runId, "run_quality_checks", "running");
-  const generated = withServiceLinks(withPages(applyBrandConfig(buildSiteConfig(projectRes.data.build_plan as JsonRecord, runtimeConfig, { gallery: gallery.config }), brand.config)), servicePages);
   const quality = {
     business_name: Boolean(generated.business.name),
     services: generated.services.length > 0,

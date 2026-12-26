@@ -1,5 +1,5 @@
 // Packs the artist's tools (scripts/drawing-room/tools.mjs with our own checks inside) into one file and writes it into supabase/functions/_shared/drawing-tools.mjs as text: the edge function hands it
-// to the sealed room, where nothing of our code can be fetched. Run it after changing drawn-site.mjs, drawing-judge.mjs, design-check.mjs, site-ideas.mjs or the template's lead-form.js; test:ai-designer fails when it was forgotten.
+// to the sealed room, where nothing of our code can be fetched. Run it after changing drawn-site.mjs, drawing-judge.mjs, design-check.mjs, site-ideas.mjs or the template's lead-form.js; test-drawn-sites fails when it was forgotten.
 import { rolldown } from "rolldown";
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";

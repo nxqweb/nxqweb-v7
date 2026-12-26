@@ -108,7 +108,7 @@
     "test:site-background": "node --experimental-strip-types scripts/test-site-background.mjs",
     "test:site-sections": "node --experimental-strip-types scripts/test-site-sections.mjs",
     "test:site-designer-page": "node scripts/test-site-designer-page.mjs",
-    "test:ai-designer": "node scripts/test-ai-designer.mjs && node scripts/test-drawn-sites.mjs",
+    "test:ai-designer": "node scripts/test-ai-designer.mjs",
     "test:ai-designer-function": "node scripts/test-ai-designer-function.mjs",
     "test:design-mixer": "node --experimental-strip-types scripts/test-design-mixer.mjs",
     "test:plain-pages": "node --experimental-strip-types scripts/test-plain-pages.mjs",

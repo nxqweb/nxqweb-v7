@@ -16,7 +16,7 @@ Tested against a pretend AI and a pretend drawing room only (`npm run test:ai-de
 
 What a drawing may never do: load, send or store anything, open an address, write page code, bring a form of its own. The page also carries its own content policy, so only our contact form, the visitor counter and the chat can reach our server. The phone number, email address, contact form, photos, reviews, menu, logo, store and booking links are places in the drawing that the builder fills in. In the portal the client only sees **pictures** of the drawing, never its running code.
 
-After changing one of the checks, `site-ideas.mjs` or the template's `lead-form.js`, run `node scripts/build-drawing-tools.mjs`: the artist gets the same checks packed into one file, and `test:ai-designer` fails when it is out of date.
+After changing one of the checks, `site-ideas.mjs` or the template's `lead-form.js`, run `node scripts/build-drawing-tools.mjs`: the artist gets the same checks packed into one file, and `scripts/test-drawn-sites.mjs` fails when it is out of date.
 
 ## Settings (function secrets, typed by the owner, never in chat or source)
 | Name | What |
