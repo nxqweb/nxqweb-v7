@@ -1,6 +1,6 @@
 // Confirmed appointments on the business's booking page (src/lib/bookingAppointments.ts, pages/ClientBooking.tsx, migration 308). Offline: no database.
 import fs from "node:fs";
-import { appointmentForRequest, appointmentRowsFromRows, confirmedRequestIds, createAppointmentsApi, friendlyAppointmentError, groupAppointmentsByDay } from "../src/lib/bookingAppointments.ts";
+import { appointmentForRequest, appointmentRowsFromRows, confirmedRequestIds, createAppointmentsApi, friendlyAppointmentError, groupAppointmentsByDay, newAppointmentTime, splitAppointments } from "../src/lib/bookingAppointments.ts";
 
 let failures = 0;
 function check(name, ok) { console.log(`${ok ? "PASS" : "FAIL"}  ${name}`); if (!ok) failures += 1; }
@@ -41,5 +41,16 @@ check("every new control is behind the switch (the page shows the old text when 
 check("confirm, cancel and decline-a-confirmed-request all ask first and say the customer is NOT messaged, unless emails to customers really go out (draft 72)", /window\.confirm\(`Confirm \$\{row\.contactName\}/.test(page) && /window\.confirm\(`Cancel the confirmed appointment/.test(page) && (page.match(/does not message them, so tell them yourself/g) ?? []).length === 3);
 check("declining or cancelling a confirmed request is allowed (migration 311 cancels the appointment for it): the buttons are always there, the business is asked first, the appointment list is reloaded, and the page says so", !/!\(appointmentsApi && appointmentForRequest\(appointments, row\.id\)\) \? <>/.test(page) && /onClick=\{\(\) => updateRequest\(row, "declined"\)\}>Decline/.test(page) && /onClick=\{\(\) => updateRequest\(row, "cancelled"\)\}>Mark cancelled/.test(page) && /Their confirmed appointment is cancelled too and the time becomes free again/.test(page) && /if \(frees\) await loadAppointments\(\)/.test(page) && /Declining or cancelling this request also cancels the appointment and frees the time/.test(page) && !/Cancel the appointment below before you decline/.test(page));
 check("only declining or cancelling asks (moving a request to new or in progress never touches the appointment)", /\(status === "declined" \|\| status === "cancelled"\)/.test(page) && /const frees = Boolean\(appointmentsApi && appointmentForRequest\(appointments, row\.id\)\)/.test(page));
+// ===== after it is confirmed: moving, and whether they came (draft 83)
+const at = Date.parse("2026-12-15T12:00:00Z");
+check("an older database keeps one list from yesterday on, with no follow-up buttons", (() => { const s = splitAppointments(rows, at); return !s.canFollowUp && s.coming.map((r) => r.id).join() === "a,c,b" && s.past.length === 0 && splitAppointments(rows, at + 3 * 86400000).coming.length === 0; })());
+const followed = appointmentRowsFromRows([{ id: "p", starts_at: "2026-12-14T17:00:00Z", ends_at: "2026-12-14T18:00:00Z", visit_outcome: "no_show" }, { id: "q", starts_at: "2026-12-15T11:00:00Z", ends_at: "2026-12-15T13:00:00Z", visit_outcome: null }, { id: "n", starts_at: "2026-12-16T11:00:00Z", ends_at: "2026-12-16T13:00:00Z", visit_outcome: null }]);
+check("with the new column, what has started moves to its own list, newest first", (() => { const s = splitAppointments(followed, at); return s.canFollowUp && s.coming.map((r) => r.id).join() === "n" && s.past.map((r) => r.id).join() === "q,p" && s.past[1].outcome === "no_show" && s.past[0].outcome === ""; })());
+check("a new time is read in the business's own zone", newAppointmentTime("2026-12-16", "09:30", "America/Los_Angeles", at).startIso === "2026-12-16T17:30:00.000Z");
+check("no day, a past time and an hour that does not exist are explained", /Choose a day/.test(newAppointmentTime("", "09:30", "America/Los_Angeles", at).problem) && /already passed/.test(newAppointmentTime("2026-12-15", "03:00", "America/Los_Angeles", at).problem) && /clocks change/.test(newAppointmentTime("2027-03-14", "02:30", "America/Los_Angeles", at).problem));
+await api.moveAppointment("a", "2026-12-16T17:30:00.000Z"); await api.markVisit("a", "no_show"); await api.markVisit("a", "");
+const calls = seen.filter((s) => /move_my_booking|mark_my_booking/.test(s.name ?? ""));
+check("move and note use the database's own argument names, and an empty note clears it", calls[0].args.p_appointment_id === "a" && calls[0].args.p_starts_at === "2026-12-16T17:30:00.000Z" && calls[1].args.p_outcome === "no_show" && calls[2].args.p_outcome === null);
+check("the buttons follow the database: nothing new shows before it can store them", /const followUp = may && canFollowUp;/.test(page) && /onMove=\{followUp \?/.test(page) && /onVisit=\{followUp \?/.test(page));
 if (failures) { console.log(`\n${failures} check(s) failed.`); process.exit(1); }
 console.log("\nAll booking appointments checks passed.");

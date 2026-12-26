@@ -13,6 +13,7 @@ import "../../../src/styles/premium-v2.css";
 import "../../../src/styles/storefront-theme.css";
 import { ClientBooking } from "../../../src/pages/ClientBooking";
 import { PublicBooking } from "../../../src/pages/PublicBooking";
+import type { AppointmentRow, AppointmentsApi } from "../../../src/lib/bookingAppointments";
 import { finishLook, newDraft, normalizeBookingLook, type BookingLook } from "../../../src/lib/bookingLook";
 import { emptyBookingSetup, type BookingPage, type BookingRequestRow, type BookingSetup, type OwnerBookingGateway, type PublicBookingGateway } from "../../../src/lib/bookingGateway";
 
@@ -41,7 +42,26 @@ const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v));
 const lookOn = params.get("look") !== "off";
 if (params.get("setlook")) { db.look = normalizeBookingLook(JSON.parse(params.get("setlook") || "null")); save(); }
 
+// ?appts=new = confirmed appointments with moving and "did not come" (draft 83); ?appts=old = the database before it. Kept in memory only.
+const appts: AppointmentRow[] = [{ id: "a1", requestId: "r1", days: 3 }, { id: "a2", requestId: "r0", days: -0.5 }].map(({ days, ...row }) => {
+  const start = Date.now() + days * 86_400_000;
+  return { ...row, startsAtMs: start, endsAtMs: start + 3_600_000, ...(params.get("appts") === "new" ? { outcome: "" as const } : {}) };
+});
+const appointments: AppointmentsApi = {
+  confirmRequest: async () => ({ appointmentId: "a1", repeated: true }),
+  cancelAppointment: async (id) => { appts.splice(appts.findIndex((a) => a.id === id), 1); log("__owner", { cancelled: id }); },
+  moveAppointment: async (id, startIso) => {
+    if (params.get("move") === "taken") throw new Error("That time is already taken for this person.");
+    const a = appts.find((row) => row.id === id)!; const length = a.endsAtMs - a.startsAtMs;
+    a.startsAtMs = Date.parse(startIso); a.endsAtMs = a.startsAtMs + length; a.outcome = ""; log("__owner", { moved: startIso });
+    return { customerEmailed: params.get("mail") === "1" };
+  },
+  markVisit: async (id, outcome) => { appts.find((a) => a.id === id)!.outcome = outcome; log("__owner", { visit: outcome }); },
+  listAppointments: async () => clone(appts),
+};
+
 const owner: OwnerBookingGateway | null = params.get("gw") === "none" ? null : {
+  ...(params.get("appts") ? { appointments } : {}),
   load: async () => clone(db.setup),
   ...(lookOn ? { look: {
     load: async () => { if (params.get("lookload") === "fail") throw new Error("no such function"); return { look: normalizeBookingLook(db.look ?? null), website: finishLook({ ...newDraft(), theme_key: "ocean_blue", color_mode: "dark" }, "Book Salon One") }; },

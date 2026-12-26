@@ -17,7 +17,10 @@ const app = read("src/App.tsx");
 // ---------- the same roles on both sides ----------
 const block = (table) => sql.slice(sql.indexOf(`insert into public.${table}`)).split(";")[0];
 const dbRoles = [...block("client_staff_roles").matchAll(/\('(\w+)', '(\w+)', '(see|change)'\)/g)].map((m) => ({ role: m[1], area: m[2], level: m[3] }));
-const actions = new Map([...block("client_staff_actions").matchAll(/\('(\w+)', '(\w+)', '(see|change)'/g)].map((m) => [m[1], { area: m[2], level: m[3] }]));
+// Later database changes add their own rows (draft 83 on), so those are read too, wherever they are.
+const laterRows = ["supabase/migrations", "docs/drafts/migrations"].flatMap((dir) => fs.readdirSync(dir).filter((file) => /\.sql$/.test(file) && !/\.test\.sql$|_staff_logins\.sql$/.test(file)).map((file) => read(`${dir}/${file}`)))
+  .flatMap((text) => text.split("insert into public.client_staff_actions").slice(1).map((part) => part.split(";")[0])).join("\n");
+const actions = new Map([...`${block("client_staff_actions")}\n${laterRows}`.matchAll(/\('(\w+)', '(\w+)', '(see|change)'/g)].map((m) => [m[1], { area: m[2], level: m[3] }]));
 check("the draft and the pages know the same five roles", dbRoles.length > 15 && [...new Set(dbRoles.map((r) => r.role))].sort().join() === staffRoles.map((r) => r.key).sort().join());
 check("every action is in an area some role reaches", actions.size > 25 && [...actions.values()].every((a) => dbRoles.some((r) => r.area === a.area)));
 const access = (role, parts = { store: true, booking: true, website: true }) => readStaffAccess({ paused: false, client_id: "c1", business_name: "Maple", name: "Sam", role, needs_two_step: false, areas: Object.fromEntries(dbRoles.filter((r) => r.role === role).map((r) => [r.area, r.level])), parts });
@@ -38,7 +41,7 @@ const files = {
   "/client/commerce/orders": ["src/pages/ClientCommerceOrders.tsx"], "/client/commerce/requests": ["src/pages/ClientCommerceRequests.tsx"], "/client/commerce/products": ["src/pages/ClientCommerceProducts.tsx"],
   "/client/commerce/images": ["src/pages/ClientCommerceProductImages.tsx", "src/components/ProductImageManager.tsx", "src/components/StorePhotoChecks.tsx", "src/lib/storePhotoUpload.ts", "src/lib/storageUploadAuthorization.ts"],
   "/client/commerce/live": ["src/components/StaffShowProducts.tsx"], "/client/commerce/inventory": ["src/pages/ClientCommerceInventory.tsx"], "/client/commerce/categories": ["src/pages/ClientCommerceCategories.tsx"],
-  "/client/booking": ["src/pages/ClientBooking.tsx", "src/lib/bookingAppointments.ts"], "/client/today": ["src/pages/ClientBookingToday.tsx"],
+  "/client/booking": ["src/pages/ClientBooking.tsx", "src/components/BookingAppointmentItem.tsx", "src/lib/bookingAppointments.ts"], "/client/today": ["src/pages/ClientBookingToday.tsx"],
   "/client/business/leads": ["src/pages/ClientBusinessLeads.tsx"], "/client/business/reports": ["src/pages/ClientBusinessReports.tsx"],
 };
 check("this test knows the files of every staff page (add a new page here)", routes.every((page) => files[page.href]) && Object.keys(files).length === routes.length);

@@ -9,7 +9,8 @@ import { BookingCustomerEmails } from "../components/BookingCustomerEmails";
 import { BookingLookCard } from "../components/BookingLookCard";
 import { BookingParallelSlots } from "../components/BookingParallelSlots";
 import { BookingStaffList } from "../components/BookingStaffList";
-import { appointmentForRequest, friendlyAppointmentError, groupAppointmentsByDay, type AppointmentRow } from "../lib/bookingAppointments";
+import { appointmentForRequest, friendlyAppointmentError, groupAppointmentsByDay, splitAppointments, type AppointmentRow, type VisitOutcome } from "../lib/bookingAppointments";
+import { BookingAppointmentItem } from "../components/BookingAppointmentItem";
 import { isMainLogin, mayChange } from "../lib/staffAccess";
 import { customerHearsIt, type CustomerEmails } from "../lib/bookingEmails";
 import { bookingStatusLabel, emptyBookingSetup, friendlyOwnerBookingError, type BookingRequestRow, type BookingRequestStatus, type BookingSetup, type OwnerBookingGateway } from "../lib/bookingGateway";
@@ -36,6 +37,7 @@ export function ClientBooking({ gateway }: { gateway: OwnerBookingGateway | null
   const [extras, setExtras] = useState<HoursPeriod[]>([]);
   const [emails, setEmails] = useState<CustomerEmails | null>(null); // null = not in the database yet (draft 72)
   const [notes, setNotes] = useState<Record<string, string>>({});
+  const [readAt, setReadAt] = useState(0); // when the appointments were read: what counts as past
   const [appointments, setAppointments] = useState<AppointmentRow[]>([]); // only used when confirmed appointments are switched on (migration 308)
 
   // Always shows the latest saved state. The page-settings form and the hours editor are only refreshed when asked (right after THEY were saved or on first load),
@@ -57,8 +59,8 @@ export function ClientBooking({ gateway }: { gateway: OwnerBookingGateway | null
   const emailing = Boolean(emails?.on && emails.working);
   const loadAppointments = useCallback(async () => {
     if (!appointmentsApi) return;
-    const from = new Date(Date.now() - 86400000).toISOString(); const to = new Date(Date.now() + 90 * 86400000).toISOString();
-    try { setAppointments(await appointmentsApi.listAppointments(from, to)); } catch { setError("Your confirmed appointments could not be loaded right now. Please try again shortly."); }
+    const from = new Date(Date.now() - 8 * 86400000).toISOString(); const to = new Date(Date.now() + 90 * 86400000).toISOString();
+    try { const rows = await appointmentsApi.listAppointments(from, to); setReadAt(Date.now()); setAppointments(rows); } catch { setError("Your confirmed appointments could not be loaded right now. Please try again shortly."); }
   }, [appointmentsApi]);
   useEffect(() => { void loadAppointments(); }, [loadAppointments]);
   const hasWorkspace = setup.hasWorkspace;
@@ -167,14 +169,40 @@ export function ClientBooking({ gateway }: { gateway: OwnerBookingGateway | null
     if (!window.confirm(`Cancel the confirmed appointment for ${who} on ${formatSlot(appointment.startsAtMs, setup.timezone, true)}? The time becomes free again. ${hears(people[appointment.requestId ?? ""]?.email ?? "") ? "They get an email about it." : "Terium Web does not message them, so tell them yourself."}`)) return;
     void run(`appt-${appointment.id}`, async () => {
       await appointmentsApi.cancelAppointment(appointment.id);
-      await loadAppointments();
+      await loadAppointments(); await loadRequests(filter); // the request is cancelled with it (draft 83)
+      adopt(await gateway!.load());
     }, "Appointment cancelled. The time is free again.", friendlyAppointmentError);
+  }
+  async function moveAppointment(appointment: AppointmentRow, startIso: string): Promise<boolean> {
+    const move = appointmentsApi?.moveAppointment;
+    if (!move) return false;
+    let done = false;
+    await run(`appt-${appointment.id}`, async () => {
+      const { customerEmailed } = await move(appointment.id, startIso);
+      done = true;
+      setNotice(`Moved to ${formatSlot(Date.parse(startIso), setup.timezone, true)}. ${customerEmailed ? "The customer gets an email in about three minutes." : "Tell the customer the new time."}`);
+      await loadAppointments(); await loadRequests(filter);
+    }, "", friendlyAppointmentError);
+    return done;
+  }
+  function markVisit(appointment: AppointmentRow, outcome: VisitOutcome) {
+    const mark = appointmentsApi?.markVisit;
+    if (mark) void run(`appt-${appointment.id}`, async () => { await mark(appointment.id, outcome); await loadAppointments(); }, outcome === "no_show" ? "Noted. They are not on your list of people to ask for a review." : outcome ? "Noted." : "Note taken away.", friendlyAppointmentError);
+  }
+  // Used for the times to come and for the past week.
+  function appointmentItem(appointment: AppointmentRow) {
+    const known = people[appointment.requestId ?? ""];
+    const who = known?.who || "a customer whose request is not in your list";
+    const followUp = may && canFollowUp;
+    return <BookingAppointmentItem appointment={appointment} busy={Boolean(busy)} details={`${known?.service ? ` · ${known.service}` : ""}${known?.staff ? ` · with ${known.staff}` : ""}`} hears={hears(known?.email ?? "")} key={appointment.id} now={readAt} who={who} zone={setup.timezone}
+      onCancel={may ? () => cancelAppointment(appointment, who) : undefined} onMove={followUp ? (startIso) => moveAppointment(appointment, startIso) : undefined} onVisit={followUp ? (outcome) => markVisit(appointment, outcome) : undefined} />;
   }
   function removeRequest(row: BookingRequestRow) {
     if (!window.confirm(`Delete this request from ${row.contactName}? Their name and contact details will be erased. This cannot be undone.`)) return;
     void run(`req-${row.id}`, async () => { await gateway!.deleteRequest(row.id); setPeople((seen) => Object.fromEntries(Object.entries(seen).filter(([id]) => id !== row.id))); await loadRequests(filter); adopt(await gateway!.load()); }, "Request deleted.");
   }
 
+  const { canFollowUp, coming, past } = splitAppointments(appointments, readAt);
   const ready = setup.hasWorkspace;
   const main = isMainLogin(), may = mayChange("bookings"); // staff see requests and appointments; the page, services and hours stay with the main account
   // Booking is its own product (decision G1). Without it the screen says so instead of offering a setup button the database would refuse.
@@ -238,23 +266,14 @@ export function ClientBooking({ gateway }: { gateway: OwnerBookingGateway | null
           <section className="panel panel-wide" data-testid="booking-appointments" aria-labelledby="appt-title">
             <h2 id="appt-title">Confirmed appointments</h2>
             <p className="subtle">Times you confirmed. Two confirmed appointments can never overlap. Cancelling one frees the time. {emailing ? "Customers who left an email address hear it from us." : "Customers are not messaged: tell them yourself."}</p>
-            {appointments.length === 0 ? <div className="empty-state">Nothing confirmed yet. Use "Confirm this time" on a request below.</div> : groupAppointmentsByDay(appointments, setup.timezone).map((group) => (
-              <div key={group.dateKey}>
-                <h3>{group.label}</h3>
-                <ul className="assistant-list">
-                  {group.rows.map((appointment) => {
-                    const known = people[appointment.requestId ?? ""];
-                    const who = known?.who || "a customer whose request is not in your list";
-                    return (
-                      <li className="settings-card" data-testid="booking-appointment" key={appointment.id}>
-                        <strong>{formatSlot(appointment.startsAtMs, setup.timezone).replace(/^[A-Za-z]+, [A-Za-z]+ \d+, /, "")}</strong> to {formatSlot(appointment.endsAtMs, setup.timezone).replace(/^[A-Za-z]+, [A-Za-z]+ \d+, /, "")} · {who}{known?.service ? ` · ${known.service}` : ""}{known?.staff ? ` · with ${known.staff}` : ""}
-                        {may ? <div><button aria-label={`Cancel the appointment for ${who}`} className="icon-btn" type="button" disabled={Boolean(busy)} onClick={() => cancelAppointment(appointment, who)}>Cancel appointment</button></div> : null}
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
+            {coming.length === 0 ? <div className="empty-state">{canFollowUp ? "Nothing coming up." : "Nothing confirmed yet."} Use "Confirm this time" on a request below.</div> : groupAppointmentsByDay(coming, setup.timezone).map((group) => (
+              <div key={group.dateKey}><h3>{group.label}</h3><ul className="assistant-list" style={{ listStyle: "none", paddingLeft: 0 }}>{group.rows.map(appointmentItem)}</ul></div>
             ))}
+            {past.length > 0 ? <details data-testid="booking-past" open={past.some((row) => !row.outcome)}>
+              <summary>How did these go? ({past.length} in the past week)</summary>
+              <p className="subtle">Only you see this. Somebody who did not come is not on your list of people to ask for a review.</p>
+              {groupAppointmentsByDay(past, setup.timezone).reverse().map((group) => <div key={group.dateKey}><h3>{group.label}</h3><ul className="assistant-list" style={{ listStyle: "none", paddingLeft: 0 }}>{group.rows.map(appointmentItem)}</ul></div>)}
+            </details> : null}
           </section>
         ) : null}
 

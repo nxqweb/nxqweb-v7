@@ -4,6 +4,7 @@ import { CommerceNav } from "../components/CommerceNav";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
 import { formatMoneyIn as formatMoney } from "../lib/format";
 import { deliveryBadge, deliveryById, deliveryColumns, hasDeliveryDetails, holdMessage, wasAutoCancelled, type OrderDelivery } from "../lib/orderDelivery";
+import { orderSteps, orderUpdateError, owesMoneyBack } from "../lib/orderSteps";
 import { canConfirmByHand, canConfirmLate, lateConfirmError } from "../lib/orderDelivery"; // the late-payment button (draft migration 09)
 import { OrderRefund } from "../components/OrderRefund";
 import { cardOrderNote } from "../lib/storeCard";
@@ -68,10 +69,6 @@ const statusOptions = [
 function humanize(value: string) {
   return value.replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
-
-// The server's card-order rules are written for people, so they are shown as they are. Anything else stays one calm sentence.
-const cardRules = [/^Use the Refund button/, /^This order is paid\. Refund it/, /^The customer is on the card page/, /^This order is not paid yet/];
-const orderUpdateError = (message: string) => cardRules.some((rule) => rule.test(message)) ? message : "Order could not be updated. The previous fulfillment state was left unchanged.";
 
 function summaryValue(value: number | undefined, verified: boolean) {
   return verified && typeof value === "number" ? String(value) : "—";
@@ -254,6 +251,7 @@ export function ClientCommerceOrders() {
         const isOpen = Boolean(expanded[order.id]);
         const going = delivery[order.id];
         const badge = deliveryBadge(going);
+        const steps = orderSteps(order, { card: Boolean(going?.card), byHand: Boolean(going?.byHand), maySeeMoney: mayChange("money") });
         const mail = order.is_test ? null : customerEmail({ email: order.customer_email, customerName: order.customer_name, orderNumber: order.order_number, status: order.fulfillment_status, paid: order.payment_status === "paid", tracking: order.tracking_number, pickup: going?.pickup });
         const hold = order.is_test ? "" : holdMessage(going, order.payment_status === "paid", deliveryReadAt, (at) => new Date(at).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }), wasAutoCancelled(order.events));
         return (
@@ -263,6 +261,7 @@ export function ClientCommerceOrders() {
               <div style={{ textAlign: "right" }}><strong>{formatMoney(order.total, order.currency)}</strong><p>{humanize(order.fulfillment_status)} · {humanize(order.payment_status)}{badge ? ` · ${badge}` : ""}</p></div>
             </div>
             {going?.card ? <p className="subtle" data-testid="order-card-note" style={{ marginBottom: ".75rem" }}>{cardOrderNote(going.card, formatMoney(going.card.refunded, order.currency))}</p> : null}
+            {owesMoneyBack(order, Boolean(going?.card)) ? <p className="subtle" data-testid="order-owes-money" style={{ marginBottom: ".75rem" }}>This order was paid and then cancelled. Send the money back the way it came, then open the order and set it to Refunded.</p> : null}
             {hold ? <p className="subtle" data-testid="order-hold" style={{ marginBottom: ".75rem" }}>{hold}</p> : null}
             {mayChange("money") ? <>
             {canConfirmByHand(order, going) ? <button className="wide-btn" disabled={Boolean(busy)} onClick={() => void confirmPayment(order)} type="button"><BadgeCheck size={16} /> {busy === `pay-${order.id}` ? "Confirming..." : "Confirm payment received"}</button> : null}
@@ -292,7 +291,7 @@ export function ClientCommerceOrders() {
               <h3 style={{ marginTop: "1rem" }}>Items</h3>
               {order.items.map((item) => <article className="settings-card" key={item.id} style={{ marginBottom: ".75rem" }}><strong>{item.product_name}</strong><p>{item.variant_title || "Default"}{item.sku ? ` · ${item.sku}` : ""}</p><p>{item.quantity} × {formatMoney(item.unit_price, order.currency)} = {formatMoney(item.line_total, order.currency)}</p></article>)}
               <div className="setup-form-grid">
-                <label><span>Fulfillment status</span><select className="auth-input" disabled={Boolean(busy) || !mayChange("orders")} value={draft.status} onChange={(e) => setDrafts((current) => ({ ...current, [order.id]: { ...draft, status: e.target.value } }))}>{statusOptions.filter(([value]) => value !== "refunded" || mayChange("money") || order.fulfillment_status === value).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+                <label><span>Fulfillment status</span><select className="auth-input" disabled={Boolean(busy) || !mayChange("orders")} value={draft.status} onChange={(e) => setDrafts((current) => ({ ...current, [order.id]: { ...draft, status: e.target.value } }))}>{statusOptions.filter(([value]) => steps.includes(value)).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
                 <label><span>Tracking number</span><input className="auth-input" disabled={Boolean(busy) || !mayChange("orders")} placeholder="Optional tracking number" value={draft.tracking} onChange={(e) => setDrafts((current) => ({ ...current, [order.id]: { ...draft, tracking: e.target.value } }))} /></label>
               </div>
               <div className="setup-form-grid" style={{ gridTemplateColumns: "1fr" }}>

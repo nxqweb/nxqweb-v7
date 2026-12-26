@@ -12,6 +12,7 @@ export type OrderDelivery = {
   shippingTotal: number;
   heldUntil: number | null; // when the shop stops holding the items for an unpaid order (milliseconds), or null
   released: boolean; // the hold already ended: the order was cancelled and the items went back on sale
+  byHand: boolean; // paid outside the store (PayPal, Venmo, Zelle, cash), so the client confirms the money
   card: CardOrderInfo | null; // paid (or being paid) by card on the store, so nobody confirms it by hand
 };
 
@@ -43,6 +44,7 @@ export function deliveryFromRow(row: unknown): OrderDelivery {
     shippingTotal: Number.isFinite(amount) && amount > 0 ? Math.round(amount * 100) / 100 : 0,
     heldUntil: time(raw.reservation_expires_at),
     released: time(raw.reservation_released_at) !== null,
+    byHand: raw.payment_provider === "direct_link_manual_confirmation",
     card: cardOrderInfo(raw),
   };
 }
