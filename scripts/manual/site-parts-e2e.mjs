@@ -305,7 +305,7 @@ jobs.push(visit(own, "/book/maple-moss", wide, async (page) => { await rpcAnswer
 const words = async (page) => flat(await page.locator("body").innerText());
 jobs.push(visit(light, "/shop", wide, async (page) => {
   const html = await page.content();
-  ok("without scripts the shop's words are there, and our own address is not named as the main one", (await words(page)).includes("Speckled mug") && !html.includes("canonical") && !html.includes("app.example.com"));
+  ok("without scripts the shop's words are there, and the main address is this website's own /shop, not ours", (await words(page)).includes("Speckled mug") && await page.locator('link[rel="canonical"]').evaluateAll((links) => links.length === 1 && links[0].href === `${location.origin}/shop`) && !html.includes("app.example.com"));
 }, { javaScriptEnabled: false }));
 jobs.push(visit(quiet, "/shop", wide, async (page) => ok("a website that asked not to be listed: the shop says so without scripts", (await page.locator('meta[name="robots"]').getAttribute("content")) === "noindex"), { javaScriptEnabled: false }));
 jobs.push(visit(quiet, "/book", wide, async (page) => { await seen(page, "Wheel class"); ok("and with scripts", (await page.locator('meta[name="robots"]').getAttribute("content")) === "noindex"); }));
