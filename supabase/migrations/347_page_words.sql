@@ -1,4 +1,4 @@
--- DRAFT 75. NOT APPLIED. Needs no other draft. Useful once build-business-website, build-business-seo-artifacts, build-business-location-pages and run-website-maintenance are deployed.
+-- 347 (promoted from draft 75, owner yes; NOT applied until the guarded staging run). Needs no other draft. Useful once build-business-website, build-business-seo-artifacts, build-business-location-pages and run-website-maintenance are deployed.
 -- A page per service, town and location is made only from the client's own words and facts. Until now the setup form was the only place to give them, and it is closed once the website exists.
 -- With this a client can add, change or empty them at any time, and a live website is updated by the lane that already refreshes its search files (own branch, checked preview, then live).
 --   1. client_page_words: what the client wrote about one service or one town. It wins over the setup form; an empty text means "no page for this one".

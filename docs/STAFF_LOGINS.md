@@ -25,7 +25,7 @@ Always the main account's: billing and plan, the team, deleting anything, refund
 ## Switch-on order
 
 1. Migration 334 (was draft 59), and best also draft 63, are applied (see `docs/drafts/migrations/README.md`).
-2. draft 76 is applied. Nothing changes for anybody yet.
+2. Migration 348 (was draft 76) is applied. Nothing changes for anybody yet.
 3. `staffLoginsOn = true` in `src/lib/staffConfig.ts`, then a site publish.
 4. The owner types how many staff logins each plan includes on `/owner/billing`. This is the moment it opens. 0 closes it again for that plan at once.
 5. Try it with one real invitation before telling clients.

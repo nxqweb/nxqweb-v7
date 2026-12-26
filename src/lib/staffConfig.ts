@@ -1,5 +1,5 @@
-// Staff logins: more than one login for a client's business, each with a role. The ONE switch. It is OFF because draft 76 (docs/drafts/migrations/76_staff_logins.sql) is not applied anywhere yet.
-// Order: apply draft 76, set this to true and publish the site, then the owner types how many logins each plan includes on /owner/billing. Until that last step every plan has 0 and nobody can be invited.
+// Staff logins: more than one login for a client's business, each with a role. The ONE switch. It is OFF until the owner says yes to it; the database part is migration 348 (was draft 76).
+// Order: apply migration 348, set this to true and publish the site, then the owner types how many logins each plan includes on /owner/billing. Until that last step every plan has 0 and nobody can be invited.
 // Kept free of other imports, so App.tsx can ask without loading anything.
 export const staffLoginsOn = false;
 

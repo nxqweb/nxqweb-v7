@@ -1,6 +1,6 @@
--- DRAFT 57 (house site): the company's own website is watched like a client's, as one free house account. Owner decision 2026-12-25 (UTC), Option A: watch the site as it is.
+-- 343 (promoted from draft 57, owner yes; NOT applied until the guarded staging run). the company's own website is watched like a client's, as one free house account. Owner decision 2026-12-25 (UTC), Option A: watch the site as it is.
 -- NOT a real migration: promote only with the owner's yes, as the next free number.
--- Test: 57_house_site.test.sql (same folder). Screen: src/components/OwnerHouseSite.tsx on /owner/client-lifecycle, which hides itself while this is missing.
+-- Test: 343_house_site.test.sql (same folder). Screen: src/components/OwnerHouseSite.tsx on /owner/client-lifecycle, which hides itself while this is missing.
 --
 -- WHY its own label: 'complimentary' (migration 280) already keeps a free account out of the revenue, but the account still counts as a client.
 -- WHAT IT ADDS

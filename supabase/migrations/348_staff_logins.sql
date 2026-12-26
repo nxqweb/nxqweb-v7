@@ -1,4 +1,4 @@
--- DRAFT 76 (2026-12-25, NOT applied): staff logins. A client's business can have more than one login, each with a role.
+-- 348 (promoted from draft 76, owner yes; NOT applied until the guarded staging run). staff logins. A client's business can have more than one login, each with a role.
 -- OFF after applying: every plan starts with 0 staff logins. The owner types how many each plan gets on /owner/billing; 0 switches staff logins off for that plan at once.
 --
 -- How it works, and why it is safe

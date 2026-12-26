@@ -1,4 +1,4 @@
--- DRAFT 74. NOT APPLIED. Needs nothing first and changes nothing until the legal pages are approved (legalReviewComplete in src/lib/legalContent.ts), because only then does sign-up send a version.
+-- 346 (promoted from draft 74, owner yes; NOT applied until the guarded staging run). Needs nothing first and changes nothing until the legal pages are approved (legalReviewComplete in src/lib/legalContent.ts), because only then does sign-up send a version.
 -- Sign-up linked to the terms but nothing was written down. When a new client agrees at sign-up, this keeps which version it was and when, by the server's clock, in the consent list the client can already read.
 -- Kept: the two page names, the version and the time. Not kept: internet address, browser or anything else about the person.
 create or replace function public.nxq_record_signup_terms()

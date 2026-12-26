@@ -1,4 +1,4 @@
--- Draft 77 (bigger stores): NOT applied. Needs the owner's yes and its own guarded staging run.
+-- 350 (promoted from draft 77, owner yes; NOT applied until the guarded staging run). Needs the owner's yes and its own guarded staging run.
 -- A store can show more than 500 products and still open fast, and a new store can bring in its whole product list at once.
 --
 -- Order: publish the site of the same commit FIRST. The new page works with the old answer, but the old page would show only the first 48 products of a store with
