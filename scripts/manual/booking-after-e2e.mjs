@@ -1,4 +1,4 @@
-// Browser check: what the business can do with a confirmed appointment (move it, note that somebody did not come), with and without draft 83. In-memory only, no network.
+// Browser check: what the business can do with a confirmed appointment (move it, note that somebody did not come), with and without migration 355. In-memory only, no network.
 // Start the site first: npx vite --port 5199. SHOT=/some/folder saves pictures.
 import { createRequire } from "node:module";
 const require = createRequire(process.env.PW_FROM || "/node-tools/node_modules/");

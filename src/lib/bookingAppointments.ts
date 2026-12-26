@@ -4,7 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { zonedTimeToUtcMs } from "./bookingTime.ts";
 
 export type VisitOutcome = "came" | "no_show" | ""; // written down by the business after the start time; "" = nothing noted
-// `outcome` is there only when the database can store it (draft 83). Without it the page shows neither "Move" nor "Did not come".
+// `outcome` is there only when the database can store it (migration 355). Without it the page shows neither "Move" nor "Did not come".
 export type AppointmentRow = { id: string; requestId: string | null; startsAtMs: number; endsAtMs: number; outcome?: VisitOutcome };
 export type AppointmentsApi = {
   confirmRequest: (requestId: string) => Promise<{ appointmentId: string; repeated: boolean }>;
@@ -91,7 +91,7 @@ export function createAppointmentsApi(client: Pick<SupabaseClient, "rpc" | "from
       const result = await client.rpc("mark_my_booking_visit", { p_appointment_id: appointmentId, p_outcome: outcome || null });
       if (result.error) throw new Error(result.error.message);
     },
-    // Every column, because a column that is not in the database yet (visit_outcome, draft 83) must not break the list. The table holds times and ids, no contact details.
+    // Every column, because a column that is not in the database yet (visit_outcome, migration 355) must not break the list. The table holds times and ids, no contact details.
     async listAppointments(fromIso, toIso) {
       const result = await client.from("booking_confirmed_appointments").select("*").eq("status", "confirmed").gte("starts_at", fromIso).lt("starts_at", toIso).order("starts_at", { ascending: true }).limit(500);
       if (result.error) throw new Error(result.error.message);

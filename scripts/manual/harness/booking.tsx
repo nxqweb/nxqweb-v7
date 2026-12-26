@@ -42,7 +42,7 @@ const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v));
 const lookOn = params.get("look") !== "off";
 if (params.get("setlook")) { db.look = normalizeBookingLook(JSON.parse(params.get("setlook") || "null")); save(); }
 
-// ?appts=new = confirmed appointments with moving and "did not come" (draft 83); ?appts=old = the database before it. Kept in memory only.
+// ?appts=new = confirmed appointments with moving and "did not come" (migration 355); ?appts=old = the database before it. Kept in memory only.
 const appts: AppointmentRow[] = [{ id: "a1", requestId: "r1", days: 3 }, { id: "a2", requestId: "r0", days: -0.5 }].map(({ days, ...row }) => {
   const start = Date.now() + days * 86_400_000;
   return { ...row, startsAtMs: start, endsAtMs: start + 3_600_000, ...(params.get("appts") === "new" ? { outcome: "" as const } : {}) };

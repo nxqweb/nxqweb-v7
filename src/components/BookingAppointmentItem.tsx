@@ -5,7 +5,7 @@ import { formatSlot, localDateKey, localParts } from "../lib/bookingTime";
 const clock = (ms: number, zone: string) => formatSlot(ms, zone).replace(/^[A-Za-z]+, [A-Za-z]+ \d+, /, "");
 const twoDigits = (n: number) => String(n).padStart(2, "0");
 
-// One confirmed appointment: who, when, and what the business can do with it. Moving and "did they come?" show only when the database can store them (draft 83).
+// One confirmed appointment: who, when, and what the business can do with it. Moving and "did they come?" show only when the database can store them (migration 355).
 export function BookingAppointmentItem({ appointment, who, details, zone, now, hears, busy, onCancel, onMove, onVisit }: {
   appointment: AppointmentRow; who: string; details: string; zone: string; now: number; hears: boolean; busy: boolean;
   onCancel?: () => void; onMove?: (startIso: string) => Promise<boolean>; onVisit?: (outcome: VisitOutcome) => void;

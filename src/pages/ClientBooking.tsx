@@ -169,7 +169,7 @@ export function ClientBooking({ gateway }: { gateway: OwnerBookingGateway | null
     if (!window.confirm(`Cancel the confirmed appointment for ${who} on ${formatSlot(appointment.startsAtMs, setup.timezone, true)}? The time becomes free again. ${hears(people[appointment.requestId ?? ""]?.email ?? "") ? "They get an email about it." : "Terium Web does not message them, so tell them yourself."}`)) return;
     void run(`appt-${appointment.id}`, async () => {
       await appointmentsApi.cancelAppointment(appointment.id);
-      await loadAppointments(); await loadRequests(filter); // the request is cancelled with it (draft 83)
+      await loadAppointments(); await loadRequests(filter); // the request is cancelled with it (migration 355)
       adopt(await gateway!.load());
     }, "Appointment cancelled. The time is free again.", friendlyAppointmentError);
   }

@@ -17,7 +17,7 @@ const app = read("src/App.tsx");
 // ---------- the same roles on both sides ----------
 const block = (table) => sql.slice(sql.indexOf(`insert into public.${table}`)).split(";")[0];
 const dbRoles = [...block("client_staff_roles").matchAll(/\('(\w+)', '(\w+)', '(see|change)'\)/g)].map((m) => ({ role: m[1], area: m[2], level: m[3] }));
-// Later database changes add their own rows (draft 83 on), so those are read too, wherever they are.
+// Later database changes add their own rows (migration 355 on), so those are read too, wherever they are.
 const laterRows = ["supabase/migrations", "docs/drafts/migrations"].flatMap((dir) => fs.readdirSync(dir).filter((file) => /\.sql$/.test(file) && !/\.test\.sql$|_staff_logins\.sql$/.test(file)).map((file) => read(`${dir}/${file}`)))
   .flatMap((text) => text.split("insert into public.client_staff_actions").slice(1).map((part) => part.split(";")[0])).join("\n");
 const actions = new Map([...`${block("client_staff_actions")}\n${laterRows}`.matchAll(/\('(\w+)', '(\w+)', '(see|change)'/g)].map((m) => [m[1], { area: m[2], level: m[3] }]));

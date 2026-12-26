@@ -1,4 +1,4 @@
--- DRAFT 83 (2026-12-26, NOT applied): what happens to an appointment after it is confirmed. One new column, two new functions, small additions to four.
+-- 355 (promoted from draft 83, owner yes 2026-12-26; NOT applied until the guarded staging run): what happens to an appointment after it is confirmed. One new column, two new functions, small additions to four.
 -- 1. Move: the business gives a confirmed appointment another time in one step. The new time is checked like any other, so nothing can overlap, and the customer hears it when emails to
 --    customers are on. Until now the business had to cancel, and the customer had to ask again from the start.
 -- 2. Came or did not come: written down after the start time. Draft 43 (who to ask for a review) already leaves out somebody who did not come, whichever of the two is applied first.
