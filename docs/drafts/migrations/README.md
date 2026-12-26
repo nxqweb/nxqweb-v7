@@ -173,18 +173,18 @@ Draft 72 (emails to booking customers) was promoted on 2026-12-26 (UTC, owner sa
 
 Draft 73 (the client looks before the first website goes online, off) was promoted on 2026-12-26 (UTC, owner said yes in chat) to real migration `342_look_before_online`; its test now lives in `scripts/sql/local-full-schema/regression/`. APPLIED to staging 2026-12-26 (UTC), run #380.
 
-Draft 57 (the company's own website on watch) was promoted on 2026-12-26 (UTC, owner said yes in chat) to real migration `343_house_site`; its test now lives in `scripts/sql/local-full-schema/regression/`. NOT applied until the guarded run.
+Draft 57 (the company's own website on watch) was promoted on 2026-12-26 (UTC, owner said yes in chat) to real migration `343_house_site`; its test now lives in `scripts/sql/local-full-schema/regression/`. APPLIED to staging 2026-12-26 (UTC), run #382.
 
-Draft 66 (website, store and booking in any mix) was promoted on 2026-12-26 (UTC, owner said yes in chat) to real migration `344_parts_of_one_site`; its test now lives in `scripts/sql/local-full-schema/regression/`. NOT applied until the guarded run.
+Draft 66 (website, store and booking in any mix) was promoted on 2026-12-26 (UTC, owner said yes in chat) to real migration `344_parts_of_one_site`; its test now lives in `scripts/sql/local-full-schema/regression/`. APPLIED to staging 2026-12-26 (UTC), run #382.
 
-Draft 67 (the search check follows the plan) was promoted on 2026-12-26 (UTC, owner said yes in chat) to real migration `345_search_check_per_plan`; its test now lives in `scripts/sql/local-full-schema/regression/`. NOT applied until the guarded run.
+Draft 67 (the search check follows the plan) was promoted on 2026-12-26 (UTC, owner said yes in chat) to real migration `345_search_check_per_plan`; its test now lives in `scripts/sql/local-full-schema/regression/`. APPLIED to staging 2026-12-26 (UTC), run #382.
 
-Draft 74 (the terms agreed at sign-up) was promoted on 2026-12-26 (UTC, owner said yes in chat) to real migration `346_signup_terms`; its test now lives in `scripts/sql/local-full-schema/regression/`. NOT applied until the guarded run.
+Draft 74 (the terms agreed at sign-up) was promoted on 2026-12-26 (UTC, owner said yes in chat) to real migration `346_signup_terms`; its test now lives in `scripts/sql/local-full-schema/regression/`. APPLIED to staging 2026-12-26 (UTC), run #382.
 
-Draft 75 (words for service, town and location pages) was promoted on 2026-12-26 (UTC, owner said yes in chat) to real migration `347_page_words`; its test now lives in `scripts/sql/local-full-schema/regression/`. NOT applied until the guarded run.
+Draft 75 (words for service, town and location pages) was promoted on 2026-12-26 (UTC, owner said yes in chat) to real migration `347_page_words`; its test now lives in `scripts/sql/local-full-schema/regression/`. APPLIED to staging 2026-12-26 (UTC), run #382.
 
-Draft 76 (staff logins with roles, off) was promoted on 2026-12-26 (UTC, owner said yes in chat) to real migration `348_staff_logins`; its test now lives in `scripts/sql/local-full-schema/regression/`. NOT applied until the guarded run.
+Draft 76 (staff logins with roles, off) was promoted on 2026-12-26 (UTC, owner said yes in chat) to real migration `348_staff_logins`; its test now lives in `scripts/sql/local-full-schema/regression/`. APPLIED to staging 2026-12-26 (UTC), run #382.
 
-Draft 78 (the Rewards page opened in two tabs) was promoted on 2026-12-26 (UTC, owner said yes in chat) to real migration `349_rewards_two_tabs`; its test now lives in `scripts/sql/local-full-schema/regression/`. NOT applied until the guarded run.
+Draft 78 (the Rewards page opened in two tabs) was promoted on 2026-12-26 (UTC, owner said yes in chat) to real migration `349_rewards_two_tabs`; its test now lives in `scripts/sql/local-full-schema/regression/`. APPLIED to staging 2026-12-26 (UTC), run #382.
 
-Draft 77 (stores past 500 products) was promoted on 2026-12-26 (UTC, owner said yes in chat) to real migration `350_bigger_stores`; its test now lives in `scripts/sql/local-full-schema/regression/`. NOT applied until the guarded run.
+Draft 77 (stores past 500 products) was promoted on 2026-12-26 (UTC, owner said yes in chat) to real migration `350_bigger_stores`; its test now lives in `scripts/sql/local-full-schema/regression/`. APPLIED to staging 2026-12-26 (UTC), run #382.
