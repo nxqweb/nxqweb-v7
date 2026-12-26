@@ -1,6 +1,9 @@
+import { plainError } from "../lib/plainError";
 import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, ArrowRightLeft, CheckCircle2, RefreshCcw, XCircle } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
+import { formatStatus, formatUsd } from "../lib/format";
+import { upgradeDifference } from "../lib/paymentDates";
 
 type PlanChangeRequestRow = {
   id: string;
@@ -22,6 +25,8 @@ type PlanChangeRequestRow = {
 type ClientRow = {
   id: string;
   business_name: string;
+  monthly_price: number | null;
+  billing_due_at: string | null;
 };
 
 type FamilyRow = {
@@ -47,6 +52,8 @@ type RequestView = PlanChangeRequestRow & {
   requestedTierKey: string;
   catalogMonthlyPrice: number | null;
   requestedPriceLabel: string;
+  currentMonthlyPrice: number | null;
+  nextPaymentAt: string | null;
 };
 
 function formatMoney(value: number | null) {
@@ -66,10 +73,6 @@ function formatDateTime(value: string | null) {
     dateStyle: "medium",
     timeStyle: "short",
   });
-}
-
-function formatStatus(value: string) {
-  return value.replaceAll("_", " ");
 }
 
 export function OwnerPlanChanges() {
@@ -94,7 +97,6 @@ export function OwnerPlanChanges() {
   async function loadRequests() {
     setLoading(true);
     setError("");
-    setMessage("");
 
     if (!isSupabaseConfigured || !supabase) {
       setError("Supabase is not configured.");
@@ -110,7 +112,7 @@ export function OwnerPlanChanges() {
       .order("created_at", { ascending: false });
 
     if (requestResult.error) {
-      setError(`Plan-change requests failed to load: ${requestResult.error.message}`);
+      setError(`Plan-change requests failed to load: ${plainError(requestResult.error.message)}`);
       setLoading(false);
       return;
     }
@@ -134,7 +136,7 @@ export function OwnerPlanChanges() {
 
     const [clientResult, familyResult, tierResult] = await Promise.all([
       clientIds.length
-        ? supabase.from("clients").select("id, business_name").in("id", clientIds)
+        ? supabase.from("clients").select("id, business_name, monthly_price, billing_due_at").in("id", clientIds)
         : Promise.resolve({ data: [], error: null }),
       familyIds.length
         ? supabase.from("product_families").select("id, name, slug").in("id", familyIds)
@@ -150,7 +152,7 @@ export function OwnerPlanChanges() {
     const relatedError = clientResult.error || familyResult.error || tierResult.error;
 
     if (relatedError) {
-      setError(`Plan-change details failed to load: ${relatedError.message}`);
+      setError(`Plan-change details failed to load: ${plainError(relatedError.message)}`);
       setLoading(false);
       return;
     }
@@ -179,7 +181,9 @@ export function OwnerPlanChanges() {
       return {
         ...row,
         clientName: clientMap.get(row.client_id)?.business_name || "Unknown client",
-        currentFamilyName: currentFamily?.name || "NXQ Business",
+        currentMonthlyPrice: clientMap.get(row.client_id)?.monthly_price ?? null,
+        nextPaymentAt: clientMap.get(row.client_id)?.billing_due_at ?? null,
+        currentFamilyName: currentFamily?.name || "Terium-Business",
         currentTierName: currentTier?.name || "Starter",
         requestedFamilyName: requestedFamily?.name || "Unknown family",
         requestedTierName: requestedTier?.name || "Unknown tier",
@@ -266,11 +270,11 @@ export function OwnerPlanChanges() {
         `New monthly price: ${
           finalMonthlyPrice === null ? "Custom / not set" : `${formatMoney(finalMonthlyPrice)}/month`
         }`,
-        `One-time fee: ${fee === null ? "$0 / not set" : formatMoney(fee)}`,
+        `One-time amount: ${fee ? formatUsd(fee) : "none"}`,
         "",
         decision === "accepted"
-          ? "This will update the client's plan and monthly price immediately."
-          : "This will leave the current plan unchanged.",
+          ? "The plan and the monthly price change right away. If their website is already built, it is updated to what the new plan includes. The client is told."
+          : "The current plan stays the same. The client is told and can read your note.",
         "",
         "Continue?",
       ].join("\n")
@@ -293,12 +297,12 @@ export function OwnerPlanChanges() {
     setBusyId("");
 
     if (result.error) {
-      setError(`Plan-change decision failed: ${result.error.message}`);
+      setError(`Plan-change decision failed: ${plainError(result.error.message)}`);
       return;
     }
 
     const data = result.data as { message?: string } | null;
-    setMessage(data?.message || "Plan-change request resolved.");
+    setMessage(`${data?.message || "Plan-change request resolved."}${decision === "accepted" ? " If this client pays by card through Stripe, change their monthly amount in Stripe too." : ""}`);
     await loadRequests();
   }
 
@@ -310,7 +314,7 @@ export function OwnerPlanChanges() {
             <p className="eyebrow">Owner APS</p>
             <h1>Plan changes</h1>
             <p className="subtle">
-              Review client upgrades, downgrades, product-family switches, and rebuild fees.
+              Clients who asked for a bigger, smaller or different plan. When you approve, the price, the features and the website change together.
             </p>
           </div>
 
@@ -343,7 +347,7 @@ export function OwnerPlanChanges() {
             <div className="empty-state">No plan-change requests have been submitted.</div>
           ) : null}
 
-          <div className="owner-message-list">
+          <div className="owner-message-list open-list">
             {requests.map((request) => {
               const isPending = request.status === "pending_owner_review";
               const isEnterprise = request.requestedTierKey === "enterprise";
@@ -384,7 +388,7 @@ export function OwnerPlanChanges() {
                               className="auth-input"
                               inputMode="decimal"
                               min="1"
-                              placeholder="$500"
+                              placeholder="e.g. 300 for Terium Web Pro v1"
                               type="number"
                               value={monthlyPrices[request.id] || ""}
                               onChange={(event) =>
@@ -404,7 +408,7 @@ export function OwnerPlanChanges() {
                         )}
 
                         <label>
-                          <span>One-time website change fee</span>
+                          <span>One-time amount for this change (optional)</span>
                           <input
                             className="auth-input"
                             inputMode="decimal"
@@ -416,16 +420,21 @@ export function OwnerPlanChanges() {
                               setFees((current) => ({ ...current, [request.id]: event.target.value }))
                             }
                           />
+                          {(() => {
+                            const newPrice = isEnterprise ? Number(monthlyPrices[request.id]) || null : request.catalogMonthlyPrice;
+                            const fair = upgradeDifference(request.currentMonthlyPrice === null ? null : Number(request.currentMonthlyPrice), newPrice === null ? null : Number(newPrice), request.nextPaymentAt);
+                            return fair ? <small>Fair for the {fair.days} {fair.days === 1 ? "day" : "days"} left of this month: {formatUsd(fair.amount)}. <button className="icon-btn" onClick={() => setFees((current) => ({ ...current, [request.id]: String(fair.amount) }))} type="button">Use this</button></small> : null;
+                          })()}
                         </label>
                       </div>
 
                       <label className="auth-label" htmlFor={`owner-note-${request.id}`}>
-                        Owner note
+                        Your note (the client can read it)
                       </label>
                       <textarea
                         className="auth-input"
                         id={`owner-note-${request.id}`}
-                        placeholder="Explain approval scope, fee, timing, or denial reason."
+                        placeholder="For example: your new pages are online this week."
                         rows={3}
                         value={notes[request.id] || ""}
                         onChange={(event) =>
@@ -459,7 +468,7 @@ export function OwnerPlanChanges() {
                         <p>Final monthly price: {formatMoney(Number(request.requested_monthly_price))}/month</p>
                       ) : null}
                       {request.one_time_change_fee !== null ? (
-                        <p>One-time website change fee: {formatMoney(Number(request.one_time_change_fee))}</p>
+                        <p>One-time amount: {formatUsd(Number(request.one_time_change_fee))}</p>
                       ) : null}
                       {request.owner_note ? <p className="recommendation">Owner note: {request.owner_note}</p> : null}
                     </div>

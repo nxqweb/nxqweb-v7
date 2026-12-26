@@ -1,3 +1,4 @@
+import { plainError } from "../lib/plainError";
 import { useEffect, useMemo, useState } from "react";
 import { Boxes, ExternalLink, LockKeyhole, RefreshCcw, Save, Send } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
@@ -71,7 +72,7 @@ export function OwnerCommerceBuildQueue() {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
 
-  useEffect(() => { void load(); }, []);
+  useEffect(() => { void load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps -- initial owner queue load only
 
   async function load() {
     setLoading(true);
@@ -87,8 +88,8 @@ export function OwnerCommerceBuildQueue() {
       client.rpc("get_owner_commerce_build_jobs"),
     ]);
 
-    if (reviewResult.error) setError(`Commerce review queue failed to load: ${reviewResult.error.message}`);
-    if (jobResult.error) setError(`Commerce build queue failed to load: ${jobResult.error.message}`);
+    if (reviewResult.error) setError(`Commerce review queue failed to load: ${plainError(reviewResult.error.message)}`);
+    if (jobResult.error) setError(`Commerce build queue failed to load: ${plainError(jobResult.error.message)}`);
 
     const nextReviews = (reviewResult.data as Review[]) || [];
     const nextJobs = (jobResult.data as BuildJob[]) || [];
@@ -112,7 +113,7 @@ export function OwnerCommerceBuildQueue() {
     setBusyId("");
 
     if (result.error) {
-      setError(`Storefront build could not be queued: ${result.error.message}`);
+      setError(`Storefront build could not be queued: ${plainError(result.error.message)}`);
       return;
     }
 
@@ -140,7 +141,7 @@ export function OwnerCommerceBuildQueue() {
     setBusyId("");
 
     if (result.error) {
-      setError(`Build metadata could not be saved: ${result.error.message}`);
+      setError(`Build metadata could not be saved: ${plainError(result.error.message)}`);
       return;
     }
 
@@ -214,7 +215,7 @@ export function OwnerCommerceBuildQueue() {
                 <div className="settings-card"><strong>{human(buildPlan.layout_style)}</strong><span className="subtle">Layout</span></div>
               </div>
 
-              <div className="auth-success">Separate storefront code must live in its own repository. NXQ Web remains the control plane only.</div>
+              <div className="auth-success">Separate storefront code must live in its own repository. Terium Web remains the control plane only.</div>
 
               <div className="owner-detail-grid">
                 <label><strong>Repository owner</strong><input value={draft.repository_owner} onChange={(event) => setDrafts((current) => ({ ...current, [job.id]: { ...draft, repository_owner: event.target.value } }))} placeholder="Example: nxqweb" /></label>

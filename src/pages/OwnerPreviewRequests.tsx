@@ -1,3 +1,4 @@
+import { plainError } from "../lib/plainError";
 import { useEffect, useMemo, useState } from "react";
 import {
   ArrowLeft,
@@ -11,6 +12,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
+import { formatDateTimeShort as formatDateTime, formatStatus } from "../lib/format";
 
 type ClientRow = { id: string; business_name: string };
 
@@ -105,17 +107,6 @@ type NetlifyStatusResult = {
   note?: string;
 };
 
-function formatStatus(value: string) {
-  return value.replaceAll("_", " ");
-}
-
-function formatDateTime(value: string) {
-  return new Date(value).toLocaleString([], {
-    dateStyle: "short",
-    timeStyle: "short",
-  });
-}
-
 function shortValue(value: string | null) {
   return value ? value.slice(0, 8) : "Not pinned";
 }
@@ -175,7 +166,7 @@ export function OwnerPreviewRequests() {
 
     const firstError = clientResult.error || configResult.error || requestResult.error;
     if (firstError) {
-      setErrorMessage(firstError.message || "Unable to load preview requests.");
+      setErrorMessage(plainError(firstError.message) || "Unable to load preview requests.");
       setIsLoading(false);
       return;
     }
@@ -222,23 +213,16 @@ export function OwnerPreviewRequests() {
     setActionMessage("");
     setErrorMessage("");
 
-    const result = await supabase
-      .from("preview_deployment_requests")
-      .insert({
-        deployment_config_id: selectedConfig.id,
-        project_id: selectedConfig.project_id,
-        client_id: selectedConfig.client_id,
-        source_branch: cleanBranch,
-        requested_commit_sha: requestedCommitSha.trim() || null,
-        owner_decision_note: requestNote.trim() || null,
-        status: "pending_owner_approval",
-      })
-      .select(previewRequestSelect)
-      .single();
+    const result = await supabase.rpc("owner_create_preview_request", {
+      target_deployment_config_id: selectedConfig.id,
+      target_source_branch: cleanBranch,
+      target_requested_commit_sha: requestedCommitSha.trim() || null,
+      target_note: requestNote.trim() || null,
+    });
 
     setIsCreating(false);
     if (result.error) {
-      setErrorMessage(`Preview request creation failed: ${result.error.message}`);
+      setErrorMessage(`Preview request creation failed: ${plainError(result.error.message)}`);
       return;
     }
 
@@ -270,29 +254,15 @@ export function OwnerPreviewRequests() {
     setActionMessage("");
     setErrorMessage("");
 
-    const userResult = await supabase.auth.getUser();
-    if (userResult.error || !userResult.data.user) {
-      setDecidingRequestId("");
-      setErrorMessage(userResult.error?.message || "Unable to confirm the owner account.");
-      return;
-    }
-
-    const result = await supabase
-      .from("preview_deployment_requests")
-      .update({
-        status: decision,
-        owner_decision_by: userResult.data.user.id,
-        owner_decision_at: new Date().toISOString(),
-        owner_decision_note: note.trim() || null,
-      })
-      .eq("id", request.id)
-      .eq("status", "pending_owner_approval")
-      .select(previewRequestSelect)
-      .single();
+    const result = await supabase.rpc("owner_decide_preview_request", {
+      target_preview_request_id: request.id,
+      target_decision: decision,
+      target_note: note.trim() || null,
+    });
 
     setDecidingRequestId("");
     if (result.error) {
-      setErrorMessage(`Preview decision failed: ${result.error.message}`);
+      setErrorMessage(`Preview decision failed: ${plainError(result.error.message)}`);
       return;
     }
 
@@ -318,7 +288,7 @@ export function OwnerPreviewRequests() {
 
     setCheckingRequestId("");
     if (result.error) {
-      setErrorMessage(`Preview safety check failed: ${result.error.message}`);
+      setErrorMessage(`Preview safety check failed: ${plainError(result.error.message)}`);
       return;
     }
 
@@ -363,7 +333,7 @@ export function OwnerPreviewRequests() {
 
     setPreparingRequestId("");
     if (result.error) {
-      setErrorMessage(`Preview execution preparation failed: ${result.error.message}`);
+      setErrorMessage(`Preview execution preparation failed: ${plainError(result.error.message)}`);
       return;
     }
 
@@ -410,7 +380,7 @@ export function OwnerPreviewRequests() {
     setExecutingRequestId("");
     if (result.error) {
       await loadPreviewData();
-      setErrorMessage(`Netlify preview build failed to start: ${result.error.message}`);
+      setErrorMessage(`Netlify preview build failed to start: ${plainError(result.error.message)}`);
       return;
     }
 
@@ -445,7 +415,7 @@ export function OwnerPreviewRequests() {
 
     setStatusRequestId("");
     if (result.error) {
-      setErrorMessage(`Preview status check failed: ${result.error.message}`);
+      setErrorMessage(`Preview status check failed: ${plainError(result.error.message)}`);
       return;
     }
 
@@ -578,7 +548,7 @@ export function OwnerPreviewRequests() {
               <ShieldCheck size={20} />
               <h2>Preview approval queue</h2>
             </div>
-            <select
+            <select aria-label="Show one client"
               className="message-filter-select"
               value={selectedClientId}
               onChange={(event) => setSelectedClientId(event.target.value)}

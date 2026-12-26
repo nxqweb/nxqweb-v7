@@ -1,0 +1,149 @@
+/* The design mixer (2026-12-21): openings, service layouts, lettering, corner shapes, logo places and sizes. Every rule needs a name on <html> that the mixer sets, so a site without a mix
+   looks exactly as it did before. Names: supabase/functions/_shared/design-mixer.mjs. Colors come only from the theme's own variables. */
+
+/* ---- Lettering. A font file is downloaded only when its pair is in use, and only that pair is copied to a client's site. License: fonts/OFL.txt ---- */
+@font-face { font-family: "Site Manrope"; font-weight: 200 800; font-display: swap; src: url("./fonts/manrope.woff2") format("woff2"); }
+@font-face { font-family: "Site Playfair"; font-weight: 400 900; font-display: swap; src: url("./fonts/playfair-display.woff2") format("woff2"); }
+@font-face { font-family: "Site Source"; font-weight: 200 900; font-display: swap; src: url("./fonts/source-sans-3.woff2") format("woff2"); }
+@font-face { font-family: "Site Fredoka"; font-weight: 300 700; font-display: swap; src: url("./fonts/fredoka.woff2") format("woff2"); }
+@font-face { font-family: "Site Nunito"; font-weight: 200 1000; font-display: swap; src: url("./fonts/nunito.woff2") format("woff2"); }
+@font-face { font-family: "Site Oswald"; font-weight: 200 700; font-display: swap; src: url("./fonts/oswald.woff2") format("woff2"); }
+@font-face { font-family: "Site Fraunces"; font-weight: 100 900; font-display: swap; src: url("./fonts/fraunces.woff2") format("woff2"); }
+@font-face { font-family: "Site DM Sans"; font-weight: 100 1000; font-display: swap; src: url("./fonts/dm-sans.woff2") format("woff2"); }
+@font-face { font-family: "Site Grotesk"; font-weight: 300 700; font-display: swap; src: url("./fonts/space-grotesk.woff2") format("woff2"); }
+:root[data-fonts][data-style] { font-family: var(--body-font); }
+:root[data-fonts="crisp"][data-style] { --display: "Site Manrope", system-ui, sans-serif; --body-font: var(--display); --weight: 800; --track: -.045em; --lead: 1; }
+:root[data-fonts="classic"][data-style] { --display: "Site Playfair", Georgia, serif; --body-font: "Site Source", system-ui, sans-serif; --weight: 600; --track: -.015em; --lead: 1.06; }
+:root[data-fonts="friendly"][data-style] { --display: "Site Fredoka", "Trebuchet MS", sans-serif; --body-font: "Site Nunito", system-ui, sans-serif; --weight: 600; --track: -.01em; --lead: 1.04; }
+:root[data-fonts="strong"][data-style] { --display: "Site Oswald", Impact, sans-serif; --body-font: "Site Source", system-ui, sans-serif; --weight: 600; --track: -.005em; --lead: 1.08; }
+:root[data-fonts="crafted"][data-style] { --display: "Site Fraunces", Georgia, serif; --body-font: "Site DM Sans", system-ui, sans-serif; --weight: 600; --track: -.025em; --lead: 1.04; }
+:root[data-fonts="sharp"][data-style] { --display: "Site Grotesk", system-ui, sans-serif; --body-font: "Site DM Sans", system-ui, sans-serif; --weight: 700; --track: -.05em; --lead: 1; }
+:root[data-fonts][data-style] :is(h1, h2, h3, .brand, .visual-card strong, .link-card strong, .about-number) { font-family: var(--display); font-weight: var(--weight); }
+:root[data-fonts][data-style] :is(h1, .section-heading h2, .about-copy h2, .contact-section h2, .cta-band h2) { letter-spacing: var(--track); line-height: var(--lead); }
+
+:root[data-fonts] :is(h1, h2) { text-wrap: balance; }
+
+/* ---- Corners ---- */
+:root[data-corners="sharp"] { --r-card: 2px; --r-small: 0px; --r-button: 2px; --r-bar: 0px; }
+:root[data-corners="soft"] { --r-card: 16px; --r-small: 10px; --r-button: 10px; --r-bar: 16px; }
+:root[data-corners="round"] { --r-card: 36px; --r-small: 18px; --r-button: 999px; --r-bar: 34px; }
+:root[data-corners][data-style] :is(.visual-card, .hero-visual, .trust-strip, .service-card, .about-section, .contact-section, .cta-band, .link-card, .review-card, .work-item, .hero-logo-plate, .hero-logo-extra) { border-radius: var(--r-card); }
+:root[data-corners][data-style] :is(.header-cta, .primary-button, .secondary-button, .mode-toggle, .eyebrow, .hero-meta span) { border-radius: var(--r-button); }
+:root[data-corners][data-style] :is(.brand-mark, .brand-logo-plate, .footer-logo-plate, .logo-badge) { border-radius: var(--r-small); }
+:root[data-corners][data-style] .site-header { border-radius: var(--r-bar); }
+
+/* ---- Openings. A big logo above or behind the headline centers the opening by itself (styles.css), so side-by-side rules leave that case alone. ---- */
+:root[data-opening][data-style] .hero { min-height: 0; padding: 84px 0 72px; }
+:root[data-opening="split"][data-style] .hero:not([data-logo-spot]) { grid-template-columns: 1.08fr .92fr; justify-items: stretch; gap: 58px; text-align: start; }
+:root:is([data-opening="split"], [data-opening="block"])[data-style] .hero:not([data-logo-spot]) :is(.hero-copy, .hero-subheadline) { display: block; margin-left: 0; margin-right: 0; }
+:root:is([data-opening="split"], [data-opening="block"], [data-opening="type"])[data-style] .hero:not([data-logo-spot]) :is(.hero-actions, .hero-meta) { justify-content: flex-start; }
+:root:is([data-opening="split"], [data-opening="block"])[data-style] .hero:not([data-logo-spot]) .hero-visual { display: grid; }
+:root:is([data-opening="centered"], [data-opening="photo"], [data-opening="type"])[data-style] .hero-visual { display: none; }
+:root:is([data-opening="split"], [data-opening="block"], [data-opening="type"], [data-opening="photo"])[data-style] .hero:not([data-logo-spot]) .eyebrow { align-self: flex-start; }
+:root[data-opening="block"][data-style] .hero:not([data-logo-spot]) .hero-copy { align-items: flex-start; }
+:root[data-opening="photo"][data-style] .hero:not([data-logo-spot]) { justify-items: start; text-align: start; }
+:root[data-opening="photo"][data-style] .hero:not([data-logo-spot]) :is(.hero-copy, .hero-subheadline) { display: block; margin-inline: 0; }
+:root[data-opening="photo"][data-style] .hero:not([data-logo-spot]) :is(.hero-actions, .hero-meta) { justify-content: flex-start; }
+:root[data-opening][data-style] .hero[data-logo-side="left"] .hero-visual { order: -1; }
+:root[data-opening="split"][data-style] .hero[data-logo-side="left"] { grid-template-columns: .92fr 1.08fr; }
+:root[data-opening][data-style] .hero h1 { font-size: clamp(2.7rem, 5.6vw, 5.4rem); overflow-wrap: break-word; }
+
+:root[data-opening="centered"][data-style] .hero { grid-template-columns: 1fr; justify-items: center; gap: 28px; text-align: center; padding: 112px 0 92px; }
+:root[data-opening="centered"][data-style] .hero h1 { max-width: 980px; margin-inline: auto; }
+:root[data-opening="centered"][data-style] .hero-subheadline { margin-inline: auto; }
+:root[data-opening="centered"][data-style] :is(.hero-actions, .hero-meta) { justify-content: center; }
+
+:root[data-opening="photo"][data-style] .hero { width: 100%; grid-template-columns: 1fr; align-content: end; gap: 28px; min-height: min(820px, 92vh); margin-top: -104px; padding: 210px max(16px, calc((100% - 1180px) / 2)) 76px; isolation: isolate; overflow: hidden; margin-bottom: 40px; background: linear-gradient(180deg, rgba(var(--glow-a), .24), rgba(var(--glow-b), .14) 55%, transparent); }
+:root[data-opening="photo"][data-bg="image"] .hero { background: var(--site-bg-image) center / cover; }
+:root[data-opening="photo"][data-bg="image"] .hero::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--bg); opacity: var(--site-bg-dim, .7); }
+:root[data-opening="photo"][data-bg="image"] .site-bg { display: none; }
+:root[data-opening="photo"][data-style] .hero-copy { max-width: 860px; }
+
+:root[data-opening="block"][data-style] .hero { padding: 40px 0 64px; gap: 24px; }
+:root[data-opening="block"][data-style] .hero:not([data-logo-spot]) { grid-template-columns: 1.25fr .75fr; align-items: stretch; justify-items: stretch; gap: 0; text-align: start; }
+:root[data-opening="block"][data-style] .hero-copy { display: flex; flex-direction: column; justify-content: center; padding: clamp(28px, 5vw, 72px); border-radius: var(--r-card, 32px); color: var(--on-button); background: linear-gradient(135deg, var(--button-start), var(--button-end)); }
+:root[data-opening="block"][data-style] .hero:not([data-logo-spot]) .hero-copy { display: flex; }
+:root[data-opening="block"][data-style] .hero[data-logo-spot] .hero-copy { align-items: center; width: 100%; }
+:root[data-opening="block"][data-style] .hero-copy :is(.eyebrow, h1, h1 em, .hero-subheadline, .hero-meta span) { color: var(--on-button); }
+:root[data-opening="block"][data-style] .hero-copy :is(.eyebrow, .hero-meta span) { border-color: currentColor; background: none; }
+:root[data-opening="block"][data-style] .hero-copy .eyebrow::before, :root[data-opening="block"][data-style] .hero-copy .hero-meta span::before { background: currentColor; }
+:root[data-opening="block"][data-style] .hero-copy .primary-button { color: var(--button-start); background: var(--on-button); box-shadow: none; }
+:root[data-opening="block"][data-style] .hero-copy .secondary-button { color: var(--on-button); border-color: currentColor; background: none; }
+@media (min-width: 901px) {
+  :root[data-opening="block"][data-style] .hero:not([data-logo-spot]) .hero-copy { border-radius: var(--r-card, 32px) 0 0 var(--r-card, 32px); }
+  :root[data-opening="block"][data-style] .hero:not([data-logo-spot]) .hero-visual { border-radius: 0 var(--r-card, 32px) var(--r-card, 32px) 0; }
+  :root[data-opening="block"][data-style] .hero[data-logo-side="left"] { grid-template-columns: .75fr 1.25fr; }
+  :root[data-opening="block"][data-style] .hero[data-logo-side="left"] .hero-copy { border-radius: 0 var(--r-card, 32px) var(--r-card, 32px) 0; }
+  :root[data-opening="block"][data-style] .hero[data-logo-side="left"] .hero-visual { border-radius: var(--r-card, 32px) 0 0 var(--r-card, 32px); }
+}
+
+:root[data-opening="type"][data-style] .hero { grid-template-columns: 1fr; gap: 28px; padding: 96px 0 64px; }
+:root[data-opening="type"][data-style] .hero:not([data-logo-spot]) { justify-items: stretch; text-align: start; }
+:root[data-opening="type"][data-style] .hero:not([data-logo-spot]) .hero-copy { display: block; }
+:root[data-opening="type"][data-style] .hero h1 { max-width: none; font-size: clamp(3.1rem, 10vw, 8.6rem); }
+:root[data-opening="type"][data-style] .hero:not([data-logo-spot]) .hero-subheadline { margin: 36px 0 0; padding-top: 24px; max-width: none; border-top: 2px solid var(--accent); }
+
+/* ---- Services ---- */
+:root[data-services="list"][data-style] .service-grid { grid-template-columns: 1fr; gap: 0; border-bottom: 1px solid var(--line); }
+:root[data-services="list"][data-style] .service-card { min-height: 0; display: grid; grid-template-columns: 64px 1fr 1.4fr; gap: 8px 28px; align-items: baseline; padding: 26px 4px; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; text-align: start; }
+:root[data-services="list"][data-style] .service-card h3 { margin: 0; font-size: clamp(1.25rem, 2.4vw, 1.75rem); }
+:root[data-services="tiles"][data-style] .service-card { min-height: 0; overflow: hidden; padding: 0 0 26px; text-align: start; }
+:root[data-services="tiles"][data-style] .service-card::before { content: ""; display: block; aspect-ratio: 16 / 10; margin-bottom: 22px; background: var(--tile-photo, linear-gradient(135deg, rgba(var(--glow-a), .75), rgba(var(--glow-b), .3))) center / cover; }
+:root[data-services="tiles"][data-style] .service-card:nth-child(3n + 2)::before { background: var(--tile-photo, linear-gradient(225deg, rgba(var(--glow-b), .7), rgba(var(--glow-a), .35))) center / cover; }
+:root[data-services="tiles"][data-style] .service-card:nth-child(3n)::before { background: var(--tile-photo, radial-gradient(circle at 25% 90%, rgba(var(--glow-a), .8), rgba(var(--glow-b), .3))) center / cover; }
+:root[data-services="tiles"][data-style] .service-card > * { margin-inline: 24px; }
+:root[data-services="tiles"][data-style] .service-card h3 { margin-block: 10px; }
+
+/* ---- Where the sections sit: the strengths strip needs room when it is no longer right under the opening ---- */
+:root[data-opening] body[data-page="home"] section:not(.hero) + .trust-strip { margin-bottom: 110px; }
+:root[data-opening] body[data-page="home"] .about-section + .services-section { padding-top: 20px; }
+:root[data-opening] body[data-page="home"] .trust-strip + .about-section { margin-top: 90px; }
+:root[data-opening] body[data-page="home"] .hero + .about-section { margin-top: 40px; }
+
+/* ---- Logo places and sizes ---- */
+.footer-logo-plate[hidden], .logo-badge[hidden] { display: none; }
+.footer-logo-plate { display: inline-grid; place-items: center; padding: 10px 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--tint); }
+.footer-logo-plate img { display: block; height: var(--logo-foot, 56px); width: auto; max-width: 260px; object-fit: contain; }
+.logo-badge { position: fixed; left: max(16px, env(safe-area-inset-left)); bottom: max(16px, env(safe-area-inset-bottom)); z-index: 19; display: grid; place-items: center; padding: 8px; border-radius: 16px; border: 1px solid var(--line); background: var(--surface); box-shadow: 0 10px 30px var(--shadow); pointer-events: none; }
+.logo-badge img { display: block; width: var(--logo-badge, 56px); height: var(--logo-badge, 56px); object-fit: contain; }
+:is(.footer-logo-plate, .logo-badge)[data-tone="light"] { background: #f6f7fb; border-color: rgba(14,22,36,.14); }
+:is(.footer-logo-plate, .logo-badge)[data-tone="dark"] { background: #0b1220; border-color: rgba(255,255,255,.14); }
+:root[data-logo-size="small"] { --logo-bar: 26px; --logo-panel: 56%; --logo-center: 150px; --logo-behind: 460px; --logo-foot: 38px; --logo-badge: 42px; }
+:root[data-logo-size="medium"] { --logo-bar: 34px; --logo-panel: 78%; --logo-center: 230px; --logo-behind: 720px; --logo-foot: 56px; --logo-badge: 56px; }
+:root[data-logo-size="large"] { --logo-bar: 46px; --logo-panel: 94%; --logo-center: 380px; --logo-behind: 940px; --logo-foot: 84px; --logo-badge: 76px; }
+:root[data-logo-size] .brand-logo { height: var(--logo-bar); max-width: 190px; }
+:root[data-logo-size] .hero-logo-plate { width: min(var(--logo-panel), 520px); }
+:root[data-logo-size] .hero[data-logo-spot="centered"] .hero-logo-extra { width: min(84%, var(--logo-center)); }
+:root[data-logo-size] .hero[data-logo-spot="centered"] .hero-logo-extra { padding: clamp(14px, 2vw, 26px); }
+:root[data-logo-size] .hero[data-logo-spot="behind"] .hero-logo-extra { width: min(92%, var(--logo-behind)); }
+:root[data-bar="right"] .brand { order: 9; margin-inline-start: auto; }
+:root[data-bar="right"] .header-cta { order: -1; }
+@media (min-width: 1001px) {
+  :root[data-bar="center"] .brand { position: absolute; left: 50%; max-width: 34%; transform: translateX(-50%); }
+  :root[data-bar="center"] #site-nav { margin-inline-end: auto; }
+}
+@media (max-width: 1000px) {
+  :root[data-bar="center"] .site-header { flex-wrap: wrap; justify-content: center; }
+  :root[data-bar="center"] .brand { width: 100%; justify-content: center; }
+}
+
+@media (max-width: 900px) {
+  :root:is([data-opening="split"], [data-opening="block"])[data-style] .hero:not([data-logo-spot]), :root[data-opening="split"][data-style] .hero[data-logo-side="left"] { grid-template-columns: 1fr; gap: 24px; }
+  :root[data-opening][data-style] .hero { padding-top: 56px; }
+  :root[data-opening="block"][data-style] .hero { padding-top: 24px; }
+  :root[data-opening="photo"][data-style] .hero { min-height: 78vh; margin-top: -150px; padding-top: 240px; }
+  :root[data-services="list"][data-style] .service-card { grid-template-columns: 40px 1fr; }
+  :root[data-services="list"][data-style] .service-card p { grid-column: 2; }
+}
+@media (max-width: 620px) {
+  /* Long words ("Transportation") have to fit a small phone: the letters shrink with the screen, and whatever is still too long wraps instead of running off the edge. */
+  :root[data-opening][data-style] .hero > * { min-width: 0; max-width: 100%; }
+  :root[data-opening][data-style] .hero h1 { font-size: clamp(1.85rem, 9.8vw, 4rem); overflow-wrap: anywhere; }
+  :root[data-opening="block"][data-style] .hero h1 { font-size: clamp(1.5rem, 8.1vw, 3.6rem); }
+  :root[data-opening="block"][data-style] .hero-copy { padding: 26px 22px; }
+  /* The floating logo is small on a phone, and the end of the page leaves room for it, so no text stays covered. */
+  .logo-badge { padding: 5px; border-radius: 12px; }
+  .logo-badge img { width: min(var(--logo-badge, 56px), 40px); height: min(var(--logo-badge, 56px), 40px); }
+  body:has(.logo-badge:not([hidden])) footer { padding-bottom: 84px; }
+  :root[data-opening] body[data-page="home"] section:not(.hero) + .trust-strip { margin-bottom: 70px; }
+}

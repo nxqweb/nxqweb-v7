@@ -1,9 +1,11 @@
 name: NXQ Staging Worker Dispatcher
 
+# Manual only (owner decision 2026-12-07). The old five-minute schedule never worked: scheduled runs always use `main`, and the
+# `nxq-staging` environment only admits the safe branch, so every scheduled run was rejected before its first step (and each failure
+# emailed the owner). The real scheduler is the database timer (option B, docs/PRODUCTION_SCHEDULER_PLAN.md). Until it exists, the owner
+# starts this workflow by hand from the safe branch.
 on:
   workflow_dispatch:
-  schedule:
-    - cron: "*/5 * * * *"
 
 permissions:
   contents: read
@@ -81,6 +83,8 @@ jobs:
           wake reconcile-domain 2
           wake scan-client-file 2
           wake run-website-maintenance 2
+          wake apply-business-change-request 2
+          wake build-business-location-pages 1
           wake dispatch-notifications 2
           wake process-data-subject-request 2
           wake check-provider-health 2

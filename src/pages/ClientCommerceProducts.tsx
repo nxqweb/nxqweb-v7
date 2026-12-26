@@ -1,6 +1,18 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, Boxes, PackagePlus, Plus, Save, Trash2 } from "lucide-react";
+import { ArrowLeft, Boxes, FileSpreadsheet, PackagePlus, Plus, Save, Trash2 } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
+import { isMainLogin, mayChange } from "../lib/staffAccess";
+import { OptionalSection } from "../components/OptionalSection";
+import { ProductImageManager } from "../components/ProductImageManager";
+import { ListFinder, ListMore } from "../components/ListFinder";
+import { ProductTalkBox } from "../components/ProductTalkBox";
+import { useShortList } from "../lib/shortList";
+import { savedWords, shownVariants, variantsToSave } from "../lib/productForm";
+import { createSmartSorter } from "../lib/talkSorter";
+import { createTalkGateway, smartSortOn, talkToAddOn } from "../lib/talkToAdd";
+
+const talkGateway = talkToAddOn && supabase ? createTalkGateway(supabase) : null;
+const smartSorter = talkToAddOn && smartSortOn && supabase ? createSmartSorter(supabase.functions) : null;
 
 type ProductAttribute = {
   key?: string;
@@ -20,6 +32,7 @@ type ProductVariant = {
   reorder_point: number;
   inventory_location: string;
   inventory_policy: "deny" | "continue";
+  is_active?: boolean;
 };
 
 type ProductRow = {
@@ -96,6 +109,8 @@ const emptyDraft: ProductDraft = {
   variants: [{ ...emptyVariant }],
 };
 
+const productText = (product: ProductRow) => [product.name, product.sku, ...(product.variants || []).map((variant) => variant.sku)].filter(Boolean).join(" ");
+
 function toNumber(value: string) {
   const number = Number(value);
   return Number.isFinite(number) ? number : 0;
@@ -106,6 +121,8 @@ export function ClientCommerceProducts() {
   const [draft, setDraft] = useState<ProductDraft>(emptyDraft);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [stockShown, setStockShown] = useState<Record<string, number>>({});
+  const [verified, setVerified] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
@@ -113,6 +130,7 @@ export function ClientCommerceProducts() {
     void loadProducts();
   }, []);
 
+  const list = useShortList(products, productText);
   const editing = Boolean(draft.id);
   const availableInventory = useMemo(
     () => draft.variants.reduce((total, variant) => total + Math.max(variant.inventory_quantity - variant.reserved_quantity, 0), 0),
@@ -121,10 +139,11 @@ export function ClientCommerceProducts() {
 
   async function loadProducts() {
     setLoading(true);
+    setVerified(false);
     setError("");
 
     if (!isSupabaseConfigured || !supabase) {
-      setError("Commerce products are unavailable because Supabase is not configured.");
+      setError("Commerce products are temporarily unavailable.");
       setLoading(false);
       return;
     }
@@ -137,10 +156,11 @@ export function ClientCommerceProducts() {
 
     const result = await supabase.rpc("get_my_commerce_catalog");
     if (result.error) {
-      setError(`Products failed to load: ${result.error.message}`);
+      setError("Product drafts could not be verified right now. Unverified product data is not shown.");
     } else {
       const catalog = (result.data as CatalogResult) || {};
       setProducts(catalog.products || []);
+      setVerified(true);
     }
 
     setLoading(false);
@@ -154,6 +174,8 @@ export function ClientCommerceProducts() {
 
   function editProduct(product: ProductRow) {
     const compareAtPrice = product.compare_at_price;
+    const variants = shownVariants(product.variants);
+    setStockShown(Object.fromEntries(variants.flatMap((variant) => (variant.id ? [[variant.id, Number(variant.inventory_quantity || 0)]] : []))));
 
     setDraft({
       id: product.id,
@@ -175,8 +197,8 @@ export function ClientCommerceProducts() {
         label: attribute.label,
         value: attribute.value,
       })),
-      variants: product.variants?.length
-        ? product.variants.map((variant) => ({
+      variants: variants.length
+        ? variants.map((variant) => ({
             ...emptyVariant,
             ...variant,
             price: Number(variant.price || 0),
@@ -202,6 +224,15 @@ export function ClientCommerceProducts() {
     }));
   }
 
+  // Variant 1 follows the base price until the client types a different variant price, so the price is only entered once.
+  function changeBasePrice(price: number) {
+    setDraft((current) => {
+      const first = current.variants[0];
+      const follows = first && Number(first.price) === Number(current.base_price);
+      return { ...current, base_price: price, variants: follows ? current.variants.map((variant, index) => (index === 0 ? { ...variant, price } : variant)) : current.variants };
+    });
+  }
+
   function updateVariant<K extends keyof ProductVariant>(index: number, key: K, value: ProductVariant[K]) {
     setDraft((current) => ({
       ...current,
@@ -212,7 +243,7 @@ export function ClientCommerceProducts() {
   }
 
   async function saveProduct() {
-    if (!supabase) return;
+    if (!supabase || saving || !verified) return;
     if (!draft.name.trim()) {
       setError("Enter a product name before saving.");
       return;
@@ -232,20 +263,20 @@ export function ClientCommerceProducts() {
             label: attribute.label.trim(),
             value: attribute.value.trim(),
           })),
-        variants: draft.variants.map((variant) => ({ ...variant, option_values: {} })),
+        variants: variantsToSave(draft.variants, stockShown),
       },
     });
 
     setSaving(false);
 
     if (result.error) {
-      setError(`Product could not be saved: ${result.error.message}`);
+      setError("The product could not be saved. Nothing was changed. Is its product code (SKU) already used by another product?");
       return;
     }
 
-    const response = result.data as { message?: string } | null;
-    setMessage(response?.message || "Product draft saved.");
-    resetDraft();
+    setMessage(savedWords(products.some((product) => product.id === draft.id && product.status === "active"), (result.data as { status?: string } | null)?.status));
+    setDraft({ ...emptyDraft, variants: [{ ...emptyVariant }] });
+    window.scrollTo({ top: 0, behavior: "smooth" }); // the answer stands above the form
     await loadProducts();
   }
 
@@ -257,76 +288,91 @@ export function ClientCommerceProducts() {
             <PackagePlus size={22} />
             <div>
               <h1>Commerce products</h1>
-              <p className="subtle">Create product drafts, custom facts, variants, and advanced inventory rules.</p>
+              <p className="subtle">Add a product with a name, a price and how many you have. Everything else is optional.</p>
             </div>
           </div>
-          <a className="icon-btn" href="/client/commerce">
+          {isMainLogin() ? <a className="icon-btn" href="/client/commerce/import">
+            <FileSpreadsheet size={16} /> Bring in a spreadsheet
+          </a> : null}
+          {isMainLogin() ? <a className="icon-btn" href="/client/commerce">
             <ArrowLeft size={16} /> Commerce dashboard
-          </a>
+          </a> : null}
         </div>
 
         <div className="notice-card">
-          Products saved here remain drafts. Product photos and live publishing are added in the next protected phase.
+          {isMainLogin()
+            ? "New products start hidden. A product only shows in your store after you press Make visible on the Live store page."
+            : "A new product stays hidden until somebody shows it on the Show or hide page."}
         </div>
 
-        {error ? <div className="auth-error">{error}</div> : null}
+        {error ? <div className="auth-error" role="alert">{error}</div> : null}
         {message ? <div className="auth-success">{message}</div> : null}
 
-        <section className="panel panel-wide">
+        {isMainLogin() && talkGateway ? <ProductTalkBox gateway={talkGateway} smartSorter={smartSorter} existingNames={products.map((product) => product.name)} renderPhotos={(productId) => <ProductImageManager productId={productId} />} onSaved={() => void loadProducts()} /> : null}
+
+        {loading ? <div className="empty-state">Loading product drafts...</div> : null}
+        {!loading && verified ? <>
+        {mayChange("products") ? <section className="panel panel-wide" data-tour="product-form">
           <div className="panel-title">
             <Save size={20} />
             <div>
-              <h2>{editing ? "Edit product draft" : "Add product"}</h2>
-              <p className="subtle">Available inventory across variants: {availableInventory}</p>
+              <h2>{editing ? "Change product" : "Add product"}</h2>
+              <p className="subtle">Available inventory across this draft's variants: {availableInventory}</p>
             </div>
           </div>
 
           <div className="setup-form-grid">
-            <label><span>Product name</span><input className="auth-input" value={draft.name} onChange={(event) => setDraft((current) => ({ ...current, name: event.target.value }))} /></label>
+            <label><span>Product name <em className="required-mark">(required)</em></span><input className="auth-input" value={draft.name} onChange={(event) => setDraft((current) => ({ ...current, name: event.target.value }))} /></label>
             <label><span>Product type</span><select className="auth-input" value={draft.product_type} onChange={(event) => setDraft((current) => ({ ...current, product_type: event.target.value as ProductDraft["product_type"] }))}><option value="physical">Physical</option><option value="digital">Digital</option><option value="service">Service</option></select></label>
-            <label><span>Base price</span><input className="auth-input" min="0" step="0.01" type="number" value={draft.base_price} onChange={(event) => setDraft((current) => ({ ...current, base_price: toNumber(event.target.value) }))} /></label>
-            <label><span>Compare-at price</span><input className="auth-input" min="0" step="0.01" type="number" value={draft.compare_at_price} onChange={(event) => setDraft((current) => ({ ...current, compare_at_price: event.target.value }))} /></label>
-            <label><span>Main SKU</span><input className="auth-input" value={draft.sku} onChange={(event) => setDraft((current) => ({ ...current, sku: event.target.value }))} /></label>
+            <label><span>Base price <em className="required-mark">(required)</em></span><input className="auth-input" min="0" step="0.01" type="number" value={draft.base_price} onChange={(event) => changeBasePrice(toNumber(event.target.value))} /></label>
+            <label><span>Compare-at price <em className="optional-tag">optional</em></span><small className="field-hint">The old price. If it is higher than your price, customers see a sale.</small><input className="auth-input" min="0" step="0.01" type="number" value={draft.compare_at_price} onChange={(event) => setDraft((current) => ({ ...current, compare_at_price: event.target.value }))} /></label>
+            <label><span>Main SKU <em className="optional-tag">optional</em></span><small className="field-hint">Your own product code. Leave empty if you do not use codes.</small><input className="auth-input" value={draft.sku} onChange={(event) => setDraft((current) => ({ ...current, sku: event.target.value }))} /></label>
             <label className="settings-card"><span>Featured product</span><input type="checkbox" checked={draft.featured} onChange={(event) => setDraft((current) => ({ ...current, featured: event.target.checked }))} /></label>
           </div>
 
           <label className="auth-label"><span>Short description</span><textarea className="auth-input" rows={2} value={draft.short_description} onChange={(event) => setDraft((current) => ({ ...current, short_description: event.target.value }))} /></label>
           <label className="auth-label"><span>Full description</span><textarea className="auth-input" rows={5} value={draft.description} onChange={(event) => setDraft((current) => ({ ...current, description: event.target.value }))} /></label>
 
-          <div className="setup-section-divider"><span>Custom product facts</span><p>Add facts such as burn time, ingredients, wax type, scent notes, materials, care instructions, compatibility, or warranty.</p></div>
-          {draft.attributes.map((attribute, index) => (
+          <OptionalSection defaultOpen={draft.attributes.length > 0} title="Extra product facts" hint="Things like size, materials or care. Only add facts you know are true.">
+                    {draft.attributes.map((attribute, index) => (
             <div className="setup-form-grid" key={`attribute-${index}`}>
-              <input className="auth-input" placeholder="Fact name, e.g. Burn time" value={attribute.label} onChange={(event) => updateAttribute(index, "label", event.target.value)} />
-              <input className="auth-input" placeholder="Value, e.g. 45-55 hours" value={attribute.value} onChange={(event) => updateAttribute(index, "value", event.target.value)} />
-              <button className="icon-btn" type="button" onClick={() => setDraft((current) => ({ ...current, attributes: current.attributes.filter((_, attributeIndex) => attributeIndex !== index) }))}><Trash2 size={15} /> Remove</button>
+              <input className="auth-input" placeholder="Fact name" value={attribute.label} onChange={(event) => updateAttribute(index, "label", event.target.value)} />
+              <input className="auth-input" placeholder="Verified value" value={attribute.value} onChange={(event) => updateAttribute(index, "value", event.target.value)} />
+              <button className="icon-btn" type="button" disabled={saving} onClick={() => setDraft((current) => ({ ...current, attributes: current.attributes.filter((_, attributeIndex) => attributeIndex !== index) }))}><Trash2 size={15} /> Remove</button>
             </div>
           ))}
-          <button className="icon-btn" type="button" onClick={() => setDraft((current) => ({ ...current, attributes: [...current.attributes, { label: "", value: "" }] }))}><Plus size={15} /> Add product fact</button>
+          <button className="icon-btn" type="button" disabled={saving} onClick={() => setDraft((current) => ({ ...current, attributes: [...current.attributes, { label: "", value: "" }] }))}><Plus size={15} /> Add product fact</button>
 
-          <div className="setup-section-divider"><span>Variants and advanced inventory</span><p>Each size, scent, color, or style can have separate price, SKU, stock, reserved stock, incoming stock, threshold, reorder point, and location.</p></div>
+          </OptionalSection>
+
+          <div className="setup-section-divider"><span>Price and stock</span><p>One variant is enough for most products. Add more only for different sizes, colors or scents. On hand is how many you can sell now (0 means sold out).</p></div>
           {draft.variants.map((variant, index) => (
             <article className="settings-card" key={`variant-${index}`}>
               <div className="panel-title panel-title-row">
                 <div className="panel-title"><Boxes size={18} /><strong>Variant {index + 1}</strong></div>
-                {draft.variants.length > 1 ? <button className="icon-btn" type="button" onClick={() => setDraft((current) => ({ ...current, variants: current.variants.filter((_, variantIndex) => variantIndex !== index) }))}><Trash2 size={15} /> Remove</button> : null}
+                {draft.variants.length > 1 ? <button className="icon-btn" type="button" disabled={saving} onClick={() => setDraft((current) => ({ ...current, variants: current.variants.filter((_, variantIndex) => variantIndex !== index) }))}><Trash2 size={15} /> Remove</button> : null}
               </div>
               <div className="setup-form-grid">
-                <label><span>Variant title</span><input className="auth-input" value={variant.title} onChange={(event) => updateVariant(index, "title", event.target.value)} placeholder="Example: 12 oz / Vanilla" /></label>
-                <label><span>SKU</span><input className="auth-input" value={variant.sku} onChange={(event) => updateVariant(index, "sku", event.target.value)} /></label>
+                <label><span>Variant title</span><input className="auth-input" value={variant.title} onChange={(event) => updateVariant(index, "title", event.target.value)} /></label>
                 <label><span>Price</span><input className="auth-input" min="0" step="0.01" type="number" value={variant.price} onChange={(event) => updateVariant(index, "price", toNumber(event.target.value))} /></label>
-                <label><span>On hand</span><input className="auth-input" min="0" type="number" value={variant.inventory_quantity} onChange={(event) => updateVariant(index, "inventory_quantity", toNumber(event.target.value))} /></label>
-                <label><span>Reserved</span><input className="auth-input" min="0" type="number" value={variant.reserved_quantity} onChange={(event) => updateVariant(index, "reserved_quantity", toNumber(event.target.value))} /></label>
-                <label><span>Incoming</span><input className="auth-input" min="0" type="number" value={variant.incoming_quantity} onChange={(event) => updateVariant(index, "incoming_quantity", toNumber(event.target.value))} /></label>
-                <label><span>Low-stock threshold</span><input className="auth-input" min="0" type="number" value={variant.low_stock_threshold} onChange={(event) => updateVariant(index, "low_stock_threshold", toNumber(event.target.value))} /></label>
-                <label><span>Reorder point</span><input className="auth-input" min="0" type="number" value={variant.reorder_point} onChange={(event) => updateVariant(index, "reorder_point", toNumber(event.target.value))} /></label>
-                <label><span>Inventory location</span><input className="auth-input" value={variant.inventory_location} onChange={(event) => updateVariant(index, "inventory_location", event.target.value)} placeholder="Example: Shelf A3" /></label>
-                <label><span>When sold out</span><select className="auth-input" value={variant.inventory_policy} onChange={(event) => updateVariant(index, "inventory_policy", event.target.value as ProductVariant["inventory_policy"])}><option value="deny">Stop selling</option><option value="continue">Allow backorders</option></select></label>
+                <label><span>On hand <em className="optional-tag">0 = sold out</em></span><input className="auth-input" min="0" type="number" value={variant.inventory_quantity} onChange={(event) => updateVariant(index, "inventory_quantity", toNumber(event.target.value))} /></label>
               </div>
+              <OptionalSection defaultOpen={variant.sku !== "" || Number(variant.reserved_quantity) !== 0 || Number(variant.incoming_quantity) !== 0 || variant.inventory_location !== "" || variant.inventory_policy !== "deny"} title="More stock options" hint="SKU, reserved and incoming stock, location, what happens when sold out.">
+                <div className="setup-form-grid">
+                  <label><span>SKU</span><input className="auth-input" value={variant.sku} onChange={(event) => updateVariant(index, "sku", event.target.value)} /></label>
+                  <label><span>Reserved</span><input className="auth-input" min="0" type="number" value={variant.reserved_quantity} onChange={(event) => updateVariant(index, "reserved_quantity", toNumber(event.target.value))} /></label>
+                  <label><span>Incoming</span><input className="auth-input" min="0" type="number" value={variant.incoming_quantity} onChange={(event) => updateVariant(index, "incoming_quantity", toNumber(event.target.value))} /></label>
+                  <label><span>Low-stock threshold</span><input className="auth-input" min="0" type="number" value={variant.low_stock_threshold} onChange={(event) => updateVariant(index, "low_stock_threshold", toNumber(event.target.value))} /></label>
+                  <label><span>Reorder point</span><input className="auth-input" min="0" type="number" value={variant.reorder_point} onChange={(event) => updateVariant(index, "reorder_point", toNumber(event.target.value))} /></label>
+                  <label><span>Inventory location</span><input className="auth-input" value={variant.inventory_location} onChange={(event) => updateVariant(index, "inventory_location", event.target.value)} /></label>
+                  <label><span>When sold out</span><select className="auth-input" value={variant.inventory_policy} onChange={(event) => updateVariant(index, "inventory_policy", event.target.value as ProductVariant["inventory_policy"])}><option value="deny">Stop selling</option><option value="continue">Allow backorders</option></select></label>
+                </div>
+              </OptionalSection>
             </article>
           ))}
-          <button className="icon-btn" type="button" onClick={() => setDraft((current) => ({ ...current, variants: [...current.variants, { ...emptyVariant, price: current.base_price, title: `Variant ${current.variants.length + 1}` }] }))}><Plus size={15} /> Add variant</button>
+          <button className="icon-btn" type="button" disabled={saving} onClick={() => setDraft((current) => ({ ...current, variants: [...current.variants, { ...emptyVariant, price: current.base_price, title: `Variant ${current.variants.length + 1}` }] }))}><Plus size={15} /> Add variant</button>
 
-          <div className="setup-section-divider"><span>SEO and product behavior</span></div>
+          <OptionalSection defaultOpen={Boolean(draft.seo_title || draft.seo_description)} title="Search and shipping settings" hint="Search engine title, shipping and tax choices. The defaults are fine for most shops.">
           <div className="setup-form-grid">
             <label><span>SEO title</span><input className="auth-input" value={draft.seo_title} onChange={(event) => setDraft((current) => ({ ...current, seo_title: event.target.value }))} /></label>
             <label><span>SEO description</span><input className="auth-input" value={draft.seo_description} onChange={(event) => setDraft((current) => ({ ...current, seo_description: event.target.value }))} /></label>
@@ -334,36 +380,40 @@ export function ClientCommerceProducts() {
             <label className="settings-card"><span>Requires shipping</span><input type="checkbox" checked={draft.requires_shipping} onChange={(event) => setDraft((current) => ({ ...current, requires_shipping: event.target.checked }))} /></label>
             <label className="settings-card"><span>Taxable</span><input type="checkbox" checked={draft.taxable} onChange={(event) => setDraft((current) => ({ ...current, taxable: event.target.checked }))} /></label>
           </div>
+          </OptionalSection>
 
           <div className="panel-actions">
-            <button className="wide-btn" type="button" disabled={saving} onClick={saveProduct}><Save size={16} /> {saving ? "Saving..." : "Save product draft"}</button>
-            {editing ? <button className="icon-btn" type="button" onClick={resetDraft}>Cancel edit</button> : null}
+            <button className="wide-btn" data-tour="product-save" type="button" disabled={saving} onClick={saveProduct}><Save size={16} /> {saving ? "Saving..." : editing ? "Save changes" : "Save product draft"}</button>
+            {editing ? <button className="icon-btn" type="button" disabled={saving} onClick={resetDraft}>Cancel edit</button> : null}
           </div>
-        </section>
+        </section> : null}
 
         <section className="panel panel-wide">
-          <div className="panel-title"><PackagePlus size={20} /><div><h2>Product drafts</h2><p className="subtle">{products.length} product{products.length === 1 ? "" : "s"}</p></div></div>
-          {loading ? <div className="empty-state">Loading products...</div> : null}
-          {!loading && products.length === 0 ? <div className="empty-state">No product drafts yet.</div> : null}
-          {!loading && products.length > 0 ? (
+          <div className="panel-title"><PackagePlus size={20} /><div><h2>Your products</h2><p className="subtle">{products.length} verified product{products.length === 1 ? "" : "s"}</p></div></div>
+          {products.length === 0 ? <div className="empty-state" data-testid="empty-products">You have no products yet. Fill in the form above and press Save product draft to add your first one.</div> : (
+            <>
+            <ListFinder label="Find a product" list={list} />
             <div className="settings-grid">
-              {products.map((product) => {
-                const variants = product.variants || [];
+              {list.shown.map((product) => {
+                const variants = shownVariants(product.variants);
                 const onHand = variants.reduce((total, variant) => total + Number(variant.inventory_quantity || 0), 0);
                 const available = variants.reduce((total, variant) => total + Math.max(Number(variant.inventory_quantity || 0) - Number(variant.reserved_quantity || 0), 0), 0);
                 return (
                   <article className="settings-card" key={product.id}>
-                    <span>{product.status.replaceAll("_", " ")}</span>
+                    <span>{product.status === "active" ? "Visible in your store" : "Hidden"}</span>
                     <strong>{product.name}</strong>
                     <p>${Number(product.base_price || 0).toFixed(2)} · {variants.length} variant{variants.length === 1 ? "" : "s"}</p>
                     <p>On hand: {onHand} · Available: {available}</p>
-                    <button className="icon-btn" type="button" onClick={() => editProduct(product)}>Edit product</button>
+                    {mayChange("products") ? <button className="icon-btn" type="button" disabled={saving} onClick={() => editProduct(product)}>Edit product</button> : null}
                   </article>
                 );
               })}
             </div>
-          ) : null}
+            <ListMore list={list} />
+            </>
+          )}
         </section>
+        </> : null}
       </section>
     </main>
   );

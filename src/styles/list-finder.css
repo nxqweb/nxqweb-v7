@@ -1,0 +1,6 @@
+/* The find box above a long list of products, and the "Show more" row below it. */
+.list-finder { display: flex; flex-wrap: wrap; align-items: end; gap: 4px 16px; margin: 0 0 16px; }
+.list-finder .auth-label { flex: 1 1 260px; margin: 0; }
+.list-finder p { margin: 0 0 12px; }
+.list-more { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 16px 0 0; }
+.list-many { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; }

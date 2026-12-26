@@ -1,6 +1,9 @@
+import { plainError } from "../lib/plainError";
 import { useEffect, useState } from "react";
 import { ExternalLink, RefreshCcw, Rocket, ShieldCheck } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
+import { formatDateTimeShort as formatDateTime } from "../lib/format";
+import { WebsiteVersions } from "../components/WebsiteVersions";
 
 type LaunchRow = {
   id: string;
@@ -52,10 +55,6 @@ type Diagnostics = {
   note?: string;
 };
 
-function formatDateTime(value: string) {
-  return new Date(value).toLocaleString([], { dateStyle: "short", timeStyle: "short" });
-}
-
 export function OwnerProductionStatus() {
   const [launch, setLaunch] = useState<LaunchRow | null>(null);
   const [diagnostics, setDiagnostics] = useState<Diagnostics | null>(null);
@@ -86,7 +85,7 @@ export function OwnerProductionStatus() {
       .maybeSingle();
 
     if (result.error) {
-      setError(result.error.message);
+      setError(plainError(result.error.message));
     } else {
       setLaunch((result.data as LaunchRow | null) || null);
     }
@@ -112,7 +111,7 @@ export function OwnerProductionStatus() {
     setChecking(false);
 
     if (result.error) {
-      setError(`Status check failed: ${result.error.message}. No new build was started.`);
+      setError(`Status check failed: ${plainError(result.error.message)}. No new build was started.`);
       return;
     }
 
@@ -188,7 +187,7 @@ export function OwnerProductionStatus() {
     setPublishing(false);
 
     if (result.error) {
-      setError(`Production publish failed: ${result.error.message}. No new build was started.`);
+      setError(`Production publish failed: ${plainError(result.error.message)}. No new build was started.`);
       return;
     }
 
@@ -316,6 +315,7 @@ export function OwnerProductionStatus() {
             </div>
           ) : null}
         </section>
+        <WebsiteVersions />
       </section>
     </main>
   );

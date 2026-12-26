@@ -1,10 +1,24 @@
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { createClient } from "npm:@supabase/supabase-js@2";
+import { withTwoStep } from "../_shared/two-step.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
+
+async function boundedProviderFetch(input: string, init: RequestInit = {}, timeoutMs = 15_000) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(input, { ...init, signal: controller.signal });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Provider network request failed.";
+    return new Response(message, { status: 599, statusText: "Provider Network Failure" });
+  } finally {
+    clearTimeout(timeout);
+  }
+}
 
 function jsonResponse(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -54,9 +68,12 @@ Deno.serve(async (request) => {
     global: { headers: { Authorization: authorization } },
     auth: { persistSession: false, autoRefreshToken: false },
   });
+  const guardAdmin = createClient(supabaseUrl, serviceRoleKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
 
   const accessToken = authorization.replace(/^Bearer\s+/i, "");
-  const userResult = await supabase.auth.getUser(accessToken);
+  const userResult = await withTwoStep(request, supabase.auth.getUser(accessToken));
 
   if (userResult.error || !userResult.data.user) {
     return jsonResponse({ error: "Invalid owner session." }, 401);
@@ -194,15 +211,25 @@ Deno.serve(async (request) => {
     );
   }
 
+  const paidAuthorization = await guardAdmin.rpc("nxq_authorize_preview_execution", {
+    target_preview_request_id: previewRequest.id,
+  });
+  if (paidAuthorization.error) {
+    return jsonResponse(
+      { ok: false, error: "Preview execution was blocked by server-side usage or deployment limits. No external call was made." },
+      409
+    );
+  }
+
   const encodedBranch = encodeURIComponent(sourceBranch);
-  const githubBranchResponse = await fetch(
+  const githubBranchResponse = await boundedProviderFetch(
     `https://api.github.com/repos/${encodeURIComponent(config.github_owner)}/${encodeURIComponent(config.github_repo)}/branches/${encodedBranch}`,
     {
       headers: {
         Authorization: `Bearer ${githubToken}`,
         Accept: "application/vnd.github+json",
         "X-GitHub-Api-Version": "2022-11-28",
-        "User-Agent": "NXQ-Web-Preview-Executor",
+        "User-Agent": "Terium Web-Preview-Executor",
       },
     }
   );
@@ -216,7 +243,7 @@ Deno.serve(async (request) => {
     );
   }
 
-  const netlifySiteResponse = await fetch(
+  const netlifySiteResponse = await boundedProviderFetch(
     `https://api.netlify.com/api/v1/sites/${encodeURIComponent(config.netlify_site_id)}`,
     {
       headers: { Authorization: `Bearer ${netlifyToken}` },
@@ -269,12 +296,12 @@ Deno.serve(async (request) => {
   );
   buildUrl.searchParams.set("branch", sourceBranch);
   buildUrl.searchParams.set("clear_cache", "false");
-  buildUrl.searchParams.set("title", `NXQ owner-approved preview: ${sourceBranch}`);
+  buildUrl.searchParams.set("title", `Terium owner-approved preview: ${sourceBranch}`);
 
   let buildResponse: Response;
 
   try {
-    buildResponse = await fetch(buildUrl.toString(), {
+    buildResponse = await boundedProviderFetch(buildUrl.toString(), {
       method: "POST",
       headers: {
         Authorization: `Bearer ${netlifyToken}`,
@@ -300,7 +327,7 @@ Deno.serve(async (request) => {
   }
 
   const responseText = await buildResponse.text();
-  let buildData: Record<string, unknown> = {};
+  let buildData: Record<string, unknown>;
 
   try {
     buildData = responseText ? JSON.parse(responseText) : {};

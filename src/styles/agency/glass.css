@@ -1,0 +1,168 @@
+/* Agency pages, part 6: glass. The circuit artwork stands at the back in silver with the logo in it and light running along its wires (PremiumBackdrop.tsx); clear glass panels with round corners lie on top (owner request, 2026-12-23).
+   body[data-nxq-glass] is "door" on the public pages and sign-in (always dark) and "work" in the client portal and on owner pages (dark first, with a light version). Set by src/lib/theme.ts.
+   This file only changes tokens and surfaces; the layout stays in public.css and portal.css. The main button is white on dark and black on light; gold is only in the small logo. */
+
+:root[data-ui="agency"]:has(> body[data-nxq-glass]) { background: #0a0b0e; }
+:root[data-ui="agency"] body[data-nxq-glass] {
+  --solid: #23262c;
+  --bg: transparent;
+  --bg-plain: transparent;
+  --card: rgba(34, 37, 44, .58);
+  --card-2: rgba(255, 255, 255, .06);
+  --fill: rgba(255, 255, 255, .12);
+  --fill-strong: rgba(255, 255, 255, .16);
+  --line: rgba(255, 255, 255, .15);
+  --field-line: rgba(255, 255, 255, .46);
+  --ink: #f7f8fa;
+  --ink-2: #dcdfe4;
+  --ink-3: #bdc1c9;
+  --tint: #f5f6f8;
+  --tint-press: #d9dce2;
+  --on-tint: #111317;
+  --link: #ffffff;
+  --tint-soft: rgba(255, 255, 255, .16);
+  --indigo: #f5f6f8;
+  --green-ink: #97f0ae;
+  --orange-ink: #ffc56b;
+  --red-ink: #ffc2bd;
+  --bar: rgba(22, 24, 29, .78);
+  --glass-edge: inset 0 1px 0 rgba(255, 255, 255, .34), inset 0 0 0 1px rgba(255, 255, 255, .11), inset 0 -12px 28px -18px rgba(255, 255, 255, .14);
+  --shadow: var(--glass-edge), 0 16px 44px rgba(0, 0, 0, .32);
+  --shadow-up: var(--glass-edge), 0 28px 80px rgba(0, 0, 0, .46);
+  background: none;
+}
+
+/* The light version, for the portal and owner pages. */
+:root[data-ui="agency"]:has(> body[data-nxq-glass="work"][data-nxq-theme="light"]) { background: #e9ebef; }
+:root[data-ui="agency"] body[data-nxq-glass="work"][data-nxq-theme="light"] {
+  color-scheme: light;
+  --solid: #ffffff;
+  --card: rgba(255, 255, 255, .66);
+  --card-2: rgba(255, 255, 255, .55);
+  --fill: rgba(30, 34, 44, .08);
+  --fill-strong: rgba(30, 34, 44, .14);
+  --line: rgba(30, 34, 44, .14);
+  --field-line: rgba(30, 34, 44, .56);
+  --ink: #16181d;
+  --ink-2: #41454e;
+  --ink-3: #4d515a;
+  --tint: #1b1e24;
+  --tint-press: #343943;
+  --on-tint: #ffffff;
+  --link: #16181d;
+  --tint-soft: rgba(30, 34, 44, .1);
+  --indigo: #1b1e24;
+  --green-ink: #0e4820;
+  --orange-ink: #744000;
+  --red-ink: #a8000d;
+  --bar: rgba(246, 247, 249, .78);
+  --glass-edge: inset 0 1px 0 rgba(255, 255, 255, .95), inset 0 0 0 1px rgba(255, 255, 255, .6), 0 0 0 1px rgba(30, 34, 44, .06);
+  --shadow: var(--glass-edge), 0 12px 34px rgba(40, 46, 60, .1);
+  --shadow-up: var(--glass-edge), 0 24px 70px rgba(40, 46, 60, .2);
+}
+
+/* ---------- the backdrop ---------- */
+.px-bg { position: fixed; inset: 0; z-index: -1; overflow: hidden; container-type: size; background: radial-gradient(ellipse at 50% 40%, #1b1e24, #0a0b0e 72%); pointer-events: none; }
+body[data-nxq-glass="work"][data-nxq-theme="light"] .px-bg { background: radial-gradient(ellipse at 50% 40%, #fbfcfd, #e4e7ec 78%); }
+/* How strong the artwork is: full behind the home page's opening, softer where plain text runs straight across it or once the page has scrolled on. The light on the wires (--pulse) goes with it. */
+.px-bg { --art: .26; --pulse: .55; }
+:root:not(.px-past) body:has(.px-hero) .px-bg { --art: 1; --pulse: 1; }
+:root:not(.px-past) body:has(.auth-card) .px-bg { --art: .5; --pulse: .9; }
+:root:not(.px-past) body[data-nxq-glass="work"] .px-bg { --art: .34; --pulse: .7; }
+.px-art { mix-blend-mode: screen; position: absolute; left: 50%; top: 50%; width: max(106cqw, 159cqh); aspect-ratio: 3 / 2; opacity: var(--art); transition: opacity .6s ease; transform: translate(-50%, -50%) translate3d(calc(var(--px-px, 0) * 10px), calc(var(--px-py, 0) * 8px), 0); }
+.px-circuit { display: block; width: 100%; height: 100%; }
+/* Home: the logo stands free at the top, right under the bar, and the opening pane starts below its frame. --logo-w is the width of the whole artwork, --logo-top where the frame starts (15.43% down the artwork by width; the frame is 23.4% of the width high). */
+body[data-nxq-glass]:has(.px-hero) { --logo-top: 106px; --logo-w: max(clamp(700px, 104svh, 880px), min(106vw, 170svh - 330px)); }
+body[data-nxq-glass]:has(.px-hero) .px-art { top: calc(var(--logo-top) - .1543 * var(--logo-w)); width: var(--logo-w); transform: translate(-50%, 0) translate3d(calc(var(--px-px, 0) * 10px), calc(var(--px-py, 0) * 8px), 0); }
+body[data-nxq-glass]:has(.px-hero) .px-circuit { -webkit-mask-image: linear-gradient(90deg, transparent, #000 9% 91%, transparent); mask-image: linear-gradient(90deg, transparent, #000 9% 91%, transparent); }
+.px-art-logo { position: absolute; left: 49.93%; top: 40.9%; width: 13.55%; transform: translate(-50%, -50%); }
+.px-art-logo svg { display: block; width: 100%; height: auto; }
+.px-pulse { position: absolute; inset: 0; width: 100%; height: 100%; opacity: var(--pulse); transition: opacity .6s ease; }
+body[data-nxq-glass="work"][data-nxq-theme="light"] .px-art { mix-blend-mode: multiply; }
+body[data-nxq-glass="work"][data-nxq-theme="light"] .px-circuit { filter: invert(1); }
+body[data-nxq-glass="work"][data-nxq-theme="light"] .px-art-logo { filter: invert(1) contrast(.75); }
+
+/* ---------- glass ---------- */
+body[data-nxq-glass] :is(.px-card, .px-tier, .px-portal, .auth-card, .panel, .px-cta-band, .px-soon-bar, .px-center, .stat-card, .px-glance, .owner-command-center, .journey-hero, .premium-intake-box, .journey-summary-card),
+body[data-nxq-glass="work"] .portal-shell > :is(.settings-card, .owner-message-card, .empty-state, .portal-header, .panel-title, .panel-title-row, .portal-head, details, header),
+body[data-nxq-glass] .info-page > .panel-title-row,
+body[data-nxq-glass] .owner-detail-grid > .settings-card {
+  background: linear-gradient(150deg, rgba(255, 255, 255, .13), rgba(255, 255, 255, .02) 42%, rgba(255, 255, 255, .06)), var(--card);
+  border: 0; box-shadow: var(--shadow);
+  -webkit-backdrop-filter: blur(16px) saturate(1.2); backdrop-filter: blur(16px) saturate(1.2);
+}
+body[data-nxq-glass] :is(.px-card, .px-tier, .panel) { border-radius: 30px; }
+body[data-nxq-glass] :is(.px-portal, .auth-card, .px-cta-band) { border-radius: 38px; }
+body[data-nxq-glass] .px .px-fam.px-live-fam { background: var(--tint); }
+body[data-nxq-glass] .px-tier.px-featured { box-shadow: 0 0 0 2px var(--tint), var(--shadow-up); }
+body[data-nxq-glass] .px-sec-glass { background: none; }
+body[data-nxq-glass] .px-side { background: rgba(255, 255, 255, .05); }
+body[data-nxq-glass] .px-tab.px-on { background: var(--fill-strong); }
+body[data-nxq-glass] .px-card > svg { background: var(--fill); color: var(--ink); }
+body[data-nxq-glass] .px-cta-band .px-kicker { color: var(--ink-2); }
+body[data-nxq-glass] .px footer { background: rgba(10, 11, 14, .5); }
+body[data-nxq-glass] .px-kicker { color: var(--ink-2); }
+body[data-nxq-glass] .px h1 em { color: inherit; }
+/* Icon tiles are little panes too: a white tile would swallow its white icon. */
+body[data-nxq-glass] :is(.panel-title > svg, .lux-section-head > svg) { background: var(--fill-strong); color: var(--ink); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3); }
+body[data-nxq-glass] .portal-auth-shell > .badge { padding: 8px 18px; border-radius: 999px; background: rgba(22, 24, 29, .8); box-shadow: var(--glass-edge); }
+body[data-nxq-glass] .px-mark { background: none; }
+body[data-nxq-glass] .px-brand .px-mark svg { height: 30px; }
+
+/* The portal and owner pages. Panels here hold tables and forms, so the glass is a little deeper than on the front door; anything that opens on top of the page is solid. */
+:root[data-ui="agency"] body[data-nxq-glass="work"]:not([data-nxq-theme="light"]) { --card: rgba(34, 37, 44, .68); }
+body[data-nxq-glass="work"] :is(.panel, .stat-card, .px-glance, .owner-command-center, .journey-hero) { border-radius: 26px; }
+body[data-nxq-glass="work"][data-nxq-theme="light"] :is(.panel, .stat-card, .px-glance, .owner-command-center, .journey-hero, .journey-summary-card, .portal-shell > .settings-card, .portal-shell > .owner-message-card, .portal-shell > .empty-state, .portal-shell > .portal-header, .portal-shell > .panel-title, .portal-shell > .panel-title-row) { background: linear-gradient(150deg, rgba(255, 255, 255, .7), rgba(255, 255, 255, .1) 45%, rgba(255, 255, 255, .4)), var(--card); }
+:root[data-ui="agency"] body[data-nxq-glass] :is(dialog, .portal-more-head, .guide-menu, .guide-hello, .guide-bubble, select option, .nxq-trend-tip) { background-color: var(--solid); }
+:root[data-ui="agency"] body[data-nxq-glass] :is(.nxq-trend, .nxq-funnel, .nxq-range) { --trend-surface: var(--solid); }
+body[data-nxq-glass] :is(.panel-title > svg, .portal-grid > .wide-btn > svg:first-child, .quick-link > svg, .owner-command-priority .owner-command-icon, .journey-hero .panel-title > svg) { background: var(--fill-strong) !important; color: var(--ink) !important; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3); }
+body[data-nxq-glass] .journey-milestone.current .journey-milestone-marker { color: var(--on-tint); }
+body[data-nxq-glass="work"] .commerce-nav .commerce-nav-link[aria-current="page"] { background: var(--tint); color: var(--on-tint); }
+/* Plain words that sit straight on the page (a few short pages have no header card) get a soft dark or light pool behind them. */
+body[data-nxq-glass="work"] .portal-shell > :is(h1, h2, p), body[data-nxq-glass="work"] .nxq-page > :is(h1, h2, p, a) { text-shadow: 0 0 14px var(--solid), 0 0 5px var(--solid); }
+/* Messages that sit straight on the page: their color goes over glass, not over the wires. */
+body[data-nxq-glass] .portal-shell > :is(.notice-card, .auth-error, .auth-success) { background: linear-gradient(var(--tone, var(--fill)), var(--tone, var(--fill))), var(--card); box-shadow: var(--shadow); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
+body[data-nxq-glass] :is(.auth-error, .notice-card.error, .notice-card.danger) { --tone: var(--red-soft); }
+body[data-nxq-glass] :is(.auth-success, .notice-card.success) { --tone: var(--green-soft); }
+body[data-nxq-glass] .notice-card.warning { --tone: var(--orange-soft); }
+/* The page's name gets a pane of its own, so no wire runs through the words. */
+body[data-nxq-glass="work"] .portal-shell > :is(.portal-header, .panel-title, .panel-title-row, .portal-head, details, header), body[data-nxq-glass] .info-page > .panel-title-row { box-sizing: border-box; width: 100%; padding: 22px 26px; border-radius: 26px; }
+body[data-nxq-glass="work"] .portal-header .stat-card, body[data-nxq-glass="work"] .px-ob-grid > div:not(.px-ob-chips) { background: var(--card-2); box-shadow: none; border-radius: 18px; -webkit-backdrop-filter: none; backdrop-filter: none; }
+body[data-nxq-glass] :is(.portal-shell > .panel-title-row, .info-page > .panel-title-row) > .panel-title { margin: 0; }
+body[data-nxq-glass="work"] .portal-shell > .portal-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 16px; }
+body[data-nxq-glass="work"] .portal-shell > .portal-head h1 { margin: 0; }
+body[data-nxq-glass="work"] .portal-shell > .portal-head .review-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+body[data-nxq-glass="work"] .portal-shell > .portal-head .icon-btn { width: auto; }
+body[data-nxq-glass="work"] .portal-shell > details { margin-block: 14px; }
+/* A button that cannot be pressed yet turns to quiet glass, with words that can still be read. */
+:root[data-ui="agency"] body[data-nxq-glass] :is(.wide-btn, .primary-btn, .icon-btn, .lux-btn-primary, .secondary-btn):disabled { opacity: 1; background: var(--fill); color: var(--ink-3); }
+body[data-nxq-glass="work"] .panel .panel { -webkit-backdrop-filter: none; backdrop-filter: none; }
+body[data-nxq-glass="work"]:not([data-nxq-theme="light"]) .brand-mark { background: none; }
+body[data-nxq-glass="work"]:not([data-nxq-theme="light"]) .brand-mark svg { height: 28px; }
+
+/* The opening: one big clear pane below the logo, so nothing covers it. */
+body[data-nxq-glass] .px-hero { padding-block: calc(var(--logo-top) + .234 * var(--logo-w) + 34px - 74px) 40px; }
+body[data-nxq-glass] .px-hero .px-center { width: min(1020px, 100% - 48px); padding: clamp(24px, 2.6vw, 36px) clamp(20px, 4vw, 64px); border-radius: 44px; --card: rgba(22, 24, 29, .5); -webkit-backdrop-filter: blur(5px) saturate(1.2); backdrop-filter: blur(5px) saturate(1.2); }
+body[data-nxq-glass] .px-hero h1 { max-width: none; font-size: clamp(2.2rem, 1.6rem + 2.4vw, 3.7rem); text-wrap: balance; }
+
+@media (min-width: 1100px) { body[data-nxq-glass] .px-nav { top: 12px; width: 1168px; margin: 12px auto 0; padding: 0 8px 0 22px; border: 0; border-radius: 999px; box-shadow: var(--glass-edge), 0 12px 36px rgba(0, 0, 0, .3); } }
+/* Phones: only the few big panes blur what is behind them, so scrolling stays smooth. */
+@media (max-width: 680px) {
+  body[data-nxq-glass]:has(.px-hero) { --logo-top: 84px; }
+  :root:not(.px-past) body[data-nxq-glass="work"] .px-bg { --art: .3; }
+  body[data-nxq-glass="work"] .portal-shell > :is(.portal-header, .panel-title, .panel-title-row) { padding: 18px; }
+  body[data-nxq-glass="work"] .portal-header .stat-card { padding: 14px; }
+  :root[data-ui="agency"] body[data-nxq-glass="work"] .commerce-nav { background: none; box-shadow: none; }
+  :root[data-ui="agency"] body[data-nxq-glass]:not([data-nxq-theme="light"]) { --card: rgba(38, 41, 48, .82); }
+  :root[data-ui="agency"] body[data-nxq-glass="work"][data-nxq-theme="light"] { --card: rgba(255, 255, 255, .8); }
+  body[data-nxq-glass] .px-hero .px-center { width: calc(100% - 24px); border-radius: 36px; }
+  body[data-nxq-glass] :is(.px-card, .px-tier, .px-portal, .panel, .stat-card, .px-glance, .owner-command-center, .journey-hero, .premium-intake-box, .journey-summary-card, .settings-card, .owner-message-card, .empty-state, .portal-header, .portal-shell > .panel-title, .portal-shell > .panel-title-row) { border-radius: 22px; -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+/* People who ask their device for less see-through get solid panels. */
+@media (prefers-reduced-transparency: reduce) { :root[data-ui="agency"] body[data-nxq-glass] { --card: var(--solid); --bar: var(--solid); } body[data-nxq-glass] .px-hero .px-center { --card: #191b20; } }
+@media (prefers-reduced-motion: reduce) { .px-art { transform: translate(-50%, -50%); transition: none; } body[data-nxq-glass]:has(.px-hero) .px-art { transform: translate(-50%, 0); } }
+@media print {
+  .px-bg { display: none; }
+  :root[data-ui="agency"]:has(> body[data-nxq-glass]) { background: #fff; }
+  :root[data-ui="agency"] body[data-nxq-glass][data-nxq-theme] { --card: #fff; --card-2: #fff; --ink: #000; --ink-2: #333; --ink-3: #444; --link: #000; }
+}

@@ -37,13 +37,10 @@ type CatalogManagerResult = {
 };
 
 export function ClientCommerceCatalog() {
-  const [clientId, setClientId] = useState("");
   const [categories, setCategories] = useState<Category[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [selectedProductId, setSelectedProductId] = useState("");
   const [selectedCategoryId, setSelectedCategoryId] = useState("");
-  const [file, setFile] = useState<File | null>(null);
-  const [altText, setAltText] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
@@ -56,7 +53,7 @@ export function ClientCommerceCatalog() {
 
   useEffect(() => {
     void loadCatalog();
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- initial authenticated catalog load only
 
   useEffect(() => {
     setSelectedCategoryId(selectedProduct?.category_id || "");
@@ -67,7 +64,7 @@ export function ClientCommerceCatalog() {
     setError("");
 
     if (!isSupabaseConfigured || !supabase) {
-      setError("Commerce catalog is unavailable because Supabase is not configured.");
+      setError("Commerce catalog is temporarily unavailable. No catalog changes were made.");
       setLoading(false);
       return;
     }
@@ -81,7 +78,7 @@ export function ClientCommerceCatalog() {
 
     const result = await client.rpc("get_my_commerce_catalog_manager");
     if (result.error) {
-      setError(`Catalog failed to load: ${result.error.message}`);
+      setError("Catalog could not be loaded right now. Please try again shortly.");
       setLoading(false);
       return;
     }
@@ -102,7 +99,6 @@ export function ClientCommerceCatalog() {
       }))
     );
 
-    setClientId(data.client_id || "");
     setCategories(data.categories || []);
     setProducts(withSignedUrls);
 
@@ -124,58 +120,11 @@ export function ClientCommerceCatalog() {
 
     setSaving(false);
     if (result.error) {
-      setError(`Category could not be updated: ${result.error.message}`);
+      setError("Category could not be updated. The previous product category was left unchanged.");
       return;
     }
 
     setMessage("Product category updated.");
-    await loadCatalog(selectedProduct.id);
-  }
-
-  async function uploadImage() {
-    if (!supabase || !selectedProduct || !file || !clientId) return;
-    setSaving(true);
-    setMessage("");
-    setError("");
-
-    const extension = file.name.split(".").pop()?.toLowerCase() || "jpg";
-    const safeName = `${crypto.randomUUID()}.${extension}`;
-    const storagePath = `${clientId}/${selectedProduct.id}/${safeName}`;
-
-    const upload = await supabase.storage
-      .from("commerce-product-media")
-      .upload(storagePath, file, { cacheControl: "3600", upsert: false });
-
-    if (upload.error) {
-      setSaving(false);
-      setError(`Image upload failed: ${upload.error.message}`);
-      return;
-    }
-
-    const register = await supabase.rpc("register_my_commerce_product_media", {
-      media_payload: {
-        product_id: selectedProduct.id,
-        storage_path: storagePath,
-        file_name: file.name,
-        mime_type: file.type,
-        file_size: file.size,
-        alt_text: altText.trim() || null,
-        sort_order: selectedProduct.media.length,
-        is_primary: selectedProduct.media.length === 0,
-      },
-    });
-
-    if (register.error) {
-      await supabase.storage.from("commerce-product-media").remove([storagePath]);
-      setSaving(false);
-      setError(`Image could not be registered: ${register.error.message}`);
-      return;
-    }
-
-    setFile(null);
-    setAltText("");
-    setSaving(false);
-    setMessage("Product image uploaded.");
     await loadCatalog(selectedProduct.id);
   }
 
@@ -194,7 +143,7 @@ export function ClientCommerceCatalog() {
 
     setSaving(false);
     if (result.error) {
-      setError(`Image could not be updated: ${result.error.message}`);
+      setError("Image details could not be updated. Previous image settings were left unchanged.");
       return;
     }
 
@@ -217,7 +166,7 @@ export function ClientCommerceCatalog() {
 
     if (result.error) {
       setSaving(false);
-      setError(`Image could not be removed: ${result.error.message}`);
+      setError("Image could not be removed. No product image changes were made.");
       return;
     }
 
@@ -225,7 +174,7 @@ export function ClientCommerceCatalog() {
     setSaving(false);
 
     if (remove.error) {
-      setError(`Image record was removed, but storage cleanup failed: ${remove.error.message}`);
+      setError("The image was removed from the catalog, but protected storage cleanup still needs attention.");
     } else {
       setMessage("Product image removed.");
     }
@@ -262,7 +211,7 @@ export function ClientCommerceCatalog() {
 
         {!loading && products.length === 0 ? (
           <div className="empty-state">
-            Save a product draft first, then return here to assign its category and upload images.
+            You have no products yet. Add one first, then come back here to give it a category. <a className="icon-btn" href="/client/commerce/products">Add a product</a>
           </div>
         ) : null}
 
@@ -299,27 +248,12 @@ export function ClientCommerceCatalog() {
                 <ImagePlus size={20} />
                 <div>
                   <h2>Product images</h2>
-                  <p className="subtle">Private until a future storefront publish is approved.</p>
+                  <p className="subtle">Pictures added here earlier. Only you can see these.</p>
                 </div>
               </div>
 
-              <div className="setup-form-grid">
-                <label>
-                  <span>Image file</span>
-                  <input className="auth-input" accept="image/jpeg,image/png,image/webp,image/avif" onChange={(event) => setFile(event.target.files?.[0] || null)} type="file" />
-                </label>
-                <label>
-                  <span>Alt text</span>
-                  <input className="auth-input" value={altText} onChange={(event) => setAltText(event.target.value)} placeholder="Describe the product image" />
-                </label>
-              </div>
-              <button className="wide-btn" disabled={saving || !file || !selectedProduct} onClick={uploadImage} type="button">
-                <ImagePlus size={16} /> Upload product image
-              </button>
-
-              {selectedProduct && selectedProduct.media.length === 0 ? (
-                <div className="notice-card">This product is missing a product image.</div>
-              ) : null}
+              <p>Add new pictures on the Product images page. Every picture goes through a safety check there before shoppers can see it.</p>
+              <a className="icon-btn" href="/client/commerce/images"><ImagePlus size={16} /> Add pictures</a>
 
               <div className="owner-detail-grid" style={{ marginTop: "1rem" }}>
                 {selectedProduct?.media.map((item) => (

@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+# Terium generates per-client sitemap/location pages during deployment.

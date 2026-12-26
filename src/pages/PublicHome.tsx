@@ -1,258 +1,233 @@
+import { ArrowRight } from "lucide-react";
+import { BrandLogo } from "../components/BrandLogo";
+import { FoundingClientProgram } from "../components/FoundingClientProgram";
+import { PortalPreviewDemo } from "../components/PortalPreviewDemo";
+import { ReceptionistSoonBar } from "../components/ProductFamilySignupSelector";
+import { SecurityBand } from "../components/SecurityBand";
+import { TrustedBy } from "../components/TrustedBy";
+import { productTiers } from "../lib/productCatalog";
 import {
-  ArrowRight,
-  Bot,
-  CheckCircle2,
-  Crown,
-  Gem,
-  ShieldCheck,
-  Sparkles,
-} from "lucide-react";
-import { ProductFamilySignupSelector } from "../components/ProductFamilySignupSelector";
+  useCountUp,
+  usePremiumRoot,
+  useProcessLine,
+  useScrollReveal,
+  usePointerSpotlight,
+} from "../lib/premiumMotion";
+import { usePageWipe } from "../lib/usePageWipe";
+import { HelpTerm } from "../components/HelpTerm";
+import { PublicFooterLinks } from "../components/PublicFooterLinks";
+
+const comparisonRows = [
+  { label: "Premium managed website", starter: "Included", growth: "Included", intelligence: "Included", enterprise: "Included" },
+  { label: "Search setup (SEO)", help: "seo" as const, starter: "Included", growth: "Adds a page per service you describe", intelligence: "Same as Growth", enterprise: "Custom" },
+  { label: "Lead + conversion focus", help: "conversion" as const, starter: "Core", growth: "Expanded", intelligence: "Advanced", enterprise: "Custom" },
+  { label: "Behavior analytics", help: "analytics" as const, starter: "—", growth: "Page, click + scroll summaries", intelligence: "Adds heat-point tracking (with consent)", enterprise: "Custom" },
+  { label: "Ongoing optimization", starter: "Maintenance", growth: "Monthly", intelligence: "Monthly review", enterprise: "Custom cadence" },
+  { label: "Multi-location scale", starter: "—", growth: "—", intelligence: "—", enterprise: "Available" },
+];
+
+// What the client gets, told once: from the first page to the care after launch.
+const lifecycle = [
+  { title: "Build", body: "We design and build your site from your answers. No blank page, no website builder to learn." },
+  { title: "Get found", body: "Search setup comes with every plan. From Growth up, each service you describe gets its own page." },
+  { title: "Convert", body: "Clear buttons, forms and phone links, so it is easy for a visitor to reach you." },
+  { title: "Improve", body: "Understand what visitors do, and keep the site fresh with updates, checks and care after launch." },
+];
 
 export function PublicHome() {
+  usePremiumRoot();
+  useScrollReveal();
+  useProcessLine();
+  useCountUp();
+  usePointerSpotlight();
+  usePageWipe();
+
   return (
-    <main className="lux-home">
-      <section className="lux-page">
-        <header className="lux-nav lux-card">
-          <a className="lux-brand" href="/">
-            <div className="lux-logo">N</div>
-            <div>
-              <strong>NXQ</strong>
-              <span>web systems</span>
-            </div>
-          </a>
+    <main className="px">
+      <header className="px-nav" aria-label="Primary">
+        <a className="px-brand" href="/">
+          <span className="px-mark" aria-hidden="true"><BrandLogo /></span>
+          <span className="px-brandtext">
+            <strong>Terium</strong>{" "}
+            <span>Web</span>
+          </span>
+        </a>
+        <nav className="px-links" aria-label="Main navigation">
+          <a href="#systems">What you get</a>
+          <a href="#pricing">Plans</a>
+          <a href="#process">How it works</a>
+          <a href="/examples">Examples</a>
+          <a className="px-cta" data-px-wipe href="/portal">Client portal</a>
+        </nav>
+      </header>
 
-          <nav className="lux-links" aria-label="Main navigation">
-            <a href="/">Home</a>
-            <a href="#pricing">Pricing</a>
-            <a href="#process">Process</a>
-            <a className="lux-nav-portal" href="/portal">
-              Portal
+      <div className="px-hero">
+        <div className="px-wrap px-center">
+          <span className="px-eyebrow px-rise"><i />One vision. Limitless future.</span>
+          <h1 className="px-rise px-d1">
+            Your website should work <em>as hard as your business.</em>
+          </h1>
+          <p className="px-lede px-rise px-d2">
+            We build your website, run it and keep improving it, for businesses of every size. You tell us what you do and get one simple place to see it all.
+          </p>
+          <div className="px-btns px-rise px-d3">
+            <a className="px-btn px-gold" data-px-wipe href="/portal/signup?family=business&tier=growth">
+              Build my website <ArrowRight size={18} />
             </a>
-          </nav>
-        </header>
-
-        <section className="lux-hero">
-          <div className="lux-hero-copy">
-            <div className="lux-tag">
-              <Crown size={16} />
-              premium website systems
-            </div>
-
-            <h1>
-              Websites that make small businesses feel
-              <span> expensive.</span>
-            </h1>
-
-            <p>
-              NXQ Web builds premium monthly websites with client portals,
-              guided project controls, managed workflows, and clean systems that
-              help businesses look sharper, move faster, and stay organized.
-            </p>
-
-            <div className="lux-actions">
-              <a className="lux-btn lux-btn-primary" href="/portal">
-                Client Portal
-                <ArrowRight size={18} />
-              </a>
-
-              <a className="lux-btn lux-btn-secondary" href="#pricing">
-                View pricing
-              </a>
-            </div>
+            <a className="px-btn px-ghost" href="#pricing">See the plans</a>
           </div>
-
-          <aside className="lux-card lux-preview" aria-label="NXQ preview">
-            <div className="lux-browser">
-              <div className="lux-dots">
-                <span />
-                <span />
-                <span />
-              </div>
-
-              <div className="lux-inner-panel">
-                <small>live system preview</small>
-                <h2>Client portal, project approvals, and managed website workflow in one place.</h2>
-                <p>
-                  Clear cards, gold edges, secure client access, project approvals,
-                  project updates, messages, and launch tracking.
-                </p>
-
-                <div className="lux-mini-grid">
-                  <div>Client Portal</div>
-                  <div>Project Review</div>
-                  <div>Website Workflow</div>
-                </div>
-              </div>
-            </div>
-          </aside>
-        </section>
-
-        <section className="lux-section" id="services">
-          <div className="lux-section-head">
-            <span>What NXQ Web delivers</span>
-            <h2>Premium websites backed by a cleaner project system.</h2>
+          <div className="px-chips px-rise px-d4" role="group" aria-label="Terium Web service principles">
+            <span>Managed after launch</span>
+            <span>Built to keep improving</span>
+            <span>Owner-reviewed where it matters</span>
           </div>
+        </div>
+        <a className="px-cue" data-not-words="" href="#systems" aria-label="Scroll down"><span />Scroll</a>
+      </div>
 
-          <div className="lux-grid">
-            <article className="lux-card lux-service">
-              <Gem size={26} />
-              <h3>Premium websites</h3>
-              <p>
-                Clean, cinematic, mobile-ready websites designed to make small
-                businesses look high-trust and professional.
-              </p>
-            </article>
+      <TrustedBy />
 
-            <article className="lux-card lux-service">
-              <Bot size={26} />
-              <h3>Managed project workflow</h3>
-              <p>
-                Setup details, update requests, and important project steps stay organized through a guided workflow.
-              </p>
-            </article>
-
-            <article className="lux-card lux-service">
-              <ShieldCheck size={26} />
-              <h3>Reviewed project steps</h3>
-              <p>
-                Important steps like project approval, launch readiness, account changes,
-                and major updates stay reviewed before they move forward.
-              </p>
-            </article>
+      <section className="px-sec-glass" id="systems">
+        <div className="px-wrap">
+          <span className="px-kicker" data-px-reveal>What you get</span>
+          <h2 data-px-reveal>A premium site is only the beginning.</h2>
+          <div className="px-grid4">
+            {lifecycle.map((item, index) => (
+              <article className="px-card" data-px-reveal data-px-spot key={item.title}>
+                <span className="px-num">{index + 1}</span>
+                <h3>{item.title}</h3>
+                <p>{item.body}</p>
+              </article>
+            ))}
           </div>
-        </section>
-
-        <section className="lux-section" id="pricing">
-          <div className="lux-section-head">
-            <span>Pricing</span>
-            <h2>Premium websites. Smarter monthly plans.</h2>
-            <p>
-              Choose the NXQ website system your business needs, then select the monthly tier that fits your goals.
-            </p>
-          </div>
-
-          <ProductFamilySignupSelector />
-
-          <div className="lux-grid lux-pricing-grid">
-            <article className="lux-card lux-price">
-              <span className="lux-plan-badge">Best Entry</span>
-              <h3>Starter</h3>
-              <p>
-                Premium website essentials for small businesses that need to look
-                trusted, professional, and ready for customers online.
-              </p>
-              <strong>$50/mo</strong>
-              <ul className="lux-plan-list">
-                <li>Premium 1–3 page website</li>
-                <li>Mobile-responsive design</li>
-                <li>Basic SEO setup</li>
-                <li>Contact form</li>
-                <li>Simple client portal access</li>
-                <li>Manual update requests</li>
-              </ul>
-              <small>Best for new businesses, solo owners, and simple local services.</small>
-            </article>
-
-            <article className="lux-card lux-price lux-featured">
-              <span className="lux-plan-badge">Most Popular</span>
-              <h3>Growth</h3>
-              <p>
-                A stronger SEO-focused website system for businesses that want
-                more visibility, better structure, and more leads.
-              </p>
-              <strong>$100/mo</strong>
-              <ul className="lux-plan-list">
-                <li>Everything in Starter</li>
-                <li>Up to 5 core pages</li>
-                <li>Service-area SEO sections</li>
-                <li>Monthly website/content improvements</li>
-                <li>Review and testimonial sections</li>
-                <li>SEO and content suggestions</li>
-              </ul>
-              <small>Best for contractors, tree services, cleaning companies, and local teams.</small>
-            </article>
-
-            <article className="lux-card lux-price">
-              <span className="lux-plan-badge">Most Advanced</span>
-              <h3>Intelligence</h3>
-              <p>
-                Advanced website optimization with behavior insights, monthly improvement recommendations, and conversion-focused planning.
-              </p>
-              <strong>$150/mo</strong>
-              <ul className="lux-plan-list">
-                <li>Everything in Growth</li>
-                <li>Click and scroll insights</li>
-                <li>Page interaction review</li>
-                <li>Monthly website performance review</li>
-                <li>Layout improvement suggestions</li>
-                <li>Conversion-focused optimization notes</li>
-              </ul>
-              <small>Best for businesses serious about leads, growth, and long-term performance.</small>
-            </article>
-
-            <article className="lux-card lux-price">
-              <span className="lux-plan-badge">Custom</span>
-              <h3>Enterprise</h3>
-              <p>
-                Custom website systems for larger companies, multi-location
-                businesses, and teams that need advanced workflows.
-              </p>
-              <strong>Custom</strong>
-              <ul className="lux-plan-list">
-                <li>Multi-location SEO</li>
-                <li>Location-specific pages</li>
-                <li>Advanced reporting</li>
-                <li>Custom review workflows</li>
-                <li>Priority project support</li>
-                <li>Custom integrations later</li>
-              </ul>
-              <small>Best for regional service companies, forestry teams, and larger operations.</small>
-            </article>
-          </div>
-        </section>
-        <section className="lux-card lux-process" id="process">
-          <div>
-            <span className="lux-kicker">Process</span>
-            <h2>From website request to launch, with a clean managed process.</h2>
-          </div>
-
-          <div className="lux-checks">
-            <div>
-              <CheckCircle2 size={18} />
-              Client enters portal
-            </div>
-            <div>
-              <CheckCircle2 size={18} />
-              Setup details are organized
-            </div>
-            <div>
-              <CheckCircle2 size={18} />
-              Key project steps are reviewed
-            </div>
-            <div>
-              <CheckCircle2 size={18} />
-              Website moves cleanly toward launch
-            </div>
-          </div>
-        </section>
-
-        <section className="lux-card lux-final">
-          <div>
-            <Sparkles size={26} />
-            <h2>Ready to access your website project?</h2>
-            <p>
-              Clients can enter the NXQ Web portal to message NXQ, review project
-              updates, and manage website content.
-            </p>
-          </div>
-
-          <a className="lux-btn lux-btn-primary" href="/portal">
-            Open portal
-            <ArrowRight size={18} />
-          </a>
-        </section>
+          <p className="px-more" data-px-reveal><a href="/examples">See example websites <ArrowRight aria-hidden size={16} /></a></p>
+        </div>
       </section>
+
+      <section id="pricing">
+        <div className="px-wrap">
+          <span className="px-kicker" data-px-reveal>Pricing</span>
+          <h2 data-px-reveal>Pick a plan. You can change it later.</h2>
+          <p className="px-sub" data-px-reveal>
+            Every plan is a managed website: design, hosting, security and care included.
+          </p>
+          <div className="px-tiers">
+            {productTiers.map((tier) => {
+              const featured = tier.key === "growth";
+              return (
+                <article className={`px-tier ${featured ? "px-featured" : ""}`} data-px-reveal data-px-spot key={tier.key}>
+                  <span className="px-badge">{tier.badge}</span>
+                  <h3>{tier.name}</h3>
+                  <p>{tier.description}</p>
+                  <div className="px-price">{tier.priceLabel}</div>
+                  <ul>
+                    {tier.features.map((feature) => <li key={feature}>{feature}</li>)}
+                  </ul>
+                  <div className="px-out">{tier.outcome}</div>
+                  <a
+                    className={`px-btn ${featured ? "px-gold" : "px-ghost"}`}
+                    data-px-wipe
+                    href={tier.key === "enterprise" ? "/contact" : `/portal/signup?family=business&tier=${encodeURIComponent(tier.key)}`}
+                  >
+                    {tier.key === "enterprise" ? "Talk to us about" : "Choose"} {tier.name} <ArrowRight size={17} />
+                  </a>
+                </article>
+              );
+            })}
+          </div>
+
+          <details className="px-card px-cmp" data-px-reveal>
+            <summary>Compare the plans side by side</summary>
+            <div className="px-cmp-scroll">
+            <table aria-label="Terium Web tier comparison">
+              <thead>
+                <tr><th>Capability</th><th>Starter</th><th>Growth</th><th>Intelligence</th><th>Enterprise</th></tr>
+              </thead>
+              <tbody>
+                {comparisonRows.map((row) => (
+                  <tr key={row.label}>
+                    <td>{row.label}{row.help ? <HelpTerm term={row.help} /> : null}</td><td>{row.starter}</td><td>{row.growth}</td><td>{row.intelligence}</td><td>{row.enterprise}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            </div>
+          </details>
+          <p className="px-more" data-px-reveal><a href="/plans">Everything about the plans, and what is coming next <ArrowRight aria-hidden size={16} /></a></p>
+          <ReceptionistSoonBar />
+        </div>
+      </section>
+
+      <section id="workspace">
+        <div className="px-wrap">
+          <span className="px-kicker" data-px-reveal>Your client portal</span>
+          <h2 data-px-reveal>See your website working.</h2>
+          <p className="px-sub" data-px-reveal>
+            Health, leads and change requests in one calm place. The preview below shows the Growth plan view with example data.
+          </p>
+          <PortalPreviewDemo />
+        </div>
+      </section>
+
+      <section id="process">
+        <div className="px-wrap">
+          <span className="px-kicker" data-px-reveal>How it works</span>
+          <h2 data-px-reveal>Four steps, and most of the work is ours.</h2>
+          <div className="px-steps" data-px-steps>
+            {[
+              ["1", "Choose", "Pick a plan and make your account. It takes about a minute."],
+              ["2", "Tell us what matters", "Five short steps, about ten minutes, and you watch your site take shape while you answer."],
+              ["3", "Review", "A person checks what you sent and asks if something is missing."],
+              ["4", "Build + launch", "We build it, put it online and look after it from then on."],
+            ].map(([number, title, body]) => (
+              <div className="px-step" data-px-reveal data-px-step key={title}>
+                <b>{number}</b>
+                <h3>{title}</h3>
+                <p>{body}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <FoundingClientProgram />
+
+      <SecurityBand />
+
+      <section className="px-sec-glass" id="faq">
+        <div className="px-wrap">
+          <span className="px-kicker" data-px-reveal>Questions</span>
+          <h2 data-px-reveal>Good to know before you start.</h2>
+          <div className="px-faq" data-px-reveal>
+            <details><summary>Which plan should I start with?</summary><p>Starter is a polished managed site. Growth adds visibility and lead generation and is the most popular. Intelligence adds deeper insight and an automatic monthly report with suggestions. Enterprise is custom for multi-location and larger teams.</p></details>
+            <details><summary>Why not build it myself?</summary><p>You can. Then hosting, fixes, search setup and updates are also yours, every month. With Terium Web that work is ours, and a person checks your details before we build.</p></details>
+            <details><summary>Can I ask for changes after launch?</summary><p>Yes. You ask in your client portal and see there what happens with it, so nothing gets lost in email.</p></details>
+            <details><summary>Is advanced tracking always on?</summary><p>No. Click and scroll insight only runs on the plans that include it, and only for visitors who say yes.</p></details>
+            <details><summary>Is Terium Web only for small businesses?</summary><p>No. Any business can start with a managed website, whether it is one person or an established company. If you have many locations, a large team, or special requirements, talk to us about Enterprise: we go through what you need and tell you plainly what we can do before anything starts.</p></details>
+          </div>
+        </div>
+      </section>
+
+      <div className="px-wrap" id="final">
+        <div className="px-cta-band" data-px-reveal>
+          <h2>Ready when you are.</h2>
+          <p className="px-sub">Making an account costs nothing. You see your site take shape before you pay.</p>
+          <div className="px-btns">
+            <a className="px-btn px-gold" data-px-wipe href="/portal/signup?family=business&tier=growth">
+              Build my website <ArrowRight size={18} />
+            </a>
+            <a className="px-btn px-ghost" href="/contact">Ask us something</a>
+          </div>
+        </div>
+      </div>
+
+      <footer>
+        <div className="px-wrap px-foot">
+          <span>Terium · Terium Web</span>
+          <span>Premium managed website systems</span>
+          <PublicFooterLinks />
+        </div>
+      </footer>
     </main>
   );
 }

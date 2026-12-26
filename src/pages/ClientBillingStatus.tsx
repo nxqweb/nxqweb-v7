@@ -1,6 +1,15 @@
+import { ClientCancelRequest } from "../components/ClientCancelRequest";
 import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, CheckCircle2, Clock3, MessageCircle, Snowflake } from "lucide-react";
+import { appConfig } from "../lib/appConfig";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
+import { OneTimeAmounts } from "../components/OneTimeAmounts";
+import { PaymentReceipts } from "../components/PaymentReceipts";
+import { PlanPayCard } from "../components/PlanPayCard";
+import { payCardFor } from "../lib/accountView";
+import { longDay } from "../lib/paymentDates";
+import { paymentRequestMessage } from "../lib/planPayment";
+import { formatStatus, formatUsd as formatMoney } from "../lib/format";
 
 type ClientBillingRow = {
   business_name: string;
@@ -12,15 +21,16 @@ type ClientBillingRow = {
   monthly_price: number;
 };
 
-function formatStatus(value: string) {
-  return value.replaceAll("_", " ");
-}
+type LocationAddonSummary = {
+  enabled_addon_units: number;
+  unit_price_cents: number;
+  base_price_cents: number;
+  addon_amount_cents: number;
+  internal_total_cents: number;
+};
 
-function formatMoney(value: number) {
-  return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
-  }).format(value || 0);
+function formatCentsMoney(cents: number) {
+  return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format((cents || 0) / 100);
 }
 
 function formatDate(value: string | null) {
@@ -30,6 +40,7 @@ function formatDate(value: string | null) {
 
 export function ClientBillingStatus() {
   const [client, setClient] = useState<ClientBillingRow | null>(null);
+  const [addonSummary, setAddonSummary] = useState<LocationAddonSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -38,7 +49,7 @@ export function ClientBillingStatus() {
     setError("");
 
     if (!isSupabaseConfigured || !supabase) {
-      setError("Billing status is unavailable because Supabase is not configured.");
+      setError("Billing status is temporarily unavailable.");
       setLoading(false);
       return;
     }
@@ -60,18 +71,37 @@ export function ClientBillingStatus() {
       .maybeSingle();
 
     if (result.error || !result.data) {
-      setError(result.error?.message || "No client billing profile was found.");
+      setError("Billing status could not be loaded right now.");
       setLoading(false);
       return;
     }
 
     setClient(result.data as ClientBillingRow);
+
+    const locationsResult = await supabase.rpc("current_client_locations");
+    if (!locationsResult.error && locationsResult.data) {
+      const data = locationsResult.data as LocationAddonSummary;
+      setAddonSummary({
+        enabled_addon_units: data.enabled_addon_units,
+        unit_price_cents: data.unit_price_cents,
+        base_price_cents: data.base_price_cents,
+        addon_amount_cents: data.addon_amount_cents,
+        internal_total_cents: data.internal_total_cents,
+      });
+    }
+
     setLoading(false);
   }
 
   useEffect(() => {
     void loadBilling();
   }, []);
+
+  async function send(message: string) {
+    if (!supabase) return false;
+    return !(await supabase.rpc("send_client_portal_message", { message_text: message })).error;
+  }
+  const askForPaymentLink = () => send(paymentRequestMessage());
 
   const state = useMemo(() => {
     const status = client?.billing_status || "not_configured";
@@ -108,17 +138,28 @@ export function ClientBillingStatus() {
         tone: "success",
         icon: <CheckCircle2 size={22} />,
         title: "Billing is active",
-        body: "Your billing status is active and no billing action is currently required.",
+        body: client?.billing_due_at ? `Your next payment is on ${longDay(client.billing_due_at)}.` : "Nothing to do right now.",
+      };
+    }
+
+    if (status === "cancelled") {
+      return {
+        tone: "warning",
+        icon: <Clock3 size={22} />,
+        title: "Your plan is cancelled",
+        body: "You are not billed any more, and your site takes no new orders, requests or inquiries. If this is a mistake or you want to come back, contact support and we will switch it on again.",
       };
     }
 
     return {
       tone: "info",
       icon: <Clock3 size={22} />,
-      title: "Billing setup is not complete",
-      body: "Billing has not been fully configured yet. Contact support if you expected your subscription to be active.",
+      title: "Your plan is not active yet",
+      body: "Your plan switches on when your first payment arrives. If you have already paid, press \"I have paid\" and a person will check it.",
     };
   }, [client]);
+
+  const pay = payCardFor({ billingStatus: client?.billing_status ?? "", cancelledAt: null, dueAt: client?.billing_due_at ?? null });
 
   return (
     <main className="nxq-page">
@@ -128,15 +169,15 @@ export function ClientBillingStatus() {
             <Clock3 size={22} />
             <div>
               <h1>Billing status</h1>
-              <p className="subtle">Review your current manual billing state and account timing.</p>
+              <p className="subtle">Review your current billing state and account timing.</p>
             </div>
           </div>
 
           <a className="icon-btn" href="/client"><ArrowLeft size={16} /> Client portal</a>
         </div>
 
-        {error ? <div className="notice-card error">{error}</div> : null}
-        {loading ? <div className="empty-state">Loading billing status...</div> : null}
+        {error ? <div className="notice-card error" role="alert">{error}</div> : null}
+        {loading ? <div className="empty-state" role="status">Loading billing status...</div> : null}
 
         {!loading && client ? (
           <>
@@ -150,6 +191,11 @@ export function ClientBillingStatus() {
               </div>
             </section>
 
+            {pay.show ? <PlanPayCard askMessage={paymentRequestMessage()} firstPayment={pay.first} price={Number(client.monthly_price) || 0} send={send} /> : null}
+            <OneTimeAmounts onAskForLink={askForPaymentLink} />
+
+            <PaymentReceipts businessName={client.business_name} />
+
             <section className="panel panel-wide">
               <h2>{client.business_name}</h2>
               <div className="settings-grid">
@@ -161,7 +207,7 @@ export function ClientBillingStatus() {
                 <article className="settings-card">
                   <span>Monthly plan</span>
                   <strong>{formatMoney(Number(client.monthly_price || 0))}</strong>
-                  <p>Manual monthly tracking amount.</p>
+                  <p>Current monthly plan amount.</p>
                 </article>
                 <article className="settings-card">
                   <span>Provider</span>
@@ -179,19 +225,50 @@ export function ClientBillingStatus() {
                   <p>Only set after the owner confirms a freeze.</p>
                 </article>
                 <article className="settings-card">
-                  <span>Next due date</span>
-                  <strong>{formatDate(client.billing_due_at)}</strong>
-                  <p>May remain unset while billing is handled manually.</p>
+                  <span>Next payment</span>
+                  <strong>{client.billing_due_at ? longDay(client.billing_due_at) : "Not set"}</strong>
+                  <p>Moves on by itself each time a payment arrives.</p>
                 </article>
               </div>
             </section>
+
+            {addonSummary && addonSummary.enabled_addon_units > 0 ? (
+              <section className="panel panel-wide">
+                <h2>Location add-ons</h2>
+                <p className="subtle">
+                  {addonSummary.enabled_addon_units} extra location{addonSummary.enabled_addon_units === 1 ? "" : "s"} at {formatCentsMoney(addonSummary.unit_price_cents)}/mo each.
+                </p>
+                <div className="settings-grid">
+                  <article className="settings-card">
+                    <span>Base plan</span>
+                    <strong>{formatCentsMoney(addonSummary.base_price_cents)}</strong>
+                    <p>Your current monthly plan amount.</p>
+                  </article>
+                  <article className="settings-card">
+                    <span>Location add-ons</span>
+                    <strong>{formatCentsMoney(addonSummary.addon_amount_cents)}</strong>
+                    <p>Not yet part of your billed amount.</p>
+                  </article>
+                  <article className="settings-card">
+                    <span>Internal total</span>
+                    <strong>{formatCentsMoney(addonSummary.internal_total_cents)}</strong>
+                    <p>For your reference only.</p>
+                  </article>
+                </div>
+                <p className="subtle">
+                  This add-on amount is not yet part of your billed amount. While Terium billing is off, nothing here is charged. It will only be added to your actual bill once Terium turns on live billing, as a separate, reviewed step.
+                </p>
+              </section>
+            ) : null}
+
+            {["active", "past_due", "freeze_review"].includes(client.billing_status) ? <ClientCancelRequest /> : null}
 
             <section className="panel panel-wide">
               <div className="panel-title">
                 <MessageCircle size={20} />
                 <div>
                   <h2>Need help?</h2>
-                  <p className="subtle">Message support from the Client Portal or email websitedesignercontact@protonmail.com.</p>
+                  <p className="subtle">Ask the assistant in the Client Portal or email {appConfig.supportEmail}.</p>
                 </div>
               </div>
               <a className="wide-btn" href="/client">Open Client Portal support</a>

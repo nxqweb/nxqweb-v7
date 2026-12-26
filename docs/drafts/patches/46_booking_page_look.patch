@@ -1,0 +1,59 @@
+diff --git a/src/lib/bookingLookGateway.ts b/src/lib/bookingLookGateway.ts
+new file mode 100644
+index 0000000..d61a55a
+--- /dev/null
++++ b/src/lib/bookingLookGateway.ts
+@@ -0,0 +1,25 @@
++// How a booking page's look is read and saved (migration 46 draft, docs/drafts/migrations/46_booking_page_look.sql). The rules live in bookingLook.ts.
++import type { SupabaseClient } from "@supabase/supabase-js";
++import { lookFromWebsite, normalizeBookingLook, plainRecord, type BookingLookApi, type BookingLookReader } from "./bookingLook";
++
++export function createBookingLookReader(client: SupabaseClient): BookingLookReader {
++  return async (slug) => {
++    const result = await client.rpc("get_public_booking_look", { slug_value: slug });
++    return result.error ? null : normalizeBookingLook(result.data);
++  };
++}
++export function createBookingLookApi(client: SupabaseClient): BookingLookApi {
++  return {
++    async load() {
++      const result = await client.rpc("get_my_booking_look");
++      if (result.error) throw new Error(result.error.message);
++      const row = plainRecord(result.data);
++      return { look: normalizeBookingLook(row.look), website: lookFromWebsite(row.website, String(row.business_name ?? "")) };
++    },
++    async save(look) {
++      const result = await client.rpc("save_my_booking_look", { look_value: look });
++      if (result.error) throw new Error(result.error.message);
++      return normalizeBookingLook(plainRecord(result.data).look);
++    },
++  };
++}
+diff --git a/src/lib/bookingSupabaseGateway.ts b/src/lib/bookingSupabaseGateway.ts
+index 82d38ee..34feb8a 100644
+--- a/src/lib/bookingSupabaseGateway.ts
++++ b/src/lib/bookingSupabaseGateway.ts
+@@ -6,6 +6,7 @@ import { createFreeTimesFetcher } from "./bookingFree";
+ import { createAppointmentsApi } from "./bookingAppointments";
+ import { createParallelSlotsApi } from "./bookingParallel";
+ import { createStaffApi } from "./bookingStaff";
++import { createBookingLookApi, createBookingLookReader } from "./bookingLookGateway";
+ import { createManageApi } from "./bookingManage";
+ import { createPeopleReader } from "./bookingPeople";
+ import { checkPublicForm, withFormPass } from "./formGuard";
+@@ -20,6 +21,7 @@ export function createPublicBookingGateway(client: SupabaseClient, options: { fr
+     people: createPeopleReader(client),
+     ...(options.freeTimes ? { freeTimes: createFreeTimesFetcher(client) } : {}),
+     manage: createManageApi(client),
++    look: createBookingLookReader(client),
+     async loadPage(slug) { return pageFromRow(check(await client.rpc("get_public_booking_page", { slug_value: slug }))); },
+     async submit(input) {
+       const fields = {
+@@ -42,6 +44,7 @@ export function createOwnerBookingGateway(client: SupabaseClient, options: { app
+     ...(options.appointments ? { appointments: createAppointmentsApi(client) } : {}),
+     parallel: createParallelSlotsApi(client),
+     staff: createStaffApi(client),
++    look: createBookingLookApi(client),
+     async load() { return setupFromRow(check(await client.rpc("get_my_booking_setup"))); },
+     async ensure(timezone) { return setupFromRow(check(await client.rpc("ensure_my_booking_workspace", { timezone_value: timezone }))); },
+     async saveSettings(input) {
