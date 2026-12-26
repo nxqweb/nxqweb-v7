@@ -10,8 +10,8 @@ const read = (file) => fs.readFileSync(file, "utf8");
 const sqlFiles = [...fs.readdirSync("supabase/migrations").map((f) => `supabase/migrations/${f}`), ...fs.readdirSync("docs/drafts/migrations").map((f) => `docs/drafts/migrations/${f}`)];
 const sqlOf = (name) => read(sqlFiles.find((f) => new RegExp(`\\d_${name}\\.sql$`).test(f)));
 const sql = sqlOf("client_basics");
-// Everything that writes an account_ notice: the basics, plan changes, payment dates and change requests.
-const noticeSql = ["client_basics", "plan_change_reaches_the_website", "payment_dates", "change_requests_get_an_answer", "report_and_cancel_notices", "look_before_online"].map(sqlOf).join("\n");
+// Everything that writes an account_ notice: the basics, plan changes, payment dates, change requests, and (still a draft) paused, back and open again.
+const noticeSql = ["client_basics", "plan_change_reaches_the_website", "payment_dates", "change_requests_get_an_answer", "report_and_cancel_notices", "look_before_online", "plain_messages"].map(sqlOf).join("\n");
 
 await ok("only a real Stripe payment link counts, and a test link is recognized", () => {
   for (const good of ["https://buy.stripe.com/abc123", " https://buy.stripe.com/test_9AQ_x12 "]) assert.ok(isPlanPaymentLink(good), good);

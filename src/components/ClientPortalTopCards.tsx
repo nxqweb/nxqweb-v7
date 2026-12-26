@@ -4,6 +4,7 @@ import { createPortal } from "react-dom";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
 import { ClientJourneySummaryCard } from "./ClientJourneySummaryCard";
 import { parseLaunchJourney, type ClientLaunchJourney } from "../lib/clientJourney";
+import { siteLookFromRow } from "../lib/firstLook";
 import { homeNextStep } from "../lib/homeNextStep";
 import { homeWarnings } from "../lib/homeWarnings";
 import { PORTAL_CHANGED } from "../lib/portalChanged";
@@ -14,6 +15,7 @@ type BillingSummary = {
   status: string;
   pipeline_stop_reason: string | null;
   notes?: string | null;
+  cancelled_at?: string | null;
 };
 
 type HealthSummary = {
@@ -29,6 +31,7 @@ export function ClientPortalTopCards() {
   const [billing, setBilling] = useState<BillingSummary | null>(null);
   const [health, setHealth] = useState<HealthSummary | null>(null);
   const [journey, setJourney] = useState<ClientLaunchJourney | null>(null);
+  const [lookOpen, setLookOpen] = useState(false);
   const [billingStateLoad, setBillingStateLoad] = useState<LoadState>("loading");
   const [healthStateLoad, setHealthStateLoad] = useState<LoadState>("loading");
   const [summaryError, setSummaryError] = useState("");
@@ -72,19 +75,21 @@ export function ClientPortalTopCards() {
         return;
       }
 
-      const [billingResult, healthResult, journeyResult] = await Promise.all([
+      const [billingResult, healthResult, journeyResult, lookResult] = await Promise.all([
         supabase
           .from("clients")
-          .select("billing_status,status,pipeline_stop_reason,notes")
+          .select("billing_status,status,pipeline_stop_reason,notes,cancelled_at")
           .eq("auth_user_id", session.user.id)
           .maybeSingle(),
         supabase.rpc("current_client_operational_health"),
         supabase.rpc("current_client_launch_journey"),
+        supabase.rpc("current_client_site_look"),
       ]);
 
       if (!active) return;
 
       const failures: string[] = [];
+      setLookOpen(!lookResult.error && siteLookFromRow(lookResult.data) !== null);
 
       if (billingResult.error || !billingResult.data) {
         setBilling(null);
@@ -171,12 +176,12 @@ export function ClientPortalTopCards() {
   if (!host) return null;
 
   const denied = billingStateLoad === "ready" && billing?.status === "denied";
-  const nextStep = denied ? null : homeNextStep(effectiveJourney, health?.production_url);
+  const nextStep = denied ? null : homeNextStep(effectiveJourney, health?.production_url, { cancelled: Boolean(billing?.cancelled_at), lookOpen });
   const warnings = denied ? [] : homeWarnings({
     billing: billingStateLoad === "ready" ? billing?.billing_status ?? null : null,
     health: healthStateLoad === "ready" ? health?.health ?? null : null,
     alreadyOnTop: effectiveJourney?.next_action.href ?? "",
-  });
+  }).filter(() => !billing?.cancelled_at); // a cancelled plan has its own notice
 
   return createPortal(
     <div className="home-top">

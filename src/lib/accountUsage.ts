@@ -19,6 +19,15 @@ export function meter(key: string, label: string, used: unknown, limit: unknown,
   return { key, label, value: `${u.toLocaleString("en-US")} of ${l.toLocaleString("en-US")} used`, percent: l === 0 ? 100 : Math.min(100, Math.round((u / l) * 100)), ...more };
 }
 
+// A store's first 500 products do not use the monthly number (migration 350). While that lasts, "0 of 75" would be the wrong story, so the line counts toward the 500 instead.
+export function startingProducts(d: Record<string, unknown>): UsageLine | null {
+  const left = count(d.start_products_left); const total = count(d.products_total); const monthly = count(d.monthly_product_limit);
+  if (left === null || total === null || monthly === null || left === 0) return null;
+  const first = total + left;
+  return { ...(meter("products", "Products in your store", total, first, { href: "/client/commerce/usage" }) as UsageLine), value: `${total.toLocaleString("en-US")} of your first ${first.toLocaleString("en-US")}`,
+    note: `Your first ${first.toLocaleString("en-US")} products do not count against your monthly limit. After that you can add ${monthly.toLocaleString("en-US")} new ones a month.` };
+}
+
 const storeUsage: UsageReader = {
   label: "Store",
   async read(db, has) {
@@ -27,7 +36,7 @@ const storeUsage: UsageReader = {
     if (error || !data || typeof data !== "object") return "unread";
     const d = data as Record<string, unknown>;
     const resets = typeof d.resets_at === "string" && !Number.isNaN(Date.parse(d.resets_at)) ? `Starts again on ${new Date(d.resets_at).toLocaleDateString(undefined, { month: "long", day: "numeric", timeZone: "UTC" })}.` : "";
-    const products = meter("products", "New products", d.products_used, d.monthly_product_limit, { note: `${resets} Changing a product you already have is not counted.`.trim(), href: "/client/commerce/usage" });
+    const products = startingProducts(d) ?? meter("products", "New products", d.products_used, d.monthly_product_limit, { note: `${resets} Changing a product you already have is not counted.`.trim(), href: "/client/commerce/usage" });
     const photos = meter("photos", "Product photos", d.images_used, d.monthly_image_limit, { note: resets, href: "/client/commerce/usage" });
     return products === "unread" || photos === "unread" ? "unread" : [products, photos];
   },

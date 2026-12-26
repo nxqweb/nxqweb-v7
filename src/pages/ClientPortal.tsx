@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { tidyMessages, tidyNotices } from "../lib/plainMessages";
 import { familySlugFromMetadata, flowFamilyFor, productFlowFor } from "../lib/productFlow";
 import {
   Bell,
@@ -530,7 +531,7 @@ export function ClientPortal() {
           .eq("client_id", loadedClient.id)
           .eq("recipient_kind", "client")
           .order("created_at", { ascending: false })
-          .limit(3),
+          .limit(12),
       ]);
       setFlowFamily(flowFamilyFor(products, familySlugFromMetadata(session.user.user_metadata)));
       setHasStore(products.known && showsProduct(products, "commerce"));
@@ -564,7 +565,7 @@ export function ClientPortal() {
       }
 
       if (!notificationResult.error) {
-        setNotifications((notificationResult.data || []) as ClientNotificationRow[]);
+        setNotifications(tidyNotices((notificationResult.data || []) as ClientNotificationRow[], appConfig.companyName).slice(0, 3));
       }
       setHomeReady(true);
     } catch {
@@ -1126,6 +1127,8 @@ export function ClientPortal() {
   const requestCardShown = homeReady && !setupComplete && !storeSetupSent && !showTargetedQuestion;
   const siteIsLive = projectStage === "care";
   const hasWebsite = flow.family !== "commerce" || siteIsLive; // a store of its own has no website to change or redesign
+  const needsSiteAnswers = hasWebsite && (siteIsLive || !["booking", "membership"].includes(flow.family)); // a booking or members page of its own is not planned from the website answers
+  const shownMessages = tidyMessages(messages, { website: needsSiteAnswers, companyName: appConfig.companyName });
   const websiteAccepted = hasWebsite && ["approved", "active", "overdue"].includes(clientDecisionStatus);
 
   return (
@@ -1143,7 +1146,7 @@ export function ClientPortal() {
         {errorMessage ? <div className="notice-card error">{errorMessage}</div> : null}
         {notice ? <div className="notice-card success" role="status">{notice}</div> : null}
         {portalDecisionNotice ? <div className={`notice-card portal-decision-notice ${portalDecisionNotice.tone}`}><strong>{portalDecisionNotice.title}</strong><p>{portalDecisionNotice.body}</p></div> : null}
-        {client && !setupIsOpen ? <MissingBuildAnswers key={client.id} /> : null}
+        {client && homeReady && needsSiteAnswers && !setupIsOpen ? <MissingBuildAnswers key={client.id} /> : null}
         {client && !setupIsOpen ? <PortalNeedsYou /> : null}
 
         <div className="client-grid">
@@ -1352,13 +1355,13 @@ export function ClientPortal() {
 
           <AssistantChat canSend={Boolean(client)} suggestions={suggestedQuestions({ website: hasWebsite, store: hasStore, live: siteIsLive })} sendToTeam={sendToTeam} />
 
-          {messages.length > 0 || !messagesVerified ? (
+          {shownMessages.length > 0 || messageHasMore || !messagesVerified ? (
             <section className="panel panel-wide">
               <div className="panel-title panel-title-row"><div className="panel-title"><MessageCircle size={20} /><h2>Message history</h2></div><button className="icon-btn" disabled={isLoading || isSubmittingSetup} onClick={() => void loadClientPortalData({ keepForms: true })} type="button"><RefreshCcw size={16} /> Refresh</button></div>
               <div className="message-list" role="region" aria-label="Messages" tabIndex={0}>
                 {!messagesVerified ? <div className="empty-state">{isLoading ? "Loading your messages..." : "Message history could not be verified right now."}</div> : null}
                 {messagesVerified && messageHasMore ? <button className="wide-btn" type="button" onClick={() => void loadOlderMessages()} disabled={isLoadingOlderMessages}>{isLoadingOlderMessages ? "Loading…" : "Load older messages"}</button> : null}
-                {messagesVerified ? messages.map((message) => {
+                {messagesVerified ? shownMessages.map((message) => {
                   const senderLabel = message.sender_type === "client" ? "You" : "Support";
                   const statusLabel = message.sender_type === "client" ? "Sent" : "Received";
                   return <article className="message-card" key={message.id}><div className="message-card-top"><strong>{senderLabel}</strong><span>{new Date(message.created_at).toLocaleString([], { dateStyle: "short", timeStyle: "short" })}</span></div><p>{message.message.replace(/^\[[^\]\n]{3,40}\]\s*/, "")}</p><small>{statusLabel}</small></article>;

@@ -3,9 +3,9 @@ import { Building2 } from "lucide-react";
 import { contactProblem, type AccountClient } from "../lib/accountView";
 import { contactEditOn, saveContact } from "../lib/accountContact";
 
-type Props = { client: AccountClient; signInEmail: string; teriumId: string; website: { host: string; href: string } | null; websiteRead: boolean; onSaved: (name: string, phone: string) => void };
+type Props = { client: AccountClient; signInEmail: string; teriumId: string; website: { host: string; href: string } | null; websiteRead: boolean; websiteExpected: boolean; onSaved: (name: string, phone: string) => void };
 
-export function AccountDetails({ client, signInEmail, teriumId, website, websiteRead, onSaved }: Props) {
+export function AccountDetails({ client, signInEmail, teriumId, website, websiteRead, websiteExpected, onSaved }: Props) {
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(client.contactName);
   const [phone, setPhone] = useState(client.contactPhone);
@@ -27,13 +27,13 @@ export function AccountDetails({ client, signInEmail, teriumId, website, website
 
   const rows: [string, React.ReactNode][] = [
     ["Company name", client.businessName || "Not filled in"],
-    ["Website", website ? <a href={website.href} rel="noreferrer" target="_blank">{website.host}</a> : websiteRead ? "Not live yet" : "Could not be checked right now"],
+    ...(website || websiteExpected ? [["Website", website ? <a href={website.href} rel="noreferrer" target="_blank">{website.host}</a> : websiteRead ? "Not live yet" : "Could not be checked right now"] as [string, React.ReactNode]] : []), // a client with only a store or bookings is not told a website is "not live yet"
     ["Contact name", client.contactName || "Not filled in"],
     ["Contact email", client.contactEmail || "Not filled in"],
     ["Phone", client.contactPhone || "Not filled in"],
     ["Sign-in email", signInEmail || "Not available"],
     ...(client.clientCode ? [["Client number", client.clientCode] as [string, string]] : []),
-    ...(teriumId ? [["Terium ID", teriumId] as [string, string]] : []),
+    ...(teriumId && !teriumId.startsWith("NXQ-") ? [["Terium ID", teriumId] as [string, string]] : []), // an ID with the old company name waits for draft 79; the client number above it is enough until then
     ...(client.createdAt ? [["With us since", new Date(client.createdAt).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" })] as [string, string]] : []),
   ];
 

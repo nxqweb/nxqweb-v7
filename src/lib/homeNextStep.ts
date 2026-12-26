@@ -33,8 +33,12 @@ export function websiteLink(value: unknown): string | null {
   } catch { return null; }
 }
 
+// A finished website waits for the client's look (or is being changed after it): that card says so itself, and a cancelled plan has its own notice. "No action needed" on top of either would be wrong.
+export type HomeFacts = { cancelled?: boolean; lookOpen?: boolean };
+
 // Null = nothing to show here: the setup itself is still open, and the request card right below is the next step then. A stopped project has its own notice.
-export function homeNextStep(journey: ClientLaunchJourney | null, websiteAddress: unknown): HomeNextStep | null {
+export function homeNextStep(journey: ClientLaunchJourney | null, websiteAddress: unknown, facts: HomeFacts = {}): HomeNextStep | null {
+  if (facts.cancelled || facts.lookOpen) return null;
   if (!journey || journey.stage_key === "setup" || journey.stage_key === "stopped") return null;
   const at = stageNumber[journey.stage_key];
   if (at === undefined) return null;

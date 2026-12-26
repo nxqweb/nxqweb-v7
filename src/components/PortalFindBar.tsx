@@ -9,15 +9,19 @@ import { screenAttentionGateway } from "../lib/screenAttentionMapConfig";
 import { siteAssistantGateway } from "../lib/siteAssistantConfig";
 import { showsProduct, unknownProducts, type MyProducts } from "../lib/myProducts";
 import { readMyProducts } from "../lib/myProductsRead";
-import { switchesOn } from "../lib/portalHas";
+import { readPortalHas, switchesOn } from "../lib/portalHas";
+import { readKnownHas } from "../lib/portalStoreTab";
+import { fitsClient, hasUntilKnown, tabForPath, tabsFor, type PortalHas } from "../lib/portalTabs";
 
 export function PortalFindBar() {
   const [products, setProducts] = useState<MyProducts>(unknownProducts);
+  const [has, setHas] = useState<PortalHas>(() => readKnownHas()?.has ?? hasUntilKnown);
   const [query, setQuery] = useState("");
 
   useEffect(() => {
     let live = true;
     void readMyProducts().then((next) => { if (live) setProducts(next); });
+    void readPortalHas("/client").then((next) => { if (live) setHas(next); }, () => undefined);
     return () => { live = false; };
   }, []);
 
@@ -30,7 +34,7 @@ export function PortalFindBar() {
     ...(switchesOn.team ? [teamQuickLink] : []),
     ...(hasBooking ? [todayQuickLink] : []),
     ...(hasStore ? commerceQuickLinks : []),
-  ], [hasBooking, hasMembers, hasStore]);
+  ].filter((link) => !["website", "shield"].includes(tabForPath(link.href) ?? "") || fitsClient(link.href, tabsFor(has, switchesOn))), [has, hasBooking, hasMembers, hasStore]);
 
   const results = useMemo(() => searchPortal(query, links, 6), [query, links]);
   const typed = query.trim().length >= 2;

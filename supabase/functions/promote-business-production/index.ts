@@ -481,17 +481,22 @@ async function processProductionCheck(admin: AdminClient, job: AutomationJob) {
     },
   });
 
-  await admin.from("notification_deliveries").insert({
-    client_id: job.client_id,
-    project_id: job.project_id,
-    channel: "in_app",
-    recipient_kind: "client",
-    template_key: "business_production_published",
-    subject: "Your website is live",
-    body: `Your website has been published and is now live at ${deploy.url}.`,
-    priority: "high",
-    metadata: { production_url: deploy.url, commit_sha: expectedCommit, run_id: runId },
-  });
+  // "Your website is live" is news once. A later update is told by the change the client asked for. If the look-up fails, tell them: twice is better than never.
+  const toldBefore = await admin.from("notification_deliveries").select("id")
+    .eq("project_id", job.project_id).eq("template_key", "business_production_published").eq("channel", "in_app").limit(1);
+  if (toldBefore.error || !toldBefore.data?.length) {
+    await admin.from("notification_deliveries").insert({
+      client_id: job.client_id,
+      project_id: job.project_id,
+      channel: "in_app",
+      recipient_kind: "client",
+      template_key: "business_production_published",
+      subject: "Your website is live",
+      body: `Your website is online at ${deploy.url}.`,
+      priority: "high",
+      metadata: { production_url: deploy.url, commit_sha: expectedCommit, run_id: runId },
+    });
+  }
 
   return {
     run_id: runId,

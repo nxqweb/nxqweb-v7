@@ -2,6 +2,7 @@
 // of the main plan. If it cannot answer, the last known tabs stay.
 import { ownerBookingGateway } from "./bookingConfig";
 import { businessFactsApi } from "./businessFactsConfig";
+import { formGuardOn } from "./formGuard";
 import { ownerMembershipGateway } from "./membershipConfig";
 import { readMyProducts } from "./myProductsRead";
 import { forgetHas, readKnownHas, rememberHas } from "./portalStoreTab";
@@ -23,6 +24,7 @@ export const switchesOn: Record<PortalSwitch, boolean> = {
   receptionistLive: Boolean(receptionistGateway),
   summaryLive: Boolean(summaryGateway),
   team: Boolean(teamApi),
+  formGuard: formGuardOn,
 };
 
 const freshFor = 5 * 60_000; // ask again after five minutes, and on every visit to the portal home

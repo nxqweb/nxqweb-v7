@@ -42,7 +42,7 @@ check("the readiness page says it is optional preparation", /data-testid="readin
 const tutorial = fs.readFileSync("src/pages/ClientCommerceTutorial.tsx", "utf8");
 const dashboardPage = fs.readFileSync("src/pages/ClientCommerceDashboard.tsx", "utf8");
 check("the header cart link only shows while browsing (after an order there is no cart to jump to)", /\{browsing && \(canOrder \|\| times\.length > 0\) \? <button className="store-cart-link"/.test(store));
-check("the guide's step count in the intro text follows the real number of steps", /\{launchGuideSteps\.length\} short steps from an empty store/.test(tutorial) && /\{launchGuideSteps\.length\} short steps, from an empty store/.test(dashboardPage) && !/Six short steps/.test(tutorial + dashboardPage));
+check("the guide's step count in the intro text follows the real number of steps", /\{launchGuideSteps\.length\} short steps from an empty store/.test(tutorial) && /See all \{launchGuideSteps\.length\} steps/.test(dashboardPage) && /\{guideCard\.count\} of \{guideCard\.total\} steps done/.test(dashboardPage) && !/Six short steps/.test(tutorial + dashboardPage));
 
 console.log(failures ? `\n${failures} check(s) failed.` : "\nAll store-polish checks passed (offline).");
 process.exit(failures ? 1 : 0);

@@ -13,7 +13,7 @@ const people = {
   everything: { products: [product("business"), product("commerce"), product("booking")], tabs: ["Home", "Website", "Store", "Booking", "Shield", "Account"], family: "business", billing: "active" },
   website: { products: [product("business")], tabs: ["Home", "Website", "Shield", "Account"], family: "business", billing: "not_configured" },
   most: { products: [product("business"), product("commerce"), product("booking"), product("membership")], tabs: ["Home", "Website", "Store", "Booking", "Members", "Shield", "Account"], family: "business", billing: "past_due" },
-  store: { products: [product("commerce")], tabs: ["Home", "Store", "Shield", "Account"], family: "commerce", billing: "active" },
+  store: { products: [product("commerce")], tabs: ["Home", "Store", "Account"], family: "commerce", billing: "active" },
 };
 async function open(browser, who, width, { theme = "dark", down = [] } = {}) {
   const person = people[who];

@@ -54,9 +54,9 @@ const homeStep = read("src/lib/homeNextStep.ts") + read("src/lib/homeWarnings.ts
 const topCards = read("src/components/ClientPortalTopCards.tsx");
 check("the words for the top card read no backend and invent no numbers", !/supabase|fetch\(|Math\.random/.test(homeStep));
 check("a value that could not be read is said out loud, never shown as fine", topCards.includes("could not be verified") && topCards.includes("instead of guessing") && topCards.includes('billingStateLoad === "ready" ? billing?.billing_status ?? null : null') && topCards.includes('healthStateLoad === "ready" ? health?.health ?? null : null'));
-check("the top card is fed from the journey the portal already loaded", topCards.includes("homeNextStep(effectiveJourney, health?.production_url)") && topCards.includes("<ClientJourneySummaryCard step={nextStep}"));
+check("the top card is fed from the journey the portal already loaded", topCards.includes("homeNextStep(effectiveJourney, health?.production_url, { cancelled: Boolean(billing?.cancelled_at), lookOpen })") && topCards.includes("<ClientJourneySummaryCard step={nextStep}"));
 
-check("clients see their Terium ID on the Account page, only when the database has one", /\.\.\.\(teriumId \? \[\["Terium ID", teriumId\]/.test(read("src/components/AccountDetails.tsx")));
+check("clients see their Terium ID on the Account page, only when the database has one, and never one that starts with the old company name", /\.\.\.\(teriumId && !teriumId\.startsWith\("NXQ-"\) \? \[\["Terium ID", teriumId\]/.test(read("src/components/AccountDetails.tsx")));
 check("Enterprise public price is $300+ and it lists Everything in Intelligence", read("src/lib/productCatalog.ts").includes('priceLabel: "$300+/mo"') && /key: "enterprise"[\s\S]*?"Everything in Intelligence"/.test(read("src/lib/productCatalog.ts")));
 
 // ---- founding-client program: honest, text only ----
