@@ -1,4 +1,4 @@
--- Sidecar test for draft 80 (a client who pays again after a freeze or a cancel gets updates and checks back, and a full new month). Rolled back. Must end by selecting DRAFT_TEST_OK.
+-- Regression test for migration 352 (promoted from draft 80; a client who pays again after a freeze or a cancel gets updates and checks back, and a full new month). Rolled-back transaction. Must end by selecting DRAFT_TEST_OK.
 begin;
 select set_config('request.jwt.claim.role', 'service_role', true);
 insert into auth.users(id,instance_id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data) values

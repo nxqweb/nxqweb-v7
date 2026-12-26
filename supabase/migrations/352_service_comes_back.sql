@@ -1,4 +1,4 @@
--- DRAFT 80 (2026-12-26, NOT applied): when a frozen or cancelled client pays again, their service really comes back. No table or column changes.
+-- 352 (promoted from draft 80, owner yes 2026-12-26; NOT applied until the guarded staging run): when a frozen or cancelled client pays again, their service really comes back. No table or column changes.
 -- 1. Freezing or cancelling pauses a client's automation (website updates and checks). Until now nothing lifted that pause, so a client who had paid again kept a website that
 --    nobody updated or checked. Now the pause ends the moment billing is active again. A pause somebody set by hand for another reason stays, and keeps its reason.
 -- 2. A client who comes back after a cancel starts a new month on the day they pay. Until now a payment within a month after the old date was counted from that old date,
