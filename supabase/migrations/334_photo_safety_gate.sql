@@ -1,6 +1,6 @@
--- DRAFT 59 (2026-12-25, NOT a real migration, NOT applied): nothing a client uploads is shown, opened or downloaded before it passed the safety check.
+-- 334 (promoted from draft 59, owner yes 2026-12-25; NOT applied until the guarded staging run): nothing a client uploads is shown, opened or downloaded before it passed the safety check.
 -- Owner request 2026-12-25: "we need to close that up because we can't risk any viruses", "what do I do when I find a virus", and it must be impossible for the owner to open or download a caught file.
--- Test: 59_photo_safety_gate.test.sql; worker, screens and drift tests: scripts/test-photo-safety.mjs. Guide: docs/PHOTO_SAFETY_GATE.md.
+-- Test: 334_photo_safety_gate.test.sql; worker, screens and drift tests: scripts/test-photo-safety.mjs. Guide: docs/PHOTO_SAFETY_GATE.md.
 --
 -- WHAT IT DOES:
 --  1. One door for every upload: the private folder whose files are all checked. No other folder takes a file from a client. A store picture is uploaded to the same private folder as every other file, with a note of where it should go.

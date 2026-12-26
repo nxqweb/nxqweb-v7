@@ -1,6 +1,6 @@
 # Safety check for every upload
 
-Built 2026-12-25 on the owner's request. **Not live:** it waits for draft 59, a functions deploy and a site publish, each with the owner's yes.
+Built 2026-12-25 on the owner's request. **Not live:** it waits for migration 334 (was draft 59), a functions deploy and a site publish, each with the owner's yes.
 
 ## What happens to an upload
 
@@ -41,13 +41,13 @@ Built 2026-12-25 on the owner's request. **Not live:** it waits for draft 59, a 
 
 ## Switching it on, in this order
 
-1. Draft 59 (one migration, dry run first). From then on store pictures are refused with a plain message until step 3.
+1. Migration 334, was draft 59 (dry run first). From then on store pictures are refused with a plain message until step 3.
 2. Functions deploy. If the functions went first, checks pause and every file stays closed until the migration is in; nothing is lost.
 3. Site publish.
 4. Try it on a test client: a photo taken with a phone (location gone, shows in the store), the harmless EICAR test file (caught, no way to open it, remove it).
 
-Update when promoting: both lists in `scripts/lib/waiting-for-draft.mjs`.
+Promoted to migration 334 on 2026-12-26 (UTC); both lists in `scripts/lib/waiting-for-draft.mjs` are updated.
 
 ## Tests
 
-`node scripts/test-photo-safety.mjs` (tools, the whole check against a pretend storage and scanner, wording, guards against a new way in), `59_photo_safety_gate.test.sql` (run by `scripts/test-local-full-schema.mjs`).
+`node scripts/test-photo-safety.mjs` (tools, the whole check against a pretend storage and scanner, wording, guards against a new way in), `334_photo_safety_gate.test.sql` (run by `scripts/test-local-full-schema.mjs`).

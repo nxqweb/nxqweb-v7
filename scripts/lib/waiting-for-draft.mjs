@@ -31,20 +31,15 @@ export const WAITING_FOR_DRAFT = {
   "src/components/StaffPortal.tsx": ["staff_leave"], // draft 76, and staffLoginsOn is off
   "src/components/OwnerStaffSeats.tsx": ["owner_staff_seats", "owner_save_staff_seats"], // draft 76
   "src/components/OwnerHouseSite.tsx": ["owner_house_site_overview", "owner_watch_house_site"], // draft 57
-  "src/components/OwnerCaughtFiles.tsx": ["owner_caught_files", "owner_retry_file_checks"], // draft 59
-  "src/lib/storePhotoUpload.ts": ["current_client_register_store_photo", "list_my_store_photos", "hide_my_store_photo_notice"], // draft 59
-  "supabase/functions/_shared/file-check.ts": ["finish_client_file_check", "nxq_leftover_upload_copies"], // draft 59
-  "supabase/functions/check-my-upload/index.ts": ["claim_client_file_check"], // draft 59
   "src/lib/dataDeletion.ts": ["confirm_current_account_deletion"], // draft 64
   "src/components/DeleteMyData.tsx": ["cancel_current_account_deletion"], // draft 64
   "src/components/DataDeletionCard.tsx": ["owner_data_deletions"], // draft 64
   "src/lib/storeShelf.ts": ["get_public_store_shelf_part", "get_public_store_products"], // draft 77
   "src/pages/OwnerCommerceUsage.tsx": ["owner_set_store_limits"], // draft 77
-  "supabase/functions/remove-locked-file/index.ts": ["finish_locked_file_removal"], // draft 59
   "src/lib/ownPageWordsCalls.ts": ["get_my_page_words", "save_my_page_words", "get_my_location_pages", "save_my_location_page"], // draft 75
 };
 // Draft files whose NEW tables are already read by code that refuses to run without them, or that goes on as if they were empty (scripts/test-select-columns-exist.mjs and validate-autonomy-ops-wave23-contract.mjs read them).
-export const DRAFTS_WITH_TABLES_IN_USE = ["docs/drafts/migrations/59_photo_safety_gate.sql", "docs/drafts/migrations/60_receptionist_tab.sql", "docs/drafts/migrations/62_site_designs.sql", "docs/drafts/migrations/75_page_words.sql"];
+export const DRAFTS_WITH_TABLES_IN_USE = ["docs/drafts/migrations/60_receptionist_tab.sql", "docs/drafts/migrations/62_site_designs.sql", "docs/drafts/migrations/75_page_words.sql"];
 export const isWaitingForDraft = (site) => (WAITING_FOR_DRAFT[site.file.replaceAll("\\", "/")] ?? []).includes(site.name);
 
 // The same for a column: the code must work when the read fails. scripts/test-select-columns-exist.mjs checks the draft really adds it, and fails once it is in a migration.

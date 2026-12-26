@@ -1,4 +1,4 @@
-// Real-browser check of the upload safety screens (draft 59) against a MOCKED Supabase: product pictures, logo card, the client's file list and the owner's caught files.
+// Real-browser check of the upload safety screens (migration 334) against a MOCKED Supabase: product pictures, logo card, the client's file list and the owner's caught files.
 // SHOT=dir saves screenshots. Needs the dev server (see scripts/manual/README.md).
 import { createRequire } from "node:module";
 const require = createRequire(process.env.PW_FROM || "/node-tools/node_modules/");

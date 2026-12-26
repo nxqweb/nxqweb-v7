@@ -1,6 +1,6 @@
-// Offline test: every upload passes the safety check before anyone can see or open it (docs/PHOTO_SAFETY_GATE.md, database draft 59), 2026-12-25.
+// Offline test: every upload passes the safety check before anyone can see or open it (docs/PHOTO_SAFETY_GATE.md, database migration 334), 2026-12-25.
 // 1. the tool that removes a photo's hidden details, 2. the search for orders to an AI, 3. the check itself against a pretend storage, database and virus check,
-// 4. the words the owner and the client read, 5. guards that keep every other way in closed. The database half is proven by 59_photo_safety_gate.test.sql.
+// 4. the words the owner and the client read, 5. guards that keep every other way in closed. The database half is proven by 334_photo_safety_gate.test.sql.
 import fs from "node:fs";
 import path from "node:path";
 import { AI_DATA_RULE, checkForHiddenInstructions, findHiddenInstructions } from "../supabase/functions/_shared/hidden-instructions.mjs";

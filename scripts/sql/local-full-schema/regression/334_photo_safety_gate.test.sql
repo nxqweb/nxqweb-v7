@@ -1,4 +1,4 @@
--- Sidecar test for draft 59 (nothing a client uploads is shown before the virus check). Rolled-back transaction. Must end by selecting DRAFT_TEST_OK.
+-- Regression test for migration 334 (promoted from draft 59; nothing a client uploads is shown before the virus check). Rolled-back transaction. Must end by selecting DRAFT_TEST_OK.
 begin;
 -- These made-up clients have a store: draft 66 (parts of one site) only opens a store for a client who has the Store product.
 create function pg_temp.has_a_store() returns trigger language plpgsql as $has$ begin insert into public.client_products (client_id, product_family_slug) values (new.id, 'commerce') on conflict do nothing; return new; end $has$;
