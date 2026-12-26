@@ -7,6 +7,7 @@ import { ProductImageManager } from "../components/ProductImageManager";
 import { ListFinder, ListMore } from "../components/ListFinder";
 import { ProductTalkBox } from "../components/ProductTalkBox";
 import { useShortList } from "../lib/shortList";
+import { savedWords, shownVariants, variantsToSave } from "../lib/productForm";
 import { createSmartSorter } from "../lib/talkSorter";
 import { createTalkGateway, smartSortOn, talkToAddOn } from "../lib/talkToAdd";
 
@@ -31,6 +32,7 @@ type ProductVariant = {
   reorder_point: number;
   inventory_location: string;
   inventory_policy: "deny" | "continue";
+  is_active?: boolean;
 };
 
 type ProductRow = {
@@ -119,6 +121,7 @@ export function ClientCommerceProducts() {
   const [draft, setDraft] = useState<ProductDraft>(emptyDraft);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [stockShown, setStockShown] = useState<Record<string, number>>({});
   const [verified, setVerified] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
@@ -171,6 +174,8 @@ export function ClientCommerceProducts() {
 
   function editProduct(product: ProductRow) {
     const compareAtPrice = product.compare_at_price;
+    const variants = shownVariants(product.variants);
+    setStockShown(Object.fromEntries(variants.flatMap((variant) => (variant.id ? [[variant.id, Number(variant.inventory_quantity || 0)]] : []))));
 
     setDraft({
       id: product.id,
@@ -192,8 +197,8 @@ export function ClientCommerceProducts() {
         label: attribute.label,
         value: attribute.value,
       })),
-      variants: product.variants?.length
-        ? product.variants.map((variant) => ({
+      variants: variants.length
+        ? variants.map((variant) => ({
             ...emptyVariant,
             ...variant,
             price: Number(variant.price || 0),
@@ -258,19 +263,20 @@ export function ClientCommerceProducts() {
             label: attribute.label.trim(),
             value: attribute.value.trim(),
           })),
-        variants: draft.variants.map((variant) => ({ ...variant, option_values: {} })),
+        variants: variantsToSave(draft.variants, stockShown),
       },
     });
 
     setSaving(false);
 
     if (result.error) {
-      setError("Product draft could not be saved. The previously saved catalog remains unchanged, and nothing was published.");
+      setError("The product could not be saved. Nothing was changed. Is its product code (SKU) already used by another product?");
       return;
     }
 
-    setMessage("Product draft saved. Nothing was published to a live storefront.");
+    setMessage(savedWords(products.some((product) => product.id === draft.id && product.status === "active"), (result.data as { status?: string } | null)?.status));
     setDraft({ ...emptyDraft, variants: [{ ...emptyVariant }] });
+    window.scrollTo({ top: 0, behavior: "smooth" }); // the answer stands above the form
     await loadProducts();
   }
 
@@ -295,8 +301,8 @@ export function ClientCommerceProducts() {
 
         <div className="notice-card">
           {isMainLogin()
-            ? "Products you save here stay private drafts. A product only shows in your store after you press Make visible on the Live store page."
-            : "Products you save here stay private drafts. A product only shows in the store after somebody shows it on the Show or hide page."}
+            ? "New products start hidden. A product only shows in your store after you press Make visible on the Live store page."
+            : "A new product stays hidden until somebody shows it on the Show or hide page."}
         </div>
 
         {error ? <div className="auth-error" role="alert">{error}</div> : null}
@@ -310,7 +316,7 @@ export function ClientCommerceProducts() {
           <div className="panel-title">
             <Save size={20} />
             <div>
-              <h2>{editing ? "Edit product draft" : "Add product"}</h2>
+              <h2>{editing ? "Change product" : "Add product"}</h2>
               <p className="subtle">Available inventory across this draft's variants: {availableInventory}</p>
             </div>
           </div>
@@ -377,24 +383,24 @@ export function ClientCommerceProducts() {
           </OptionalSection>
 
           <div className="panel-actions">
-            <button className="wide-btn" data-tour="product-save" type="button" disabled={saving} onClick={saveProduct}><Save size={16} /> {saving ? "Saving..." : "Save product draft"}</button>
+            <button className="wide-btn" data-tour="product-save" type="button" disabled={saving} onClick={saveProduct}><Save size={16} /> {saving ? "Saving..." : editing ? "Save changes" : "Save product draft"}</button>
             {editing ? <button className="icon-btn" type="button" disabled={saving} onClick={resetDraft}>Cancel edit</button> : null}
           </div>
         </section> : null}
 
         <section className="panel panel-wide">
-          <div className="panel-title"><PackagePlus size={20} /><div><h2>Product drafts</h2><p className="subtle">{products.length} verified product{products.length === 1 ? "" : "s"}</p></div></div>
+          <div className="panel-title"><PackagePlus size={20} /><div><h2>Your products</h2><p className="subtle">{products.length} verified product{products.length === 1 ? "" : "s"}</p></div></div>
           {products.length === 0 ? <div className="empty-state" data-testid="empty-products">You have no products yet. Fill in the form above and press Save product draft to add your first one.</div> : (
             <>
             <ListFinder label="Find a product" list={list} />
             <div className="settings-grid">
               {list.shown.map((product) => {
-                const variants = product.variants || [];
+                const variants = shownVariants(product.variants);
                 const onHand = variants.reduce((total, variant) => total + Number(variant.inventory_quantity || 0), 0);
                 const available = variants.reduce((total, variant) => total + Math.max(Number(variant.inventory_quantity || 0) - Number(variant.reserved_quantity || 0), 0), 0);
                 return (
                   <article className="settings-card" key={product.id}>
-                    <span>{product.status.replaceAll("_", " ")}</span>
+                    <span>{product.status === "active" ? "Visible in your store" : "Hidden"}</span>
                     <strong>{product.name}</strong>
                     <p>${Number(product.base_price || 0).toFixed(2)} · {variants.length} variant{variants.length === 1 ? "" : "s"}</p>
                     <p>On hand: {onHand} · Available: {available}</p>

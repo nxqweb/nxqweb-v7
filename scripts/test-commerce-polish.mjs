@@ -22,7 +22,7 @@ check("price, on hand and variant title stay visible", ["Variant title", "<span>
 check("on hand explains that 0 means sold out", /0 = sold out/.test(products));
 check("optional sections open themselves when the draft already has answers", /defaultOpen=\{draft\.attributes\.length > 0\}/.test(products) && /defaultOpen=\{Boolean\(draft\.seo_title \|\| draft\.seo_description\)\}/.test(products) && /variant\.sku !== ""/.test(products));
 check("variant 1 follows the base price until edited", /function changeBasePrice/.test(products) && /Number\(first\.price\) === Number\(current\.base_price\)/.test(products) && /onChange=\{\(event\) => changeBasePrice\(/.test(products));
-check("every saved field still reaches the save call (draft spread kept)", /\.\.\.draft,/.test(products) && /variants: draft\.variants\.map/.test(products));
+check("every saved field still reaches the save call (draft spread kept)", /\.\.\.draft,/.test(products) && /variants: variantsToSave\(draft\.variants, stockShown\)/.test(products) && /\.\.\.variant,/.test(fs.readFileSync("src/lib/productForm.ts", "utf8")));
 
 check("menu has a More pages toggle with aria-expanded", /aria-expanded=\{showMore\}/.test(nav) && /More pages/.test(nav) && !/aria-controls/.test(nav));
 check("advanced pages are hidden on desktop only until toggled", /\.commerce-nav-more:not\(\.is-shown\) \{ display: none; \}/.test(css));

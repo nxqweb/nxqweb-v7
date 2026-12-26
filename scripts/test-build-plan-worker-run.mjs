@@ -23,6 +23,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 // 1. The tidying itself
 check("a service typed twice counts once, the first spelling stays", same(cleanServices(["Mowing", "mowing", "Edging"]), ["Mowing", "Edging"]));
 check("double spaces, links, brackets and single letters are left out", same(cleanServices(["Tree  trimming", "Candles <8oz>", "Menus https://example.com/menu", "x", "", null]), ["Tree trimming", "Candles 8oz", "Menus"]));
+check("one letter is a service when it is all the client wrote, a lone sign is not", same(cleanServices(["x", ""]), ["x service"]) && same(cleanServices(["-", "*"]), []));
 check("a whole sentence as a service is cut at a word", (() => { const [name] = cleanServices([`We trim ${"tall trees and ".repeat(12)}`]); return name.length <= 120 && /(tall|trees|and)$/.test(name); })());
 check("ordinary services are untouched", same(cleanServices(["Tree trimming", "24-hour plumbing", "Rock & roll lessons"]), ["Tree trimming", "24-hour plumbing", "Rock & roll lessons"]));
 check("cutting never leaves half a word or a loose comma", clipWords("one two, three", 9) === "one two" && clipWords("short", 9) === "short");

@@ -29,14 +29,17 @@ const atLeastTwo = (value, extra) => (value.length === 1 ? `${value} ${extra}` :
 export function cleanServices(items) {
   const seen = new Set();
   const kept = [];
+  let short = "";
   for (const item of Array.isArray(items) ? items : []) {
     const name = clipWords(looseColon(oneLine(item)).replace(/(?:https?:\/\/|javascript:|data:|mailto:|tel:)\S*/gi, " ").replace(/[<>]/g, " "), SERVICE_MAX);
     const key = name.toLowerCase();
+    if (name.length === 1 && /[\p{L}\p{N}]/u.test(name)) short ||= name;
     if (name.length < 2 || seen.has(key)) continue;
     seen.add(key);
     kept.push(name);
   }
-  return kept;
+  // A stray letter is dropped, but when it is all the client wrote it is their service: without one the whole plan stops.
+  return kept.length || !short ? kept : [atLeastTwo(short, "service")];
 }
 
 /** The input part of the build-plan task. A very short answer gets its question put in front, so the AI reads what the client meant and the length rule is met. */

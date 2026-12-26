@@ -189,6 +189,14 @@ const mine = { slug: "card-shop", sessionId: "cs_test_Pretend1" };
   check("the next try after leaving starts fresh", (await core.startCardOrder(basket, w.deps, config())).reason === "start_again");
 }
 {
+  // The order was saved, Stripe was never reached, and the shopper presses pay again much later: too late for that checkout's page.
+  const late = world({ order: { expires_at: NOW + 30 * 60 } });
+  const answer = await core.startCardOrder(basket, late.deps, config());
+  check("a checkout saved long ago without a page frees its stock and starts fresh, without asking Stripe for one", answer.reason === "start_again" && late.db.row.status === "failed" && late.fake.log.length === 0);
+  const inTime = world({ order: { expires_at: NOW + 40 * 60 } });
+  check("a retry a few minutes later still gets the same checkout's page", (await core.startCardOrder(basket, inTime.deps, config())).state === "pay");
+}
+{
   const w = await opened(); w.fake.payNow(mine.sessionId);
   const left = await core.leaveCardOrder(mine, w.deps, config());
   check("pressing Back right after paying still ends as paid, never as cancelled", left.state === "paid" && w.db.did("closed") === 0 && w.db.row.status === "paid", JSON.stringify(left));
