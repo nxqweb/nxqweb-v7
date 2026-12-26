@@ -1,4 +1,4 @@
--- DRAFT 82 (2026-12-26, NOT applied): two orders that got stuck can be finished. One function, no table or column changes.
+-- 354 (promoted from draft 82, owner yes 2026-12-26; NOT applied until the guarded staging run): two orders that got stuck can be finished. One function, no table or column changes.
 -- 1. An order with a product whose stock is not counted (made to order) could never be marked delivered: the store looked for stock that is not kept. Now such a product is
 --    left alone, and only products with counted stock are checked and taken off.
 -- 2. An order that was paid outside the store and then cancelled stayed "paid" for good. Now it can be marked refunded once the client gave the money back. No money moves here.
