@@ -61,4 +61,4 @@ Known limits:
 2. A client can ask for a part in the portal.
 3. Every page of every part is ready right after sign-up.
 
-Test: `docs/drafts/migrations/66_parts_of_one_site.test.sql`, run by `node scripts/test-local-full-schema.mjs`. Shop, Book and the ticket: `npm run test:site-parts`, `npm run test:site-ticket`, and in a real browser `node scripts/manual/site-parts-e2e.mjs`.
+Test: `scripts/sql/local-full-schema/regression/344_parts_of_one_site.test.sql`, run by `node scripts/test-local-full-schema.mjs`. Shop, Book and the ticket: `npm run test:site-parts`, `npm run test:site-ticket`, and in a real browser `node scripts/manual/site-parts-e2e.mjs`.

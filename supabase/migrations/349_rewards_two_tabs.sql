@@ -1,4 +1,4 @@
--- Draft 78: opening Rewards twice at the same moment works. NOT promoted, NOT applied; needs the owner's yes.
+-- 349 (promoted from draft 78, owner yes; NOT applied until the guarded staging run). opening Rewards twice at the same moment works.
 -- Why: the first visit to the Rewards page makes the client's referral code. Two tabs (or a double load) could both see "no code yet" and both add one; the second got a database error and an
 -- empty page until the next reload. Nothing was ever saved twice: the table allows one code per client.
 -- What: the second one now uses the code the first one made. Only this one function is replaced, with the text of migration 332 and two changed lines. No table, column, policy or grant changes.

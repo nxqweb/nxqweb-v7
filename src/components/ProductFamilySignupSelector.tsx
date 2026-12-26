@@ -4,6 +4,18 @@ import {
   productFamilyCatalog as PRODUCT_FAMILIES,
 } from "../lib/productCatalog";
 
+// One line about what comes next; also on the home page.
+export function ReceptionistSoonBar() {
+  return (
+    <div className="px-soon-bar" data-px-reveal role="note">
+      <PhoneCall size={20} aria-hidden="true" />
+      <strong>Terium AI Receptionist</strong>
+      <span className="px-soon-tag">Coming soon</span>
+      <span>An AI assistant that answers your business calls, takes messages and booking requests, and sends you a summary of every call. Use it with a Terium website or on its own.</span>
+    </div>
+  );
+}
+
 export function ProductFamilySignupSelector() {
   const visibleFamilies = PRODUCT_FAMILIES.filter((family) => family.status !== "private");
 
@@ -15,12 +27,7 @@ export function ProductFamilySignupSelector() {
         Terium-Business is available now. Upcoming systems stay visible so you can see what is next, while signup remains limited to client-ready experiences.
       </p>
 
-      <div className="px-soon-bar" data-px-reveal role="note">
-        <PhoneCall size={20} aria-hidden="true" />
-        <strong>Terium AI Receptionist</strong>
-        <span className="px-soon-tag">Coming soon</span>
-        <span>An AI assistant that answers your business calls, takes messages and booking requests, and sends you a summary of every call. Use it with a Terium website or on its own.</span>
-      </div>
+      <ReceptionistSoonBar />
 
       <div className="px-grid4">
         {visibleFamilies.map((family, index) => {

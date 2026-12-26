@@ -7,7 +7,8 @@ const items = [
   {
     icon: Lock,
     title: "Every business is kept separate",
-    body: "Each client workspace is protected by database-level access rules, so one business cannot see another business's information.",
+    first: true,
+    body: "The database itself keeps clients apart, so one business cannot see another business's information.",
   },
   {
     icon: ShieldCheck,
@@ -21,12 +22,14 @@ const items = [
   },
   {
     icon: Eye,
-    title: "Tracking is tier-gated and consent-gated",
-    body: "Advanced behavior tracking is only available on the tiers that include it, and it stays consent-gated rather than being silently switched on.",
+    title: "Tracking only with a yes",
+    first: true,
+    body: "Detailed visitor tracking only runs on the plans that include it, and only for visitors who agree.",
   },
   {
     icon: Globe2,
     title: "You own your domain",
+    first: true,
     body: clientDomainPolicy.summary,
   },
   {
@@ -46,13 +49,16 @@ export function SecurityBand() {
           Here is how Terium Web is designed, in plain language. Security is an ongoing practice, so this describes our approach rather than promising that nothing can ever go wrong.
         </p>
         <div className="px-grid3">
-          {items.map(({ icon: Icon, title, body }) => (
+          {items.filter((item) => item.first).map(({ icon: Icon, title, body }) => (
             <article className="px-card" data-px-reveal data-px-spot key={title}>
               <Icon size={24} />
               <h3>{title}</h3>
               <p>{body}</p>
             </article>
           ))}
+        </div>
+        <div className="px-faq" data-px-reveal>
+          {items.filter((item) => !item.first).map(({ title, body }) => <details key={title}><summary>{title}</summary><p>{body}</p></details>)}
         </div>
       </div>
     </section>

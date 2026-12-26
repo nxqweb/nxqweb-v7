@@ -39,7 +39,13 @@ check("no guarantee, certification or audit claims on public pages", !/guarante(
 check("security band says it describes the approach, not a guarantee", /rather than promising that nothing can ever go wrong/.test(security));
 check("home keeps the owner-review and managed-service promises", /Owner-reviewed where it matters/.test(home) && /managed website/i.test(home));
 check("the portal preview is labeled as illustrative sample data", /shown with illustrative sample data/i.test(demo) && /ILLUSTRATIVE sample data/.test(demo) && !/supabase|fetch\(/i.test(demo));
-check("the example site on the home page is labeled as an example", /Example site for illustration only/.test(home));
+// The made-up site drawn on the home page left it on 2026-12-26; the page links to the examples instead, and those say what they are.
+const examples = read("src/pages/PublicExamples.tsx");
+check("the home page sends people to the examples, and every example is labeled as one", home.includes('href="/examples"') && /fictional businesses<\/strong>/.test(examples) && /not client work/.test(examples) && examples.includes('<span className="px-badge">Example site</span>'));
+// Owner's pick 2026-12-26: a shorter home page, plans near the top, nothing told twice.
+const place = (id) => home.indexOf(`id="${id}"`);
+check("the plans come right after what you get, before the portal preview and the steps", place("systems") > 0 && place("systems") < place("pricing") && place("pricing") < Math.min(place("workspace"), place("process")) && [...home.slice(place("systems"), place("pricing")).matchAll(/<section\b/g)].length === 1);
+check("the long plan table is folded away and still on the page", /<details className="px-card px-cmp"[^>]*>\s*<summary>Compare the plans side by side<\/summary>[\s\S]*?<table[\s\S]*?<\/table>[\s\S]*?<\/details>/.test(home));
 check("the Trusted-by list ships empty and renders nothing while empty", /clientResults: ClientResult\[\] = \[\];/.test(proof) && /if \(clientResults\.length === 0\) return null;/.test(trusted));
 check("home has no external links or scripts", !/https?:\/\//.test(home.replace(/\/\/ .*$/gm, "")) );
 

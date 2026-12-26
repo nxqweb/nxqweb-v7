@@ -1,4 +1,4 @@
--- Test for draft 66 (parts of one site): every mix of website, store and booking. Rolled-back transaction. Must end by selecting DRAFT_TEST_OK.
+-- Regression test for migration 344 (promoted from draft 66) (parts of one site): every mix of website, store and booking. Rolled-back transaction. Must end by selecting DRAFT_TEST_OK.
 begin;
 select set_config('request.jwt.claim.role', 'service_role', true);
 

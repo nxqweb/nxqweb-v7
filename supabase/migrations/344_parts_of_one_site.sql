@@ -1,6 +1,6 @@
--- DRAFT 66 (2026-12-25, NOT a real migration, NOT applied): a client can hold a website, a store and booking in any mix, and each part follows what the client pays for.
+-- 344 (promoted from draft 66, owner yes; NOT applied until the guarded staging run). a client can hold a website, a store and booking in any mix, and each part follows what the client pays for.
 -- Owner decision 2026-12-25: "One ticket" (website, store and booking on one site). This is the first step, the base; it changes no price and nothing a visitor sees.
--- Test: 66_parts_of_one_site.test.sql (every mix). Guide: docs/ONE_SITE_PARTS.md.
+-- Test: 344_parts_of_one_site.test.sql (every mix). Guide: docs/ONE_SITE_PARTS.md.
 --
 -- WHAT IT DOES:
 --  1. The store follows client_products (migration 312) and no longer only the main plan: the store area, its setup sheet and its product limits work for a store that was added on top.

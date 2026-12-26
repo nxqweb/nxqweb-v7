@@ -11,5 +11,5 @@ export const appConfig = {
 
 export const clientDomainPolicy = {
   ownership: "client_owned" as const,
-  summary: "Clients purchase, own, and renew their own domains. Terium Web only provides connection instructions, verifies DNS, and monitors SSL.",
+  summary: "You buy your domain in your own name and keep it. We show you the settings, connect it and keep an eye on it.",
 };

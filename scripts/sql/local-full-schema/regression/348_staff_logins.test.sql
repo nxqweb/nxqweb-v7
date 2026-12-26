@@ -1,4 +1,4 @@
--- Sidecar test for draft 76 (staff logins). Rolled-back transaction. Must end by selecting DRAFT_TEST_OK.
+-- Regression test for migration 348 (promoted from draft 76) (staff logins). Rolled-back transaction. Must end by selecting DRAFT_TEST_OK.
 -- Two made-up businesses, one login per role in the first, and every way in that must stay shut.
 begin;
 create function pg_temp.has_products() returns trigger language plpgsql as $has$ begin insert into public.client_products (client_id, product_family_slug) values (new.id, 'commerce'), (new.id, 'booking') on conflict do nothing; return new; end $has$;

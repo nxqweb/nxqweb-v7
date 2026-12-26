@@ -107,22 +107,6 @@ export function useCountUp() {
   }, []);
 }
 
-// Highlights the matching lifecycle stage while its text scrolls past the middle of the screen.
-export function useStoryStage(onStage: (index: number) => void) {
-  useEffect(() => {
-    const items = Array.from(document.querySelectorAll<HTMLElement>("[data-px-story]"));
-    if (!items.length || typeof IntersectionObserver === "undefined") return;
-    const observer = new IntersectionObserver(
-      (entries) => entries.forEach((entry) => {
-        if (entry.isIntersecting) onStage(items.indexOf(entry.target as HTMLElement));
-      }),
-      { rootMargin: "-40% 0px -45% 0px" }
-    );
-    items.forEach((item) => observer.observe(item));
-    return () => observer.disconnect();
-  }, [onStage]);
-}
-
 // Spotlight that follows the pointer over cards and plans (fine pointers only).
 export function usePointerSpotlight() {
   useEffect(() => {
