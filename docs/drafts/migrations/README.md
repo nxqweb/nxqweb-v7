@@ -197,4 +197,4 @@ Draft 79 (automatic messages in plain words) was promoted on 2026-12-26 (UTC, ow
 
 Draft 82 (finishing every order) was promoted on 2026-12-26 (UTC, owner said yes in chat) to real migration `354_finish_every_order`; its test now lives in `scripts/sql/local-full-schema/regression/`. APPLIED to staging 2026-12-26 (UTC), run #390.
 
-Draft 83 (moving an appointment, came or did not come) was promoted on 2026-12-26 (UTC, owner said yes in chat) to real migration `355_after_the_booking`; its test now lives in `scripts/sql/local-full-schema/regression/`. NOT applied until the guarded run.
+Draft 83 (moving an appointment, came or did not come) was promoted on 2026-12-26 (UTC, owner said yes in chat) to real migration `355_after_the_booking`; its test now lives in `scripts/sql/local-full-schema/regression/`. APPLIED to staging 2026-12-26 (UTC), run #392.
