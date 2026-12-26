@@ -172,4 +172,4 @@ Draft 38 (company name in one place, now Terium) was promoted on 2026-12-24 (own
 
 Draft 59 (every upload passes the safety check first) was promoted on 2026-12-26 (UTC, owner said yes in chat) to real migration `334_photo_safety_gate`; its test now lives in `scripts/sql/local-full-schema/regression/`. APPLIED to staging 2026-12-26 (UTC), run #375.
 
-Draft 53 (client domains connect without an approval card) was promoted on 2026-12-26 (UTC, owner said yes in chat) to real migration `335_client_domains_automatic`; its test now lives in `scripts/sql/local-full-schema/regression/`. NOT applied until the guarded run.
+Draft 53 (client domains connect without an approval card) was promoted on 2026-12-26 (UTC, owner said yes in chat) to real migration `335_client_domains_automatic`; its test now lives in `scripts/sql/local-full-schema/regression/`. APPLIED to staging 2026-12-26 (UTC), run #378.
