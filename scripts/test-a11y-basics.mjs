@@ -30,7 +30,10 @@ const css = fs.readFileSync("src/styles/final-frontend-polish.css", "utf8");
 check("a screen-reader-only text class exists", /\.sr-only \{[^}]*clip: rect\(0, 0, 0, 0\);[^}]*\}/.test(css));
 check("the plans page and the signup page have a page heading", /<h1 className="sr-only">Terium Web service levels and plans<\/h1>/.test(fs.readFileSync("src/pages/PublicPlans.tsx", "utf8")) && /<h1 className="sr-only">Create your Terium Web client account<\/h1>/.test(fs.readFileSync("src/pages/PortalSignup.tsx", "utf8")));
 const home = fs.readFileSync("src/pages/PublicHome.tsx", "utf8");
-check("the decorative home groups with labels are marked as images", /className="px-dotsrow" role="img" aria-label=/.test(home) && /className="px-devs" data-px-reveal role="img" aria-label=/.test(home));
+// The two pictures this used to name left the page on 2026-12-26. The rule stays for every group on it: a label on a plain div or span is only read out when the element has a role.
+const homeParts = home + ["PortalPreviewDemo", "SecurityBand", "FoundingClientProgram", "ProductFamilySignupSelector"].map((name) => fs.readFileSync(`src/components/${name}.tsx`, "utf8")).join("\n");
+const labelledGroups = [...homeParts.matchAll(/<(?:div|span)\b[^>]*\baria-label=[^>]*>/g)].map((m) => m[0]);
+check("every labelled group on the home page says what it is", labelledGroups.length > 0 && labelledGroups.every((tag) => /\brole="/.test(tag)), labelledGroups.filter((tag) => !/\brole="/.test(tag)).join(" | "));
 check("every page component that renders a page has exactly one top-level heading source (sanity: client Commerce pages each have an h1)", fs.readdirSync("src/pages").filter((f) => /^ClientCommerce.*\.tsx$/.test(f)).every((f) => /<h1\b/.test(fs.readFileSync(`src/pages/${f}`, "utf8"))));
 
 console.log(failures ? `\n${failures} check(s) failed.` : "\nAll a11y-basics checks passed (offline).");

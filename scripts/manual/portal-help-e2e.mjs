@@ -72,6 +72,8 @@ await page.waitForTimeout(200);
 ok("the dialog is closed", (await page.locator("dialog[open]").count()) === 0);
 // help word on the SEO page
 await page.goto(base + "/", { waitUntil: "networkidle" });
+// The plan table is folded away until someone opens it.
+await page.getByText("Compare the plans side by side").click();
 await page.getByRole("button", { name: "What is SEO?" }).first().click();
 ok("the ? button shows the meaning and Escape hides it", (await page.getByRole("note").filter({ hasText: "search engine optimization" }).count()) === 1);
 await page.keyboard.press("Escape");
