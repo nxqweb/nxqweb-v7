@@ -1,7 +1,7 @@
--- DRAFT 83 (2026-12-26, NOT applied): what happens to an appointment after it is confirmed. One new column, two new functions, small additions to five.
+-- DRAFT 83 (2026-12-26, NOT applied): what happens to an appointment after it is confirmed. One new column, two new functions, small additions to four.
 -- 1. Move: the business gives a confirmed appointment another time in one step. The new time is checked like any other, so nothing can overlap, and the customer hears it when emails to
 --    customers are on. Until now the business had to cancel, and the customer had to ask again from the start.
--- 2. Came or did not come: written down after the start time. Somebody who did not come is not on the list of people to ask for a review.
+-- 2. Came or did not come: written down after the start time. Draft 43 (who to ask for a review) already leaves out somebody who did not come, whichever of the two is applied first.
 -- 3. When the business cancels a confirmed appointment, the request is cancelled with it. Until now it went back to "new", and the customer who looked it up read "Waiting for the business".
 -- 4. A request the customer once cancelled and the business opened again no longer counts as cancelled by the customer the next time, so the customer does hear about that.
 -- The booking page works with and without this: it shows the new buttons only when the new column is there. No server function has to be deployed for it.
@@ -179,61 +179,6 @@ begin
     where request_id = request_id_value and workspace_id = workspace.id and status = 'confirmed';
   end if;
   return jsonb_build_object('ok', true, 'status', status_value);
-end;
-$$;
-
-create or replace function public.list_my_review_asks()
-returns jsonb
-language plpgsql
-stable security definer
-set search_path = public
-as $$
-declare
-  client_uuid uuid := public.current_client_id();
-  settings public.client_review_settings%rowtype;
-begin
-  if client_uuid is null then raise exception 'Client workspace not found.'; end if;
-  if not public.client_has_product(client_uuid, 'booking') then return jsonb_build_object('available', false); end if;
-  select * into settings from public.client_review_settings where client_id = client_uuid;
-
-  return (
-    with ended as (
-      select a.id, a.ends_at, w.timezone, q.contact_name, q.contact_email, q.contact_phone, coalesce(s.name, '') as service_name,
-             public.nxq_review_contact_keys(client_uuid, q.contact_email, q.contact_phone) as keys
-      from public.booking_confirmed_appointments a
-      join public.booking_workspaces w on w.id = a.workspace_id
-      join public.booking_appointment_requests q on q.id = a.request_id
-      left join public.booking_service_definitions s on s.id = a.service_definition_id
-      where a.client_id = client_uuid and a.status = 'confirmed' and a.ends_at <= now() and a.ends_at > now() - interval '30 days'
-        and q.status not in ('cancelled', 'declined', 'no_show') and a.visit_outcome is distinct from 'no_show'
-        and not exists (select 1 from public.client_review_asks k where k.appointment_id = a.id)
-    ), open_asks as (
-      select e.*, row_number() over (partition by e.keys[1] order by e.ends_at desc, e.id) as nth
-      from ended e
-      where cardinality(e.keys) > 0
-        and not exists (
-          select 1 from public.client_review_asks k
-          where k.client_id = client_uuid and k.contact_keys && e.keys
-            and (k.reason = 'do_not_contact' or (k.outcome = 'asked' and k.marked_at > now() - interval '180 days'))
-        )
-    ), listed as (
-      select * from open_asks where nth = 1 order by ends_at desc, id limit 50
-    )
-    select jsonb_build_object(
-      'available', true,
-      'review_url', settings.review_url,
-      'business_name', settings.business_name,
-      'people', coalesce((select jsonb_agg(jsonb_build_object('appointment_id', l.id, 'name', l.contact_name, 'email', l.contact_email, 'phone', l.contact_phone,
-        'service_name', l.service_name, 'ended_at', l.ends_at, 'timezone', l.timezone) order by l.ends_at desc, l.id) from listed l), '[]'::jsonb),
-      'recent', coalesce((select jsonb_agg(jsonb_build_object('appointment_id', r.appointment_id, 'outcome', r.outcome, 'reason', r.reason, 'channel', r.channel, 'marked_at', r.marked_at, 'name', r.name) order by r.marked_at desc)
-        from (select k.appointment_id, k.outcome, k.reason, k.channel, k.marked_at, q.contact_name as name
-              from public.client_review_asks k
-              left join public.booking_confirmed_appointments a on a.id = k.appointment_id
-              left join public.booking_appointment_requests q on q.id = a.request_id
-              where k.client_id = client_uuid order by k.marked_at desc limit 10) r), '[]'::jsonb),
-      'asked_last_30_days', (select count(*) from public.client_review_asks k where k.client_id = client_uuid and k.outcome = 'asked' and k.marked_at > now() - interval '30 days')
-    )
-  );
 end;
 $$;
 

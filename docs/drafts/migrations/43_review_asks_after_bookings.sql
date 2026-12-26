@@ -70,6 +70,7 @@ begin
       left join public.booking_service_definitions s on s.id = a.service_definition_id
       where a.client_id = client_uuid and a.status = 'confirmed' and a.ends_at <= now() and a.ends_at > now() - interval '30 days'
         and q.status not in ('cancelled', 'declined', 'no_show')
+        and to_jsonb(a)->>'visit_outcome' is distinct from 'no_show' -- noted by the business (draft 83); reads as empty while that column is not there
         and not exists (select 1 from public.client_review_asks k where k.appointment_id = a.id)
     ), open_asks as (
       select e.*, row_number() over (partition by e.keys[1] order by e.ends_at desc, e.id) as nth

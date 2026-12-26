@@ -26,7 +26,7 @@ box = page.getByTestId("booking-appointments");
 await shot(page, "booking-after");
 ok("the appointment that already started asks how it went and cannot be cancelled any more", (await page.getByTestId("booking-past").getByRole("button", { name: /did not come/ }).count()) === 1 && (await page.getByTestId("booking-past").getByRole("button", { name: /Cancel/ }).count()) === 0);
 await page.getByTestId("booking-past").getByRole("button", { name: /did not come/ }).click();
-await page.getByText("Noted. They are not on your list").waitFor();
+await page.getByText("Noted. Only you see this.").waitFor();
 await page.getByTestId("booking-past").evaluate((el) => { el.open = true; });
 ok("did not come is shown and can be undone", (await page.getByTestId("booking-visit").textContent()) === "They did not come." && (await box.getByRole("button", { name: /Undo/ }).count()) === 1);
 

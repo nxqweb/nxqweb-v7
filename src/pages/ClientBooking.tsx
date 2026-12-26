@@ -187,7 +187,7 @@ export function ClientBooking({ gateway }: { gateway: OwnerBookingGateway | null
   }
   function markVisit(appointment: AppointmentRow, outcome: VisitOutcome) {
     const mark = appointmentsApi?.markVisit;
-    if (mark) void run(`appt-${appointment.id}`, async () => { await mark(appointment.id, outcome); await loadAppointments(); }, outcome === "no_show" ? "Noted. They are not on your list of people to ask for a review." : outcome ? "Noted." : "Note taken away.", friendlyAppointmentError);
+    if (mark) void run(`appt-${appointment.id}`, async () => { await mark(appointment.id, outcome); await loadAppointments(); }, outcome ? "Noted. Only you see this." : "Note taken away.", friendlyAppointmentError);
   }
   // Used for the times to come and for the past week.
   function appointmentItem(appointment: AppointmentRow) {
@@ -271,7 +271,7 @@ export function ClientBooking({ gateway }: { gateway: OwnerBookingGateway | null
             ))}
             {past.length > 0 ? <details data-testid="booking-past" open={past.some((row) => !row.outcome)}>
               <summary>How did these go? ({past.length} in the past week)</summary>
-              <p className="subtle">Only you see this. Somebody who did not come is not on your list of people to ask for a review.</p>
+              <p className="subtle">Only you see this.</p>
               {groupAppointmentsByDay(past, setup.timezone).reverse().map((group) => <div key={group.dateKey}><h3>{group.label}</h3><ul className="assistant-list" style={{ listStyle: "none", paddingLeft: 0 }}>{group.rows.map(appointmentItem)}</ul></div>)}
             </details> : null}
           </section>

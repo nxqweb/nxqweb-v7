@@ -28,7 +28,7 @@ end $f$;
 do $$
 declare
   u1 uuid := 'eeeeeeee-0000-0000-0000-0000000083a1'; u2 uuid := 'eeeeeeee-0000-0000-0000-0000000083a2'; ws public.booking_workspaces%rowtype; kim uuid;
-  a uuid; b uuid; c uuid; d uuid; k uuid; x public.booking_confirmed_appointments%rowtype; y public.booking_confirmed_appointments%rowtype; at timestamptz; r jsonb; m record; q public.booking_appointment_requests%rowtype;
+  a uuid; b uuid; c uuid; d uuid; k uuid; x public.booking_confirmed_appointments%rowtype; y public.booking_confirmed_appointments%rowtype; at timestamptz; r jsonb; m record; q public.booking_appointment_requests%rowtype; reviews boolean;
 begin
   select * into ws from public.booking_workspaces where public_slug = 'after-barbers';
   insert into public.booking_staff_profiles(workspace_id, client_id, project_id, staff_key, display_name, status) values (ws.id, ws.client_id, ws.project_id, 'kim', 'Kim', 'active') returning id into kim;
@@ -70,12 +70,13 @@ begin
   perform public.move_my_booking_appointment((pg_temp.appt(k)).id, y.starts_at);
   if (pg_temp.appt(k)).resource_id <> kim then raise exception 'Kim keeps the appointment'; end if;
 
-  -- came or not: only after it started, and nobody who stayed away is asked for a review
+  -- came or not: only after it started. Where draft 43 is applied too, nobody who stayed away is asked for a review
   perform pg_temp.must_fail(format('select public.mark_my_booking_visit(%L, ''no_show'')', y.id), 'not started');
   update public.booking_confirmed_appointments set starts_at = starts_at - interval '9 days', ends_at = ends_at - interval '9 days', blocked_during = tstzrange(starts_at - interval '9 days', ends_at - interval '9 days', '[)') where id = y.id;
-  if not public.list_my_review_asks()->'people' @> jsonb_build_array(jsonb_build_object('appointment_id', y.id)) then raise exception 'a finished visit is on the review list'; end if;
+  reviews := to_regprocedure('public.list_my_review_asks()') is not null;
+  if reviews then execute 'select public.list_my_review_asks()' into r; if not r->'people' @> jsonb_build_array(jsonb_build_object('appointment_id', y.id)) then raise exception 'a finished visit is on the review list'; end if; end if;
   perform public.mark_my_booking_visit(y.id, 'no_show');
-  if public.list_my_review_asks()->'people' @> jsonb_build_array(jsonb_build_object('appointment_id', y.id)) then raise exception 'no review from somebody who did not come'; end if;
+  if reviews then execute 'select public.list_my_review_asks()' into r; if r->'people' @> jsonb_build_array(jsonb_build_object('appointment_id', y.id)) then raise exception 'no review from somebody who did not come'; end if; end if;
   perform pg_temp.must_fail(format('select public.mark_my_booking_visit(%L, ''late'')', y.id), 'Choose came');
   perform public.mark_my_booking_visit(y.id, 'came'); perform public.mark_my_booking_visit(y.id, null);
   if (pg_temp.appt(b)).visit_outcome is not null then raise exception 'the note can be taken away'; end if;
