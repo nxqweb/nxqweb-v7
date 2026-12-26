@@ -41,7 +41,7 @@ export function plainAutomaticText(text: string, companyName: string): string {
 
 type Message = { sender_type: string; message: string; created_at: string };
 
-// website: false for a client who only has a store or a booking page. They got reminders about a website they never bought (stopped by draft 79), so those are not shown.
+// website: false for a client who only has a store or a booking page. They got reminders about a website they never bought (stopped by migration 353), so those are not shown.
 export function tidyMessages<T extends Message>(messages: T[], options: { website: boolean; companyName: string }): T[] {
   const newest = new Map<string, string>();
   const sameThing = (text: string) => (newReminder.test(text) ? "reminder" : text); // a reminder about two answers and a later one about the last answer are one story

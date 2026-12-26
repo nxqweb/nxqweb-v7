@@ -1,4 +1,4 @@
--- DRAFT 79 (not applied). Automatic messages in plain words, only for things a client has, and not over and over.
+-- Migration 353 (promoted from draft 79 on 2026-12-26, owner said yes in chat). Automatic messages in plain words, only for things a client has, and not over and over.
 -- Found 2026-12-26 on staging: a store client got the same reminder about a website they never bought every three days, with the database's own word for the missing answer.
 -- What it changes:
 --   1. The website check (evaluate_client_onboarding) leaves clients without a website part alone and clears what it left behind on them. Their project and store are not touched.
@@ -11,7 +11,7 @@
 --   7. New account IDs start with TER- and existing NXQ- ones are renamed the same way. Nothing looks an account up by this text; rows are tied by their own id.
 -- Messages already sent are not changed or deleted; the portal shows the old ones in plain words (src/lib/plainMessages.ts).
 -- After it is applied: nothing to switch on. The pages work with and without it.
--- Undo: run the older text of the functions again (332, 335, 339, 344), drop the trigger nxq_notify_account_state and the three new functions, and set the default of nxq_accounts.nxq_id back.
+-- Undo: run the older text of the functions again (332, 335, 336, 339, 344), drop the trigger nxq_notify_account_state and the three new functions, and set the default of nxq_accounts.nxq_id back.
 
 -- A website is part of what this client has: a website plan or part that is not cancelled, a website that is already online, or no list of products at all (older accounts).
 create or replace function public.nxq_client_has_website_part(target_client_id uuid)
@@ -845,6 +845,38 @@ begin
     'superseded_pending_setup_reviews',superseded_review_count,
     'message',client_row.business_name||': targeted setup information requested for '||field_label_value||'.'
   );
+end;
+$function$;
+
+-- nxq_notify_client_message: it tells "one more detail needed" from an ordinary message by how the question starts, so it knows the new start too.
+CREATE OR REPLACE FUNCTION public.nxq_notify_client_message()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare who text := coalesce((select business_name from public.clients where id = new.client_id), 'A client');
+begin
+  if new.client_id is null then return null; end if;
+  if new.sender_type::text = 'client' then
+    if new.message like '[Activation request]%' then
+      perform public.nxq_account_notice(new.client_id, 'owner', 'account_owner_client_paid', 'A client says they paid', who || ' says they paid. Check the payment, then mark it received on your Billing page.', interval '1 hour');
+    elsif new.message like '[Payment request]%' then
+      perform public.nxq_account_notice(new.client_id, 'owner', 'account_owner_payment_link', 'A client wants to pay', who || ' asked how to pay for their plan.', interval '1 hour');
+    elsif new.message like '[Cancellation request]%' then
+      perform public.nxq_account_notice(new.client_id, 'owner', 'account_owner_cancel_request', 'A client asked to cancel', who || ' asked to cancel their plan.', interval '1 hour');
+    else
+      perform public.nxq_account_notice(new.client_id, 'owner', 'account_owner_client_message', 'New client message', who || ' sent a message.', interval '15 minutes');
+    end if;
+  elsif new.sender_type::text = 'owner' then
+    if new.message like public.brand_company_name() || ' needs more setup information%' or new.message like 'We need one more detail from you. %' then
+      perform public.nxq_account_notice(new.client_id, 'client', 'account_more_info_needed', 'One more detail needed', public.brand_company_name() || ' needs one more detail before your website can be built. The question is at the top of your portal.', interval '1 minute');
+    else
+      perform public.nxq_account_notice(new.client_id, 'client', 'account_team_message', 'New message from the team', 'The ' || public.brand_company_name() || ' team wrote to you. Read it under Messages in your portal.', interval '15 minutes');
+    end if;
+  end if;
+  return null;
+exception when others then return null;
 end;
 $function$;
 

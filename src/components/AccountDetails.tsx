@@ -33,7 +33,7 @@ export function AccountDetails({ client, signInEmail, teriumId, website, website
     ["Phone", client.contactPhone || "Not filled in"],
     ["Sign-in email", signInEmail || "Not available"],
     ...(client.clientCode ? [["Client number", client.clientCode] as [string, string]] : []),
-    ...(teriumId && !teriumId.startsWith("NXQ-") ? [["Terium ID", teriumId] as [string, string]] : []), // an ID with the old company name waits for draft 79; the client number above it is enough until then
+    ...(teriumId && !teriumId.startsWith("NXQ-") ? [["Terium ID", teriumId] as [string, string]] : []), // an ID with the old company name waits for migration 353; the client number above it is enough until then
     ...(client.createdAt ? [["With us since", new Date(client.createdAt).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" })] as [string, string]] : []),
   ];
 

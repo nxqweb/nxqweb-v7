@@ -1,4 +1,4 @@
--- Sidecar test for draft 79 (automatic messages in plain words, only for what a client has, never over and over). Rolled-back transaction. Must end by selecting DRAFT_TEST_OK.
+-- Regression test for migration 353 (promoted from draft 79) (automatic messages in plain words, only for what a client has, never over and over). Rolled-back transaction. Must end by selecting DRAFT_TEST_OK.
 begin;
 select set_config('request.jwt.claim.role', 'service_role', true);
 insert into auth.users(id,instance_id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data) values
@@ -80,6 +80,17 @@ begin
   perform pg_temp.as_user('eeeeeeee-0000-0000-0000-0000000079a1'); j := public.current_client_launch_journey();
   if j->'next_action'->>'title' is distinct from 'Look at your new website' or not (j->>'attention_required')::boolean then raise exception 'look journey: % / %', j, public.current_client_site_look(); end if;
   perform pg_temp.as_user(null);
+
+  -- a question from the team is still announced as a question, in the new and in the old words
+  delete from public.notification_deliveries where client_id = site and template_key in ('account_more_info_needed', 'account_team_message');
+  insert into public.client_messages(client_id, sender_type, message) values (site, 'owner', 'We need one more detail from you. Business phone: which number?');
+  if pg_temp.notices(site, 'account_more_info_needed') <> 1 or pg_temp.notices(site, 'account_team_message') <> 0 then raise exception 'the new question is announced as a question'; end if;
+  delete from public.notification_deliveries where client_id = site and template_key = 'account_more_info_needed';
+  insert into public.client_messages(client_id, sender_type, message) values (site, 'owner', public.brand_company_name() || ' needs more setup information — Business phone: which number?');
+  if pg_temp.notices(site, 'account_more_info_needed') <> 1 then raise exception 'the old question too'; end if;
+  -- no message these functions write names the company, in the old words or the new
+  if exists (select 1 from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname in ('provision_commerce_onboarding', 'request_targeted_more_info', 'resolve_owner_commerce_review', 'route_data_subject_request', 'run_automation_worker', 'run_onboarding_automation')
+      and regexp_replace(p.prosrc, 'NXQ (WEB WEBSITE SETUP REPORT|TARGETED MORE INFO REQUEST|MORE INFO REQUEST)', '', 'g') ~ '(^|[^A-Za-z0-9_-])(NXQX?|Terium)([^A-Za-z0-9_]|$)') then raise exception 'a company name is written by hand'; end if;
 
   if exists (select 1 from public.nxq_accounts where nxq_id like 'NXQ-%') or not exists (select 1 from public.nxq_accounts where nxq_id like 'TER-%') then raise exception 'account ids'; end if;
   if pg_get_functiondef('public.notify_change_request_state()'::regprocedure) ~ 'has a preview' then raise exception 'the two in-between messages are gone'; end if;
