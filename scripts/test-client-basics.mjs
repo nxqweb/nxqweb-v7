@@ -1,7 +1,8 @@
 // Offline checks for the four basics (draft 55, owner chose them 2026-12-25): pay links, tax, receipts, the "one more detail" box, and who gets which email.
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { checkTax, isPlanPaymentLink, isTestPaymentLink, paymentRequestMessage, planPayHref, planPaymentFromRow, receiptNumber, receiptsFromRows } from "../src/lib/planPayment.ts";
+import { activationLabel, checkTax, isPlanPaymentLink, isTestPaymentLink, paymentRequestMessage, payStep, planPayHref, planPaymentFromRow, readPayMemory, receiptNumber, receiptsFromRows } from "../src/lib/planPayment.ts";
+import { activationRequestMessage } from "../src/lib/assistantAnswers.ts";
 import { CLIENT_EMAIL_TEMPLATES, ensureEmailCopies, OWNER_EMAIL_TEMPLATES } from "../supabase/functions/_shared/notification-email.ts";
 let n = 0;
 const ok = async (name, fn) => { await fn(); n++; console.log("PASS", name); };
@@ -25,6 +26,17 @@ await ok("the pay button carries the client's code and email, and a bad link giv
   assert.equal(planPaymentFromRow({}), null); assert.equal(planPaymentFromRow(null), null); assert.equal(planPaymentFromRow([]), null);
 });
 await ok("a late client never gets the link that starts a second monthly payment", () => assert.match(sql, /'pay_url', case when c\.billing_status::text in \('not_configured', 'activation_pending'\) and/));
+await ok("after paying, or opening the payment page, the pay button steps aside until the client asks for it back", () => {
+  const fresh = readPayMemory(null); const first = "2026-12-26T10:00:00.123456+00:00"; const later = "2026-12-28T10:00:00+00:00";
+  assert.equal(payStep(fresh, null), "pay");
+  assert.equal(payStep(fresh, first), "checking", "the message on file counts on a new device too");
+  assert.equal(payStep({ ...fresh, said: true }, undefined), "checking"); assert.equal(payStep({ ...fresh, opened: true }, null), "opened");
+  assert.equal(payStep(fresh, undefined), "unknown", "messages that could not be read are never taken for no payment");
+  const back = { ...fresh, dismissed: first };
+  assert.equal(payStep(back, first), "pay"); assert.equal(payStep(back, later), "checking", "saying it again counts again"); assert.equal(payStep({ ...back, opened: true }, first), "opened");
+  for (const junk of ["", "{", "[]", "7", '{"opened":"yes","said":1,"dismissed":4}']) assert.deepEqual(readPayMemory(junk), fresh, junk);
+  assert.ok(activationRequestMessage().startsWith(activationLabel));
+});
 await ok("receipts: both row shapes, no zero, failed or broken rows, tax only when it fits", () => {
   const rows = receiptsFromRows([{ id: "ab12-cd34-9", amount: "54.13", tax_amount: "4.13", currency: "usd", provider: "manual", paid_at: "2026-12-25T00:00:00Z" }, { id: "2", status: "active", amount: 50, recorded_at: "2026-11-25T00:00:00Z" }, { id: "3", status: "failed", amount: 50, recorded_at: "2026-11-25T00:00:00Z" }, { id: "4", amount: 0, paid_at: "x" }, { id: "5", amount: 5, tax_amount: 9, paid_at: "2026-11-25T00:00:00Z" }, null, "x"]);
   assert.deepEqual(rows.map((r) => [r.id, r.amount, r.tax, r.currency]), [["ab12-cd34-9", 54.13, 4.13, "USD"], ["2", 50, 0, "USD"], ["5", 5, 0, "USD"]]);

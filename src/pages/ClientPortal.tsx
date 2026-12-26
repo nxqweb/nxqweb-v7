@@ -47,7 +47,7 @@ import { parseLaunchJourney, type ClientLaunchJourney } from "../lib/clientJourn
 import { AssistantChat } from "../components/AssistantChat";
 import { PlanPayCard } from "../components/PlanPayCard";
 import { paymentRequestMessage } from "../lib/planPayment";
-import { activationRequestMessage, suggestedQuestions } from "../lib/assistantAnswers";
+import { suggestedQuestions } from "../lib/assistantAnswers";
 import { signOutToLogin } from "../lib/signOut";
 import { blockAnswer, inlineReportLines, lineAnswer, NO_SERVICE_AREA, serviceAreaAnswer } from "../lib/setupReportLines";
 import { COLON_STAND_IN, REVIEWS_LABEL, reviewsReportText } from "../../supabase/functions/_shared/reviews.mjs";
@@ -1084,20 +1084,8 @@ export function ClientPortal() {
     }
   }
 
-  // "I have paid" on the plan step (audit P0): one press asks a person to check the payment and switch the plan on. Only runs on the button press.
-  const [activationAsk, setActivationAsk] = useState<"idle" | "sending" | "sent" | "failed">("idle");
-  async function askForActivation() {
-    if (activationAsk === "sending" || activationAsk === "sent") return;
-    setActivationAsk("sending");
-    setActivationAsk((await sendToTeam(activationRequestMessage())) ? "sent" : "failed");
-  }
-
-  // The same button on the first card and on the wizard's last step.
-  const activationButton = (
-    <span className="client-control-row" data-testid="activation-request"><button className="icon-btn" type="button" disabled={!client || activationAsk === "sending" || activationAsk === "sent"} onClick={() => void askForActivation()}>{activationAsk === "sent" ? "Sent to the team" : activationAsk === "sending" ? "Sending..." : "I have paid: switch my plan on"}</button>{activationAsk === "sent" ? <small role="status">A person will check your payment and reply in your message history below.</small> : activationAsk === "failed" ? <small role="alert">That did not send. Nothing was sent. Please try again.</small> : null}</span>
-  );
-
-  const planPayCard = <PlanPayCard onAskForLink={() => sendToTeam(paymentRequestMessage())} paidButton={activationButton} price={Number(client?.monthly_price) || 0} />;
+  // What the plan costs, where to pay, and "I have paid" (audit P0), which only sends when it is pressed. The same card on the first card and on the wizard's last step.
+  const planPayCard = <PlanPayCard askMessage={paymentRequestMessage()} price={Number(client?.monthly_price) || 0} send={sendToTeam} />;
 
   // Used by the assistant chat: only runs when the client presses "Send this to the Terium team". Returns whether the message was sent.
   async function sendToTeam(text: string): Promise<boolean> {

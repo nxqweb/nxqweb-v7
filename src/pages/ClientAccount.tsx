@@ -19,10 +19,11 @@ const settingsLinks = [
   { href: "/client/billing", label: "Billing and cancelling", icon: ReceiptText },
 ];
 
-async function askForPaymentLink() {
+async function send(message: string) {
   if (!supabase) return false;
-  return !(await supabase.rpc("send_client_portal_message", { message_text: paymentRequestMessage() })).error;
+  return !(await supabase.rpc("send_client_portal_message", { message_text: message })).error;
 }
+const askForPaymentLink = () => send(paymentRequestMessage());
 
 function PlanCard({ account }: { account: Account }) {
   const { client, plan, planRead } = account;
@@ -43,7 +44,7 @@ function PlanCard({ account }: { account: Account }) {
       </div>
       {title ? <p className="subtle">{status.detail}</p> : null}
       {next.date || next.sentence ? <p className="account-next" data-testid="account-next">{next.date ? <>{pay.show && client.billingStatus !== "active" ? "Payment due" : "Next payment"}: <strong>{new Date(next.date).toLocaleDateString("en-US", { dateStyle: "long" })}</strong></> : next.sentence}</p> : null}
-      {title && pay.show ? <PlanPayCard firstPayment={pay.first} onAskForLink={askForPaymentLink} price={client.monthlyPrice ?? 0} /> : null}
+      {title && pay.show ? <PlanPayCard askMessage={paymentRequestMessage()} firstPayment={pay.first} price={client.monthlyPrice ?? 0} send={send} /> : null}
       {title ? <OneTimeAmounts onAskForLink={askForPaymentLink} /> : null}
       {includes.length ? <><h3>What is included</h3><ul className="account-includes">{includes.map((line) => <li key={line}><Check size={16} aria-hidden /><span>{line}</span></li>)}</ul></> : null}
       <div className="account-actions"><a className="wide-btn" href="/client/settings#plan">Change plan</a></div>

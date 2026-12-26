@@ -6,6 +6,7 @@ import { isOwnDomain, siteOrigin } from "./search-files.mjs";
 export const MAX_PAGES = 40;
 const AT_ONCE = 5; // a website is not hit with 40 requests at the same moment
 const MIN_WORDS = 25;
+const PARTS = ["/shop", "/book"]; // the client's store and booking page, forwarded from our app (site-parts.mjs)
 const PLACEHOLDER_TITLE = /^(Terium|NXQX?)-Business Site$/i;
 const flat = (value) => String(value ?? "").replace(/\s+/g, " ").trim();
 
@@ -70,6 +71,9 @@ const ISSUES = {
   main_address_wrong: ["canonical", "high", "A page points to another address", "This page tells search engines that a different website is the real one.", true],
 };
 
+// "/shop" as a main address means /shop on the address the page was asked at, which is how search engines read it.
+const resolved = (address, page) => { try { return new URL(address, page).toString(); } catch { return address; } };
+
 // Returns the summary saved on the maintenance task plus issues: [{ key, category, severity, title, summary, auto_fixable, pages }].
 export async function checkSearchSetup(address, read) {
   const base = siteOrigin(new URL(address).origin);
@@ -97,7 +101,8 @@ export async function checkSearchSetup(address, read) {
       const path = some[index];
       if (!got.ok) { add("page_closed", path); return; }
       const page = readPage(got.text);
-      pages.push({ path, ...page, hidden: page.hidden || /\bnoindex\b/i.test(got.headers?.get?.("x-robots-tag") ?? "") });
+      const address = page.address ? resolved(page.address, `${origin}${path}`) : "";
+      pages.push({ path, ...page, address, hidden: page.hidden || /\bnoindex\b/i.test(got.headers?.get?.("x-robots-tag") ?? "") });
     });
   }
 
@@ -111,7 +116,8 @@ export async function checkSearchSetup(address, read) {
     if (!page.description) add("description_missing", page.path);
     if (!page.headline) add("headline_missing", page.path);
     // A location page is written whole, no script adds anything: a short one is short because little was said about the place. That is advice (seo-advice.mjs), not a fault.
-    if ((page.words < MIN_WORDS && !page.path.startsWith("/locations/")) || page.services_empty) add("words_missing", page.path);
+    // The same goes for a store with no products yet; when its words are really missing, its name (the headline) is missing too.
+    if ((page.words < MIN_WORDS && !page.path.startsWith("/locations/") && !(PARTS.includes(page.path) && page.headline)) || page.services_empty) add("words_missing", page.path);
     if (listed && isOwnDomain(origin)) {
       if (!page.address) add("main_address_missing", page.path);
       else if (!page.address.startsWith(`${origin}/`)) add("main_address_wrong", page.path);

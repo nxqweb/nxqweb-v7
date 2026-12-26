@@ -30,6 +30,27 @@ export function planPayHref(options: PlanPaymentOptions, email: string | null): 
   return orderPaymentHref("stripe", options.payUrl, { orderNumber: options.reference, total: options.amount, currency: "USD", email });
 }
 
+// Whether the pay button may show. A client who paid must not be able to start a second monthly payment, and a person can need days to switch a plan on. So after "I have paid" (the
+// message on file counts on every page and device) or after the payment page was opened (only this browser knows), the button makes room for a question. The client can always get it back.
+export type PayMemory = { opened: boolean; said: boolean; dismissed: string }; // dismissed: when the "I have paid" message was sent that the client took back
+export type PayStep = "pay" | "opened" | "checking" | "unknown";
+export const payMemoryKey = (clientId: string) => `nxq-plan-pay-${clientId}`;
+export const activationLabel = "[Activation request]";
+
+export function readPayMemory(raw: string | null): PayMemory {
+  let value: Record<string, unknown> | null = null;
+  try { value = record(JSON.parse(raw || "null")); } catch { /* unreadable: nothing is remembered */ }
+  return { opened: value?.opened === true, said: value?.said === true, dismissed: words(value?.dismissed, 60) };
+}
+
+// saidPaidAt: when the newest "I have paid" message was sent, null when there is none, undefined when that could not be read.
+export function payStep(memory: PayMemory, saidPaidAt: string | null | undefined): PayStep {
+  const takenBack = Boolean(saidPaidAt) && Date.parse(saidPaidAt ?? "") <= Date.parse(memory.dismissed);
+  if (memory.said || (saidPaidAt && !takenBack)) return "checking";
+  if (memory.opened) return "opened";
+  return saidPaidAt === undefined ? "unknown" : "pay";
+}
+
 export function paymentRequestMessage(): string {
   return "[Payment request] I am ready to pay for my plan. Please send me a payment link.";
 }

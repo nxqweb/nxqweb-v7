@@ -104,7 +104,7 @@ begin
   r := public.save_my_booking_service('color', 'Hair color', 120);
   if jsonb_array_length(r->'services') <> 2 then raise exception 'two services expected: %', r; end if;
   r := public.save_my_booking_service('cut', 'Haircut (short)', 45, true);
-  if jsonb_array_length(r->'services') <> 2 or r->'services'->0->>'name' <> 'Haircut (short)' or (r->'services'->0->>'duration_minutes')::integer <> 45 then raise exception 'service update should replace, not duplicate: %', r; end if;
+  if jsonb_array_length(r->'services') <> 2 or (select count(*) from jsonb_array_elements(r->'services') s where s->>'service_key' = 'cut' and s->>'name' = 'Haircut (short)' and (s->>'duration_minutes')::integer = 45) <> 1 then raise exception 'service update should replace, not duplicate: %', r; end if;
   perform public.save_my_booking_service('cut', 'Haircut', 60);
   if not pg_temp.fails($q$select public.set_my_booking_public(true)$q$, 'opening hours first') then raise exception 'needs hours'; end if;
 

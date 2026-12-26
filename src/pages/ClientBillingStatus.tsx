@@ -97,11 +97,11 @@ export function ClientBillingStatus() {
     void loadBilling();
   }, []);
 
-  async function askForPaymentLink() {
+  async function send(message: string) {
     if (!supabase) return false;
-    const result = await supabase.rpc("send_client_portal_message", { message_text: paymentRequestMessage() });
-    return !result.error;
+    return !(await supabase.rpc("send_client_portal_message", { message_text: message })).error;
   }
+  const askForPaymentLink = () => send(paymentRequestMessage());
 
   const state = useMemo(() => {
     const status = client?.billing_status || "not_configured";
@@ -155,7 +155,7 @@ export function ClientBillingStatus() {
       tone: "info",
       icon: <Clock3 size={22} />,
       title: "Your plan is not active yet",
-      body: "Your plan switches on when your first payment arrives. If you have already paid, press \"I have paid\" in your client portal and a person will check it.",
+      body: "Your plan switches on when your first payment arrives. If you have already paid, press \"I have paid\" and a person will check it.",
     };
   }, [client]);
 
@@ -191,7 +191,7 @@ export function ClientBillingStatus() {
               </div>
             </section>
 
-            {pay.show ? <PlanPayCard firstPayment={pay.first} onAskForLink={askForPaymentLink} price={Number(client.monthly_price) || 0} /> : null}
+            {pay.show ? <PlanPayCard askMessage={paymentRequestMessage()} firstPayment={pay.first} price={Number(client.monthly_price) || 0} send={send} /> : null}
             <OneTimeAmounts onAskForLink={askForPaymentLink} />
 
             <PaymentReceipts businessName={client.business_name} />

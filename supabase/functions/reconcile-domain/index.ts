@@ -187,6 +187,21 @@ Deno.serve(async (request) => {
       return response({ ok: true, domain_id: domainId, ...result });
     };
 
+    // The site map, the main address on every page and the robots file still say the old address, so a website that is online gets one search refresh (build-business-seo-artifacts,
+    // which reads the address from Netlify itself and publishes nothing when nothing changed). One per job, however often the job is tried.
+    const refreshWebsite = async () => {
+      const queued = await admin.rpc("enqueue_automation_job", {
+        target_client_id: job.client_id,
+        target_project_id: job.project_id,
+        target_job_type: "website_project_seo_refresh",
+        target_idempotency_key: `project:${job.project_id}:domain:${job.id}`,
+        target_payload: { execution_target: "edge", requires_external_worker: true, source: "domain_changed", domain_id: domainId },
+        target_run_after: new Date(Date.now() + 60_000).toISOString(),
+        target_priority: 45,
+      });
+      if (queued.error) throw new Error(`Website refresh could not be queued: ${queued.error.message}`);
+    };
+
     // The owner stopped this domain. It comes off the website, and nothing starts it again except the owner.
     const stopped = domainRes.data.status === "failed";
     const saveStopped = async () => {
@@ -232,6 +247,7 @@ Deno.serve(async (request) => {
         if (!detach.ok || detached?.custom_domain === domain) throw new Error(`Netlify custom-domain removal failed (${detach.status}): ${String(detached?.message || "The domain is still attached.")}`);
       }
       const ownUrl = `https://${host}`;
+      if (deploymentRes.data.production_url === `https://${domain}`) await refreshWebsite(); // before the address is saved: a try that breaks here does it all again
       const deployment = await admin.from("project_deployment_configs").update({ production_url: ownUrl })
         .eq("project_id", job.project_id).eq("client_id", job.client_id).eq("production_url", `https://${domain}`);
       if (deployment.error) throw new Error(`Deployment URL persistence failed: ${deployment.error.message}`);
@@ -239,6 +255,28 @@ Deno.serve(async (request) => {
         .eq("project_id", job.project_id).eq("client_id", job.client_id).eq("monitored_url", `https://${domain}`);
       if (maintenance.error) throw new Error(`Maintenance URL persistence failed: ${maintenance.error.message}`);
       return await saveStopped();
+    }
+
+    // One domain leads per website. When another domain of this client took this one's place, this one stops here; without that the two would take the website from each other every day.
+    const saveReplaced = (name: string) => admin.from("client_domains").update({
+      status: "failed",
+      automation_enabled: false,
+      automation_state: "replaced",
+      dns_status: "unknown",
+      ssl_status: "unknown",
+      automation_error: null,
+      action_required_message: null,
+      last_checked_at: new Date().toISOString(),
+    }).eq("client_id", job.client_id).eq("domain_name", name);
+    const leading = typeof site?.custom_domain === "string" && site.custom_domain !== domain ? site.custom_domain : "";
+    if (leading && domainRes.data.automation_state === "connected") {
+      const other = await admin.from("client_domains").select("id,status").eq("client_id", job.client_id).eq("domain_name", leading).eq("automation_enabled", true).maybeSingle();
+      if (other.error) throw new Error(`Other domain lookup failed: ${other.error.message}`);
+      if (other.data && other.data.status !== "failed") {
+        const replaced = await saveReplaced(domain);
+        if (replaced.error) throw new Error(`Replaced domain state persistence failed: ${replaced.error.message}`);
+        return await finish({ domain_name: domain, domain_connected: false, replaced_by: leading });
+      }
     }
 
     // A domain that is already live: look, and change nothing while it still opens the website. One bad look can be a hiccup, so only the second in a row counts.
@@ -286,6 +324,10 @@ Deno.serve(async (request) => {
       });
       const updateBody = await readJson(updateSite);
       if (!updateSite.ok) throw new Error(`Netlify custom-domain assignment failed (${updateSite.status}): ${String(updateBody?.message || "Unknown error")}`);
+      if (leading) {
+        const replaced = await saveReplaced(leading);
+        if (replaced.error) throw new Error(`Replaced domain state persistence failed: ${replaced.error.message}`);
+      }
     }
 
     let sslRes: Response | null = null;
@@ -311,6 +353,7 @@ Deno.serve(async (request) => {
 
     if (sslRes?.ok) {
       const liveUrl = `https://${domain}`;
+      if (deploymentRes.data.production_url && deploymentRes.data.production_url !== liveUrl) await refreshWebsite();
       const connectedState = await admin.from("client_domains").update({
         status: "connected",
         automation_state: "connected",
@@ -354,7 +397,7 @@ Deno.serve(async (request) => {
           recipient_kind: "client",
           template_key: "business_domain_connected",
           subject: "Your custom domain is connected",
-          body: `${domain} is now connected and live at ${liveUrl}.`,
+          body: `${domain} is now connected and live at ${liveUrl}.${leading ? ` It takes the place of ${leading}, which no longer opens your website.` : ""}`,
           priority: "high",
           metadata: { domain_id: domainId, domain_name: domain, production_url: liveUrl },
         });

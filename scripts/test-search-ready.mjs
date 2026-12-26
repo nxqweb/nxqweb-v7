@@ -53,6 +53,15 @@ const keys = (result) => result.issues.map((issue) => issue.key).sort();
 check("an empty page is called out for everything it lacks", ["title_missing", "description_missing", "headline_missing", "words_missing", "business_details_missing", "main_address_missing", "page_closed", "site_map_incomplete"].every((key) => keys(bare).includes(key)) && !bare.healthy, keys(bare).join());
 check("a big website is not read without end", bare.pages_checked.length < MAX_PAGES + 1);
 check("a home page that does not open fails the check instead of passing", await checkSearchSetup("https://maple.com", web({})).then(() => false, () => true));
+const partsOf = async (shop, book = shop) => { // the store and booking page as they arrive on a client's own address
+  const front = `<title>Maple</title><meta name="description" content="d"><link rel="canonical" href="https://maple.com/"><script type="application/ld+json">{}</script><h1>Maple</h1>${"word ".repeat(30)}`;
+  const found = await checkSearchSetup("https://maple.com", web({ "/": front, "/robots.txt": robotsText("https://maple.com"), "/sitemap.xml": siteMap("https://maple.com", ["/", "/shop", "/book"]), "/shop": shop("Shop"), "/book": book("Book") }));
+  return found.issues.map((issue) => `${issue.key} ${issue.pages.join()}`).sort();
+};
+const part = (address, words) => (name) => `<title>${name}</title><meta name="description" content="d">${address}<main>${words}</main>`;
+const mainOf = (name) => `<link rel="canonical" href="${name}" />`;
+check("a store without products yet and a short booking page are no fault, and their main address without a host is this very website", same(await partsOf(part(mainOf("/shop"), "<h1>Maple</h1>"), part(mainOf("/book"), "<h1>Maple</h1>")), []), (await partsOf(part(mainOf("/shop"), "<h1>Maple</h1>"), part(mainOf("/book"), "<h1>Maple</h1>"))).join());
+check("a store whose words are really gone, or that names another website, is still called out", same(await partsOf(part(mainOf("/shop"), ""), part(mainOf("https://other.example.com/book"), "<h1>Maple</h1>")), ["headline_missing /shop", "main_address_wrong /book", "words_missing /shop"]) && (await partsOf(part("", "<h1>Maple</h1>"))).includes("main_address_missing /shop,/book"));
 const text = fs.readFileSync("supabase/migrations/147_business_seo_operations_foundation.sql", "utf8");
 check("the database accepts every kind of finding", bare.issues.every((issue) => text.includes(`'${issue.category}'`) && text.includes(`'${issue.severity}'`)) && new Set(ISSUE_KEYS).size === ISSUE_KEYS.length);
 
@@ -95,6 +104,7 @@ const scenarios = [
     { run: "build" }, { run: "check", fault: { closed: ["/about.html"], replace: ["<h1", "<h2"] } }, { run: "check", fault: { closed: ["/about.html"], replace: ["<h1", "<h2"] } },
     { run: "check" }, { run: "check", ignore: "headline_missing", fault: { replace: ["<h1", "<h2"] } }, { run: "check", broken: "business_seo_issues" }] },
   { name: "service pages", plan: { ...plan, services: ["Roof repair", "Gutters", "Inspections"], service_details: details }, site: domain, steps: [{ run: "build" }, { run: "check" }, { run: "build", plan: { services: ["Gutters"] } }, { run: "build", plan: { product_tier_key: "starter" } }] },
+  { name: "domain later, with service pages, shop and booking", plan: { ...plan, service_details: details }, steps: [{ run: "build" }, { run: "website_project_seo_refresh", site: domain, alsoListed: ["/shop", "/book"] }] },
   { name: "domain comes later", plan, steps: [{ run: "build" }, { run: "website_project_seo_refresh", site: domain }, { run: "website_project_seo_production_check" }] },
 ];
 const { results, stderr } = runSearchScenarios(scenarios);
@@ -127,6 +137,8 @@ if (results.size === scenarios.length) {
   check("fixed faults are closed", open(at("findings", 3)).length === 0 && at("findings", 3).issues.every((row) => row.status === "resolved" && row.resolved_at));
   check("one that was put aside stays aside", at("findings", 4).issues.find((row) => row.issue_key === "headline_missing").status === "ignored");
   check("when saving fails the check still counts, and says it was not saved", at("findings", 5).status === 200 && at("findings", 5).body.result.saved_for_client === false);
+  const whole = at("domain later, with service pages, shop and booking", 1);
+  check("an update keeps every page on the site map: service pages, shop and booking too, all on the new domain", whole.status === 200 && same(locs(whole.files).map((loc) => loc.replace("https://maple.com", "")).sort(), ["/", "/about.html", "/book", "/contact.html", "/service/gutters/", "/service/roof-repair/", "/services.html", "/shop"]) && whole.files["service/roof-repair/index.html"].includes('href="https://maple.com/service/roof-repair/"'), JSON.stringify([whole.body, locs(whole.files)]));
   const later = at("domain comes later", 1);
   check("the SEO update lists every page on the new domain and moves the main address there", later.status === 200 && locs(later.files).length === 4 && locs(later.files).every((loc) => loc.startsWith("https://maple.com/")) && later.files["services.html"].includes('href="https://maple.com/services.html"'), JSON.stringify(later.body));
   check("publishing it keeps the client's address, so the contact form and visit counts keep working", at("domain comes later", 2).status === 200 && at("domain comes later", 2).config.production_url === "https://maple.com", JSON.stringify(at("domain comes later", 2).body));

@@ -11,6 +11,7 @@ import { versionJson } from "../src/lib/publicPages.ts";
 let failed = 0;
 const check = (name, ok, detail = "") => { console.log(`${ok ? "PASS" : "FAIL"}  ${name}${ok ? "" : ` ${detail}`}`); if (!ok) failed += 1; };
 const [live, older, head] = ["a", "b", "c"].map((letter) => letter.repeat(40));
+const versionOf = (commit) => versionJson({ COMMIT_REF: commit, BRANCH: "release/live", REPOSITORY_URL: "https://github.com/some-company/some-app" });
 const version = versionJson({ COMMIT_REF: live, BRANCH: "release/live", REPOSITORY_URL: "https://github.com/some-company/some-app" });
 
 check("the worker reads the version file the build writes", liveCommit(version) === live);
@@ -34,6 +35,10 @@ const scenarios = [
   { name: "client site, not the newest code", house: false, recorded: older, version, head },
   { name: "client went back on purpose", house: false, recorded: older, wentBackTo: older, version, head },
   { name: "client went back once, published since", house: false, recorded: live, wentBackTo: older, version, head },
+  { name: "own site, published between two looks", house: true, recorded: older, looks: [{ version: versionOf(older), page: "one" }, { version, page: "two" }, { version, page: "two" }, { version, page: "two" }] },
+  { name: "own site, changed without a publish", house: true, recorded: older, looks: [{ version, page: "two" }, { version, page: "hacked" }, { version, page: "hacked" }, { version, page: "hacked" }] },
+  { name: "own site, does not say its version", house: true, recorded: older, looks: [{ version: "<!doctype html>", page: "one" }, { version: "<!doctype html>", page: "two" }, { version: "<!doctype html>", page: "two" }] },
+  { name: "client site, page changed on its own", house: false, recorded: head, looks: [{ page: "one" }, { page: "hacked" }, { page: "hacked" }] },
   { name: "client site, before the database update", house: "no column", recorded: head, version, head },
 ];
 const harness = path.resolve("scripts/lib/maintenance-worker-harness.mjs");
@@ -57,9 +62,13 @@ if (results.size === scenarios.length) {
   for (const name of ["own site, live code is gone", "own site, live code is on another branch", "own site, GitHub is down"]) check(`${name}: raises an alarm and leaves the record alone`, at(name).failed && !at(name).completed && at(name).saved.length === 0, said(name));
   const old = at("own site, no version file yet");
   check("without a version file it checks the version on record", old.completed && old.saved.length === 0 && old.web.some((url) => url.includes(`/compare/${older}...`)), said("own site, no version file yet"));
-  const clients = scenarios.filter((item) => item.name.startsWith("client site")).map((item) => at(item.name));
+  const clients = scenarios.filter((item) => item.name.startsWith("client site") && !item.looks).map((item) => at(item.name));
   check("client sites are checked as before: newest code or an alarm, nothing extra is read or written", clients.map((item) => item.completed).join() === "true,false,true" && clients[1].failed
     && clients.every((item) => item.saved.length === 0 && item.web.filter((url) => url.startsWith("https://api.github.com/")).length === 2), JSON.stringify(clients));
+  check("publishing the own site is never taken for a break-in, although the record is a day behind", at("own site, published between two looks").alerts.length === 0 && at("own site, published between two looks").watch.commit === live, said("own site, published between two looks"));
+  check("the own site changing without a publish raises one alarm", at("own site, changed without a publish").alerts.join() === "page_changed_without_update", said("own site, changed without a publish"));
+  check("without a version nothing is judged and the check itself does not fail", at("own site, does not say its version").alerts.length === 0 && !at("own site, does not say its version").failed, said("own site, does not say its version"));
+  check("a client's website is watched as before", at("client site, page changed on its own").alerts.join() === "page_changed_without_update", said("client site, page changed on its own"));
   const back = at("client went back on purpose");
   check("an older version the owner put back raises no alarm, until something else is published", back.completed && back.body.result.older_version_on_purpose === true && at("client went back once, published since").failed, said("client went back on purpose"));
 }

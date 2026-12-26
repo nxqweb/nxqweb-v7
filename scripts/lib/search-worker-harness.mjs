@@ -142,6 +142,8 @@ export async function runScenarios(scenarios) {
       db.broken = step.broken || "";
       if (step.site) { Object.assign(site, step.site); db.tables.project_deployment_configs[0].production_url = `https://${site.custom_domain}`; db.tables.website_maintenance_plans[0].monitored_url = `https://${site.custom_domain}`; }
       if (step.plan) Object.assign(plan, step.plan);
+      // Pages another part of the product put on the site map, such as /shop and /book.
+      if (step.alsoListed) branches.main["sitemap.xml"] = toBase64(toText(branches.main["sitemap.xml"]).replace("</urlset>", `${step.alsoListed.map((page) => `<url><loc>${site.ssl_url}${page}</loc></url>`).join("")}</urlset>`));
       for (const [table, rows] of Object.entries(step.tables || {})) db.tables[table] = rows.map((row) => ({ client_id: "client-1", status: "active", active: true, ...row }));
       if (step.ignore) db.tables.business_seo_issues.find((row) => row.issue_key === step.ignore).status = "ignored";
       const ids = { id: "job-12345678", lock_token: "lock", client_id: "client-1", project_id: "project-1" };

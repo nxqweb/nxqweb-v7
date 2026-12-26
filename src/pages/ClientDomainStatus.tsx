@@ -197,7 +197,7 @@ export function ClientDomainStatus() {
                   </section>
                 ) : null}
 
-                {denied ? <p>We stopped this domain, so it isn't connected to your website. Send us a message if you think that's a mistake, or enter a different domain above.</p> : null}
+                {denied && domain.automation_state === "replaced" ? <p>Another domain of yours opens your website now, so this one is not connected any more. Want this one back? Send us a message.</p> : denied ? <p>We stopped this domain, so it isn't connected to your website. Send us a message if you think that's a mistake, or enter a different domain above.</p> : null}
 
                 {!connected && !action && !denied ? (
                   <div className="domain-checking-state">

@@ -298,6 +298,12 @@ async function isHouseSite(admin: ReturnType<typeof createClient<DynamicDatabase
   return !row.error && row.data?.house_account === true;
 }
 
+// The version the own site says it is. Null: it did not say.
+async function ownLiveVersion(siteUrl: string) {
+  const { res } = await timedFetch(new URL("/version.json", requireHttpsUrl(siteUrl)).toString());
+  return liveCommit(res.ok ? await res.text() : "");
+}
+
 async function backupCheck(admin: ReturnType<typeof createClient<DynamicDatabase>>, projectId: string, clientId: string, siteUrl: string) {
   const config = await admin.from("project_deployment_configs")
     .select("github_owner,github_repo,production_branch,last_deployed_commit,last_deployment_status")
@@ -319,8 +325,7 @@ async function backupCheck(admin: ReturnType<typeof createClient<DynamicDatabase
   const expected = clean(config.data.last_deployed_commit);
   const actual = clean(body.commit.sha);
   if (await isHouseSite(admin, clientId)) {
-    const { res: versionRes } = await timedFetch(new URL("/version.json", requireHttpsUrl(siteUrl)).toString());
-    const live = liveCommit(versionRes.ok ? await versionRes.text() : "") || expected;
+    const live = await ownLiveVersion(siteUrl) || expected;
     const { res: compareRes } = await timedFetch(`${repository}/compare/${encodeURIComponent(live)}...${encodeURIComponent(branch)}?per_page=1`, { headers: githubHeaders }, 15_000);
     if (!compareRes.ok && compareRes.status !== 404) throw new Error(`GitHub history check failed (${compareRes.status}).`);
     const comparison = compareRes.ok ? clean((await compareRes.json())?.status) : "";
@@ -365,16 +370,18 @@ async function wholePagePrint(urlText: string) {
 }
 
 // Compares what is online with what was online the last time for the same published version. Never makes a check fail: without an answer it simply does not judge.
-async function watchLivePage(admin: ReturnType<typeof createClient<DynamicDatabase>>, task: MaintenanceTask, print: string | null) {
-  const [config, last] = await Promise.all([
+// The own site is published outside our records (only the daily backup check notes the version), so there the page itself is asked which version it is; otherwise every publish would look like a break-in.
+async function watchLivePage(admin: ReturnType<typeof createClient<DynamicDatabase>>, task: MaintenanceTask, print: string | null, siteUrl: string) {
+  const [config, last, own] = await Promise.all([
     admin.from("project_deployment_configs").select("last_deployed_commit,last_deployment_status").eq("project_id", task.project_id).maybeSingle(),
     admin.from("website_maintenance_tasks").select("result").eq("project_id", task.project_id).eq("task_type", task.task_type).eq("status", "completed")
       .not("result->page_watch", "is", null).order("completed_at", { ascending: false }).limit(1).maybeSingle(),
+    isHouseSite(admin, task.client_id),
   ]);
   if (config.error || last.error) return null;
   return watchPage({
     previous: (last.data?.result as JsonRecord | undefined)?.page_watch as never,
-    commit: clean(config.data?.last_deployed_commit),
+    commit: own ? await ownLiveVersion(siteUrl).catch(() => null) : clean(config.data?.last_deployed_commit),
     settled: config.data?.last_deployment_status === "published",
     print,
   });
@@ -547,7 +554,7 @@ Deno.serve(async (request) => {
     if (task.task_type === "uptime_check" || task.task_type === "backup_check") {
       const print = task.task_type === "uptime_check" ? result.page_print as string | null : await wholePagePrint(url).catch(() => null);
       delete result.page_print;
-      watched = await watchLivePage(admin, task, print);
+      watched = await watchLivePage(admin, task, print, url);
       if (watched?.watch) result = { ...result, page_watch: watched.watch };
     }
 

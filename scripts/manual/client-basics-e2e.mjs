@@ -14,7 +14,7 @@ const missing = { status: 404, body: { code: "PGRST202", message: "Could not fin
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || "/opt/pw-browsers/chromium" }).catch(() => chromium.launch());
 const pageErrors = [];
 
-async function open(path, { client, rpc = {}, width = 390 }) {
+async function open(path, { client, rpc = {}, width = 390, messages = [] }) {
   const calls = [];
   const row = { id: "c1", business_name: "Dana Plumbing", status: "lead", billing_status: "not_configured", billing_provider: null, monthly_price: 50, notes: "", qa_only: false, auth_user_id: user.id, ...client };
   const ctx = await browser.newContext({ viewport: { width, height: 1000 }, deviceScaleFactor: 2 });
@@ -35,8 +35,8 @@ async function open(path, { client, rpc = {}, width = 390 }) {
     } else if (url.includes("/rest/")) {
       const one = (route.request().headers().accept || "").includes("pgrst.object");
       const table = url.split("/rest/v1/")[1].split("?")[0];
-      const found = table === "clients" ? row : table === "projects" ? { id: "p1", client_id: "c1", website_status: "not_started" } : table === "owner_users" ? { auth_user_id: user.id, id: "o1" } : null;
-      data = found ? (one ? found : [found]) : one ? {} : [];
+      const found = table === "clients" ? row : table === "projects" ? { id: "p1", client_id: "c1", website_status: "not_started" } : table === "product_families" ? { slug: "business" } : table === "product_family_tiers" ? { tier_key: "starter", name: "Starter" } : table === "owner_users" ? { auth_user_id: user.id, id: "o1" } : null;
+      if (table === "client_messages" && url.includes("Activation")) data = messages; else data = found ? (one ? found : [found]) : one ? {} : [];
     }
     await route.fulfill({ status, contentType: "application/json", headers: cors, body: JSON.stringify(data) });
   });
@@ -79,7 +79,28 @@ const run = {
     ok("I have paid is right next to it", (await card.getByRole("button", { name: /I have paid/ }).count()) === 1);
     ok("phone width: nothing sticks out", await noSideScroll(t.page));
     await t.shot("pay-card");
+    await t.page.getByTestId("plan-pay-link").evaluate((link) => { link.addEventListener("click", (event) => event.preventDefault()); link.click(); });
+    ok("once the payment page was opened, the pay button makes room for a question", (await t.page.getByTestId("plan-pay-opened").count()) === 1 && (await t.page.getByTestId("plan-pay-link").count()) === 0);
+    await t.shot("pay-opened");
+    await t.page.reload({ waitUntil: "networkidle" });
+    ok("that is remembered after a reload", (await t.page.getByTestId("plan-pay-opened").count()) === 1 && (await t.page.getByTestId("plan-pay-link").count()) === 0);
+    await t.page.getByTestId("plan-pay-again").click();
+    await t.page.getByTestId("plan-pay-link").waitFor();
+    ok("a client who did not finish gets the pay button back", (await t.page.getByTestId("plan-pay-link").count()) === 1);
+    await t.page.getByRole("button", { name: /I have paid/ }).click();
+    await t.page.getByTestId("plan-pay-checking").waitFor();
+    ok("I have paid is sent once and the pay button is gone", t.sent().length === 1 && t.sent()[0].startsWith("[Activation request]") && (await t.page.getByTestId("plan-pay-link").count()) === 0);
+    await t.shot("pay-checking");
+    ok("phone width: nothing sticks out while we check", await noSideScroll(t.page));
     await t.done();
+    for (const path of ["/client", "/client/billing", "/client/account"]) {
+      const other = await open(path, { client: { product_family_id: "f1", product_tier_id: "t1" }, rpc: { current_client_payment_options: due }, messages: [{ created_at: "2026-12-26T01:00:00.123456+00:00" }] });
+      const waits = await other.page.getByTestId("plan-pay-checking").waitFor({ timeout: 8000 }).then(() => true, () => false);
+      ok(`${path}: a client who said it on another device cannot pay twice`, waits && (await other.page.getByTestId("plan-pay-link").count()) === 0);
+      await other.page.getByTestId("plan-pay-again").click({ timeout: 4000 });
+      ok(`${path}: and can take it back`, await other.page.getByTestId("plan-pay-link").waitFor({ timeout: 4000 }).then(() => true, () => false));
+      await other.done();
+    }
     const old = await open("/client", { rpc: { current_client_payment_options: missing } });
     await old.page.getByTestId("plan-pay-ask").click();
     await old.page.getByText("Asked. We reply in your messages.").waitFor();

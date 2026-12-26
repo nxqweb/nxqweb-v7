@@ -24,7 +24,8 @@ export function createClient() {
     from: query,
     rpc: async (name, args) => {
       db.calls.push({ name, args });
-      if (name === "claim_next_external_automation_job_v2") return { data: { id: "job-1", lock_token: "lock-1", client_id: "client-1", project_id: "project-1", payload: { domain_id: "domain-1" } }, error: null };
+      if (name === "claim_next_external_automation_job_v2") return { data: { id: "job-1", lock_token: "lock-1", client_id: "client-1", project_id: "project-1", payload: { domain_id: db.look } }, error: null };
+      if (name === "enqueue_automation_job" && db.queueIsDown) return { data: null, error: { message: "queue is down" } };
       return { data: { ok: true }, error: null };
     },
   };
@@ -47,13 +48,15 @@ export async function runScenarios(scenarios) {
     db = { calls: [], tables: {
       clients: [{ id: "client-1", status: "active" }],
       owner_approval_requests: [{ id: "a1", client_id: "client-1", request_type: "website_setup_review", status: "accepted" }],
-      client_domains: [{ id: "domain-1", client_id: "client-1", domain_name: "maplestreet.com", status: "waiting_dns", automation_enabled: true, automation_state: "queued", dns_status: "unknown", ssl_status: "unknown", dns_instructions: null, ...scenario.domain }],
+      client_domains: [{ id: "domain-1", client_id: "client-1", domain_name: "maplestreet.com", status: "waiting_dns", automation_enabled: true, automation_state: "queued", dns_status: "unknown", ssl_status: "unknown", dns_instructions: null, ...scenario.domain },
+        ...(scenario.others || []).map((other, index) => ({ id: `domain-${index + 2}`, client_id: "client-1", status: "waiting_dns", automation_enabled: true, automation_state: "queued", dns_status: "unknown", ssl_status: "unknown", dns_instructions: null, ...other }))],
       project_deployment_configs: scenario.noSite ? [] : [{ project_id: "project-1", client_id: "client-1", netlify_site_id: "site-1", production_url: scenario.url }],
       website_maintenance_plans: [{ project_id: "project-1", client_id: "client-1", monitored_url: scenario.url }], notification_deliveries: [],
     } };
     const runs = [];
     for (const step of scenario.steps || [{}]) {
       const web = [];
+      db.look = step.look || "domain-1"; db.queueIsDown = step.queueIsDown;
       globalThis.fetch = async (url, init = {}) => {
         const method = init.method || "GET";
         web.push(`${method} ${url}`);
@@ -65,9 +68,10 @@ export async function runScenarios(scenarios) {
       };
       const from = db.calls.length;
       const res = await handler(new Request("https://worker.example.com", { method: "POST", headers: { "x-nxq-worker-token": "pretend-worker" }, body: "{}" }));
-      const names = db.calls.slice(from).map((call) => call.name);
+      const calls = db.calls.slice(from);
+      const names = calls.map((call) => call.name);
       const row = { ...db.tables.client_domains[0], url: db.tables.project_deployment_configs[0]?.production_url, watched: db.tables.website_maintenance_plans[0].monitored_url };
-      runs.push({ status: res.status, body: await res.json(), web, row, nextMinutes: row.next_check_at ? Math.round((new Date(row.next_check_at) - Date.now()) / 60000) : null, completed: names.includes("complete_external_automation_job_v2"), failed: names.includes("fail_external_automation_job_v2"), notices: db.tables.notification_deliveries.map((n) => n.template_key) });
+      runs.push({ status: res.status, body: await res.json(), web, row, attached: site.custom_domain, all: db.tables.client_domains.map((d) => `${d.domain_name} ${d.automation_state} ${d.status} ${d.automation_enabled}`), refresh: calls.filter((call) => call.name === "enqueue_automation_job").map((call) => call.args), nextMinutes: row.next_check_at ? Math.round((new Date(row.next_check_at) - Date.now()) / 60000) : null, completed: names.includes("complete_external_automation_job_v2"), failed: names.includes("fail_external_automation_job_v2"), notices: db.tables.notification_deliveries.map((n) => n.template_key), words: db.tables.notification_deliveries.at(-1)?.body });
     }
     console.log(JSON.stringify({ name: scenario.name, runs }));
   }

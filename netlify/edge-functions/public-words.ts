@@ -53,7 +53,9 @@ export default async function publicWords(request: Request, context: Context): P
   if (request.method !== "GET" || !words) return context.next();
   const reading = readable ? read(words, slug, onSite ? "" : `${url.origin}/${words}/${slug}`) : Promise.resolve<Reading>({ page: emptyPage(words, false), keep: false });
   const [response, { page: found, keep }] = await Promise.all([context.next(), reading]);
-  const page = rest[0] === "on-site-unlisted" ? { ...found, head: `${found.head ?? ""}<meta name="robots" content="noindex" />` } : found;
+  // There the main address is "/shop" or "/book" without a host: that always means the address the visitor is on, so no address from outside can ever end up in the page.
+  const siteHead = rest[0] === "on-site-unlisted" ? `<meta name="robots" content="noindex" />` : `<link rel="canonical" href="/${words === "store" ? "shop" : "book"}" />`;
+  const page = onSite ? { ...found, head: `${found.head ?? ""}${siteHead}` } : found;
   if (response.status !== 200 || !/text\/html/i.test(response.headers.get("content-type") ?? "")) return response;
   const shell = await response.text();
   let html = shell;
