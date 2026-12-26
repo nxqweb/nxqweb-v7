@@ -55,7 +55,7 @@ check("the messages themselves are not changed", list[0].message === old[0]);
 check("the same notice shows once", tidyNotices([{ subject: "Your uploaded file needs attention", body: old[9] }, { subject: "Your uploaded file needs attention", body: old[9] }, { subject: null, body: "x" }], "Terium").length === 2);
 const portal = read("src/pages/ClientPortal.tsx");
 check("the portal home and the notifications page both use it", /shownMessages\.map\(/.test(portal) && /tidyNotices\(/.test(portal) && /tidyNotices\(/.test(read("src/pages/ClientNotificationPreferences.tsx")));
-check("the request for a missing answer is only for a client with a website", /homeReady && hasWebsite && !setupIsOpen \? <MissingBuildAnswers/.test(portal));
+check("the request for a missing answer is only for a client with a website", /homeReady && needsSiteAnswers && !setupIsOpen \? <MissingBuildAnswers/.test(portal));
 
 // ---------- pages that fit ----------
 const has = (extra) => ({ website: false, store: false, booking: false, members: false, receptionist: false, ...extra });
