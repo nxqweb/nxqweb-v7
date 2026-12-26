@@ -1,4 +1,4 @@
--- DRAFT 69. NOT APPLIED. Needs drafts 55 (receipts and notices) and 68 (plan changes) first, and migration 333. The new emails need dispatch-notifications deployed.
+-- 338 (promoted from draft 69, owner yes; NOT applied until the guarded staging run). Needs drafts 55 (receipts and notices) and 68 (plan changes) first, and migration 333. The new emails need dispatch-notifications deployed.
 -- Until now nothing knew when a client pays next: the "next payment" on the client's own pages stayed empty, nobody was reminded, and a second payment by hand for a client
 -- who was not late was refused. Now:
 --   1. Every monthly payment, by hand or confirmed by Stripe, moves the next payment date on by the months it covers. One-time payments never do.

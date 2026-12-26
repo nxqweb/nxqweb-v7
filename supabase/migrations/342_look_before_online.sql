@@ -1,4 +1,4 @@
--- DRAFT 73. NOT APPLIED. Needs drafts 55 (nxq_account_notice) and 70 first. The emails need dispatch-notifications deployed. SWITCHED OFF until the owner turns it on.
+-- 342 (promoted from draft 73, owner yes; NOT applied until the guarded staging run). Needs drafts 55 (nxq_account_notice) and 70 first. The emails need dispatch-notifications deployed. SWITCHED OFF until the owner turns it on.
 -- A client's very first website went online the moment it passed its checks; the client saw it only afterwards. With the switch on:
 --   1. The first build stops at client_review (a state the build lane always had) and the client is asked to look. Later updates of a live website never wait.
 --   2. "Put it online" goes on with the exact version that was checked. "I want something changed" makes a normal change request; the new version is shown again, three rounds at most.

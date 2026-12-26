@@ -1,4 +1,4 @@
--- draft 55 (not applied). Four basics a first paying client needs (owner chose "the four that hurt most" on 2026-12-25). Additive: two trigger functions are replaced,
+-- 336 (promoted from draft 55, owner yes; NOT applied until the guarded staging run). Four basics a first paying client needs (owner chose "the four that hurt most" on 2026-12-25). Additive: two trigger functions are replaced,
 -- one column, one settings table and six small functions are added. Nothing here sends an email, charges anyone or talks to an outside service.
 --
 --  1. Contact forms and visit counting stay on while a live site is being updated. Before: every update paused them until the new version was out, and a failed update left them off.
@@ -9,7 +9,7 @@
 --
 -- Template names that start with "account_" pass the send guard of migration 246 before a client is approved, which is exactly when most of these happen.
 -- Every notice function swallows its own errors: a signup, a message or a payment must never fail because of its notice.
--- Test: 55_client_basics.test.sql. Rollback: put back the two sync_* functions from their last migrations and drop what is listed under 2 to 4.
+-- Test: 336_client_basics.test.sql. Rollback: put back the two sync_* functions from their last migrations and drop what is listed under 2 to 4.
 
 -- 1. ---------------------------------------------------------------------------------------------------------------------------------------------------------
 create or replace function public.nxq_site_stays_live(production_url text, deployment_status text)

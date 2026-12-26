@@ -8,11 +8,11 @@ declare
   changed text[] := array[
     'complete_client_file_security_scan','current_client_cancel_location_addon','current_client_close_location','current_client_enable_location_addon',
     'current_client_launch_journey','current_client_value_history','deny_website_setup','enforce_client_location_limit','ensure_my_commerce_storefront',
-    'evaluate_client_onboarding','fail_client_file_security_scan','fail_website_maintenance_task','handle_new_client_signup','notify_change_request_state',
+    'evaluate_client_onboarding','fail_client_file_security_scan','fail_website_maintenance_task','handle_new_client_signup',
     'nxq_create_due_sales_followup_drafts','prepare_notification_digests','provision_commerce_onboarding','queue_due_domain_reconciliation',
     'queue_new_order_owner_notification','record_billing_notification','request_targeted_more_info','resolve_domain_connection_review',
     'resolve_owner_commerce_review','route_data_subject_request','run_automation_worker','save_my_commerce_intake','save_my_commerce_product_images',
-    'save_my_commerce_website_content','submit_current_account_data_request','submit_current_client_website_setup']; -- submit_domain_connection_request left this list with migration 335: it writes no message any more
+    'save_my_commerce_website_content','submit_current_account_data_request','submit_current_client_website_setup']; -- submit_domain_connection_request left this list with migration 335 and notify_change_request_state with 339: they write no company name any more
 begin
   -- 1. today's names are unchanged
   if public.brand_company_name() <> 'Terium' or public.brand_product_name() <> 'Terium Web' then raise exception 'migration 332: the helpers must return today''s names'; end if;

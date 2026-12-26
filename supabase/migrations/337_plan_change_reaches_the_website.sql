@@ -1,4 +1,4 @@
--- DRAFT 68. NOT APPLIED. Needs draft 55 (nxq_account_notice) first. No function deploy is needed for the change itself; the two emails need dispatch-notifications deployed.
+-- 337 (promoted from draft 68, owner yes; NOT applied until the guarded staging run). Needs draft 55 (nxq_account_notice) first. No function deploy is needed for the change itself; the two emails need dispatch-notifications deployed.
 -- Until now an approved plan change only moved the price and the feature switches. The website kept its old plan (its page count, service pages and visitor numbers are read
 -- from projects.build_plan when it is built), and nobody told the client what was decided.
 -- When the owner approves or declines, the same save now also:

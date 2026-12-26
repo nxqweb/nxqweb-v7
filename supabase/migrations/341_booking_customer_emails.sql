@@ -1,4 +1,4 @@
--- DRAFT 72. NOT APPLIED. Emails need dispatch-notifications deployed (same commit) and the owner's email switch on.
+-- 341 (promoted from draft 72, owner yes; NOT applied until the guarded staging run). Emails need dispatch-notifications deployed (same commit) and the owner's email switch on.
 -- A person who asks for an appointment never heard back from the website. Now they get one short email when the BUSINESS answers: confirmed, not accepted, or cancelled.
 --   * Nothing is ever sent because somebody filled in the form, so the form cannot be used to send mail to a stranger. No words a visitor typed are in the email.
 --   * The address is not copied: the queue row only holds the id of the request, and the sender reads the address at the last moment. A deleted request is never emailed.

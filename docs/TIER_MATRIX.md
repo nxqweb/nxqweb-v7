@@ -45,7 +45,7 @@ How to read it: **yes** means the plan has the feature in the database. **Checke
 | Competitor opportunities `competitor_opportunities` | · | yes | yes | yes | nothing (description only) |
 | Content improvements `content_optimization` | · | yes | yes | yes | nothing (description only) |
 | Growth reporting `growth_reporting` | · | yes | yes | yes | nothing (description only) |
-| Page, click and scroll summaries `advanced_analytics` | no | yes | yes | yes | database 131, database 174, screen ClientBusinessAnalytics, screen ClientBusinessDashboard, screen ClientVisitsGraph |
+| Page, click and scroll summaries `advanced_analytics` | no | yes | yes | yes | database 131, database 174, database 336, screen ClientBusinessAnalytics, screen ClientBusinessDashboard, screen ClientVisitsGraph |
 | Reputation checks `reputation_monitoring` | · | yes | yes | yes | nothing (description only) |
 | Search health checks `seo_health_monitoring` | · | yes | yes | yes | nothing (description only) |
 | Service-area search setup `service_area_seo` | · | yes | yes | yes | nothing (description only) |

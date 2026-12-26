@@ -1,4 +1,4 @@
--- DRAFT 70. NOT APPLIED. Needs draft 55 (nxq_account_notice) first. The emails need dispatch-notifications deployed, and classify-business-change-request deployed so that a request
+-- 339 (promoted from draft 70, owner yes; NOT applied until the guarded staging run). Needs draft 55 (nxq_account_notice) first. The emails need dispatch-notifications deployed, and classify-business-change-request deployed so that a request
 -- also reaches the owner when no AI is connected.
 -- A change a client asks for in writing can stop in four ways: sent to owner review, waiting for an answer from the client, failed, or never sorted. Only redesigns had an owner
 -- screen, and a client who was asked a question had no way to answer. Now:

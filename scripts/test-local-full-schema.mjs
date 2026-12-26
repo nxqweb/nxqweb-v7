@@ -155,6 +155,10 @@ order by 2, 1, 4;`;
 const triggerRefAllowlist = new Map([
   ["enforce_and_record_commerce_usage|new.file_size",
     "inside `if tg_table_name = 'commerce_product_media'` in its own IF statement; never executed for commerce_products"],
+  ["nxq_booking_answer_email|new.request_id",
+    "inside `if tg_table_name = 'booking_confirmed_appointments'` (migration 341), which always returns; never executed for booking_appointment_requests"],
+  ["nxq_booking_answer_email|new.metadata",
+    "after that branch has returned (migration 341), so only for booking_appointment_requests, which has the column"],
 ]);
 
 if (setupComplete) {

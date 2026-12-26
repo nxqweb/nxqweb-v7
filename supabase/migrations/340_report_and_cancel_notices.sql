@@ -1,4 +1,4 @@
--- DRAFT 71. NOT APPLIED. Needs draft 55 (nxq_account_notice) first. The emails need dispatch-notifications deployed.
+-- 340 (promoted from draft 71, owner yes; NOT applied until the guarded staging run). Needs draft 55 (nxq_account_notice) first. The emails need dispatch-notifications deployed.
 -- Two moments nobody was told about: the monthly website report being ready, and a cancelled plan. Two triggers, no table change. A notice can never stop the work itself.
 do $$ begin
   if to_regprocedure('public.nxq_account_notice(uuid,text,text,text,text,interval)') is null then raise exception 'Apply draft 55 (client basics) first.'; end if;
