@@ -103,6 +103,12 @@ export async function startCardOrder(input: { slug: string; items: unknown; cust
     return no("start_again");
   }
 
+  // Stripe needs a page to stay open for at least 30 minutes. A checkout that was saved long ago and never got its page cannot have one any more: free its stock, start a fresh one.
+  if (order.expires_at - deps.nowSeconds() < 31 * 60) {
+    try { await deps.closed({ paymentId: order.payment_id, sessionId: null, accountId: order.account_id, outcome: "failed" }); } catch { /* the hold ends by itself */ }
+    return no("start_again");
+  }
+
   const page = await ask(deps, () => buildSessionRequest(config.secretKey, {
     paymentId: order.payment_id, accountId: order.account_id, currency: order.currency, amountMinor: order.amount_minor, shippingMinor: order.shipping_minor, lines: order.lines,
     orderNumber: order.order_number, email: order.email, expiresAt: order.expires_at, successUrl: `${store}?card=done&session={CHECKOUT_SESSION_ID}`, cancelUrl: `${store}?card=back`,
