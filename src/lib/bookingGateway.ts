@@ -38,6 +38,8 @@ export type PublicBookingGateway = {
   submit: (input: { slug: string; serviceKey: string; startIso: string; name: string; email: string; phone: string; notes: string; idempotencyKey: string; website: string; staffKey?: string }) => Promise<{ requestCode: string; status: string }>;
 };
 export type OwnerBookingGateway = {
+  // Optional: the name of the business, to start a new page with.
+  businessName?: () => Promise<string>;
   load: () => Promise<BookingSetup>;
   ensure: (timezone: string) => Promise<BookingSetup>;
   saveSettings: (input: { displayName: string; intro: string; timezone: string; minimumLeadMinutes: number; maximumAdvanceDays: number; cancellationPolicy: string; publicSlug: string }) => Promise<BookingSetup>;

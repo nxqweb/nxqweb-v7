@@ -112,8 +112,11 @@ ok("request times show the year", /20\d\d/.test((await reqPage.getByTestId("book
 // ===== owner setup from scratch
 page = await open("?view=owner&reset=1");
 ok("a new business sees the start screen with a time zone choice", (await page.getByTestId("booking-start").count()) === 1);
+ok("the time zone list starts with the one this computer is set to", (await page.inputValue("#start-zone")) === (await page.evaluate(() => { const own = Intl.DateTimeFormat().resolvedOptions().timeZone; return own.includes("/") ? own : "America/Los_Angeles"; })));
 await page.getByLabel("Your time zone").selectOption("America/Chicago");
 await page.getByRole("button", { name: "Set up booking" }).click();
+await page.waitForFunction(() => document.querySelector("#bk-name")?.value === "Blue Door Barbers", null, { timeout: 5000 }).catch(() => undefined);
+ok("a new page starts with the name of the business", (await page.inputValue("#bk-name")) === "Blue Door Barbers");
 await page.getByTestId("booking-page-settings").waitFor();
 ok("setting up creates the workspace in the chosen time zone and shows the page, services and hours sections", (await page.evaluate(() => window.__owner[0].ensure)) === "America/Chicago" && (await page.getByTestId("booking-services").count()) === 1 && (await page.getByTestId("booking-hours").count()) === 1);
 await page.getByRole("button", { name: "Turn page on" }).click();

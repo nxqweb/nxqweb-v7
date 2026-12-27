@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { addDaysToDateKey, formatSlot, generateSlots, isValidTimeZone, localDateKey, localParts, weekdayOfDateKey, zonedTimeToUtcMs } from "../src/lib/bookingTime.ts";
-import { checkBookingRequest, friendlyBookingError, newIdempotencyKey } from "../src/lib/bookingForm.ts";
+import { checkBookingRequest, friendlyBookingError, newIdempotencyKey, startingTimeZone, timeZoneChoices, timeZoneOptions } from "../src/lib/bookingForm.ts";
 import { friendlyOwnerBookingError, hoursFromRows, pageFromRow, requestRowsFromRows, setupFromRow } from "../src/lib/bookingGateway.ts";
 
 let failures = 0;
@@ -21,6 +21,11 @@ check("the repeated hour in autumn (2026-11-01 01:30) resolves to a real moment 
 check("other zones work (Sydney is ahead, Phoenix has no daylight saving, an odd zone like Kolkata is +5:30)", iso(zonedTimeToUtcMs("2026-07-13", "09:00", "Australia/Sydney")) === "2026-07-12T23:00:00.000Z" && iso(zonedTimeToUtcMs("2026-07-13", "09:00", "America/Phoenix")) === "2026-07-13T16:00:00.000Z" && iso(zonedTimeToUtcMs("2026-07-13", "09:00", "Asia/Kolkata")) === "2026-07-13T03:30:00.000Z");
 check("bad dates, times and zones are refused instead of guessed", zonedTimeToUtcMs("2026-13-40", "09:00", LA) === null && zonedTimeToUtcMs("2026-07-13", "9am", LA) === null && isValidTimeZone("Nope/Zone") === false && isValidTimeZone(LA) === true);
 check("date helpers: weekday and day arithmetic are exact across month ends and leap years", weekdayOfDateKey("2026-10-19") === 1 && addDaysToDateKey("2026-02-27", 2) === "2026-03-01" && addDaysToDateKey("2028-02-28", 1) === "2028-02-29" && localDateKey(Date.UTC(2026, 6, 13, 3, 0), LA) === "2026-07-12");
+
+// ---- the zone a new page starts with
+check("a new page starts in the zone of the client's own computer, and in Pacific time when that says nothing usable", startingTimeZone("America/Chicago") === "America/Chicago" && startingTimeZone("America/Detroit") === "America/Detroit" && ["UTC", "", undefined, null, 5, "Nope/Zone"].every((own) => startingTimeZone(own) === LA));
+check("a zone that is not in our list can still be chosen, by its city name, and a known one is not listed twice", timeZoneOptions("America/New_York") === timeZoneChoices && timeZoneOptions("").length === timeZoneChoices.length
+  && timeZoneOptions("America/Indiana/Knox_City")[0].label === "Knox City" && timeZoneOptions("America/Detroit").length === timeZoneChoices.length + 1);
 
 // ---- slot generation
 const weekdays = [1, 2, 3, 4, 5].map((weekday) => ({ weekday, start: "09:00", end: "17:00" }));

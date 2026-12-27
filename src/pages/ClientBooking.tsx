@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, CalendarCheck, Copy, ExternalLink, Trash2 } from "lucide-react";
 import { appConfig } from "../lib/appConfig";
-import { serviceKeyFromName, timeZoneChoices, weekdayDisplayOrder, weekdayNames } from "../lib/bookingForm";
+import { serviceKeyFromName, startingTimeZone, timeZoneOptions, weekdayDisplayOrder, weekdayNames } from "../lib/bookingForm";
 import { defaultDay, draftToHours, hoursProblem, hoursToDraft, splitForBreak, type DayDraft } from "../lib/bookingHours";
 import { noticeMinutes, noticeParts, noticeUnits, type NoticeUnit } from "../lib/bookingNotice";
 import { formatSlot, isValidTimeZone, type HoursPeriod } from "../lib/bookingTime";
@@ -27,7 +27,7 @@ export function ClientBooking({ gateway }: { gateway: OwnerBookingGateway | null
   const [notice, setNotice] = useState("");
   const [copied, setCopied] = useState(false);
   const copiedTimer = useRef<number | undefined>(undefined);
-  const [zone, setZone] = useState("America/Los_Angeles");
+  const [zone, setZone] = useState(() => startingTimeZone(Intl.DateTimeFormat().resolvedOptions().timeZone));
   const [page, setPage] = useState({ displayName: "", intro: "", publicSlug: "", timezone: "America/Los_Angeles", lead: "2", leadUnit: "hours" as NoticeUnit, advance: "90", policy: "" });
   const [service, setService] = useState({ name: "", minutes: "60" });
   const [editing, setEditing] = useState<{ key: string; name: string; minutes: string } | null>(null);
@@ -70,6 +70,14 @@ export function ClientBooking({ gateway }: { gateway: OwnerBookingGateway | null
     void gateway?.emails?.load().then((found) => { if (live) setEmails(found); }, () => undefined);
     return () => { live = false; };
   }, [gateway, hasWorkspace]);
+  // A page without a name yet starts with the name of the business. It is only filled in, the client still saves it, and anything typed meanwhile stays.
+  const nameless = hasWorkspace && !setup.displayName && isMainLogin();
+  useEffect(() => {
+    if (!nameless) return;
+    let live = true;
+    void gateway?.businessName?.().then((name) => { if (live && name) setPage((c) => (c.displayName.trim() ? c : { ...c, displayName: name.slice(0, 80) })); }, () => undefined);
+    return () => { live = false; };
+  }, [gateway, nameless]);
   useEffect(() => {
     (async () => {
       if (!gateway) { setLoaded(true); return; }
@@ -234,7 +242,7 @@ export function ClientBooking({ gateway }: { gateway: OwnerBookingGateway | null
           <h2>Start taking appointment requests</h2>
           <p className="subtle">Choose your time zone. You can change everything later.</p>
           <label className="auth-label" htmlFor="start-zone"><span>Your time zone</span></label>
-          <select id="start-zone" className="auth-input" value={zone} onChange={(e) => setZone(e.target.value)}>{timeZoneChoices.map((z) => <option key={z.value} value={z.value}>{z.label}</option>)}</select>
+          <select id="start-zone" className="auth-input" value={zone} onChange={(e) => setZone(e.target.value)}>{timeZoneOptions(zone).map((z) => <option key={z.value} value={z.value}>{z.label}</option>)}</select>
           <button className="wide-btn" type="button" disabled={Boolean(busy)} onClick={() => void run("ensure", async () => { adopt(await gateway.ensure(zone), { settings: true, hours: true }); await loadRequests(""); }, "Booking is set up. Add your services and hours below.")}>{busy === "ensure" ? "Setting up..." : "Set up booking"}</button>
         </section>
       ) : null}
@@ -318,7 +326,7 @@ export function ClientBooking({ gateway }: { gateway: OwnerBookingGateway | null
           <p className="subtle">Your link will be {window.location.origin}/book/{page.publicSlug.trim().toLowerCase() || "your-address"}</p>
           <label className="auth-label" htmlFor="bk-zone"><span>Time zone</span></label>
           <select id="bk-zone" className="auth-input" value={page.timezone} onChange={(e) => setPage((c) => ({ ...c, timezone: e.target.value }))}>
-            {(timeZoneChoices.some((z) => z.value === page.timezone) ? timeZoneChoices : [{ value: page.timezone, label: page.timezone }, ...timeZoneChoices]).map((z) => <option key={z.value} value={z.value}>{z.label}</option>)}
+            {timeZoneOptions(page.timezone).map((z) => <option key={z.value} value={z.value}>{z.label}</option>)}
           </select>
           <label className="auth-label" htmlFor="bk-lead"><span>Minimum notice before an appointment</span></label>
           <div className="booking-hours-row">

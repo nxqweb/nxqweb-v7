@@ -1,6 +1,7 @@
 // Booking request form: the checks mirror the database rules (draft 06_booking_requests) so a visitor gets a friendly message before anything is sent.
 // The database applies the same rules again, and decides everything that matters.
 import { connectionLimitPattern, notConfirmedMessage, notConfirmedPattern, tooManyMessage } from "./formGuardRules.ts";
+import { isValidTimeZone } from "./bookingTime.ts";
 
 export type BookingRequestInput = { serviceKey: string; startIso: string; name: string; email: string; phone: string; notes: string };
 export type BookingFieldErrors = Partial<Record<"service" | "time" | "name" | "contact" | "email" | "phone" | "notes", string>>;
@@ -80,6 +81,15 @@ export const timeZoneChoices: { value: string; label: string }[] = [
   { value: "Pacific/Honolulu", label: "Hawaii" }, { value: "America/Toronto", label: "Toronto" }, { value: "America/Vancouver", label: "Vancouver" },
   { value: "Europe/London", label: "London" }, { value: "Europe/Paris", label: "Paris / Central Europe" }, { value: "Australia/Sydney", label: "Sydney" },
 ];
+// The time zone a new booking page starts with: the one the client's own computer is set to, if it says something usable.
+export function startingTimeZone(own: unknown): string {
+  return typeof own === "string" && own.includes("/") && isValidTimeZone(own) ? own : "America/Los_Angeles";
+}
+// The choices for a time zone list. A zone that is not one of ours (Detroit, Madrid) stays in the list under its plain city name.
+export function timeZoneOptions(selected: string): { value: string; label: string }[] {
+  if (!selected || timeZoneChoices.some((zone) => zone.value === selected)) return timeZoneChoices;
+  return [{ value: selected, label: (selected.split("/").pop() || selected).replace(/_/g, " ") }, ...timeZoneChoices];
+}
 export const weekdayNames = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"] as const;
 // Monday first, the way a business thinks of its week.
 export const weekdayDisplayOrder = [1, 2, 3, 4, 5, 6, 0] as const;
