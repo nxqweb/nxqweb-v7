@@ -1,13 +1,12 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { CalendarClock, CircleUserRound, Globe, House, LogOut, Package, ShoppingBag, UsersRound, type LucideIcon } from "lucide-react";
-import { appConfig } from "../lib/appConfig";
-import { mayChange, roleLabel, setStaffNow, staffPageFor, staffRoles, tabsForStaff, type StaffAccess, type StaffTabKey } from "../lib/staffAccess";
+import { CalendarClock, Globe, House, LogOut, Package, ShoppingBag, type LucideIcon } from "lucide-react";
+import { mayChange, setStaffNow, staffPageFor, tabsForStaff, type StaffAccess, type StaffTabKey } from "../lib/staffAccess";
 import { staffMark, unmarkStaff } from "../lib/staffConfig";
 import { loadStaffAccess, openStaffDoor, STAFF_REFUSED } from "../lib/staffDoor";
 import { signOutToLogin } from "../lib/signOut";
 import { supabase } from "../lib/supabaseClient";
-import { BrandLogo } from "./BrandLogo";
 import { TabPages } from "./PortalBar";
+import { StaffHome } from "./StaffHome";
 import { StaffShowProducts } from "./StaffShowProducts";
 import { TwoStepCard } from "./TwoStepCard";
 import "../styles/staff.css";
@@ -81,13 +80,14 @@ function Message({ title, text, children }: { title: string; text: string; child
   );
 }
 
+// Clearly not the main portal: the business's own name in front, a "Team" mark and its own color.
 function StaffBar({ access, path }: { access: StaffAccess; path: string }) {
   const tabs = tabsForStaff(access);
   const here = tabs.find((tab) => tab.pages.some((page) => page.href === path));
   return (
-    <header className="portal-bar portal-bar-client">
+    <header className="portal-bar portal-bar-client staff-bar">
       <div className="portal-bar-inner">
-        <a className="portal-bar-brand" href="/client"><span aria-hidden="true" className="brand-mark"><BrandLogo /></span>{appConfig.companyName}</a>
+        <a className="portal-bar-brand" href="/client"><span aria-hidden="true" className="staff-initial">{access.businessName.trim().charAt(0).toUpperCase()}</span><span className="staff-bar-name">{access.businessName}</span><span className="staff-chip">Team</span></a>
         <nav aria-label="Your tabs" className="portal-tabs">
           <a aria-current={here ? undefined : "page"} className="portal-tab" href="/client"><House aria-hidden="true" />Home</a>
           {tabs.map(({ key, href, label }) => { const Icon = icons[key]; return <a aria-current={here?.key === key ? "page" : undefined} className="portal-tab" href={href} key={key}><Icon aria-hidden="true" />{label}</a>; })}
@@ -96,37 +96,5 @@ function StaffBar({ access, path }: { access: StaffAccess; path: string }) {
       </div>
       {here && here.pages.length > 1 ? <TabPages label={here.label} pages={here.pages} path={path} /> : null}
     </header>
-  );
-}
-
-function StaffHome({ access }: { access: StaffAccess }) {
-  const [leaving, setLeaving] = useState<"" | "asking" | "busy" | "failed">("");
-  const pages = tabsForStaff(access).flatMap((tab) => tab.pages);
-  async function leave() {
-    if (!supabase) return;
-    setLeaving("busy");
-    const result = await supabase.rpc("staff_leave");
-    if (result.error) { setLeaving("failed"); return; }
-    await signOutToLogin();
-  }
-  return (
-    <main className="nxq-page"><section className="portal-shell" data-testid="staff-home">
-      <div className="panel-title"><UsersRound size={22} /><div><h1>{access.businessName}</h1><p className="subtle">{access.name ? `Hi ${access.name}. ` : ""}Your role is {roleLabel(access.role)}: {staffRoles.find((role) => role.key === access.role)?.can}.</p></div></div>
-      {pages.length ? (
-        <nav aria-label="Your pages" className="staff-cards">
-          {pages.map((page) => <a className="panel staff-card" href={page.href} key={page.href}><strong>{page.label}</strong><span className="subtle">{page.hint}</span></a>)}
-        </nav>
-      ) : <div className="empty-state">There is nothing for your role here yet. {access.businessName} has not switched on the parts you work with.</div>}
-      <section className="panel panel-wide">
-        <div className="panel-title"><CircleUserRound size={20} /><div><h2>Your login</h2><p className="subtle">It belongs to you alone. Never share it: what you change is written down with your name, and {access.businessName} can see it.</p></div></div>
-        <div className="client-control-row">
-          <button className="icon-btn" onClick={() => void signOutToLogin()} type="button"><LogOut size={16} /> Log out</button>
-          {leaving === "" ? <button className="icon-btn" onClick={() => setLeaving("asking")} type="button">Leave this team</button> : null}
-        </div>
-        {leaving === "asking" || leaving === "busy" ? <div className="client-control-row"><span>Then you can't open {access.businessName} any more, until they invite you again.</span><button className="icon-btn" disabled={leaving === "busy"} onClick={() => void leave()} type="button">Yes, leave</button><button className="icon-btn" disabled={leaving === "busy"} onClick={() => setLeaving("")} type="button">Stay</button></div> : null}
-        {leaving === "failed" ? <div className="auth-error" role="alert">That did not work right now. You are still on the team.</div> : null}
-      </section>
-      <TwoStepCard why="Keeps your login safe even if somebody learns your password." />
-    </section></main>
   );
 }

@@ -30,7 +30,7 @@ function business(w, name, args) {
   if (name === "update_my_commerce_order") { w.orders[0].fulfillment_status = args.next_fulfillment_status; return { ok: true }; }
   if (name === "get_my_commerce_request_settings") return { enabled: true, allow_guest_requests: true, allow_image_uploads: true, max_images_per_request: 3, max_image_size_mb: 8, allowed_request_types: ["custom_product"], custom_instructions: "", confirmation_message: "", notification_email: "", response_time_text: "" };
   if (name === "list_my_commerce_customer_requests") return [{ id: "r1", request_type: "custom_product", customer_name: "Lee Example", customer_email: "lee@customer.example", preferred_contact_method: "email", product_name: "Wedding candles", description: "Forty small ones, please.", status: "new", client_note: "", created_at: soon(-20), reference_images: [{ client_file_id: "f1", file_name: "idea.jpg", scan_status: "clean", quarantine_status: "released" }] }];
-  if (name === "get_my_commerce_catalog") return { products: w.products };
+  if (name === "get_my_commerce_catalog") return { storefront: { inventory_tracking_enabled: true }, summary: { products: 38, draft_products: 3, low_stock_variants: 4, out_of_stock_variants: 1 }, products: w.products };
   if (name === "set_my_commerce_product_live") { w.products.find((p) => p.id === args.product_uuid).status = args.make_active ? "active" : "draft"; return { ok: true }; }
   if (name === "get_my_commerce_categories") return [{ id: "c1", parent_category_id: null, name: "Candles", description: "", sort_order: 0, is_visible: true, product_count: 1 }];
   if (name === "get_my_commerce_inventory") return { summary: { variants: 2, available_units: 24, low_stock: 0, needs_reorder: 0 }, items: w.products.map((p) => ({ product_id: p.id, product_name: p.name, variant_id: `v-${p.id}`, variant_title: "Default", sku: null, on_hand: 14, reserved: 2, incoming: 0, available: 12, low_stock_threshold: 5, reorder_point: 5, inventory_location: null, inventory_policy: "deny", is_low_stock: false, needs_reorder: false })) };
@@ -42,7 +42,7 @@ function business(w, name, args) {
   if (name === "current_client_leads_page") return { rows: [{ id: "l1", lead_code: "L-31", status: "new", urgency: "normal", service_key: "catering", contact_name: "Kai Example", contact_email: "kai@customer.example", contact_phone: "(555) 010-3333", message: "Do you cater on Sundays?", lead_score: 60, created_at: soon(-8) }], has_more: false, next_offset: 1 };
   return { ok: true };
 }
-const tableRows = { commerce_orders: () => [], booking_confirmed_appointments: () => [{ id: "a1", request_id: null, starts_at: soon(3), ends_at: soon(4) }], client_improvement_recommendations: () => [{ id: "x", category: "speed", priority: "normal", title: "Smaller photos", summary: "The start page loads faster with smaller photos.", status: "open", auto_safe: true, created_at: soon(-50) }], website_maintenance_plans: () => [], website_monthly_reports: () => [] };
+const tableRows = { commerce_orders: () => [], booking_confirmed_appointments: () => [{ id: "a1", request_id: null, starts_at: soon(1), ends_at: soon(2) }, { id: "a2", request_id: null, starts_at: soon(49), ends_at: soon(50) }, { id: "a3", request_id: null, starts_at: soon(51), ends_at: soon(52) }], client_improvement_recommendations: () => [{ id: "x", category: "speed", priority: "normal", title: "Smaller photos", summary: "The start page loads faster with smaller photos.", status: "open", auto_safe: true, created_at: soon(-50) }], website_maintenance_plans: () => [], website_monthly_reports: () => [] };
 const tableArea = { commerce_orders: "orders", booking_confirmed_appointments: "bookings", client_improvement_recommendations: "reports", website_maintenance_plans: "reports", website_monthly_reports: "reports" };
 
 async function open(browser, { who = "main", role = "manager", width = 1280, on = true, signedIn = true, mark = true, access = {}, invited = "" } = {}) {
@@ -133,7 +133,7 @@ const parts = {
     await page.locator("#join-password").fill("a-long-password"); await button(page, "Create my login").click(); await page.waitForURL("**/portal/check-email");
     ok("join: the new login names no business", seen.signup !== null && !JSON.stringify(seen.signup).includes("business"), JSON.stringify(seen.signup));
     await page.goto(`${base}/portal/login`); await page.locator("#email").fill("sam@maple.example"); await page.locator("#password").fill("a-long-password"); await button(page, "Log in to portal").click();
-    await page.getByTestId("staff-home").waitFor({ timeout: 25000 }); ok("join: logging in uses the invitation and opens the team's portal", (await page.locator("h1").innerText()) === "Maple Street Bakery" && errors.length === 0, errors.join());
+    await page.getByTestId("staff-home").waitFor({ timeout: 25000 }); ok("join: logging in uses the invitation and opens the team's portal", /, Sam$/.test(await page.locator("h1").innerText()) && (await page.locator(".staff-bar-name").innerText()) === "Maple Street Bakery" && errors.length === 0, errors.join());
     ok("join: the invitation is forgotten afterwards", (await page.evaluate(() => localStorage.getItem("nxq-staff-invite"))) === null); await context.close();
     const wrong = await open(browser, { who: "new", invited: code }); await wrong.page.goto(`${base}/portal/join#invite=${"d".repeat(64)}`); await button(wrong.page, "Accept the invitation").click();
     ok("join: somebody else's invitation says why", /another email address/.test(await wrong.page.getByRole("alert").innerText())); await wrong.context.close();
@@ -159,7 +159,11 @@ for (const role of Object.keys(roles)) parts[role] = async (browser) => {
   for (const [size, width] of [["computer", 1280], ["phone", 360]]) {
     const { page, seen, errors, context } = await open(browser, { who: "staff", role, width });
     await page.goto(`${base}/client`); await page.getByTestId("staff-home").waitFor({ timeout: 25000 }); await settle(page);
-    ok(`${role}, ${size}: start page fits`, (await sideways(page)) <= 0); await shot(page, `staff-${role}-${size}`);
+    await page.getByTestId("staff-tiles").waitFor();
+    ok(`${role}, ${size}: start page fits`, (await sideways(page)) <= 0);
+    const home = await page.locator("main").innerText();
+    ok(`${role}, ${size}: the start page shows today's numbers of this role only`, /Appointments today/.test(home) === Boolean(roles[role].bookings) && /New orders today/.test(home) === Boolean(roles[role].orders) && /Sold out/.test(home) === Boolean(roles[role].products) && /New leads/.test(home) === Boolean(roles[role].leads), home.slice(0, 300));
+    ok(`${role}, ${size}: no money earned, plan or settings on it`, !/\$|revenue|earned|upgrade|your plan/i.test(home) && !/could not load/i.test(home)); await shot(page, `staff-${role}-${size}`);
     const hrefs = await page.locator(".staff-card").evaluateAll((all) => all.map((a) => a.getAttribute("href")));
     for (const href of hrefs) {
       await page.goto(`${base}${href}`); await page.locator("h1").first().waitFor({ timeout: 25000 }); await settle(page);

@@ -1,6 +1,6 @@
 # Staff logins
 
-More than one login for a client's business, each with a role. Built 2026-12-25, switched off, nothing applied.
+More than one login for a client's business, each with a role. Built 2026-12-25, the database part is applied (migration 348), switched off.
 
 ## How it works
 
@@ -21,6 +21,14 @@ More than one login for a client's business, each with a role. Built 2026-12-25,
 | View only | Sees orders, products, bookings, leads and reports |
 
 Always the main account's: billing and plan, the team, deleting anything, refunds by card, settings, the website and its domain, files, opening or closing the store, payment links, the booking page's setup.
+
+## The worker's own portal
+
+Owner's wish (2026-12-27): workers get a portal of their own, not the main one where decisions are made, with some numbers in it.
+
+- It looks different on purpose: the business's own name and first letter in the bar, a "Team" mark and a green line on top (`src/components/StaffPortal.tsx`, `src/styles/staff.css`).
+- The start page (`src/components/StaffHome.tsx`) shows today in a few numbers, "Do this next" with the longest waiting things first, appointments of the next 7 days, and the pages of the role. Each role only gets the numbers of its own areas; nothing about money earned, the plan or settings.
+- The numbers come from functions and read rules staff already have (`src/lib/staffHome.ts`, `src/lib/staffHomeRead.ts`), so it needs no database change. An area that does not answer is named, the rest still shows.
 
 ## Switch-on order
 

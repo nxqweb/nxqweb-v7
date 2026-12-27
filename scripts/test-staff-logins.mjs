@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { isMainLogin, mayChange, readStaffAccess, setStaffNow, staffPageFor, staffRoles, staffTabs, tabsForStaff } from "../src/lib/staffAccess.ts";
 import { openStaffDoor } from "../src/lib/staffDoor.ts";
+import { bookingSection, firstTasks, greeting, leadSection, orderSection, productSection, requestSection } from "../src/lib/staffHome.ts";
 import { staffLoginsOn, staffMark } from "../src/lib/staffConfig.ts";
 import { createTeamApi, inviteLink, readTeam } from "../src/lib/teamApi.ts";
 
@@ -62,6 +63,11 @@ const tables = [...new Set(Object.values(files).flat().flatMap((file) => [...rea
 check("every table a staff page reads has a read-only rule for that area", tables.length === 5 && tables.every((table) => new RegExp(`create policy \\w+ on public\\.${table} for select to authenticated using \\(client_id = \\(select public\\.nxq_staff_client\\('\\w+'\\)\\)\\)`).test(sql)), tables.join());
 check("no staff page reaches for an edge function without hiding it", ["/client/commerce/orders", "/client/commerce/inventory", "/client/commerce/categories", "/client/booking", "/client/business/leads", "/client/business/reports"].every((href) => files[href].every((file) => !/functions\.invoke/.test(read(file)))) && /isMainLogin\(\) && file\.scan_status === "clean"/.test(read("src/pages/ClientCommerceRequests.tsx")) && /isMainLogin\(\) && talkGateway \?/.test(read("src/pages/ClientCommerceProducts.tsx")) && /isMainLogin\(\) && going\?\.card\?\.state === "paid"/.test(read("src/pages/ClientCommerceOrders.tsx")));
 
+// The start page reads too: only looking, and each question only when the role reaches that area.
+const homeRead = read("src/lib/staffHomeRead.ts"), homeCalls = calls("src/lib/staffHomeRead.ts");
+check("the start page only asks what staff may look at", homeCalls.length === 4 && homeCalls.every((name) => actions.get(name)?.level === "see"), homeCalls.join());
+check("each question waits for its area and part", homeCalls.every((name) => { const at = homeRead.lastIndexOf("if (access.parts.", homeRead.indexOf(`"${name}"`)); return at > 0 && homeRead.slice(at, at + 90).includes(`access.areas.${actions.get(name).area}`); }) && /access\.parts\.booking && access\.areas\.bookings/.test(homeRead));
+
 // ---------- who sees which page ----------
 const hrefs = (who) => tabsForStaff(who).flatMap((tab) => tab.pages.map((page) => page.href));
 check("a manager sees every staff page, and still none of the main account's", hrefs(access("manager")).length === routes.length && ["/client/billing", "/client/team", "/client/settings", "/client/account", "/client/domain", "/client/files", "/client/business", "/client/commerce", "/client/commerce/setup", "/client/security-privacy"].every((href) => !staffPageFor(access("manager"), href)));
@@ -76,6 +82,28 @@ check("the main account may do everything on every page", isMainLogin() && mayCh
 setStaffNow(access("orders"));
 check("the orders role may change orders, not products or money", !isMainLogin() && mayChange("orders") && !mayChange("products") && !mayChange("money"));
 setStaffNow(null);
+
+// ---------- the start page: numbers and what waits ----------
+const now = Date.parse("2026-12-27T20:00:00Z"), LA = "America/Los_Angeles";
+const order = (id, placed_at, payment_status, fulfillment_status, extra = {}) => ({ id, order_number: id, placed_at, payment_status, fulfillment_status, ...extra });
+const shop = { orders: [order("A", "2026-12-27T19:00:00Z", "paid", "new"), order("B", "2026-12-22T19:00:00Z", "paid", "processing"), order("C", "2026-12-27T01:00:00Z", "pending", "new"), order("D", "2026-12-27T19:00:00Z", "paid", "new", { is_test: true }), order("E", "2026-12-20T19:00:00Z", "paid", "ready_for_pickup"), order("F", "2026-12-20T19:00:00Z", "refunded", "refunded")] };
+const say = (section) => section.tiles.map((one) => `${one.key}=${one.value}`).join();
+check("orders: today, to pack, pickup; practice orders never count", say(orderSection(shop, access("orders"), now, LA)) === "orders-today=1,to-send=2,pickup=1", say(orderSection(shop, access("orders"), now, LA)));
+check("only a manager is told that money has to be confirmed", say(orderSection(shop, access("manager"), now, LA)).endsWith("payment=1"));
+check("the order that waits longest comes first", orderSection(shop, access("orders"), now, LA).tasks.map((task) => `${task.title}: ${task.note}`).join() === "Pack order B: Paid, waiting for 5 days,Pack order A: Paid, waiting since today");
+check("only new customer requests wait", requestSection([{ id: 1, status: "new", customer_name: "Lee", created_at: "2026-12-26T20:00:00Z" }, { id: 2, status: "completed" }], now, LA).tasks.map((task) => task.note).join() === "Customer request, waiting since yesterday" && requestSection([], now).tiles.length === 0);
+check("sold out is not counted twice as running low", say(productSection({ summary: { products: 9, low_stock_variants: 4, out_of_stock_variants: 1 } })) === "products=9,sold-out=1,low=3");
+check("a store that does not count stock is not called sold out", say(productSection({ storefront: { inventory_tracking_enabled: false }, summary: { products: 9, out_of_stock_variants: 9 } })) === "products=9");
+const visit = (id, starts, requestId = null) => ({ id, requestId, startsAtMs: Date.parse(starts), endsAtMs: Date.parse(starts) + 3600000 });
+const wish = (id, at) => ({ id, status: "requested", requestedStartAt: at, contactName: "Noor", contactEmail: "", contactPhone: "", serviceName: "" });
+const calendar = bookingSection([visit("1", "2026-12-27T22:00:00Z", "r1"), visit("2", "2026-12-28T07:30:00Z"), visit("3", "2026-12-29T18:00:00Z")], [wish("r1", "2026-12-27T22:00:00Z"), wish("r2", "2026-12-30T18:00:00Z")], LA, now);
+check("appointments: today in the business's own time, and only unanswered wishes wait", say(calendar) === "appointments=2,to-answer=1" && calendar.tiles[0].note === "Next at 2:00 PM", JSON.stringify(calendar.tiles));
+check("the week starts today and counts each day", calendar.week.map((day) => `${day.day}${day.count}`).join() === "Today2,Mon0,Tue1,Wed0,Thu0,Fri0,Sat0", JSON.stringify(calendar.week));
+check("a full page of leads says there may be more", leadSection({ rows: [{ id: 1, status: "new" }], has_more: true }, now).tiles[0].value === "1+");
+const mix = firstTasks([Array.from({ length: 20 }, (_, i) => ({ key: `o${i}` })), [{ key: "b" }], []]);
+check("many orders never push out the one booking request", mix.shown.map((task) => task.key).join() === "o0,b,o1,o2,o3,o4" && mix.more === 15 && firstTasks([]).shown.length === 0);
+check("broken answers show zeros, never a crash", say(orderSection(null, access("orders"), now)) === "orders-today=0,to-send=0" && leadSection("x", now).tasks.length === 0 && productSection([]).tiles.length === 3);
+check("the greeting fits the hour and a missing name", greeting("Sam", 9) === "Good morning, Sam" && greeting(" ", 20) === "Good evening");
 
 // ---------- the door ----------
 const asked = []; const refused = [];
