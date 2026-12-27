@@ -7,7 +7,7 @@ import { SavingWords } from "./SavingWords";
 import { useSaving } from "./useSaving";
 
 // The first thing to see: who still needs an answer, what is on the calendar today, and the pinned notes.
-export function ReceptionistToday({ gateway, state, onChanged, onOpen }: { gateway: ReceptionistGateway; state: ReceptionistState; onChanged: () => void; onOpen: (part: "calls" | "calendar" | "notes" | "settings") => void }) {
+export function ReceptionistToday({ gateway, state, onChanged, onOpen }: { gateway: ReceptionistGateway; state: ReceptionistState; onChanged: () => void; onOpen: (part: "setup" | "calls" | "calendar" | "notes" | "settings") => void }) {
   const [todo, setTodo] = useState<ReceptionistCall[] | null>(null);
   const [today, setToday] = useState<CalendarItem[] | null>(null);
   const [pinned, setPinned] = useState<ClientNote[]>([]);
@@ -35,6 +35,13 @@ export function ReceptionistToday({ gateway, state, onChanged, onOpen }: { gatew
   ];
   return (
     <>
+      {state.settings.exists && !state.settings.setupDone ? (
+        <section className="panel panel-wide" aria-labelledby="receptionist-start-title" data-testid="receptionist-start">
+          <h2 id="receptionist-start-title">Set up your phone assistant</h2>
+          <p>A few short steps: what it does, when you are open, what it says, and your calendar. Nothing is switched on by this.</p>
+          <button className="wide-btn" onClick={() => onOpen("setup")} type="button">Start</button>
+        </section>
+      ) : null}
       <section className="panel panel-wide" aria-labelledby="receptionist-status-title">
         <h2 id="receptionist-status-title">Today</h2>
         <p data-testid="receptionist-status">{statusSentence(state.settings, state.usage)} {state.settings.enabled ? null : <button className="icon-btn" onClick={() => onOpen("settings")} type="button">Open settings</button>}</p>

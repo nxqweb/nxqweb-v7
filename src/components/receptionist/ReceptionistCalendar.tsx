@@ -2,8 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { addDaysToDateKey, localDateKey } from "../../lib/bookingTime";
 import type { ReceptionistGateway } from "../../lib/receptionist";
-import { buildWeek, EVENT_TITLE_MAX, formFromEvent, newEventForm, readEventForm, weekStart, type CalendarData, type EventForm } from "../../lib/receptionistTab";
+import { buildWeek, EVENT_TITLE_MAX, formFromEvent, isOwnEvent, newEventForm, readEventForm, weekStart, type CalendarData, type EventForm } from "../../lib/receptionistTab";
 import { CalendarLink } from "./CalendarLink";
+import { ConnectCalendar } from "./ConnectCalendar";
 import { SavingWords } from "./SavingWords";
 import { useSaving } from "./useSaving";
 
@@ -67,7 +68,7 @@ export function ReceptionistCalendar({ gateway }: { gateway: ReceptionistGateway
                 {day.items.length === 0 ? <span className="subtle">Free</span> : null}
                 {day.items.map((item) => {
                   const words = <><small>{item.time}</small><b>{item.title}</b>{item.detail ? <small>{item.detail}</small> : null}</>;
-                  return item.event?.source === "client"
+                  return item.event && isOwnEvent(item.event)
                     ? <button className="receptionist-item" data-kind={item.kind} key={item.key} onClick={() => open(formFromEvent(item.event!, zone))} type="button">{words}</button>
                     : item.event ? <div className="receptionist-item" data-kind={item.kind} key={item.key}>{words}</div>
                       : <a className="receptionist-item" data-kind={item.kind} href="/client/booking" key={item.key}>{words}</a>;
@@ -101,6 +102,7 @@ export function ReceptionistCalendar({ gateway }: { gateway: ReceptionistGateway
           </form>
         ) : null}
       </section>
+      {gateway.calendars ? <ConnectCalendar connector={gateway.calendars} onChanged={read} timeZone={zone} /> : null}
       <CalendarLink gateway={gateway} />
     </>
   );

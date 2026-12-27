@@ -1,6 +1,7 @@
 // Pretend calls for the Receptionist tab and the summary page. In memory only; a reload starts over. ?gw=fail makes every save fail, ?gw=down makes every read fail, ?empty=1 is a brand new business.
 import type { ClientSummary, SummaryGateway } from "../../../../src/lib/clientSummary";
 import { CALLS_PER_PAGE, emptyReceptionistState, type ReceptionistCall, type ReceptionistGateway } from "../../../../src/lib/receptionist";
+import type { CalendarConnection, CalendarConnector, CalendarSource } from "../../../../src/lib/calendarConnections";
 import type { CalendarBooking, CalendarEvent, ClientNote } from "../../../../src/lib/receptionistTab";
 import { addDaysToDateKey, localDateKey, zonedTimeToUtcMs } from "../../../../src/lib/bookingTime";
 import { weekStart } from "../../../../src/lib/receptionistTab";
@@ -35,10 +36,31 @@ let notes: ClientNote[] = empty ? [] : [
 const today = localDateKey(Date.now(), zone); const monday = weekStart(today);
 const at = (key: string, time: string) => zonedTimeToUtcMs(key, time, zone) ?? Date.now();
 const event = (id: string, key: string, from: string, to: string, title: string, change: Partial<CalendarEvent> = {}): CalendarEvent => ({ id, title, startsAtMs: at(key, from), endsAtMs: at(key, to), allDay: false, blocksBooking: true, source: "client", ...change });
-let events: CalendarEvent[] = empty ? [] : [event("e1", today, "12:00", "13:00", "Lunch"), event("e2", addDaysToDateKey(monday, 5), "00:00", "23:59", "Family day"), event("e3", addDaysToDateKey(monday, 1), "16:00", "17:00", "Order parts", { blocksBooking: false })];
+let events: CalendarEvent[] = empty ? [] : [event("e1", today, "12:00", "13:00", "Lunch"), event("call", addDaysToDateKey(today, today === addDaysToDateKey(monday, 6) ? 0 : 1), "14:00", "15:00", "Asked by phone: Lena Ortiz", { source: "call", blocksBooking: false }), event("e2", addDaysToDateKey(monday, 5), "00:00", "23:59", "Family day"), event("e3", addDaysToDateKey(monday, 1), "16:00", "17:00", "Order parts", { blocksBooking: false })];
 const booking = (id: string, key: string, from: string, to: string, title: string, who: string, waiting = false): CalendarBooking => ({ id, startsAtMs: at(key, from), endsAtMs: at(key, to), title, who, waiting });
 const bookings = empty ? [] : [booking("b1", today, "09:00", "10:00", "Leak repair", "Ana Ruiz"), booking("b2", today, "15:00", "16:30", "Drain cleaning", "Tom Becker"), booking("b3", addDaysToDateKey(monday, 3), "14:00", "15:00", "Water heater visit", "Jordan Lee", true), booking("b4", addDaysToDateKey(monday, 0), "10:00", "11:00", "Leak repair", "Lena Hoff")];
-const settings = { ...emptyReceptionistState.settings, exists: true, ownerAllowed: true, enabled: true, greetingName: "Bright Pipe Plumbing", handoffNumber: "+15550100900", businessLine: "+15550100800", urgentKeywords: ["burst pipe", "flooding"], monthlyMinuteCap: 200, askFor: ["address" as const, "best_time" as const] };
+const settings = { ...emptyReceptionistState.settings, exists: true, ownerAllowed: true, enabled: true, greetingName: "Bright Pipe Plumbing", handoffNumber: "+15550100900", businessLine: "+15550100800", urgentKeywords: ["burst pipe", "flooding"], monthlyMinuteCap: 200, askFor: ["address" as const, "best_time" as const], setupDone: params.get("setup") !== "new" };
+// Connected calendars. ?google=on offers the sign-in; pretend Google sends the person straight back.
+let connections: CalendarConnection[] = [];
+const added = (source: CalendarSource, kind: "link" | "account"): CalendarConnection => ({ source, kind, status: "ok", problem: "", lastOkAt: ago(0), busyCount: 1 });
+function connect(source: CalendarSource, kind: "link" | "account") {
+  connections = [...connections.filter((c) => c.source !== source), added(source, kind)];
+  events = [...events.filter((e) => e.source !== source), event(`busy-${source}`, today, "17:00", "18:00", "", { source })];
+}
+const calendars: CalendarConnector | null = params.get("calendars") === "off" ? null : {
+  googleSignIn: params.get("google") === "on" || params.has("state"),
+  async list() { reads(); return copy(connections); },
+  async connectLink(input, timeZone) {
+    writes(); log("link", { input, timeZone });
+    const source = (["google", "outlook"] as const).find((item) => input.includes(item)) ?? (input.includes("icloud") ? "apple" : null);
+    if (!source) return { ok: false, reason: "link_unknown" };
+    connect(source, "link"); return { ok: true };
+  },
+  async startGoogle() { log("google", "start"); return { ok: true, url: "https://accounts.google.com/pretend" }; },
+  async finishGoogle(code) { log("finish", code); if (!code) return { ok: false, reason: "sign_in_cancelled" }; connect("google", "account"); return { ok: true }; },
+  async look() { return { ok: false, reason: "just_looked" }; },
+  async remove(source) { writes(); log("remove", source); connections = connections.filter((c) => c.source !== source); events = events.filter((e) => e.source !== source); return { ok: true }; },
+};
 let link: string | null = null;
 let counter = 100;
 
@@ -54,6 +76,8 @@ export const receptionistGateway: ReceptionistGateway | null = mode === "none" ?
     return { ok: true };
   },
   async saveOptions(input) { writes(); log("options", input); Object.assign(settings, input); return { ok: true }; },
+  async saveSetup(input) { writes(); log("setup", input); const { done, ...rest } = input; Object.assign(settings, rest); if (done) settings.setupDone = true; return { ok: true }; },
+  calendars,
   async calls({ filter, search, before }) {
     reads();
     const word = search.trim().toLowerCase();

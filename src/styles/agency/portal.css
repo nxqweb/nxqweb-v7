@@ -487,6 +487,22 @@ button.receptionist-item { cursor: pointer; }
 .receptionist-asks > legend { padding: 0; }
 .receptionist-asks > label { display: flex; align-items: center; gap: 10px; min-height: 44px; color: var(--ink); }
 .receptionist-asks input { width: 20px; height: 20px; }
+.receptionist-agree, .receptionist-page .receptionist-picks > label { display: flex; align-items: center; justify-content: flex-start; gap: 12px; color: var(--ink); cursor: pointer; }
+:is(.receptionist-agree, .receptionist-picks, .receptionist-day-switch) input { flex: none; width: 22px; height: 22px; margin: 0; }
+.receptionist-picks { display: grid; gap: 10px; margin: 12px 0 0; padding: 0; border: 0; }
+.receptionist-picks > legend { margin-bottom: 12px; padding: 0; color: var(--ink-2); }
+.receptionist-picks span { display: grid; flex: 1 1 auto; gap: 2px; }
+.receptionist-picks small { color: var(--ink-2); font-size: .92rem; }
+.receptionist-hours { display: grid; margin: 14px 0; padding: 0; list-style: none; }
+.receptionist-hours > li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; min-height: 60px; padding: 6px 0; border-top: 1px solid var(--line); }
+.receptionist-day-switch { display: flex; flex: 0 0 140px; align-items: center; gap: 10px; min-height: 44px; color: var(--ink); font-weight: 600; }
+.receptionist-day-times, .receptionist-day-times > span { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.receptionist-day-times .auth-input { width: 150px; margin: 0; }
+.receptionist-day-times .icon-btn { width: auto; min-height: 44px; margin: 0; }
+.receptionist-page [data-testid="receptionist-setup"] > h2:focus { outline: none; }
+.receptionist-page [data-testid="receptionist-setup"] > p { margin-top: 12px; }
+.receptionist-page [data-testid="receptionist-setup"] > .settings-card, .receptionist-page [data-testid="receptionist-setup"] > .notice-card { margin-top: 14px; }
+.receptionist-page :is([data-testid="connect-form"] ol, [data-testid="setup-summary"]) { display: grid; gap: 6px; margin: 4px 0; padding-left: 22px; }
 .summary-page #summary-day { width: auto; margin: 0; }
 .summary-blocks { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 24px; margin: 16px 0 24px; }
 .summary-sheet dl { margin: 8px 0 12px; }

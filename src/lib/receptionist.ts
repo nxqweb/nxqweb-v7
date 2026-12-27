@@ -1,5 +1,7 @@
 // Logic for the client's Receptionist tab (the AI receptionist, plan: docs/AI_RECEPTIONIST_PLAN.md). Plain functions, no React, so a test can check every rule.
 // The tab is HIDDEN until draft 60 is applied (the one switch is src/lib/receptionistConfig.ts). It never places a call and never talks to a phone provider.
+import type { CalendarConnector } from "./calendarConnections";
+import type { OpenHours, Purpose, SetupInput } from "./receptionistSetup";
 import type { CalendarData, CalendarEventInput, ClientNote } from "./receptionistTab";
 
 export type ReceptionistSettings = {
@@ -16,6 +18,8 @@ export type ReceptionistSettings = {
   minuteLimit: number | null; // the business's own lower limit; null means "use all my minutes"
   retentionDays: number;
   blockSpam: boolean;
+  // the setup steps (receptionistSetup.ts)
+  purposes: Purpose[]; openHours: OpenHours[] | null; timeZone: string; passOnWhenClosed: boolean; avoidTopics: string[]; setupDone: boolean;
 };
 export type ReceptionistUsage = { minutesUsed: number; monthlyMinuteCap: number; planMinutes: number; callsThisMonth: number };
 export type ReceptionistCall = {
@@ -33,6 +37,7 @@ export interface ReceptionistGateway {
   load(): Promise<ReceptionistState>;
   save(input: SettingsInput): Promise<SaveAnswer>;
   saveOptions(input: OptionsInput): Promise<SaveAnswer>;
+  saveSetup(input: SetupInput): Promise<SaveAnswer>;
   calls(query: CallQuery): Promise<ReceptionistCall[]>;
   markDone(callId: string, done: boolean): Promise<void>;
   blockCaller(callId: string, blocked: boolean): Promise<SaveAnswer>;
@@ -43,6 +48,8 @@ export interface ReceptionistGateway {
   saveEvent(input: CalendarEventInput): Promise<void>;
   deleteEvent(id: string): Promise<void>;
   // null while the calendar link is not switched on (receptionistConfig.ts); since() is null when there is no link.
+  // null while connecting other calendars is not switched on (receptionistConfig.ts).
+  calendars: CalendarConnector | null;
   calendarLink: null | { since(): Promise<string | null>; create(): Promise<string>; end(): Promise<void> };
 }
 
@@ -58,7 +65,8 @@ export const CALLS_PER_PAGE = 25;
 
 export const RECEPTIONIST_LIMITS = { greetingName: 80, keywords: 20, keywordLength: 40 } as const;
 export const emptyReceptionistState: ReceptionistState = {
-  settings: { exists: false, ownerAllowed: false, enabled: false, greetingName: "", handoffNumber: "", urgentKeywords: [], monthlyMinuteCap: 0, perCallSeconds: 300, businessLine: "", askFor: [], minuteLimit: null, retentionDays: 90, blockSpam: true },
+  settings: { exists: false, ownerAllowed: false, enabled: false, greetingName: "", handoffNumber: "", urgentKeywords: [], monthlyMinuteCap: 0, perCallSeconds: 300, businessLine: "", askFor: [], minuteLimit: null, retentionDays: 90, blockSpam: true,
+    purposes: ["bookings", "questions"], openHours: null, timeZone: "", passOnWhenClosed: true, avoidTopics: [], setupDone: false },
   usage: { minutesUsed: 0, monthlyMinuteCap: 0, planMinutes: 0, callsThisMonth: 0 },
   calls: [],
 };
@@ -156,6 +164,10 @@ const REASONS: Record<string, string> = {
   business_line_invalid: "Your business number does not look right. Use digits or start with + and your country code.",
   minute_limit_invalid: "Your own limit must be a whole number from 1 to 99999, or empty.",
   retention_invalid: "Choose 30, 60 or 90 days.",
+  open_hours_invalid: "One of the opening hours does not look right. Check that each day closes after it opens.",
+  time_zone_invalid: "Choose your time zone, so the hours are right.",
+  avoid_topics_invalid: "Use at most 10 topics, each under 80 characters.",
+  purposes_invalid: "One of those choices cannot be used.",
   ask_for_invalid: "One of those questions cannot be used.",
   caller_hidden: "This caller hid their number. Blocking it would block everyone who hides their number.",
   too_many_blocked: "You have blocked 1000 callers already. Unblock some first.",

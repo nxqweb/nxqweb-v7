@@ -3,7 +3,7 @@
 import { addDaysToDateKey, localDateKey, weekdayOfDateKey, zonedTimeToUtcMs } from "./bookingTime.ts";
 
 export type ClientNote = { id: string; body: string; pinned: boolean; fromCall: boolean; updatedAt: string };
-export type CalendarEvent = { id: string; title: string; startsAtMs: number; endsAtMs: number; allDay: boolean; blocksBooking: boolean; source: "client" | "google" | "apple" };
+export type CalendarEvent = { id: string; title: string; startsAtMs: number; endsAtMs: number; allDay: boolean; blocksBooking: boolean; source: "client" | "call" | "google" | "apple" | "outlook" };
 export type CalendarBooking = { id: string; startsAtMs: number; endsAtMs: number; title: string; who: string; waiting: boolean };
 export type CalendarData = { timeZone: string; hasBooking: boolean; events: CalendarEvent[]; bookings: CalendarBooking[] };
 export type CalendarEventInput = { id: string | null; title: string; startsAtIso: string; endsAtIso: string; allDay: boolean; blocksBooking: boolean };
@@ -25,6 +25,9 @@ export function dayBounds(dateKey: string, timeZone: string): { startMs: number;
   const midnight = (key: string) => zonedTimeToUtcMs(key, "00:00", timeZone) ?? zonedTimeToUtcMs(key, "01:00", timeZone) ?? Date.parse(`${key}T00:00:00Z`);
   return { startMs: midnight(dateKey), endMs: midnight(addDaysToDateKey(dateKey, 1)) };
 }
+// Only WHEN is known about another calendar, never what.
+const SOURCE_TITLES: Partial<Record<CalendarEvent["source"], string>> = { google: "Busy in Google", apple: "Busy in Apple Calendar", outlook: "Busy in Outlook" };
+export const isOwnEvent = (event: CalendarEvent) => event.source === "client" || event.source === "call";
 const clock = (ms: number, timeZone: string) => new Intl.DateTimeFormat("en-US", { timeZone, hour: "numeric", minute: "2-digit" }).format(new Date(ms));
 
 // Seven days from startKey. Something that lasts several days shows on each of them.
@@ -40,7 +43,7 @@ export function buildWeek(data: CalendarData, startKey: string, nowMs: number): 
     };
     const items: CalendarItem[] = [
       ...data.bookings.filter(inDay).map((b): CalendarItem => ({ key: `b-${b.id}`, kind: b.waiting ? "waiting" : "booking", title: b.title, detail: b.waiting ? `${b.who}, waiting for your answer` : b.who, time: when(b), startsAtMs: b.startsAtMs, event: null })),
-      ...data.events.filter(inDay).map((e): CalendarItem => ({ key: `e-${e.id}`, kind: e.blocksBooking ? "busy" : "event", title: e.title || (e.blocksBooking ? "Blocked time" : "Event"), detail: e.blocksBooking ? "No bookings" : "", time: when(e), startsAtMs: e.startsAtMs, event: e })),
+      ...data.events.filter(inDay).map((e): CalendarItem => ({ key: `e-${e.id}`, kind: e.source === "call" && !e.blocksBooking ? "waiting" : e.blocksBooking ? "busy" : "event", title: e.title || SOURCE_TITLES[e.source] || (e.blocksBooking ? "Blocked time" : "Event"), detail: e.source === "call" && !e.blocksBooking ? "Call back to confirm" : e.blocksBooking ? "No bookings" : "", time: when(e), startsAtMs: e.startsAtMs, event: e })),
     ].sort((a, b) => a.startsAtMs - b.startsAtMs || a.key.localeCompare(b.key));
     const label = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", weekday: "short", month: "short", day: "numeric" }).format(new Date(`${dateKey}T12:00:00Z`));
     return { dateKey, label, isToday: dateKey === today, items };

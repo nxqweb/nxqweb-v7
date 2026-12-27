@@ -1,15 +1,21 @@
 import { useCallback, useEffect, useState } from "react";
 import { ArrowLeft, Phone } from "lucide-react";
+import { readGoogleReturn } from "../lib/calendarConnections";
 import { emptyReceptionistState, type ReceptionistGateway, type ReceptionistState } from "../lib/receptionist";
 import { ReceptionistCalendar } from "../components/receptionist/ReceptionistCalendar";
 import { ReceptionistCalls } from "../components/receptionist/ReceptionistCalls";
 import { ReceptionistNotes } from "../components/receptionist/ReceptionistNotes";
 import { ReceptionistSettings } from "../components/receptionist/ReceptionistSettings";
+import { ReceptionistSetup } from "../components/receptionist/ReceptionistSetup";
 import { ReceptionistToday } from "../components/receptionist/ReceptionistToday";
 
 const PARTS = [{ key: "today", label: "Today" }, { key: "calls", label: "Calls" }, { key: "calendar", label: "Calendar" }, { key: "notes", label: "Notes" }, { key: "settings", label: "Usage and settings" }] as const;
-type Part = (typeof PARTS)[number]["key"];
-const partFromAddress = (): Part => PARTS.find((item) => item.key === new URLSearchParams(window.location.search).get("part"))?.key ?? "today";
+type Part = (typeof PARTS)[number]["key"] | "setup";
+function partFromAddress(): Part {
+  if (readGoogleReturn(window.location.search)) return "calendar"; // back from Google's sign-in page
+  const asked = new URLSearchParams(window.location.search).get("part");
+  return asked === "setup" ? "setup" : PARTS.find((item) => item.key === asked)?.key ?? "today";
+}
 
 // The Receptionist tab: everything about the business's phone assistant in one place. It never places a call.
 // Only the Terium owner can allow it and set the minutes; this page can always turn it OFF.
@@ -67,7 +73,8 @@ export function ClientReceptionist({ gateway }: { gateway: ReceptionistGateway |
             {part === "calls" ? <ReceptionistCalls gateway={gateway} onChanged={() => void reload()} /> : null}
             {part === "calendar" ? <ReceptionistCalendar gateway={gateway} /> : null}
             {part === "notes" ? <ReceptionistNotes gateway={gateway} retentionDays={state.settings.retentionDays} /> : null}
-            {part === "settings" ? <ReceptionistSettings gateway={gateway} onChanged={reload} state={state} /> : null}
+            {part === "settings" ? <ReceptionistSettings gateway={gateway} onChanged={reload} onSetup={() => open("setup")} state={state} /> : null}
+            {part === "setup" ? <ReceptionistSetup gateway={gateway} onChanged={reload} onClose={() => open("today")} state={state} /> : null}
           </>
         ) : null}
       </section>

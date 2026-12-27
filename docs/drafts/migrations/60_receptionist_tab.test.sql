@@ -73,6 +73,36 @@ begin
   perform pg_temp.run_as(u1, 'select public.client_save_my_receptionist_options(''{"ask_for":["email","address","email"],"minute_limit":40,"retention_days":30}'')');
   if not exists (select 1 from public.receptionist_settings where client_id = c1 and business_line = '+15560003333' and ask_for @> array['email','address'] and cardinality(ask_for) = 2 and client_minute_limit = 40 and retention_days = 30 and block_spam) then raise exception 'options not saved'; end if;
 
+  -- ===== the setup steps =====
+  foreach a in array array['{"purposes":["selling"]}','{"purposes":"bookings"}','{"time_zone":"Mars/Base"}','{"open_hours":[{"d":1,"from":"09:00","to":"17:00"}]}','{"time_zone":"UTC","open_hours":[{"d":7,"from":"09:00","to":"17:00"}]}',
+      '{"time_zone":"UTC","open_hours":[{"d":1,"from":"17:00","to":"09:00"}]}','{"time_zone":"UTC","open_hours":[1]}','{"time_zone":"UTC","open_hours":"always"}','{"avoid_topics":"x"}','{"avoid_topics":["1","2","3","4","5","6","7","8","9","10","11"]}'] loop
+    if pg_temp.run_as(u1, format('select public.client_save_my_receptionist_setup(%L)', a)) not like '%"ok": false%' then raise exception 'bad setup accepted: %', a; end if;
+  end loop;
+  if not public.nxq_receptionist_open_now('[{"d":1,"from":"09:00","to":"17:00"}]', 'America/Los_Angeles', '2027-01-04 17:00Z') or public.nxq_receptionist_open_now('[{"d":1,"from":"09:00","to":"17:00"}]', 'America/Los_Angeles', '2027-01-05 01:00Z')
+     or public.nxq_receptionist_open_now(null, 'UTC') is not null or public.nxq_receptionist_open_now('[]', 'UTC') then raise exception 'open now is wrong'; end if;
+  a := pg_temp.run_as(u1, 'select public.client_save_my_receptionist_setup(''{"time_zone":"UTC","open_hours":[],"pass_on_when_closed":false,"avoid_topics":[" Staff names ","Staff names",""],"done":true}'')'); if a not like '%"ok": true%' then raise exception 'setup refused: %', a; end if;
+  if not exists (select 1 from public.receptionist_settings where client_id = c1 and open_hours = '[]' and avoid_topics = array['Staff names'] and purposes = array['bookings','questions'] and setup_done_at is not null) then raise exception 'setup not saved'; end if;
+  r := pg_temp.start('+15561119001', 'tab-closed-1');
+  if r->'handoff_number' <> 'null'::jsonb or (r->>'open_now')::boolean or r->'avoid_topics' <> '["Staff names"]'::jsonb then raise exception 'closed, so nobody is rung: %', r; end if; perform pg_temp.done(r, 1, 'no_answer');
+  perform pg_temp.run_as(u1, 'select public.client_save_my_receptionist_setup(''{"open_hours":null,"pass_on_when_closed":true}'')');
+  if (select setup_done_at is null or open_hours is not null from public.receptionist_settings where client_id = c1) then raise exception 'hours could not be taken away again'; end if;
+
+  -- a time asked for by phone, with no booking page: it is on the business's own calendar, blocks nothing, and the business can move or delete it
+  r := pg_temp.start('+15561119002', 'tab-wish-1');
+  r2 := public.nxq_receptionist_finish_call((r->>'call_id')::uuid, 40, 'booking_requested', 'Wants a visit', 'Robin Caller', '+15561119002', 'Visit', 'normal', now() + interval '2 days', 5);
+  select id into ev from public.client_calendar_events where client_id = c1 and source = 'call' and external_id = r->>'call_id' and title = 'Asked by phone: Robin Caller' and not blocks_booking;
+  if ev is null or r2->>'outcome' <> 'booking_requested' or r2->>'lead_id' is null or r2->>'booking_request_id' is not null then raise exception 'the wish is not on the calendar: %', r2; end if;
+  if jsonb_array_length(pg_temp.run_as(u1, 'select public.client_my_receptionist_calls(''bookings'')')::jsonb) <> 1 then raise exception 'the wish is missing from the bookings list'; end if;
+  if pg_temp.run_as(u2, format('select public.client_delete_my_calendar_event(%L)::text', ev)) not like '%Event not found%' then raise exception 'another business deleted it'; end if;
+  perform pg_temp.run_as(u1, format('select public.client_delete_my_calendar_event(%L)::text', ev)); if exists (select 1 from public.client_calendar_events where id = ev) then raise exception 'the wish could not be deleted'; end if;
+  -- bookings switched off: the same call is a plain message
+  perform pg_temp.run_as(u1, 'select public.client_save_my_receptionist_setup(''{"purposes":["questions"]}'')');
+  r := pg_temp.start('+15561119003', 'tab-wish-2');
+  r2 := public.nxq_receptionist_finish_call((r->>'call_id')::uuid, 40, 'booking_requested', 'Wants a visit', 'Robin Caller', '+15561119003', 'Visit', 'normal', now() + interval '2 days', 5);
+  if r2->>'outcome' <> 'lead_created' or exists (select 1 from public.client_calendar_events where client_id = c1) then raise exception 'bookings are off: %', r2; end if;
+  perform pg_temp.run_as(u1, 'select public.client_save_my_receptionist_setup(''{"purposes":["bookings","questions"]}'')');
+  delete from public.receptionist_minutes_ledger where client_id = c1; delete from public.client_notes where client_id = c1; update public.receptionist_calls set started_at = now() - interval '2 hours' where client_id = c1;
+
   -- ===== live calls are counted per business =====
   r := pg_temp.start('+15561110001', 'tab-live-1'); if not (r->>'allowed')::boolean or r->>'handoff_number' is distinct from '+15560004444' or jsonb_array_length(r->'ask_for') <> 2 then raise exception 'first call: %', r; end if;
   r2 := pg_temp.start('+15561110002', 'tab-live-2'); if not (r2->>'allowed')::boolean then raise exception 'two at a time is the default: %', r2; end if;
@@ -179,6 +209,15 @@ begin
   if pg_temp.run_as(u1, format('select public.client_save_my_calendar_event(null, ''x'', %L, %L)', slot, slot)) not like '%after the start%' then raise exception 'an event with no length was saved'; end if;
   insert into public.client_calendar_events(client_id, source, external_id, title, starts_at, ends_at) values (c1, 'google', 'g-1', 'From Google', slot, slot + interval '1 hour') returning id into id1;
   if pg_temp.run_as(u1, format('select public.client_delete_my_calendar_event(%L)::text', id1)) not like '%Event not found%' then raise exception 'a synced event was deleted here'; end if;
+
+  -- ===== a time asked for by phone on the booking page: free is a request, blocked is kept and marked =====
+  r := pg_temp.start('+15561119010', 'tab-book-1');
+  r2 := public.nxq_receptionist_finish_call((r->>'call_id')::uuid, 40, 'booking_requested', 'Visit', 'Robin Caller', '+15561119010', 'Visit', 'normal', slot + interval '5 hours', 5);
+  if not exists (select 1 from public.booking_appointment_requests q where q.id = (r2->>'booking_request_id')::uuid and q.status = 'requested' and q.requested_start_at = slot + interval '5 hours') then raise exception 'phone booking: %', r2; end if;
+  r := pg_temp.start('+15561119011', 'tab-book-2'); -- the hour that is busy in Google
+  r2 := public.nxq_receptionist_finish_call((r->>'call_id')::uuid, 40, 'booking_requested', 'Visit', 'Robin Caller', '+15561119011', 'Visit', 'normal', slot, 5);
+  if not exists (select 1 from public.booking_appointment_requests q where q.id = (r2->>'booking_request_id')::uuid and q.status = 'needs_review' and (q.metadata->>'time_taken')::boolean) then raise exception 'a taken time must be marked: %', r2; end if;
+  if exists (select 1 from public.client_calendar_events where client_id = c1 and source = 'call') then raise exception 'with a booking page the wish lives there, not twice'; end if;
 
   -- ===== the private calendar link =====
   insert into public.booking_confirmed_appointments(workspace_id, client_id, project_id, service_definition_id, resource_id, starts_at, ends_at, blocked_during)

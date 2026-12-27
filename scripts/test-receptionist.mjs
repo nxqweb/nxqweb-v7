@@ -164,7 +164,7 @@ check("a blocked call is never settled or billed", await (async () => { const w 
 check("a normal call is recorded with cleaned details, then cost is settled at the real amount", await (async () => {
   const w = endWorld(); const dirty = endEvent({ summary: "Wants a quote\nsee https://evil.test", collected: { callerName: "Sam\u0007 Rivera", callerNumber: "(555) 123 4567", reason: "Fence repair\r\nhttps://evil.test", urgency: "normal", requestedStartIso: "garbage" } });
   const r = await handleCallEnded(dirty, w.deps, { providerKey: "pretend" }); const f = w.calls.finish[0];
-  return r.ok && r.status === "settled" && r.billedMinutes === 2 && r.leadId === "lead-1" && f.callerName === "Sam Rivera" && f.callerNumber === null && f.reason === "Fence repair [link removed]" && f.summary === "Wants a quote see [link removed]" && f.requestedStart === null
+  return r.ok && r.status === "settled" && r.billedMinutes === 2 && r.leadId === "lead-1" && f.callerName === "Sam Rivera" && f.callerNumber === null && f.reason === "Fence repair [link removed]. Time they asked for: garbage" && f.summary === "Wants a quote see [link removed]" && f.requestedStart === null
     && f.durationSeconds === 61 && f.costCents === 9 && w.calls.finalize.length === 1 && w.calls.finalize[0].actual === 9 && w.calls.finalize[0].key === "receptionist-pretend-pc-0001" && r.alerts.length === 0;
 })());
 check("a valid preferred time is passed on as an exact timestamp; emergency words in the reason raise the urgency", await (async () => {

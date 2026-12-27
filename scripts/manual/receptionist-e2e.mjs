@@ -75,6 +75,50 @@ await page.getByRole("button", { name: "Make my private link" }).click(); await 
 const first = await page.getByLabel("Your private link").inputValue(); await page.getByRole("button", { name: "Make a new link" }).click(); await page.getByText("The old one stopped working").waitFor();
 ok("the private link is shown once and can be replaced", first !== await page.getByLabel("Your private link").inputValue());
 
+await page.getByRole("button", { name: "This week" }).click(); await page.getByRole("button", { name: /Lena Ortiz/ }).waitFor();
+ok("a wish from a call is on the calendar, marked as waiting, and can be opened", /Asked by phone: Lena Ortiz Call back to confirm/.test(await text(page)) && (await page.getByRole("button", { name: /Lena Ortiz/ }).count()) === 1);
+
+// ===== the setup steps
+page = await open(`${tab}?setup=new`); await page.getByTestId("receptionist-start").getByRole("button", { name: "Start" }).click();
+const setup = page.getByTestId("receptionist-setup"); await setup.waitFor();
+await shot(page, "7-setup-what");
+await page.getByLabel(/Answer questions/).uncheck(); await page.getByRole("button", { name: "Save and go on" }).click(); await page.getByRole("heading", { name: "Your hours" }).waitFor();
+ok("each step is saved on its own and nothing is finished yet", (await saves(page, "setup"))[0].purposes.join() === "bookings" && (await saves(page, "setup"))[0].done === false);
+ok("the next step gets the focus, so a screen reader follows", await page.evaluate(() => document.activeElement?.id === "receptionist-setup-title"));
+await page.getByLabel("Monday closes", { exact: true }).fill("08:00"); await page.getByRole("button", { name: "Save and go on" }).click();
+ok("a closing time before the opening time is explained and not saved", /On Monday the closing time/.test(await page.getByTestId("setup-problem").innerText()) && (await saves(page, "setup")).length === 1);
+await page.getByLabel("Monday closes", { exact: true }).fill("17:00"); await page.getByRole("button", { name: "Add a break on Tuesday" }).click(); await page.getByLabel("Saturday", { exact: true }).check();
+await page.getByLabel("Your time zone").selectOption("America/Los_Angeles"); await page.getByLabel(/Ring a person even when/).uncheck();
+await shot(page, "8-setup-hours");
+await page.getByRole("button", { name: "Save and go on" }).click(); await page.getByRole("heading", { name: "What it says" }).waitFor();
+const hours = (await saves(page, "setup"))[1];
+ok("hours are saved as typed, with the break and the business's own time zone", hours.openHours.filter((h) => h.d === 2).map((h) => `${h.from}-${h.to}`).join() === "09:00-12:00,13:00-17:00" && hours.openHours.some((h) => h.d === 6) && !hours.openHours.some((h) => h.d === 0) && hours.timeZone === "America/Los_Angeles" && !hours.passOnWhenClosed);
+await page.getByLabel(/What should it not talk about/).fill("Staff names\n\nstaff names\nComplaints"); await shot(page, "9-setup-says"); await page.getByRole("button", { name: "Save and go on" }).click();
+await page.getByRole("heading", { name: "Your calendar" }).waitFor();
+ok("the calendar step says there is nothing to connect", /with nothing to set up/.test(await text(page)));
+await page.getByRole("button", { name: "Apple Calendar" }).click(); await page.getByLabel("Your private link").fill("webcal://p1-caldav.icloud.com/published/2/abc"); await page.getByRole("button", { name: "Connect with the link" }).click();
+ok("no calendar is read before the box is ticked", /Tick the box first/.test(await page.getByTestId("connect-error").innerText()) && (await saves(page, "link")).length === 0);
+await shot(page, "10-setup-calendar");
+await page.getByLabel(/I may share this calendar/).check(); await page.getByRole("button", { name: "Connect with the link" }).click(); await page.getByTestId("connected-calendar").waitFor();
+ok("a connected calendar says when it was read", /Apple Calendar is connected. Last read: just now/.test(await text(page)));
+await page.getByRole("button", { name: "Save and go on" }).click(); await page.getByTestId("setup-summary").waitFor();
+ok("the last step tells in plain words what callers get", /does not answer questions/.test(await text(page)) && /stays away from: staff names, Complaints/i.test(await text(page)) && /only while you are open/.test(await text(page)) && /does not turn it on/.test(await text(page)));
+await shot(page, "11-setup-ready");
+await page.getByRole("button", { name: "Finish" }).click(); await page.getByTestId("receptionist-status").waitFor();
+ok("after finishing, the start card is gone", (await page.getByTestId("receptionist-start").count()) === 0 && (await saves(page, "setup")).at(-1).done === true);
+
+// ===== another calendar, from the calendar page
+page = await open(`${tab}?part=calendar&google=on`); await page.getByRole("button", { name: "Google Calendar" }).click();
+await page.getByLabel("Your private link").fill("https://example.com/x.ics"); await page.getByLabel(/I may share/).check(); await page.getByRole("button", { name: "Connect with the link" }).click();
+ok("a wrong link keeps what was typed and says what to do", /not a private calendar link/.test(await page.getByTestId("connect-error").innerText()) && (await page.getByLabel("Your private link").inputValue()) === "https://example.com/x.ics");
+await shot(page, "12-connect-google");
+page = await open(`${tab}?state=${"ab".repeat(32)}&code=pretend-code-1&scope=x`); await page.getByTestId("connect-notice").waitFor();
+ok("back from Google it is connected once, the code is gone from the address, and the busy time shows without a title", (await saves(page, "finish")).length === 1 && page.url().endsWith("?part=calendar") && /Busy in Google No bookings/.test(await text(page)));
+await page.getByRole("button", { name: "Disconnect" }).click(); await page.getByRole("button", { name: "Yes, disconnect it" }).click(); await page.getByText("its times are deleted here").waitFor();
+ok("disconnecting asks once more and takes the busy times away", !/Busy in Google/.test(await text(page)));
+page = await open(`${tab}?state=${"ab".repeat(32)}&error=access_denied`); await page.getByTestId("connect-error").waitFor(); ok("stopping at Google is no drama", /nothing was connected/.test(await text(page)));
+page = await open(tab); await part(page, "Calendar"); await page.getByTestId("receptionist-week").waitFor();
+
 // ===== notes
 await part(page, "Notes"); await page.getByLabel("New note").fill("Order <b>boxes</b>"); await page.getByRole("button", { name: "Save note" }).click(); await page.getByText("Order <b>boxes</b>").waitFor();
 ok("a note is saved and shown as plain words", (await page.locator(".receptionist-note-body b").count()) === 0);
@@ -113,7 +157,7 @@ page = await open("/client/summary?gw=none"); ok("switched off: the summary says
 page = await open(`${tab}?empty=1`); await page.getByText("Nothing is waiting").waitFor(); ok("a brand new business sees calm empty words", /Nothing today/.test(await text(page)));
 
 // ===== phone and small screens
-for (const width of [360, 390, 820]) for (const address of [tab, `${tab}?part=calls`, `${tab}?part=calendar`, `${tab}?part=notes`, `${tab}?part=settings`, "/client/summary"]) {
+for (const width of [360, 390, 820]) for (const address of [tab, `${tab}?part=calls`, `${tab}?part=calendar`, `${tab}?part=notes`, `${tab}?part=settings`, `${tab}?part=setup`, "/client/summary"]) {
   page = await open(address, width); await page.locator(address === "/client/summary" ? '[data-testid="summary-sheet"]' : ".panel").first().waitFor(); await page.waitForTimeout(150);
   const small = await page.evaluate(() => [...document.querySelectorAll("main button, main a.icon-btn, main .receptionist-item")].filter((el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.height < 43.5; }).map((el) => el.textContent));
   const sideways = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);

@@ -9,7 +9,7 @@ import { useSaving } from "./useSaving";
 type Form = { name: string; handoff: string; line: string; keywords: string; ask: AskKey[]; limit: string; days: number; spam: boolean };
 const formOf = ({ settings: s }: ReceptionistState): Form => ({ name: s.greetingName, handoff: s.handoffNumber, line: s.businessLine, keywords: s.urgentKeywords.join(", "), ask: s.askFor, limit: s.minuteLimit === null ? "" : String(s.minuteLimit), days: s.retentionDays, spam: s.blockSpam });
 
-export function ReceptionistSettings({ gateway, state, onChanged }: { gateway: ReceptionistGateway; state: ReceptionistState; onChanged: () => Promise<boolean> }) {
+export function ReceptionistSettings({ gateway, state, onChanged, onSetup }: { gateway: ReceptionistGateway; state: ReceptionistState; onChanged: () => Promise<boolean>; onSetup: () => void }) {
   const { settings, usage } = state;
   const [form, setForm] = useState<Form>(() => formOf(state));
   const [problems, setProblems] = useState<string[]>([]);
@@ -56,6 +56,7 @@ export function ReceptionistSettings({ gateway, state, onChanged }: { gateway: R
       </section>
       <section className="panel panel-wide" aria-labelledby="receptionist-details-title">
         <h2 id="receptionist-details-title">Settings</h2>
+        <p>What it does, your opening hours and what it stays away from are in the setup steps. <button className="icon-btn" onClick={onSetup} type="button">Open the setup steps</button></p>
         <form onSubmit={(event) => { event.preventDefault(); void saveAll(); }}>
           <fieldset className="assistant-fieldset" disabled={busy || !settings.exists}>
             <label className="auth-label" htmlFor="receptionist-name">The business name the assistant says <small>(up to 80 characters)</small></label>

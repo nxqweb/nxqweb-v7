@@ -8,7 +8,9 @@
 --  3. Notes: the business's own notes, plus one note per call that left something. Private to the business: the platform owner cannot read them.
 --  4. Calendar: the business's own events. An event can block booking times. "source" and "external_id" are there so Google or Apple can be added later without a new table.
 --  5. A private calendar link: only a fingerprint of the link is stored, a new link ends the old one, and the feed shows times and service names, never a customer.
---  6. A summary for any range of up to 31 days, counted live: calls, messages, bookings and store sales.
+--     A time a caller asked for lands on that calendar by itself when the business has no booking page, so there is nothing to connect.
+--  6. The setup steps: what the assistant is for (bookings, questions; messages always), opening hours, passing calls on when closed, and topics it must stay away from.
+--  7. A summary for any range of up to 31 days, counted live: calls, messages, bookings and store sales.
 -- Everything stays OFF: this file switches nothing on, allows no client and sets no minutes.
 -- Test: 60_receptionist_tab.test.sql next to this file.
 
@@ -19,7 +21,14 @@ alter table public.receptionist_settings
   add column if not exists ask_for text[] not null default '{}' check (ask_for <@ array['address','email','best_time','how_heard','order_number','party_size']::text[] and cardinality(ask_for) <= 6),
   add column if not exists client_minute_limit integer check (client_minute_limit is null or client_minute_limit between 1 and 100000),
   add column if not exists retention_days integer not null default 90 check (retention_days between 30 and 90),
-  add column if not exists block_spam boolean not null default true;
+  add column if not exists block_spam boolean not null default true,
+  -- the setup steps. Taking a message is always possible, so it is not a choice here.
+  add column if not exists purposes text[] not null default '{bookings,questions}' check (purposes <@ array['bookings','questions']::text[] and cardinality(purposes) <= 2),
+  add column if not exists open_hours jsonb check (open_hours is null or jsonb_typeof(open_hours) = 'array'), -- [{"d":1,"from":"09:00","to":"17:00"}], 0 is Sunday, null means "not told"
+  add column if not exists time_zone text,
+  add column if not exists pass_on_when_closed boolean not null default true,
+  add column if not exists avoid_topics text[] not null default '{}' check (cardinality(avoid_topics) <= 10),
+  add column if not exists setup_done_at timestamptz;
 alter table public.receptionist_calls
   add column if not exists handled_at timestamptz,
   add column if not exists loop_stopped boolean not null default false,
@@ -50,7 +59,7 @@ create index if not exists client_notes_client_idx on public.client_notes(client
 create table if not exists public.client_calendar_events (
   id uuid primary key default gen_random_uuid(),
   client_id uuid not null references public.clients(id) on delete cascade,
-  source text not null default 'client' check (source in ('client', 'google', 'apple')),
+  source text not null default 'client' check (source in ('client', 'call', 'google', 'apple', 'outlook')),
   external_id text check (external_id is null or length(external_id) between 1 and 300),
   title text not null default '' check (length(title) <= 120 and title !~ '[[:cntrl:]]'),
   starts_at timestamptz not null,
@@ -106,6 +115,22 @@ as $$
     or exists (select 1 from public.receptionist_settings s where s.client_id = p_client and s.business_line = p_number));
 $$;
 
+-- Is the business open at this moment? Null when it never told us its hours (or the time zone is not known), so nobody acts on a guess.
+create or replace function public.nxq_receptionist_open_now(p_hours jsonb, p_zone text, p_at timestamptz default now())
+returns boolean
+language plpgsql
+stable
+set search_path = public
+as $$
+declare here timestamp;
+begin
+  if p_hours is null or jsonb_typeof(p_hours) <> 'array' or p_zone is null then return null; end if;
+  begin here := p_at at time zone p_zone; exception when others then return null; end;
+  return exists (select 1 from jsonb_array_elements(p_hours) h
+                 where (h->>'d')::integer = extract(dow from here)::integer and h->>'from' <= to_char(here, 'HH24:MI') and h->>'to' > to_char(here, 'HH24:MI'));
+end;
+$$;
+
 create or replace function public.nxq_receptionist_start_call(target_dialed_number text, target_caller_number text, target_provider_key text, target_provider_call_id text)
 returns jsonb
 language plpgsql
@@ -132,6 +157,7 @@ declare
   looped boolean := false;
   cap integer;
   left_minutes integer;
+  open_now boolean;
 begin
   if auth.role() <> 'service_role' then raise exception 'Service-role access required.'; end if;
   if coalesce(target_provider_key, '') !~ '^[a-z0-9_]{2,40}$' or length(coalesce(target_provider_call_id, '')) not between 4 and 200 then
@@ -172,6 +198,8 @@ begin
     or (caller <> '' and caller in (regexp_replace(coalesce(s.handoff_number, ''), '[^0-9]', '', 'g'), regexp_replace(coalesce(s.business_line, ''), '[^0-9]', '', 'g')))
     or (select count(*) from public.receptionist_calls x where x.client_id = c.id and x.passed_on_at > now() - interval '10 minutes') >= 10;
   pass_to := case when looped or public.nxq_receptionist_number_loops(c.id, s.handoff_number) then null else s.handoff_number end;
+  open_now := public.nxq_receptionist_open_now(s.open_hours, s.time_zone);
+  if open_now is false and not s.pass_on_when_closed then pass_to := null; end if;
 
   access := public.client_feature_access(c.id, 'lead_capture');
   if not coalesce((access->>'allowed')::boolean, false) then refusal := 'plan_or_billing_blocked';
@@ -195,6 +223,7 @@ begin
   left_minutes := cap - used;
   return jsonb_build_object('ok', true, 'allowed', true, 'reason', 'allowed', 'call_id', new_id, 'client_id', c.id,
     'greeting_name', s.greeting_name, 'handoff_number', pass_to, 'loop_stopped', looped, 'ask_for', to_jsonb(s.ask_for), 'urgent_keywords', to_jsonb(s.urgent_keywords), 'language', s.language,
+    'purposes', to_jsonb(s.purposes), 'open_hours', s.open_hours, 'time_zone', s.time_zone, 'open_now', open_now, 'avoid_topics', to_jsonb(s.avoid_topics),
     'max_seconds', least(s.per_call_limit_seconds, left_minutes * 60));
 end;
 $$;
@@ -247,6 +276,8 @@ declare
   workspace public.booking_workspaces%rowtype;
   workspace_count integer := 0;
   lead_meta jsonb := '{}'::jsonb;
+  time_ok boolean := target_requested_start is not null and target_requested_start > now() and target_requested_start < now() + interval '366 days';
+  time_taken boolean := false;
 begin
   if auth.role() <> 'service_role' then raise exception 'Service-role access required.'; end if;
   if outcome_value not in ('lead_created', 'booking_requested', 'handed_off', 'message_left', 'no_answer', 'error') then
@@ -273,8 +304,19 @@ begin
   if has_details and outcome_value in ('lead_created', 'booking_requested', 'handed_off', 'message_left') then
     if outcome_value = 'booking_requested' then
       select count(*) into workspace_count from public.booking_workspaces where client_id = call_row.client_id and status <> 'disabled';
-      if workspace_count = 1 and target_requested_start is not null and target_requested_start > now() then
+      if not 'bookings' = any(s.purposes) then
+        outcome_value := 'lead_created';
+        lead_meta := jsonb_build_object('booking_request_skipped', 'bookings_off', 'requested_start', target_requested_start);
+      elsif workspace_count = 1 and time_ok then
         select * into workspace from public.booking_workspaces where client_id = call_row.client_id and status <> 'disabled';
+        -- The caller was only told "the business will reply", so a time that is already full is kept and marked, never dropped.
+        time_taken := public.nxq_booking_peak_load(workspace.id, target_requested_start, target_requested_start + interval '60 minutes') >= workspace.parallel_slots;
+      elsif workspace_count = 0 and time_ok then
+        -- No booking page: the wish goes straight on the business's own calendar. It blocks nothing until the business says so.
+        insert into public.client_calendar_events(client_id, source, external_id, title, starts_at, ends_at, blocks_booking)
+        values (call_row.client_id, 'call', call_row.id::text, left('Asked by phone: ' || coalesce(name_value, phone, 'a caller'), 120), target_requested_start, target_requested_start + interval '60 minutes', false)
+        on conflict (client_id, source, external_id) do nothing;
+        lead_meta := jsonb_build_object('requested_start', target_requested_start, 'on_calendar', true);
       else
         outcome_value := 'lead_created';
         lead_meta := jsonb_build_object('booking_request_skipped', case when workspace_count <> 1 then 'no_single_workspace' else 'no_valid_time' end,
@@ -288,9 +330,9 @@ begin
     if workspace.id is not null then
       insert into public.booking_appointment_requests(workspace_id, client_id, project_id, idempotency_key, status, requested_start_at, requested_end_at, timezone,
                                                        contact_name, contact_phone, notes, metadata)
-      values (workspace.id, call_row.client_id, workspace.project_id, 'receptionist-' || call_row.id::text, 'requested', target_requested_start,
+      values (workspace.id, call_row.client_id, workspace.project_id, 'receptionist-' || call_row.id::text, case when time_taken then 'needs_review' else 'requested' end, target_requested_start,
               target_requested_start + interval '60 minutes', workspace.timezone, coalesce(name_value, 'Caller'), phone, left(reason_value, 500),
-              jsonb_build_object('source', 'phone_receptionist', 'receptionist_call_id', call_row.id))
+              jsonb_build_object('source', 'phone_receptionist', 'receptionist_call_id', call_row.id, 'time_taken', time_taken))
       returning id into new_booking;
     end if;
   end if;
@@ -434,6 +476,55 @@ begin
 end;
 $$;
 
+-- The setup steps. Only what is sent changes; "done" true finishes the setup, and the steps can be opened again any time.
+create or replace function public.client_save_my_receptionist_setup(p_setup jsonb)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  me uuid := public.nxq_my_client_id();
+  s public.receptionist_settings%rowtype;
+  o jsonb := coalesce(p_setup, '{}'::jsonb);
+  wants text[]; hours jsonb; zone text; topics text[];
+begin
+  select * into s from public.receptionist_settings where client_id = me for update;
+  if not found then return jsonb_build_object('ok', false, 'reason', 'not_set_up_by_owner'); end if;
+  wants := s.purposes; hours := s.open_hours; zone := s.time_zone; topics := s.avoid_topics;
+  if o ? 'purposes' then
+    if jsonb_typeof(o->'purposes') <> 'array' then return jsonb_build_object('ok', false, 'reason', 'purposes_invalid'); end if;
+    select coalesce(array_agg(distinct v order by v), '{}') into wants from jsonb_array_elements_text(o->'purposes') v;
+    if not wants <@ array['bookings','questions']::text[] then return jsonb_build_object('ok', false, 'reason', 'purposes_invalid'); end if;
+  end if;
+  if o ? 'time_zone' then
+    zone := nullif(btrim(coalesce(o->>'time_zone', '')), '');
+    if zone is not null and not exists (select 1 from pg_catalog.pg_timezone_names z where z.name = zone) then return jsonb_build_object('ok', false, 'reason', 'time_zone_invalid'); end if;
+  end if;
+  if o ? 'open_hours' then
+    hours := nullif(o->'open_hours', 'null'::jsonb);
+    if hours is not null then
+      if jsonb_typeof(hours) <> 'array' or jsonb_array_length(hours) > 21
+         or exists (select 1 from jsonb_array_elements(hours) h where jsonb_typeof(h) <> 'object' or coalesce(h->>'d', '') !~ '^[0-6]$'
+                    or coalesce(h->>'from', '') !~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' or coalesce(h->>'to', '') !~ '^(([01][0-9]|2[0-3]):[0-5][0-9]|24:00)$' or h->>'to' <= h->>'from')
+      then return jsonb_build_object('ok', false, 'reason', 'open_hours_invalid'); end if;
+      select coalesce(jsonb_agg(jsonb_build_object('d', (h->>'d')::integer, 'from', h->>'from', 'to', h->>'to') order by (h->>'d')::integer, h->>'from'), '[]'::jsonb) into hours from jsonb_array_elements(hours) h;
+    end if;
+  end if;
+  if hours is not null and zone is null then return jsonb_build_object('ok', false, 'reason', 'time_zone_invalid'); end if;
+  if o ? 'avoid_topics' then
+    if jsonb_typeof(o->'avoid_topics') <> 'array' then return jsonb_build_object('ok', false, 'reason', 'avoid_topics_invalid'); end if;
+    select coalesce(array_agg(t), '{}') into topics from (select distinct btrim(regexp_replace(v, '[[:cntrl:]]', ' ', 'g')) as t from jsonb_array_elements_text(o->'avoid_topics') v) x where t <> '';
+    if cardinality(topics) > 10 or exists (select 1 from unnest(topics) t where length(t) > 80) then return jsonb_build_object('ok', false, 'reason', 'avoid_topics_invalid'); end if;
+  end if;
+  update public.receptionist_settings set purposes = wants, open_hours = hours, time_zone = zone, avoid_topics = topics,
+    pass_on_when_closed = case when jsonb_typeof(o->'pass_on_when_closed') = 'boolean' then (o->>'pass_on_when_closed')::boolean else pass_on_when_closed end,
+    setup_done_at = case when o->'done' = 'true'::jsonb then coalesce(setup_done_at, now()) else setup_done_at end, updated_at = now()
+  where client_id = me;
+  return jsonb_build_object('ok', true);
+end;
+$$;
+
 -- One page of calls, newest first, with who to call back. Never the caller fingerprint, the provider's ids or our cost.
 create or replace function public.client_my_receptionist_calls(p_filter text default 'all', p_search text default null, p_before timestamptz default null, p_limit integer default 25)
 returns jsonb
@@ -454,7 +545,7 @@ as $$
       and case coalesce(p_filter, 'all')
             when 'todo' then k.handled_at is null and k.status = 'finished' and (k.lead_id is not null or k.booking_request_id is not null)
             when 'messages' then k.lead_id is not null
-            when 'bookings' then k.booking_request_id is not null
+            when 'bookings' then k.outcome = 'booking_requested'
             when 'blocked' then k.status = 'blocked'
             else true end
       and (q.word is null or position(q.word in lower(concat_ws(' ', k.summary, l.contact_name, l.contact_phone, l.message))) > 0)
@@ -542,9 +633,9 @@ begin
   if p_starts_at is null or p_ends_at is null or p_ends_at <= p_starts_at then raise exception 'The end must be after the start.'; end if;
   if p_ends_at > p_starts_at + interval '366 days' then raise exception 'An event can last one year at most.'; end if;
   if p_id is not null then
-    -- Events that come from a connected calendar are changed there, never here.
+    -- Events that come from a connected calendar are changed there, never here. A wish from a call is the business's own to move, keep or delete.
     update public.client_calendar_events set title = title_value, starts_at = p_starts_at, ends_at = p_ends_at, all_day = coalesce(p_all_day, false), blocks_booking = coalesce(p_blocks_booking, true), updated_at = now()
-     where id = p_id and client_id = me and source = 'client' returning id into out_id;
+     where id = p_id and client_id = me and source in ('client', 'call') returning id into out_id;
     if out_id is null then raise exception 'Event not found.'; end if;
     return out_id;
   end if;
@@ -562,7 +653,7 @@ security definer
 set search_path = public
 as $$
 begin
-  delete from public.client_calendar_events where id = p_id and client_id = public.nxq_my_client_id() and source = 'client';
+  delete from public.client_calendar_events where id = p_id and client_id = public.nxq_my_client_id() and source in ('client', 'call');
   if not found then raise exception 'Event not found.'; end if;
 end;
 $$;
@@ -646,8 +737,8 @@ begin
       left join public.booking_service_definitions d on d.id = a.service_definition_id
       where a.client_id = me and a.status = 'confirmed' and a.ends_at > now() - interval '30 days' and a.starts_at < now() + interval '180 days' order by a.starts_at limit 2000)
     union all
-    (select v.id, v.starts_at, v.ends_at, 'Busy' from public.client_calendar_events v
-      where v.client_id = me and v.source = 'client' and v.ends_at > now() - interval '30 days' and v.starts_at < now() + interval '180 days' order by v.starts_at limit 2000)) e);
+    (select v.id, v.starts_at, v.ends_at, case v.source when 'call' then 'Asked by phone' else 'Busy' end from public.client_calendar_events v
+      where v.client_id = me and v.source in ('client', 'call') and v.ends_at > now() - interval '30 days' and v.starts_at < now() + interval '180 days' order by v.starts_at limit 2000)) e);
 end;
 $$;
 
@@ -675,7 +766,7 @@ begin
   if exists (select 1 from public.receptionist_settings where client_id = me) then
     select jsonb_build_object(
       'answered', count(*) filter (where k.status = 'finished' and coalesce(k.outcome, '') not in ('no_answer', 'error')),
-      'messages', count(*) filter (where k.lead_id is not null), 'bookings', count(*) filter (where k.booking_request_id is not null),
+      'messages', count(*) filter (where k.lead_id is not null), 'bookings', count(*) filter (where k.outcome = 'booking_requested'),
       'passed_on', count(*) filter (where k.passed_on_at is not null),
       'spam', count(*) filter (where k.status = 'blocked' and k.blocked_reason in ('spam_likely', 'caller_blocked', 'caller_rate_limited')),
       'missed', count(*) filter (where k.status = 'blocked' and k.passed_on_at is null and k.blocked_reason not in ('spam_likely', 'caller_blocked', 'caller_rate_limited')),
@@ -738,14 +829,14 @@ $$;
 select cron.schedule('nxq-receptionist-forget-old', '41 10 * * *', $$select public.nxq_receptionist_forget_old();$$);
 
 -- ===== 8. who may call what =====
-revoke all on function public.nxq_receptionist_caller_digest(uuid, text), public.nxq_receptionist_number_loops(uuid, text), public.nxq_my_client_id(),
+revoke all on function public.nxq_receptionist_open_now(jsonb, text, timestamptz), public.nxq_receptionist_caller_digest(uuid, text), public.nxq_receptionist_number_loops(uuid, text), public.nxq_my_client_id(),
   public.nxq_receptionist_note_spam(text, text, text, text), public.nxq_calendar_feed(text), public.nxq_receptionist_forget_old() from public, anon, authenticated;
 grant execute on function public.nxq_receptionist_note_spam(text, text, text, text), public.nxq_calendar_feed(text), public.nxq_receptionist_forget_old() to service_role;
-revoke all on function public.owner_set_receptionist_lines(uuid, integer), public.client_save_my_receptionist_options(jsonb), public.client_my_receptionist_calls(text, text, timestamptz, integer),
+revoke all on function public.owner_set_receptionist_lines(uuid, integer), public.client_save_my_receptionist_options(jsonb), public.client_save_my_receptionist_setup(jsonb), public.client_my_receptionist_calls(text, text, timestamptz, integer),
   public.client_mark_my_receptionist_call(uuid, boolean), public.client_block_my_receptionist_caller(uuid, boolean), public.client_save_my_note(uuid, text, boolean), public.client_delete_my_note(uuid),
   public.client_save_my_calendar_event(uuid, text, timestamptz, timestamptz, boolean, boolean), public.client_delete_my_calendar_event(uuid), public.client_new_my_calendar_link(),
   public.client_end_my_calendar_link(), public.client_my_calendar_link_since(), public.client_my_summary(date, date, text) from public, anon;
-grant execute on function public.owner_set_receptionist_lines(uuid, integer), public.client_save_my_receptionist_options(jsonb), public.client_my_receptionist_calls(text, text, timestamptz, integer),
+grant execute on function public.owner_set_receptionist_lines(uuid, integer), public.client_save_my_receptionist_options(jsonb), public.client_save_my_receptionist_setup(jsonb), public.client_my_receptionist_calls(text, text, timestamptz, integer),
   public.client_mark_my_receptionist_call(uuid, boolean), public.client_block_my_receptionist_caller(uuid, boolean), public.client_save_my_note(uuid, text, boolean), public.client_delete_my_note(uuid),
   public.client_save_my_calendar_event(uuid, text, timestamptz, timestamptz, boolean, boolean), public.client_delete_my_calendar_event(uuid), public.client_new_my_calendar_link(),
   public.client_end_my_calendar_link(), public.client_my_calendar_link_since(), public.client_my_summary(date, date, text) to authenticated;

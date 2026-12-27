@@ -13,6 +13,7 @@ export const WAITING_FOR_DRAFT = {
   "src/lib/receptionistSupabaseGateway.ts": [ // draft 60
     "client_block_my_receptionist_caller", "client_delete_my_calendar_event", "client_delete_my_note", "client_end_my_calendar_link", "client_mark_my_receptionist_call", "client_my_calendar_link_since",
     "client_my_receptionist_calls", "client_my_summary", "client_new_my_calendar_link", "client_save_my_calendar_event", "client_save_my_note", "client_save_my_receptionist_options",
+    "client_save_my_receptionist_setup", "client_my_calendar_connections", // the last one is draft 84
   ],
   "src/lib/dataDeletion.ts": ["confirm_current_account_deletion"], // draft 64
   "src/components/DeleteMyData.tsx": ["cancel_current_account_deletion"], // draft 64

@@ -46,6 +46,7 @@ const plain = (value: string) => value.replace(/[{}]{2,}/g, " ");
 function instructionsFor(i: Extract<Instruction, { action: "answer" }>): string {
   return plain([
     "RULES (always follow, in this order):", ...i.rules.map((rule, n) => `${n + 1}. ${rule}`),
+    i.moment,
     `Speak this language: ${i.language}. If the caller speaks another language you know, answer in theirs.`,
     `Words that mean an emergency: ${i.emergencyKeywords.join(", ")}.`,
     "Once the caller has confirmed the details, or as soon as they want to go, use take_message once. After that say goodbye and use hangup.",

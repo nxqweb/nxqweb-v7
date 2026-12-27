@@ -6,6 +6,7 @@ import { constantTimeEqual } from "../_shared/constant-time-equal.ts";
 import { handleCallCost, handleCallEnded, handleCallStarted, sweepStuckCalls, type Alert, type EndDeps, type StartDeps } from "./core.ts";
 import { buildBusinessKnowledge, type KnowledgeBooking } from "./knowledge.ts";
 import { providers } from "./provider.ts";
+import { zoneWorks } from "./setup.ts";
 
 const headers = { "Content-Type": "application/json" };
 const MAX_BODY_BYTES = 65_536;
@@ -145,8 +146,8 @@ Deno.serve(async (req) => {
       async findCall(key, providerCallId) {
         const row = await admin.from("receptionist_calls").select("id,status,client_id").eq("provider_key", key).eq("provider_call_id", providerCallId).maybeSingle();
         if (row.error || !row.data) return null;
-        const settings = await admin.from("receptionist_settings").select("urgent_keywords").eq("client_id", row.data.client_id).maybeSingle();
-        return { id: String(row.data.id), status: String(row.data.status), urgentKeywords: (settings.data?.urgent_keywords as string[] | undefined) || [] };
+        const settings = await admin.from("receptionist_settings").select("urgent_keywords,time_zone").eq("client_id", row.data.client_id).maybeSingle();
+        return { id: String(row.data.id), status: String(row.data.status), urgentKeywords: (settings.data?.urgent_keywords as string[] | undefined) || [], timeZone: zoneWorks(settings.data?.time_zone) ? settings.data.time_zone : null };
       },
       async finishCall(input) {
         const result = await admin.rpc("nxq_receptionist_finish_call", {

@@ -8,6 +8,7 @@
 // Caller speech is untrusted: it never reaches the AI instructions, only the lead, as sanitized plain text.
 import { CONVERSATION_LIMITS, type ConversationLimits } from "./guard.ts";
 import type { CallEvent, CollectedDetails } from "./provider.ts";
+import { momentLine, readSetup, setupFacts, setupRules, wishedTime } from "./setup.ts";
 
 export const DISCLOSURE_PREFIX = "Hello, this is an AI assistant";
 export const FIXED_MESSAGES = {
@@ -101,6 +102,8 @@ export function effectiveUrgency(reason: string | null, said: string | null, cus
 export type StartResult = {
   ok: boolean; allowed: boolean; reason: string; idempotent?: boolean; call_id?: string; client_id?: string;
   greeting_name?: string | null; handoff_number?: string | null; urgent_keywords?: string[]; language?: string; max_seconds?: number; ask_for?: string[]; loop_stopped?: boolean;
+  // the setup steps of the Receptionist tab (setup.ts)
+  purposes?: string[]; open_hours?: unknown; time_zone?: string | null; open_now?: boolean | null; avoid_topics?: string[];
 };
 export type CostAnswer = { allowed: boolean };
 
@@ -115,7 +118,7 @@ export type StartDeps = {
 export type Config = { enabled: boolean; providerKey: string; estimatedCentsPerMinute: number | null };
 
 export type Instruction =
-  | { action: "answer"; callId: string; opening: string; rules: readonly string[]; facts: string; maxSeconds: number; handoffNumber: string | null; limits: ConversationLimits; language: string; emergencyKeywords: string[] }
+  | { action: "answer"; callId: string; opening: string; rules: readonly string[]; moment: string; facts: string; maxSeconds: number; handoffNumber: string | null; limits: ConversationLimits; language: string; emergencyKeywords: string[] }
   | { action: "already_started"; callId: string }
   | { action: "forward"; reason: string; number: string }
   | { action: "fixed_message"; reason: string; message: string };
@@ -123,7 +126,7 @@ export type Instruction =
 export const costKey = (providerKey: string, providerCallId: string) => `receptionist-${providerKey}-${providerCallId}`;
 const fixed = (reason: string, kind: keyof typeof FIXED_MESSAGES = "unavailable"): Instruction => ({ action: "fixed_message", reason, message: FIXED_MESSAGES[kind] });
 
-export async function handleCallStarted(event: Extract<CallEvent, { type: "call_started" }>, deps: StartDeps, config: Config): Promise<Instruction> {
+export async function handleCallStarted(event: Extract<CallEvent, { type: "call_started" }>, deps: StartDeps, config: Config, now: () => Date = () => new Date()): Promise<Instruction> {
   if (!config.enabled) return fixed("switched_off");
   const perMinute = config.estimatedCentsPerMinute;
   // No cost estimate means we cannot protect the budget, so nothing is answered.
@@ -165,11 +168,17 @@ export async function handleCallStarted(event: Extract<CallEvent, { type: "call_
     return fixed("cost_blocked");
   }
 
+  const setup = readSetup(started);
   let facts: string[];
   try { facts = await deps.loadFacts(String(started.client_id)); } catch { facts = []; }
+  // A business that only wants messages taken: the assistant gets its name and nothing else, so there is nothing it could let slip.
+  if (setup && !setup.purposes.includes("questions")) facts = facts.filter((fact) => fact.startsWith("Business name:"));
+  if (setup) facts = [...setupFacts(setup), ...facts];
   const handoffNumber = started.loop_stopped === true ? null : normalizePhone(started.handoff_number);
+  const rules = rulesFor(Array.isArray(started.ask_for) ? started.ask_for : [], handoffNumber !== null);
   return {
-    action: "answer", callId, opening: openingScript(started.greeting_name ?? null), rules: rulesFor(Array.isArray(started.ask_for) ? started.ask_for : [], handoffNumber !== null), facts: buildFactsBlock(facts), maxSeconds,
+    action: "answer", callId, opening: openingScript(started.greeting_name ?? null), rules: setup ? [...rules, ...setupRules(setup)] : rules,
+    moment: momentLine(now(), setup?.timeZone ?? null), facts: buildFactsBlock(facts), maxSeconds,
     handoffNumber, limits: CONVERSATION_LIMITS, language: started.language || "en", emergencyKeywords: [...DEFAULT_EMERGENCY_KEYWORDS, ...(started.urgent_keywords || [])],
   };
 }
@@ -178,7 +187,7 @@ export async function handleCallStarted(event: Extract<CallEvent, { type: "call_
 export type Alert = { type: "cost_overrun" | "cost_unknown" | "cost_reservation_missing" | "cost_finalize_failed" | "call_ended_unknown"; callId: string | null; detail: Record<string, string | number> };
 export type FinishResult = { ok: boolean; reason?: string; already_applied?: boolean; billed_minutes?: number; lead_id?: string | null; booking_request_id?: string | null; outcome?: string };
 export type EndDeps = {
-  findCall: (providerKey: string, providerCallId: string) => Promise<{ id: string; status: string; urgentKeywords: string[] } | null>;
+  findCall: (providerKey: string, providerCallId: string) => Promise<{ id: string; status: string; urgentKeywords: string[]; timeZone?: string | null } | null>;
   finishCall: (input: {
     callId: string; durationSeconds: number; outcome: string; summary: string | null; callerName: string | null; callerNumber: string | null;
     reason: string | null; urgency: string; requestedStart: string | null; costCents: number | null;
@@ -190,18 +199,19 @@ export type EndResult =
   | { ok: true; status: "settled" | "already_applied" | "ignored"; reason?: string; alerts: Alert[]; billedMinutes?: number; leadId?: string | null; bookingRequestId?: string | null }
   | { ok: false; retry: true; reason: string; alerts: Alert[] };
 
-function cleanedDetails(collected: CollectedDetails, outcomeIn: string, urgentKeywords: readonly string[]) {
+function cleanedDetails(collected: CollectedDetails, outcomeIn: string, urgentKeywords: readonly string[], timeZone: string | null) {
   const name = sanitizeCallerText(collected.callerName, 120);
   const number = normalizePhone(collected.callerNumber);
   const answers = Object.entries(collected.extra ?? {}).flatMap(([key, value]) => { const kept = Object.hasOwn(ASK_LABELS, key) ? sanitizeCallerText(value, 160) : null; return kept ? [`${ASK_LABELS[key]}: ${kept}`] : []; });
+  const requestedStart = wishedTime(collected.requestedStartIso, timeZone);
+  const saidTime = requestedStart ? null : sanitizeCallerText(collected.requestedStartIso, 40);
+  if (saidTime) answers.push(`Time they asked for: ${saidTime}`);
   // The answers go behind the reason in the message the business reads, cut so the reason itself is never pushed out.
   const reason = sanitizeCallerText([sanitizeCallerText(collected.reason, 600), ...answers].filter(Boolean).join(". "), 1000);
   const hasDetails = name !== null || number !== null || reason !== null;
   let outcome = (OUTCOMES as readonly string[]).includes(outcomeIn) ? outcomeIn : "error";
   // A "lead" with nothing in it is just a call nobody answered.
   if ((outcome === "lead_created" || outcome === "booking_requested") && !hasDetails) outcome = "no_answer";
-  const parsed = collected.requestedStartIso ? new Date(collected.requestedStartIso) : null;
-  const requestedStart = parsed && !Number.isNaN(parsed.getTime()) ? parsed.toISOString() : null;
   return { name, number, reason, outcome, requestedStart, urgency: effectiveUrgency(reason, collected.urgency, urgentKeywords) };
 }
 
@@ -228,7 +238,7 @@ export async function handleCallEnded(event: Extract<CallEvent, { type: "call_en
   if (call.status === "finished") return { ok: true, status: "already_applied", alerts };
   if (call.status === "blocked") return { ok: true, status: "ignored", reason: "call_blocked", alerts };
 
-  const d = cleanedDetails(event.collected, event.outcome, call.urgentKeywords);
+  const d = cleanedDetails(event.collected, event.outcome, call.urgentKeywords, call.timeZone ?? null);
   const duration = Number.isInteger(event.durationSeconds) ? Math.min(Math.max(event.durationSeconds, 0), 86_400) : 0;
   let finished: FinishResult;
   try {
