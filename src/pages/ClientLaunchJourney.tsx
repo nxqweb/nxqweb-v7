@@ -48,7 +48,7 @@ export function ClientLaunchJourneyPage() {
             <div>
               <p className="eyebrow">Clear from setup to launch</p>
               <h1>Your website journey</h1>
-              <p className="subtle">One truthful timeline showing what is complete, what Terium is handling, and the exact moments when we need you.</p>
+              <p className="subtle">See what is done, what we are working on, and when we need something from you.</p>
             </div>
           </div>
           <div className="client-control-row"><a className="icon-btn" href="/client/history">Terium value & history</a><a className="icon-btn" href="/client"><ArrowLeft size={16} /> Portal</a></div>
@@ -82,7 +82,7 @@ export function ClientLaunchJourneyPage() {
             <section className="panel panel-wide">
               <div className="panel-title">
                 <Route size={20} />
-                <div><h2>Launch timeline</h2><p className="subtle">Progress changes only when the real workflow evidence changes.</p></div>
+                <div><h2>Launch timeline</h2><p className="subtle">A step is only ticked when it is really done.</p></div>
               </div>
               <ol className="journey-timeline">
                 {journey.milestones.map((milestone, index) => (
@@ -103,7 +103,7 @@ export function ClientLaunchJourneyPage() {
             <section className="panel panel-wide">
               <div className="panel-title">
                 <ShieldCheck size={20} />
-                <div><h2>What Terium needs from you</h2><p className="subtle">If there is no action-required item, you are good—Terium owns the next step.</p></div>
+                <div><h2>What Terium needs from you</h2><p className="subtle">Nothing marked as needed? Then you're all set and we take the next step.</p></div>
               </div>
               <div className="journey-requirements">
                 {journey.requirements.map((requirement) => (

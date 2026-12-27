@@ -15,6 +15,12 @@ export function canMarkFirstPayment(client: FirstPaymentClient): boolean {
   return ["not_configured", "activation_pending"].includes(client.billing_status) && client.qa_only !== true;
 }
 
+// Clients who pressed "I have paid" come first, the one waiting longest on top; the others keep their order.
+export function paidFirst<T extends { id: string }>(waiting: T[], saidPaid: Record<string, string>): T[] {
+  return waiting.map((client, at) => ({ client, at, said: saidPaid[client.id] ?? "" }))
+    .sort((a, b) => (a.said && b.said ? a.said.localeCompare(b.said) : Number(Boolean(b.said)) - Number(Boolean(a.said))) || a.at - b.at).map((row) => row.client);
+}
+
 export type FirstPaymentInput = { amount: string; method: string; reference: string };
 export type FirstPaymentCheck = { ok: true; amount: number; method: FirstPaymentMethod; reference: string; note: string } | { ok: false; error: string };
 

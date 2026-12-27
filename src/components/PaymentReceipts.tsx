@@ -8,7 +8,8 @@ import "../styles/receipt.css";
 const money = (amount: number, currency: string) => {
   try { return new Intl.NumberFormat("en-US", { style: "currency", currency }).format(amount); } catch { return `${amount.toFixed(2)} ${currency}`; }
 };
-const day = (value: string) => new Date(value).toLocaleDateString("en-US", { dateStyle: "long" });
+// Terium's own time, the same as in the message about the payment, so both always show the same day.
+const day = (value: string) => new Date(value).toLocaleDateString("en-US", { dateStyle: "long", timeZone: "America/Los_Angeles" });
 
 // Every payment Terium recorded for this client, each with a receipt they can print or save as a PDF.
 export function PaymentReceipts({ businessName }: { businessName: string }) {

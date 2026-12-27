@@ -5,6 +5,7 @@ import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
 import { formatStatus, formatUsd as formatMoney } from "../lib/format";
 import { OwnerStripeCustomerLinks } from "../components/OwnerStripeCustomerLinks";
 import { OwnerFirstPayment } from "../components/OwnerFirstPayment";
+import { activationLabel } from "../lib/planPayment";
 import { OwnerPaymentDates } from "../components/OwnerPaymentDates";
 import { OwnerAiAllowances } from "../components/OwnerAiAllowances";
 import { OwnerStaffSeats } from "../components/OwnerStaffSeats";
@@ -91,6 +92,7 @@ function graceLabel(value: string | null) {
 
 export function OwnerBillingLifecycle() {
   const [clients, setClients] = useState<ClientRow[]>([]);
+  const [saidPaid, setSaidPaid] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [workingClientId, setWorkingClientId] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
@@ -126,6 +128,10 @@ export function OwnerBillingLifecycle() {
     }
 
     setClients((result.data || []) as ClientRow[]);
+
+    // Who pressed "I have paid", so they stand first. When this cannot be read the list is just in its usual order.
+    const said = await supabase.from("client_messages").select("client_id, created_at").eq("sender_type", "client").like("message", `${activationLabel}%`).order("created_at", { ascending: false }).limit(200);
+    setSaidPaid(Object.fromEntries((said.data ?? []).map((row) => [String(row.client_id), String(row.created_at)])));
 
     const addonResult = await supabase.rpc("owner_location_addon_overview");
     if (!addonResult.error && addonResult.data) {
@@ -303,7 +309,7 @@ export function OwnerBillingLifecycle() {
         </div>
 
 
-        {!loading ? <OwnerFirstPayment clients={clients} onDone={async (message) => { await loadClients(); setNotice(message); }} /> : null}
+        {!loading ? <OwnerFirstPayment clients={clients} saidPaid={saidPaid} onDone={async (message) => { await loadClients(); setNotice(message); }} /> : null}
 
         <OwnerPaymentDates onLoaded={onPaymentDates} onSaved={loadClients} />
 

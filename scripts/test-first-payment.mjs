@@ -2,7 +2,7 @@
 // test helper: the owner records a payment that arrived by hand and switches a NEW client's billing on. Pure rules plus source checks. No network.
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { canMarkFirstPayment, checkFirstPayment, FIRST_PAYMENT_METHODS, PAYMENT_METHODS } from "../src/lib/firstPayment.ts";
+import { canMarkFirstPayment, checkFirstPayment, paidFirst, FIRST_PAYMENT_METHODS, PAYMENT_METHODS } from "../src/lib/firstPayment.ts";
 let n = 0;
 const ok = (name, fn) => { fn(); n++; console.log("PASS", name); };
 
@@ -11,6 +11,11 @@ ok("only new clients whose billing was never switched on are offered, never QA-o
   assert.ok(canMarkFirstPayment({ billing_status: "not_configured", qa_only: null }));
   for (const s of ["active", "past_due", "freeze_review", "frozen", "cancelled", ""]) assert.equal(canMarkFirstPayment({ billing_status: s, qa_only: false }), false, s);
   assert.equal(canMarkFirstPayment({ billing_status: "activation_pending", qa_only: true }), false);
+});
+ok("a client who said they paid comes first, the longest waiting on top; the others keep their order", () => {
+  const ids = (said) => paidFirst(["a", "b", "c", "d"].map((id) => ({ id })), said).map((c) => c.id).join("");
+  assert.equal(ids({}), "abcd");
+  assert.equal(ids({ c: "2026-12-26T10:00:00Z", d: "2026-12-25T10:00:00Z" }), "dcab");
 });
 ok("amounts: normal ones pass, with or without $ and commas", () => {
   for (const [v, want] of [["49", 49], ["$49.00", 49], ["1,250.5", 1250.5], [" 99.99 ", 99.99]]) { const r = checkFirstPayment({ amount: v, method: "Zelle", reference: "" }); assert.ok(r.ok, v); assert.equal(r.amount, want); }
@@ -64,7 +69,7 @@ ok("the owner must confirm, and the buttons are off while one is saving", () => 
 });
 ok("the billing page shows the card and the Stripe links card still gets what it needs", () => {
   const page = fs.readFileSync("src/pages/OwnerBillingLifecycle.tsx", "utf8");
-  assert.match(page, /<OwnerFirstPayment clients=\{clients\} onDone=/);
+  assert.match(page, /<OwnerFirstPayment clients=\{clients\} saidPaid=\{saidPaid\} onDone=/);
   assert.match(page, /billing_frozen_at, status, qa_only/);
 });
 ok("the server function allows exactly this move (not configured or activation pending to active) and refuses QA-only clients", () => {

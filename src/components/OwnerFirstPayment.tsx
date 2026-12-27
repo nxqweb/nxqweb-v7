@@ -4,15 +4,15 @@ import { supabase } from "../lib/supabaseClient";
 import { formatUsd as formatMoney } from "../lib/format";
 import { longDay } from "../lib/paymentDates";
 import { checkTax } from "../lib/planPayment";
-import { canMarkFirstPayment, checkFirstPayment, PAYMENT_METHODS, STRIPE_LINK_METHOD } from "../lib/firstPayment";
+import { canMarkFirstPayment, checkFirstPayment, paidFirst, PAYMENT_METHODS, STRIPE_LINK_METHOD } from "../lib/firstPayment";
 
 type WaitingClient = { id: string; business_name: string; monthly_price: number; billing_status: string; qa_only: boolean | null };
 type PaymentForm = { amount: string; method: string; reference: string; tax: string };
 
 // Owner card on /owner/billing: new clients waiting for their first payment. After the money arrives by hand, the owner records how it came and
 // switches billing to Active through a guarded owner function, which also saves the payment to the client's payment list. Nothing is charged, and the client is NOT labeled complimentary.
-export function OwnerFirstPayment({ clients, onDone }: { clients: WaitingClient[]; onDone: (message: string) => Promise<void> | void }) {
-  const waiting = useMemo(() => clients.filter(canMarkFirstPayment), [clients]);
+export function OwnerFirstPayment({ clients, saidPaid, onDone }: { clients: WaitingClient[]; saidPaid: Record<string, string>; onDone: (message: string) => Promise<void> | void }) {
+  const waiting = useMemo(() => paidFirst(clients.filter(canMarkFirstPayment), saidPaid), [clients, saidPaid]);
   const [forms, setForms] = useState<Record<string, PaymentForm>>({});
   const [busyId, setBusyId] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -91,6 +91,7 @@ export function OwnerFirstPayment({ clients, onDone }: { clients: WaitingClient[
                 <strong>{client.business_name}</strong>
                 <span>Plan price: {formatMoney(Number(client.monthly_price || 0))}/month</span>
               </div>
+              {saidPaid[client.id] ? <p className="subtle"><strong>Says they paid on {longDay(saidPaid[client.id])}.</strong> Check that the money is there, then mark it.</p> : null}
               <div className="setup-form-grid">
                 <label><span>Amount received</span><input className="auth-input" inputMode="decimal" maxLength={12} value={form.amount} disabled={busy} onChange={(e) => setForm(client, { amount: e.target.value })} /></label>
                 <label><span>Of that, sales tax (optional)</span><input className="auth-input" inputMode="decimal" maxLength={12} value={form.tax} disabled={busy} onChange={(e) => setForm(client, { tax: e.target.value })} /></label>

@@ -406,11 +406,9 @@ function parseBuildPlanSections(buildPlan: Record<string, unknown>) {
 }
 
   function confirmHighRiskAction(action: "accept" | "deny", clientName: string) {
-    const actionLabel = action === "accept" ? "APPROVE" : "DENY";
-
-    return window.confirm(
-      `Confirm ${actionLabel}\n\nClient: ${clientName}\n\nThis will update the approval request in Supabase. Continue?`
-    );
+    return window.confirm(action === "accept"
+      ? `Approve ${clientName}?\n\nTerium starts working on their website right away.`
+      : `Say no to ${clientName}?\n\nNothing is built from this request.`);
   }
 
   async function sendOwnerReply() {

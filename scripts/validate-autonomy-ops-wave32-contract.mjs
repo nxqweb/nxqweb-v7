@@ -27,7 +27,7 @@ const checks = [
   ["Function permission excludes anonymous callers", migration.includes("revoke all on function public.current_client_launch_journey() from public, anon") && migration.includes("grant execute on function public.current_client_launch_journey() to authenticated, service_role")],
   ["Portal summary uses the server journey model", topCards.includes('supabase.rpc("current_client_launch_journey")') && topCards.includes("ClientJourneySummaryCard")],
   ["Summary clearly separates client work from Terium work", summary.includes("{step.kicker}") && nextStep.includes("Your next step") && nextStep.includes("We are on it")],
-  ["Full journey renders truthful milestones and requirements", page.includes("journey.milestones.map") && page.includes("journey.requirements.map") && page.includes("Progress changes only when the real workflow evidence changes")],
+  ["Full journey renders truthful milestones and requirements", page.includes("journey.milestones.map") && page.includes("journey.requirements.map") && page.includes("A step is only ticked when it is really done")],
   ["Journey has a dedicated client route", app.includes('path === "/client/journey"') && app.includes("ClientLaunchJourneyPage")],
   ["Tutorial teaches the action-ownership model", tutorial.includes("your next step, or what we are doing for you")],
   ["Existing frontend direct-mutation security gate remains active", security.includes("Frontend has no direct Supabase table mutations")],
