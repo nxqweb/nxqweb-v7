@@ -46,3 +46,18 @@ export function draftFromRow(row: unknown): LookDraft {
   if (typeof source.logo === "string" && logoPath.test(source.logo)) out.logo = source.logo;
   return out;
 }
+
+export type StoreRow = { name: string; slug: string; open: boolean; look: unknown };
+
+export function readStores(rows: unknown): StoreRow[] {
+  return (Array.isArray(rows) ? rows : []).flatMap((row: Record<string, unknown> | null) => {
+    const slug = typeof row?.store_slug === "string" ? row.store_slug : "";
+    if (!slug) return [];
+    return [{ slug, name: typeof row?.store_name === "string" && row.store_name.trim() ? row.store_name.trim() : slug, open: row?.status === "active", look: row?.look ?? null }];
+  });
+}
+
+export function storeLoadedNote(store: StoreRow): string {
+  const saved = Boolean(store.look) && typeof store.look === "object" && Object.keys(store.look as object).length > 0;
+  return `${store.name} is loaded. ${saved ? "This is its saved look." : "It has no saved look yet, so you see the default colors."}`;
+}

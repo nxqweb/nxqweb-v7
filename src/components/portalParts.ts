@@ -6,3 +6,4 @@ export { GuideMe } from "./GuideMe";
 export { QuickLinksFooter } from "./QuickLinks";
 export { ClientPortalTopCards } from "./ClientPortalTopCards";
 export { ClientPortalTutorialOverlay } from "./ClientPortalTutorialOverlay";
+export { OwnerOnClientPage } from "./OwnerOnClientPage";

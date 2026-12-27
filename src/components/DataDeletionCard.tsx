@@ -14,7 +14,8 @@ export function DataDeletionCard() {
 
   const load = useCallback(async () => {
     const found = await supabase?.rpc("owner_data_deletions");
-    if (found && !found.error) setState(found.data as OwnerDeletions);
+    const data = found && !found.error ? (found.data as OwnerDeletions | null) : null;
+    if (Array.isArray(data?.requests)) setState(data);
   }, []);
   useEffect(() => { void load(); }, [load]);
   if (!state) return null;

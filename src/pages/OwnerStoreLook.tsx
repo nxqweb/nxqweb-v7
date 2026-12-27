@@ -1,10 +1,11 @@
 import { plainError } from "../lib/plainError";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ArrowLeft } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
-import { defaultLookDraft, draftFromRow, lookColorFields, lookPayload, lookProblem, type LookDraft } from "../lib/storeLookAdmin";
+import { defaultLookDraft, draftFromRow, lookColorFields, lookPayload, lookProblem, readStores, storeLoadedNote, type LookDraft, type StoreRow } from "../lib/storeLookAdmin";
 
 export function OwnerStoreLook() {
+  const [stores, setStores] = useState<StoreRow[] | null>(null); // null: still reading
   const [slug, setSlug] = useState("");
   const [draft, setDraft] = useState<LookDraft>(defaultLookDraft);
   const [loaded, setLoaded] = useState("");
@@ -23,8 +24,27 @@ export function OwnerStoreLook() {
     setBusy(false);
   }
 
-  const cleanSlug = slug.trim().toLowerCase();
-  const load = () => run(async () => supabase!.rpc("get_public_store_look", { store_slug_value: cleanSlug }), (data) => { setDraft(draftFromRow(data)); setLoaded(cleanSlug); setMessage("Loaded. A store with no saved look shows the default colors."); });
+  // The list comes straight from the stores, so a store that does not exist can not be picked, and a store that is not open yet shows its saved look too.
+  async function readList(): Promise<StoreRow[]> {
+    const result = await supabase!.from("commerce_storefronts").select("store_name, store_slug, status, look:settings->look").order("store_name");
+    if (result.error) throw new Error(result.error.message);
+    const rows = readStores(result.data);
+    setStores(rows);
+    return rows;
+  }
+  useEffect(() => {
+    if (supabase) void readList().catch((e: unknown) => { setStores([]); setError(e instanceof Error ? plainError(e.message) : "The stores could not be read."); });
+  }, []);
+
+  async function load() {
+    setBusy(true); setError(""); setMessage("");
+    try {
+      const store = (await readList()).find((row) => row.slug === slug);
+      if (!store) { setLoaded(""); setError("This store does not exist any more. Pick another one."); }
+      else { setDraft(draftFromRow(store.look)); setLoaded(store.slug); setMessage(storeLoadedNote(store)); }
+    } catch (e) { setLoaded(""); setError(e instanceof Error ? plainError(e.message) : "That did not work."); }
+    setBusy(false);
+  }
   const save = () => run(async () => supabase!.rpc("owner_set_store_look", { store_slug_value: loaded, look_value: lookPayload(draft) }), (data) => setMessage((data as { message?: string } | null)?.message || "Saved."));
   const clear = () => run(async () => supabase!.rpc("owner_clear_store_look", { store_slug_value: loaded }), (data) => { setDraft(defaultLookDraft); setMessage((data as { message?: string } | null)?.message || "Back to default."); });
 
@@ -43,13 +63,16 @@ export function OwnerStoreLook() {
         {error ? <div className="notice-card error" role="alert">{error}</div> : null}
         {message ? <div className="notice-card success" role="status">{message}</div> : null}
         <section className="panel panel-wide">
-          <label className="field">Store address (the end of /store/...)
-            <input type="text" value={slug} onChange={(e) => setSlug(e.target.value)} placeholder="light-of-the-world-candles-and-soap-..." />
+          <label className="field">Store
+            <select aria-label="Store" value={slug} disabled={!stores?.length} onChange={(e) => { setSlug(e.target.value); setLoaded(""); setMessage(""); }}>
+              <option value="">{stores === null ? "Reading the stores…" : stores.length ? "Pick a store" : "No stores yet"}</option>
+              {(stores ?? []).map((store) => <option key={store.slug} value={store.slug}>{store.name}{store.open ? "" : " (not open yet)"}</option>)}
+            </select>
           </label>
-          <button className="wide-btn" type="button" disabled={busy || !cleanSlug} onClick={() => void load()}>Load this store</button>
+          <button className="wide-btn" type="button" disabled={busy || !slug} onClick={() => void load()}>Load this store</button>
         </section>
         {loaded ? <section className="panel panel-wide">
-          <div className="panel-title"><h2>Look for {loaded}</h2></div>
+          <div className="panel-title"><h2>Look for {stores?.find((store) => store.slug === loaded)?.name ?? loaded}</h2></div>
           <div className="setup-form-grid">
             {lookColorFields.map((f) => (
               <label className="field" key={f.key}>{f.label}
@@ -66,6 +89,7 @@ export function OwnerStoreLook() {
               <input type="text" value={draft.logo} onChange={(e) => setDraft({ ...draft, logo: e.target.value.trim() })} placeholder="/brand/shop-logo.png" />
             </label>
           </div>
+          {draft.logo && !problem ? <p className="subtle">Logo now: <img src={draft.logo} alt="The logo of this store" style={{ maxHeight: 56, maxWidth: 180, verticalAlign: "middle", background: draft.bg, padding: 6, borderRadius: 8 }} /></p> : null}
           {problem ? <p className="subtle" role="status" data-testid="look-problem">{problem}</p> : <p className="subtle" data-testid="look-ok">Readable. Ready to save.</p>}
           <div className="button-row">
             <button className="wide-btn" type="button" disabled={busy || !!problem} onClick={() => void save()}>Save look</button>

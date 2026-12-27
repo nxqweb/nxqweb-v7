@@ -1,4 +1,4 @@
-import { Suspense, type ReactNode } from "react";
+import { Suspense, useCallback, useState, type ReactNode } from "react";
 import { AppErrorBoundary } from "./components/AppErrorBoundary";
 import { glassKind } from "./lib/theme";
 import { PremiumBackdrop } from "./components/PremiumBackdrop";
@@ -17,6 +17,7 @@ const GuideMe = named(portalParts, "GuideMe");
 const QuickLinksFooter = named(portalParts, "QuickLinksFooter");
 const ClientPortalTopCards = named(portalParts, "ClientPortalTopCards");
 const ClientPortalTutorialOverlay = named(portalParts, "ClientPortalTutorialOverlay");
+const OwnerOnClientPage = named(portalParts, "OwnerOnClientPage");
 const OwnerProtectedRoute = named(ownerParts, "OwnerProtectedRoute");
 const OwnerCommandCenter = named(ownerParts, "OwnerCommandCenter");
 
@@ -245,14 +246,16 @@ function Around({ children }: { children: ReactNode }) {
 }
 
 function App() {
+  const [ownerHere, setOwnerHere] = useState(false); // the owner's login on a client page: one clear note stands in for the page (not on Settings: email and password there are the owner's own)
+  const foundOwner = useCallback(() => setOwnerHere(true), []);
   const place = sitePlace();
   if (place) return <Suspense fallback={null}><WebsiteAround place={place}><div id="main-content" tabIndex={-1}><AppErrorBoundary><Suspense fallback={<main className="nxq-page store-theme"><div className="empty-state" role="status">Loading…</div></main>}><AppRoutes /></Suspense></AppErrorBoundary></div></WebsiteAround></Suspense>;
-  const inPortal = /^\/client(\/|$)/.test(window.location.pathname) && !onStaffSide();
+  const inPortal = /^\/client(\/|$)/.test(window.location.pathname) && !ownerHere && !onStaffSide();
   return (
     <>
       {hasBackdrop(window.location.pathname) ? <PremiumBackdrop /> : null}
       {inPortal ? <Around><PortalBar area="client" /></Around> : null}
-      <div id="main-content" tabIndex={-1}><AppErrorBoundary><Suspense fallback={<main className="nxq-page"><div className="empty-state" role="status">Loading Terium…</div></main>}>{signedInPage.test(window.location.pathname) ? <TwoStepGate><AppRoutes /></TwoStepGate> : <AppRoutes />}</Suspense></AppErrorBoundary>{inPortal ? <Around><QuickLinksFooter /></Around> : null}</div>
+      <div id="main-content" tabIndex={-1}>{(inPortal || ownerHere) && normalizePath(window.location.pathname) !== "/client/settings" ? <Around><OwnerOnClientPage onFound={foundOwner} /></Around> : null}<AppErrorBoundary><Suspense fallback={<main className="nxq-page"><div className="empty-state" role="status">Loading Terium…</div></main>}>{ownerHere ? null : signedInPage.test(window.location.pathname) ? <TwoStepGate><AppRoutes /></TwoStepGate> : <AppRoutes />}</Suspense></AppErrorBoundary>{inPortal ? <Around><QuickLinksFooter /></Around> : null}</div>
       {inPortal ? <Around><ReportProblem /><ReferralClaimer /></Around> : null}
       {inPortal && window.location.pathname.startsWith("/client/commerce") ? <Around><GuideMe /></Around> : null}
     </>
