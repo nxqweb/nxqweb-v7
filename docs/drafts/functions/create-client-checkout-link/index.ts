@@ -3,6 +3,7 @@
 // Draft, NOT in supabase/functions yet: see README.md in this folder ("Adopting"), every step is gated.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { createClientCheckoutLink, type Deps } from "./core.ts";
+import { serverKey } from "../_shared/database-keys.ts";
 
 const headers = { "Content-Type": "application/json" };
 const STRIPE_TIMEOUT_MS = 20_000;
@@ -18,7 +19,7 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return respond({ ok: false, error: "Method not allowed." }, 405);
   if (!on("NXQ_BILLING_ENABLED") || !on("NXQ_STRIPE_CHECKOUT_ENABLED")) return respond({ ok: false, error: "Checkout links are switched off." }, 503);
   try {
-    const admin = createClient(secret("SUPABASE_URL"), secret("SUPABASE_SERVICE_ROLE_KEY"), { auth: { persistSession: false } });
+    const admin = createClient(secret("SUPABASE_URL"), serverKey(), { auth: { persistSession: false } });
     const token = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "") || "";
     const user = await admin.auth.getUser(token);
     if (user.error || !user.data.user) return respond({ ok: false, error: "Authentication required." }, 401);

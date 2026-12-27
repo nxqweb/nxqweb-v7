@@ -1,6 +1,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { requirePublicHttpsUrl, validatedRedirectTarget } from "../_shared/outbound-security.ts";
 import { withTwoStep } from "../_shared/two-step.ts";
+import { serverKey } from "../_shared/database-keys.ts";
 
 const jsonHeaders = { "Content-Type": "application/json" };
 function response(body: unknown, status = 200) { return new Response(JSON.stringify(body), { status, headers: jsonHeaders }); }
@@ -10,7 +11,7 @@ function has(html: string, pattern: RegExp) { return pattern.test(html); }
 Deno.serve(async (req) => {
   if (req.method !== "POST") return response({ ok: false, error: "Method not allowed." }, 405);
   try {
-    const admin = createClient(secret("SUPABASE_URL"), secret("SUPABASE_SERVICE_ROLE_KEY"), { auth: { persistSession: false } });
+    const admin = createClient(secret("SUPABASE_URL"), serverKey(), { auth: { persistSession: false } });
     const token = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "") || "";
     const user = await withTwoStep(req, admin.auth.getUser(token));
     if (user.error || !user.data.user) return response({ ok: false, error: "Authentication required." }, 401);

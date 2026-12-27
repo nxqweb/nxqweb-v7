@@ -1,5 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { constantTimeEqual } from "../_shared/constant-time-equal.ts";
+import { serverKey } from "../_shared/database-keys.ts";
 
 const workerName="run-backup-restore-drill";
 const headers={"Content-Type":"application/json"};
@@ -9,7 +10,7 @@ function response(body:unknown,status=200){return new Response(JSON.stringify(bo
 Deno.serve(async(req)=>{
   if(req.method!=="POST")return response({ok:false,error:"Method not allowed."},405);
   if(!(await constantTimeEqual(req.headers.get("x-nxq-worker-token")||"",secret("NXQ_AUTOMATION_WORKER_TOKEN"))))return response({ok:false,error:"Unauthorized."},401);
-  const admin=createClient(secret("SUPABASE_URL"),secret("SUPABASE_SERVICE_ROLE_KEY"),{auth:{persistSession:false}});
+  const admin=createClient(secret("SUPABASE_URL"),serverKey(),{auth:{persistSession:false}});
   try{
     await admin.rpc("record_worker_heartbeat",{target_worker_key:workerName,target_execution_target:"scheduler",target_status:"healthy",target_metadata:{started_at:new Date().toISOString(),mode:"non_destructive"},target_last_error:null});
     const configs=await admin.from("project_deployment_configs").select("project_id,client_id,production_url,last_deployed_commit,last_deployment_status").eq("last_deployment_status","published").not("production_url","is",null).not("last_deployed_commit","is",null).limit(25);

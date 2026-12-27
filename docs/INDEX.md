@@ -17,6 +17,7 @@ One map of `docs/`. **Core** docs are current and kept up to date. Everything el
 | `docs/OVERNIGHT_REPORT_2026-12-17.md` | Plain-English report of the 2026-12-17 work. |
 | `docs/AGENT_TEAM.md` | How the head agent and the four helpers work. |
 | `docs/HOW_TO_READ_THE_RUN_LOGS.md` | Reading GitHub run logs. |
+| `docs/DATABASE_KEYS.md` | Supabase's new kind of keys: what the code does, and the switch step by step (before early 2027). |
 | `docs/PHOTO_SAFETY_GATE.md` | How every upload is checked, what to do with a caught file, limits, switch-on order. |
 
 Root files: `CLAUDE.md` (rules for every agent), `README.md` (product rules), `DESIGN.md` (look and feel).

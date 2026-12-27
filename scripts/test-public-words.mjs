@@ -30,7 +30,8 @@ const booking = { display_name: "Harbor Cuts", intro: "Walk in or book.", timezo
 // ---------- the real function with a pretend database
 const asked = [];
 let answers = {};
-globalThis.Netlify = { env: { get: (name) => ({ VITE_SUPABASE_URL: "https://pretend.supabase.co", VITE_SUPABASE_ANON_KEY: "pretend-public-key" })[name] } };
+let publicKey = "pretend-public-key";
+globalThis.Netlify = { env: { get: (name) => ({ VITE_SUPABASE_URL: "https://pretend.supabase.co", VITE_SUPABASE_ANON_KEY: publicKey })[name] } };
 globalThis.fetch = async (url, init) => {
   const name = String(url).split("/rpc/")[1];
   asked.push({ name, body: JSON.parse(init.body), headers: init.headers });
@@ -64,6 +65,11 @@ check("the page keeps its security headers and drops the ones that no longer fit
 check("a complete answer is kept for a few minutes", /max-age=300/.test(kept(shop.response) || ""));
 check("only the three public questions of the page are asked, with the public key and nothing about the visitor", asked.map((item) => item.name).sort().join() === "get_public_commerce_website_content,get_public_store_profile,get_public_stripe_ready_commerce_storefront"
   && asked.every((item) => JSON.stringify(item.body) === '{"store_slug_value":"maple-moss"}' && Object.keys(item.headers).sort().join() === "apikey,authorization,content-type"));
+
+publicKey = "sb_publishable_pretend";
+await open("/store/maple-moss");
+check("Supabase's new kind of public key is sent as the key only, never as a login token", asked.length === 3 && asked.every((item) => item.headers.apikey === publicKey && !("authorization" in item.headers)));
+publicKey = "pretend-public-key";
 
 const book = await open("/book/harbor-cuts");
 check("a booking page says its services, times and rules without scripts", ["<title>Book with Harbor Cuts</title>", "Haircut, 45 minutes", "Monday: 9:00 AM to 5:30 PM", "Sunday: 10:00 AM to 2:00 PM", "America/Los Angeles", "Tell us a day before."].every((part) => book.html.includes(part)) && book.html.indexOf("Monday") < book.html.indexOf("Sunday") && facts(book.html).name === "Harbor Cuts", book.html);

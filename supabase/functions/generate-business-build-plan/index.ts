@@ -4,6 +4,7 @@ import { stagingFallback } from "../_shared/build-plan-staging-fallback.ts";
 import { anthropicOutput, anthropicPayload } from "../_shared/anthropic-messages.ts";
 import { aiAnswer, aiCall, aiSettings, OPEN_CHAT_PROTOCOL, resolveAi, type AiProvider } from "../_shared/ai-provider.ts";
 import { AI_DATA_RULE } from "../_shared/hidden-instructions.mjs";
+import { serverKey } from "../_shared/database-keys.ts";
 
 type JsonRecord = Record<string, unknown>;
 type ProviderRoute = "external_provider" | "local_adapter";
@@ -296,7 +297,7 @@ Deno.serve(async (request) => {
     return response({ ok: false, error: "Unauthorized." }, 401);
   }
 
-  const admin = createClient(requiredSecret("SUPABASE_URL"), requiredSecret("SUPABASE_SERVICE_ROLE_KEY"), {
+  const admin = createClient(requiredSecret("SUPABASE_URL"), serverKey(), {
     auth: { persistSession: false },
   });
 

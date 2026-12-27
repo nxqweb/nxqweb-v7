@@ -18,6 +18,7 @@ import { PAGE_LABELS, TEMPLATES, choosePages } from "../_shared/multi-page.mjs";
 import { constantTimeEqual } from "../_shared/constant-time-equal.ts";
 import { requirePublicHttpsUrl } from "../_shared/outbound-security.ts";
 import { withTwoStep } from "../_shared/two-step.ts";
+import { publicKey, serverKey } from "../_shared/database-keys.ts";
 
 type AdminClient = ReturnType<typeof createClient<DynamicDatabase>>;
 type AutomationJob = {
@@ -361,8 +362,8 @@ Deno.serve(async (request) => {
   if (request.method !== "POST") return response({ error: "POST required." }, 405);
 
   const supabaseUrl = requiredSecret("SUPABASE_URL");
-  const anonKey = requiredSecret("SUPABASE_ANON_KEY");
-  const serviceRole = requiredSecret("SUPABASE_SERVICE_ROLE_KEY");
+  const anonKey = publicKey();
+  const serviceRole = serverKey();
   const internalToken = optionalSecret("NXQ_AUTOMATION_WORKER_TOKEN");
   const suppliedInternalToken = request.headers.get("x-nxq-worker-token")?.trim() || "";
   const authorization = request.headers.get("Authorization") || "";

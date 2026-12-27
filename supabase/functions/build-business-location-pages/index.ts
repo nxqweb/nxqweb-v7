@@ -2,6 +2,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import type { DynamicDatabase } from "../_shared/dynamic-database.ts";
 import { constantTimeEqual } from "../_shared/constant-time-equal.ts";
 import { locationFacts, locationPath, locationVerdicts } from "../_shared/location-page.mjs";
+import { serverKey } from "../_shared/database-keys.ts";
 
 // Runs when a client adds, changes or closes a location. It decides which locations get a page (location-page.mjs has the rules) and writes that down in client_location_pages.
 // It does not touch the website itself: until 2026-12-25 it wrote each page to a branch that nothing ever published. Now build-business-seo-artifacts writes locations/<slug>/index.html for a live website,
@@ -58,7 +59,7 @@ async function processJob(admin:Admin,job:Job){
 Deno.serve(async(req)=>{
   if(req.method!=="POST")return response({ok:false,error:"Method not allowed."},405);
   const expected=secret("NXQ_AUTOMATION_WORKER_TOKEN"); if(!(await constantTimeEqual(req.headers.get("x-nxq-worker-token")||"",expected)))return response({ok:false,error:"Unauthorized."},401);
-  const url=secret("SUPABASE_URL"); const service=secret("SUPABASE_SERVICE_ROLE_KEY"); const admin=createClient(url,service,{auth:{persistSession:false}});
+  const url=secret("SUPABASE_URL"); const service=serverKey(); const admin=createClient(url,service,{auth:{persistSession:false}});
   let job:Job|null=null;
   try{
     const claim=await admin.rpc("claim_next_external_automation_job",{target_execution_target:"edge",worker_name:workerName,target_job_types:["website_location_seo_refresh"]});

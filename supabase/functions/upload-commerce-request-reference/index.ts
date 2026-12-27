@@ -4,6 +4,7 @@ import {
   createCommerceReferenceBuildContext,
 } from "../_shared/commerce-reference-build-context.ts";
 import { constantTimeEqual } from "../_shared/constant-time-equal.ts";
+import { serverKey } from "../_shared/database-keys.ts";
 
 type UploadAuthorization = {
   client_id?: string;
@@ -595,7 +596,7 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { status: origin ? 204 : 403, headers: cors(origin) });
   if (req.method !== "POST") return response({ ok: false, error: "Method not allowed." }, 405, origin);
 
-  const admin = createClient(secret("SUPABASE_URL"), secret("SUPABASE_SERVICE_ROLE_KEY"), {
+  const admin = createClient(secret("SUPABASE_URL"), serverKey(), {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 

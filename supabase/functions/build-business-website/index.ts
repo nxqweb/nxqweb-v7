@@ -28,6 +28,7 @@ import { PARTS_FILE, RULES_FILE, addPartLinksToBase64, chooseParts, hasParts, is
 import { withTwoStep } from "../_shared/two-step.ts";
 import { oneSiteKey, PUBLIC_ONLY_KEY } from "../_shared/one-site-key.mjs";
 import { removePhotoDetails } from "../_shared/photo-privacy.mjs";
+import { publicKey, serverKey } from "../_shared/database-keys.ts";
 
 type AutomationJob = {
   id: string;
@@ -1023,8 +1024,8 @@ Deno.serve(async (request) => {
   if (request.method !== "POST") return response({ error: "POST required." }, 405);
 
   const supabaseUrl = requiredSecret("SUPABASE_URL");
-  const anonKey = requiredSecret("SUPABASE_ANON_KEY");
-  const serviceRole = requiredSecret("SUPABASE_SERVICE_ROLE_KEY");
+  const anonKey = publicKey();
+  const serviceRole = serverKey();
   const internalToken = Deno.env.get("NXQ_AUTOMATION_WORKER_TOKEN")?.trim() || "";
   const suppliedInternalToken = request.headers.get("x-nxq-worker-token")?.trim() || "";
   const authorization = request.headers.get("Authorization") || "";

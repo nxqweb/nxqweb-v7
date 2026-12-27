@@ -3,6 +3,7 @@ import type { DynamicDatabase } from "../_shared/dynamic-database.ts";
 import { applyReferralCreditToDraftInvoice } from "../_shared/referral-invoice-credit.ts";
 import type { CreditDeps, StripeInvoiceObject } from "../_shared/referral-invoice-credit.ts";
 import { checkoutEvents, invoiceTaxCents, readPaidCheckout } from "../_shared/plan-checkout.ts";
+import { serverKey } from "../_shared/database-keys.ts";
 import { STRIPE_VERSION } from "../_shared/store-card/stripe.ts"; // the same pinned version as store payments, so a change in the Stripe dashboard changes nothing here
 
 const jsonHeaders={"Content-Type":"application/json"};
@@ -126,7 +127,7 @@ Deno.serve(async(req)=>{
     if(!Number.isFinite(createdSeconds)||createdSeconds<=0||Math.abs(Date.now()/1000-createdSeconds)>31536000)throw new Error("Stripe event creation time is invalid or outside the replay window.");
     if(event.livemode&&Deno.env.get("NXQ_STRIPE_LIVE_MODE_ENABLED")?.trim().toLowerCase()!=="true")throw new Error("Live-mode Stripe events are disabled.");
 
-    const admin=createClient(secret("SUPABASE_URL"),secret("SUPABASE_SERVICE_ROLE_KEY"),{auth:{persistSession:false}});
+    const admin=createClient(secret("SUPABASE_URL"),serverKey(),{auth:{persistSession:false}});
     // The payment page of a plan's link was paid. The client's own pay code says whose it is; the database checks it (and the price) and remembers the Stripe customer.
     // Everything that does not fit switches nothing on and becomes one open item for the owner. After this the payment goes the same way as every other one.
     const checkout=checkoutEvents.includes(eventType)?readPaidCheckout(object):null;

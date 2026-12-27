@@ -4,6 +4,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { handle, type Deps, type State } from "./core.ts";
 import type { Facts, HoursRow, Request as GoogleRequest, Settings } from "./google.ts";
+import { serverKey } from "../_shared/database-keys.ts";
 
 const GOOGLE_TIMEOUT_MS = 15_000;
 const HOSTS = new Set(["oauth2.googleapis.com", "mybusinessaccountmanagement.googleapis.com", "mybusinessbusinessinformation.googleapis.com"]);
@@ -41,7 +42,7 @@ async function send(request: GoogleRequest) {
   } finally { clearTimeout(timer); }
 }
 
-const adminClient = () => createClient(setting("SUPABASE_URL"), setting("SUPABASE_SERVICE_ROLE_KEY"), { auth: { persistSession: false } });
+const adminClient = () => createClient(setting("SUPABASE_URL"), serverKey(), { auth: { persistSession: false } });
 function realDeps(admin: ReturnType<typeof adminClient>): Deps {
   const call = async (name: string, args: Record<string, unknown>) => {
     const result = await admin.rpc(name, args);

@@ -1,6 +1,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { withTwoStep } from "../_shared/two-step.ts";
 import { type CheckClient, checkOneFile, readClaim, virusCheckConfigured } from "../_shared/file-check.ts";
+import { publicKey, serverKey } from "../_shared/database-keys.ts";
 
 // Checks a client's own upload right after it arrived, so a clean picture shows within seconds instead of at the next two-minute round.
 // Only a shortcut: it uses the same check as scan-client-file, can only be asked about the caller's own waiting file, and never tells more than "live", "caught" or "waiting".
@@ -43,8 +44,8 @@ Deno.serve(async (req) => {
 
   try {
     const supabaseUrl = requiredSecret("SUPABASE_URL");
-    const anonKey = requiredSecret("SUPABASE_ANON_KEY");
-    const serviceRole = requiredSecret("SUPABASE_SERVICE_ROLE_KEY");
+    const anonKey = publicKey();
+    const serviceRole = serverKey();
     const authorization = req.headers.get("Authorization")?.trim() || "";
     if (!authorization.toLowerCase().startsWith("bearer ")) {
       return response({ ok: false, error: "Authentication required." }, 401, origin);

@@ -1,5 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { withTwoStep } from "../_shared/two-step.ts";
+import { serverKeyIfSet } from "../_shared/database-keys.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -36,7 +37,7 @@ Deno.serve(async (request) => {
   if (request.method !== "POST") return jsonResponse({ error: "Method not allowed." }, 405);
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
-  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  const serviceRoleKey = serverKeyIfSet();
   const netlifyToken = Deno.env.get("NXQ_NETLIFY_VERIFY_TOKEN");
   const authorization = request.headers.get("Authorization");
 

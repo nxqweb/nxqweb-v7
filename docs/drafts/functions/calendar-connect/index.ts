@@ -7,6 +7,7 @@ import { constantTimeEqual } from "../_shared/constant-time-equal.ts";
 import { handle, lookAgain, type Claimed, type Deps, type Fetched } from "./core.ts";
 import type { Request as GoogleRequest, Outgoing, Settings } from "./google.ts";
 import { mayFollow, type Source } from "./links.ts";
+import { serverKey } from "../_shared/database-keys.ts";
 
 const TIMEOUT_MS = 15_000;
 const MAX_FILE_BYTES = 6_000_000;
@@ -69,7 +70,7 @@ async function send(request: GoogleRequest) {
   return { status: answer.status, body };
 }
 
-const adminClient = () => createClient(setting("SUPABASE_URL"), setting("SUPABASE_SERVICE_ROLE_KEY"), { auth: { persistSession: false } });
+const adminClient = () => createClient(setting("SUPABASE_URL"), serverKey(), { auth: { persistSession: false } });
 function realDeps(admin: ReturnType<typeof adminClient>): Deps {
   const call = async (name: string, args: Record<string, unknown>) => {
     const result = await admin.rpc(name, args);

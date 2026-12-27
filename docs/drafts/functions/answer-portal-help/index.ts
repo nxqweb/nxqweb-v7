@@ -6,6 +6,7 @@ import { anthropicOutput } from "../_shared/anthropic-messages.ts";
 import { withTwoStep } from "../_shared/two-step.ts";
 import type { Called } from "../answer-site-question/ai-core.ts";
 import { answerHelp, DEFAULT_MODEL, type Account, type Deps } from "./core.ts";
+import { serverKey } from "../_shared/database-keys.ts";
 
 const AI_TIMEOUT_MS = 18_000; // the page waits 25 seconds
 const optional = (name: string) => Deno.env.get(name)?.trim() || "";
@@ -20,7 +21,7 @@ function headers(): Record<string, string> {
   return { "Access-Control-Allow-Origin": origin, "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info", "Access-Control-Allow-Methods": "POST, OPTIONS", "Cache-Control": "no-store", "Content-Type": "application/json", Vary: "Origin" };
 }
 const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: headers() });
-const adminClient = () => createClient(setting("SUPABASE_URL"), setting("SUPABASE_SERVICE_ROLE_KEY"), { auth: { persistSession: false } });
+const adminClient = () => createClient(setting("SUPABASE_URL"), serverKey(), { auth: { persistSession: false } });
 const CLOSED_CHANGES = ["published", "cancelled", "failed", "declined", "rejected", "completed"];
 
 function realDeps(admin: ReturnType<typeof adminClient>, client: { id: string; billing_status: string | null }): Deps {

@@ -4,6 +4,7 @@ import {
   createCommerceReferenceBuildContext,
 } from "../_shared/commerce-reference-build-context.ts";
 import { constantTimeEqual } from "../_shared/constant-time-equal.ts";
+import { serverKey } from "../_shared/database-keys.ts";
 
 const headers = { "Content-Type": "application/json", "Cache-Control": "no-store" };
 
@@ -30,7 +31,7 @@ Deno.serve(async (request) => {
     const payload = await request.json().catch(() => ({})) as { request_id?: unknown; client_id?: unknown };
     const requestId = typeof payload.request_id === "string" ? payload.request_id.trim() : "";
     const expectedClientId = typeof payload.client_id === "string" ? payload.client_id.trim() : "";
-    const admin = createClient(requiredSecret("SUPABASE_URL"), requiredSecret("SUPABASE_SERVICE_ROLE_KEY"), {
+    const admin = createClient(requiredSecret("SUPABASE_URL"), serverKey(), {
       auth: { persistSession: false, autoRefreshToken: false },
     });
 

@@ -1,5 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { withTwoStep } from "../_shared/two-step.ts";
+import { publicKey, serverKey } from "../_shared/database-keys.ts";
 
 // The owner's "Remove it for good" for a locked file: one that was caught, or one that never got through the check. It deletes and it answers yes or no.
 // It never reads the file, never hands out a link, and refuses a file that passed the check (those have their own Delete).
@@ -42,8 +43,8 @@ Deno.serve(async (req) => {
 
   try {
     const supabaseUrl = requiredSecret("SUPABASE_URL");
-    const anonKey = requiredSecret("SUPABASE_ANON_KEY");
-    const serviceRole = requiredSecret("SUPABASE_SERVICE_ROLE_KEY");
+    const anonKey = publicKey();
+    const serviceRole = serverKey();
     const authorization = req.headers.get("Authorization")?.trim() || "";
     if (!authorization.toLowerCase().startsWith("bearer ")) {
       return response({ ok: false, error: "Authentication required." }, 401, origin);

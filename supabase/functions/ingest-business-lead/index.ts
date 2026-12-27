@@ -1,6 +1,7 @@
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { requirePublicHttpsUrl } from "../_shared/outbound-security.ts";
 import { visitorAddress, visitorFingerprintSource } from "../_shared/visitor-address.mjs";
+import { serverKey } from "../_shared/database-keys.ts";
 
 type Payload={form_key?:string;name?:string;email?:string;phone?:string;service?:string;message?:string;service_area?:string;utm?:Record<string,unknown>;company_website?:string;challenge_token?:string};
 type FormRow={id:string;client_id:string;project_id:string;status:string;allowed_origins:string[]|null;allowed_service_keys:string[]|null;max_message_length:number;hourly_limit:number;require_challenge:boolean;challenge_provider:string|null};
@@ -71,7 +72,7 @@ Deno.serve(async(req)=>{
   if(payloadSize>MAX_REQUEST_BYTES)return response({ok:false,error:"Request body is too large."},413,origin);
   let p:Payload;
   try{p=JSON.parse(rawBody) as Payload;}catch{return response({ok:false,error:"Request body must be valid JSON."},400,origin);}
-  const admin=createClient(secret("SUPABASE_URL"),secret("SUPABASE_SERVICE_ROLE_KEY"),{auth:{persistSession:false}});
+  const admin=createClient(secret("SUPABASE_URL"),serverKey(),{auth:{persistSession:false}});
   try{
     const formKey=clean(p.form_key,90);if(!formKey)return response({ok:false,error:"Form key is required."},400,origin);
     const formRes=await admin.from("business_lead_forms").select("id,client_id,project_id,status,allowed_origins,allowed_service_keys,max_message_length,hourly_limit,require_challenge,challenge_provider").eq("form_key",formKey).single();

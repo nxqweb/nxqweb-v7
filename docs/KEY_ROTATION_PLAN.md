@@ -12,7 +12,7 @@ Do this LAST, after the AI, Stripe and email keys exist. New values go straight 
 - [ ] 5. Check after steps 1-4: read-only `validate_foundation` and the provider-health check are green.
 - [ ] 6. GitHub App: new private key, update the secret, check one run, delete the old key.
 - [ ] 7. Internal shared tokens: change the Edge secret AND the Vault value in the same sitting, then check.
-- [ ] 8. Supabase project keys only if wanted, after reading Supabase's current instructions (a main-app deploy follows if the anon key changes).
+- [ ] 8. Supabase project keys: NOT optional anymore. Supabase drops the old pair in early 2027; the switch to the new kind is `docs/DATABASE_KEYS.md` (needs a functions deploy and a main-app deploy).
 - [ ] 9. Write each new expiry MONTH (never the day) in `docs/EXPIRING_TOKENS.md`.
 - [ ] 10. Final re-proof: `validate_foundation`, provider health, then `run_evidence_suite`.
 
@@ -31,14 +31,14 @@ Do this LAST, after the AI, Stripe and email keys exist. New values go straight 
 | Supabase CLI/Actions | `SUPABASE_ACCESS_TOKEN` (GitHub environment secret on `nxq-staging`) | Supabase account tokens, GitHub environment secrets | Easy |
 | Scanii | `NXQ_SCANII_API_KEY`, `NXQ_SCANII_API_SECRET` | Scanii API Keys page (2 keys exist), Supabase Edge secrets | Easy |
 | Internal shared tokens | `NXQ_AUTOMATION_WORKER_TOKEN` and the adapter tokens (`NXQ_*_ADAPTER_TOKEN`, `NXQ_LEAD_CHALLENGE_TOKEN`) | BOTH Supabase Edge secrets AND the Vault (migration 197 reads Vault values) | Hard: both places must change together or workers stop |
-| Supabase project keys | `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_ANON_KEY`, database password, JWT secret | Supabase project settings | Hardest: check Supabase's current docs first. The browser build bakes the anon key in (`VITE_SUPABASE_ANON_KEY`), so a changed anon key needs a main-app deploy; signed-in sessions may be invalidated |
+| Supabase project keys | `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_ANON_KEY`, database password, JWT secret | Supabase project settings | Hardest: check Supabase's current docs first. The browser build bakes the anon key in (`VITE_SUPABASE_ANON_KEY`), so a changed anon key needs a main-app deploy. Steps: `docs/DATABASE_KEYS.md` |
 | Not created yet | Resend, live Stripe, AI provider key | n/a | Create them fresh at launch; do not rotate what does not exist yet |
 
 ## Order (do it AFTER everything else works, BEFORE the final evidence refresh and the sign-off)
 1. Prepare: password manager ready, one item at a time, write the new token's expiry MONTH in `docs/EXPIRING_TOKENS.md` (never the day or the value).
 2. Easy group first: Netlify, GitHub verify token, Supabase Actions token, Scanii. After each, update the matching secret, then run the read-only `validate_foundation` and the provider-health check, and confirm nothing broke before the next one.
 3. GitHub App key, then the internal shared tokens (Edge secret and Vault in the same sitting).
-4. Supabase project keys last, only if the owner wants them rotated and after reading Supabase's current instructions. Expect a main-app deploy (15 credits) if the anon key changes.
+4. Supabase project keys last, following `docs/DATABASE_KEYS.md` (Supabase drops the old pair in early 2027). Expect a functions deploy and a main-app deploy (15 credits).
 5. Delete every old token that is no longer used (the four old Netlify tokens, the classic GitHub token, old GitHub App keys, old Scanii key).
 6. Re-prove: `validate_foundation`, provider health, then `run_evidence_suite` (this is also the final-week evidence refresh). One QA run (about 30 credits) proves Netlify and GitHub end to end if the owner wants that extra proof.
 

@@ -14,6 +14,7 @@ import { adviceForReport, seoAdvice } from "../_shared/seo-advice.mjs";
 import { houseBackupResult, liveCommit } from "../_shared/house-site.mjs";
 import { WENT_BACK } from "../_shared/website-versions.mjs";
 import { oneSiteKey, PUBLIC_ONLY_KEY } from "../_shared/one-site-key.mjs";
+import { serverKey } from "../_shared/database-keys.ts";
 
 type JsonRecord = Record<string, unknown>;
 type MaintenanceTask = {
@@ -479,7 +480,7 @@ async function monthlyReport(admin: ReturnType<typeof createClient<DynamicDataba
 Deno.serve(async (request) => {
   if (request.method !== "POST") return response({ error: "POST required." }, 405);
 
-  const serviceRole = requiredSecret("SUPABASE_SERVICE_ROLE_KEY");
+  const serviceRole = serverKey();
   const supabaseUrl = requiredSecret("SUPABASE_URL");
   const internalToken = Deno.env.get("NXQ_AUTOMATION_WORKER_TOKEN")?.trim() || "";
   const suppliedToken = request.headers.get("x-nxq-worker-token")?.trim() || "";

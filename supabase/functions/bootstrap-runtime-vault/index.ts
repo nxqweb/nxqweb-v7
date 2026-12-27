@@ -1,6 +1,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { missingAiSettings } from "../_shared/ai-provider.ts";
 import { withTwoStep } from "../_shared/two-step.ts";
+import { publicKey, serverKey } from "../_shared/database-keys.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -49,8 +50,8 @@ Deno.serve(async (request) => {
   if (request.method !== "POST") return response({ ok: false, error: "POST required." }, 405);
 
   const supabaseUrl = requiredSecret("SUPABASE_URL");
-  const anonKey = requiredSecret("SUPABASE_ANON_KEY");
-  const serviceRoleKey = requiredSecret("SUPABASE_SERVICE_ROLE_KEY");
+  const anonKey = publicKey();
+  const serviceRoleKey = serverKey();
   const workerToken = requiredSecret("NXQ_AUTOMATION_WORKER_TOKEN");
   const runtimeEnvironment = requiredSecret("NXQ_RUNTIME_ENVIRONMENT").toLowerCase();
   if (runtimeEnvironment !== "staging") {

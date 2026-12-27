@@ -3,6 +3,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { withTwoStep } from "../_shared/two-step.ts";
 import { goBack, readVersions, WENT_BACK } from "../_shared/website-versions.mjs";
+import { serverKeyIfSet } from "../_shared/database-keys.ts";
 
 type Version = { id: string; commit: string | null };
 type Went = { problem?: string; version?: Version; from?: Version | null; sure?: boolean };
@@ -26,7 +27,7 @@ async function netlify(path: string, method: string) {
 Deno.serve(async (request) => {
   if (request.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (request.method !== "POST") return answer({ error: "Method not allowed." }, 405);
-  const url = Deno.env.get("SUPABASE_URL"); const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  const url = Deno.env.get("SUPABASE_URL"); const serviceKey = serverKeyIfSet();
   if (!url || !serviceKey || !Deno.env.get("NXQ_NETLIFY_VERIFY_TOKEN")) return answer({ error: "This is not set up on the server yet." }, 503);
   const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
 

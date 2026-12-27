@@ -9,6 +9,7 @@ import {
   backupFolder, backupStore, columnsSql, countRows, fileName, lock, lockJson, manifestName, partName, partPacker,
   readPublicKey, SIGN_IN_TABLES, SKIPPED_TABLES, squeeze, tableSql,
 } from "../_shared/backup-core.mjs";
+import { keyHeaders, serverKey } from "../_shared/database-keys.ts";
 
 const workerName = "run-nightly-backup";
 const FILE_SECONDS = 75; // stop starting new files after this, so the platform never cuts a run off halfway
@@ -69,9 +70,9 @@ async function saveFiles(files: StoredFile[], store: ReturnType<typeof backupSto
     if (have.has(name)) continue;
     if (Date.now() > stopAt) { left += 1; continue; }
     const path = file.name.split("/").map(encodeURIComponent).join("/");
-    const serviceKey = setting("SUPABASE_SERVICE_ROLE_KEY");
+    const serviceKey = serverKey();
     try {
-      const answer = await fetch(`${setting("SUPABASE_URL")}/storage/v1/object/${encodeURIComponent(file.bucket)}/${path}`, { headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` }, signal: AbortSignal.timeout(60_000) });
+      const answer = await fetch(`${setting("SUPABASE_URL")}/storage/v1/object/${encodeURIComponent(file.bucket)}/${path}`, { headers: keyHeaders(serviceKey), signal: AbortSignal.timeout(60_000) });
       if (!answer.ok) { await answer.body?.cancel(); failed += 1; continue; }
       await store.put(name, await lock(key, name, new Uint8Array(await answer.arrayBuffer())));
       saved += 1;
@@ -91,7 +92,7 @@ Deno.serve(async (req) => {
 
   const started = Date.now();
   const date = new Date(started).toISOString().slice(0, 10);
-  const admin = createClient(setting("SUPABASE_URL"), setting("SUPABASE_SERVICE_ROLE_KEY"), { auth: { persistSession: false } });
+  const admin = createClient(setting("SUPABASE_URL"), serverKey(), { auth: { persistSession: false } });
   const note = async (status: string, metadata: Record<string, unknown>, problem: string | null) => {
     await admin.rpc("record_worker_heartbeat", { target_worker_key: workerName, target_execution_target: "scheduler", target_status: status, target_metadata: { backup_date: date, ...metadata }, target_last_error: problem });
   };

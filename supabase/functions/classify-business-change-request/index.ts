@@ -4,6 +4,7 @@ import { constantTimeEqual } from "../_shared/constant-time-equal.ts";
 import { anthropicOutput, anthropicPayload } from "../_shared/anthropic-messages.ts";
 import { aiAnswer, aiCall, aiSettings, resolveAi, type AiProvider } from "../_shared/ai-provider.ts";
 import { AI_DATA_RULE } from "../_shared/hidden-instructions.mjs";
+import { serverKey } from "../_shared/database-keys.ts";
 
 type Job = { id: string; client_id: string; project_id: string; job_type: string; payload?: Record<string, unknown> | null };
 type JsonRecord = Record<string, unknown>;
@@ -163,7 +164,7 @@ async function classify(input: JsonRecord, ai: AiProvider) {
 Deno.serve(async (request) => {
   if (request.method !== "POST") return response({ ok: false, error: "Method not allowed." }, 405);
   if (!(await constantTimeEqual(request.headers.get("x-nxq-worker-token") || "", secret("NXQ_AUTOMATION_WORKER_TOKEN")))) return response({ ok: false, error: "Unauthorized." }, 401);
-  const admin = createClient(secret("SUPABASE_URL"), secret("SUPABASE_SERVICE_ROLE_KEY"), { auth: { persistSession: false } });
+  const admin = createClient(secret("SUPABASE_URL"), serverKey(), { auth: { persistSession: false } });
   const { ai, problem } = resolveAi(aiSettings((name) => Deno.env.get(name)));
   const providerConfigured = ai !== null;
   const protocolRaw = ai?.protocol ?? "";

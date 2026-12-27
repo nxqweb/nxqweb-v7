@@ -1,5 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { constantTimeEqual } from "../_shared/constant-time-equal.ts";
+import { serverKey } from "../_shared/database-keys.ts";
 
 type BillingEvent={provider_key?:unknown;provider_event_id?:unknown;provider_customer_id?:unknown;event_type?:unknown;amount?:unknown;currency?:unknown;occurred_at?:unknown;normalized_payload?:unknown};
 const headers={"Content-Type":"application/json"};
@@ -31,7 +32,7 @@ Deno.serve(async(req)=>{
     if(amount!=null&&!/^[A-Z]{3}$/.test(currency))throw new Error("A three-letter currency code is required when amount is present.");
     if(payloadSize(body.normalized_payload)>32768)throw new Error("Normalized billing payload is too large.");
 
-    const admin=createClient(secret("SUPABASE_URL"),secret("SUPABASE_SERVICE_ROLE_KEY"),{auth:{persistSession:false}});
+    const admin=createClient(secret("SUPABASE_URL"),serverKey(),{auth:{persistSession:false}});
     const provider=await admin.from("nxq_provider_connections").select("id,status,provider_category").eq("provider_key",providerKey).eq("provider_category","payments").in("status",["configured","healthy","degraded"]).limit(1).maybeSingle();
     if(provider.error||!provider.data)throw new Error("Billing provider is not registered and enabled.");
 

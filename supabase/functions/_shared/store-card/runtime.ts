@@ -2,6 +2,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { websitesOnFile } from "./core.ts";
 import type { AccountRow, CardOrder, Config, Deps, RefundRow } from "./core.ts";
+import { serverKey } from "../database-keys.ts";
 
 const STRIPE_TIMEOUT_MS = 20_000;
 export const on = (name: string) => Deno.env.get(name)?.trim().toLowerCase() === "true";
@@ -13,7 +14,7 @@ export function secret(name: string) {
 // Off unless this is "true". Live money needs a second switch.
 export const switchedOn = () => on("STORE_CARD_PAYMENTS_ENABLED");
 export const config = (): Config => ({ secretKey: secret("STORE_CARD_STRIPE_SECRET_KEY"), liveAllowed: on("STORE_CARD_LIVE_MODE_ENABLED"), siteUrl: secret("NXQ_CHECKOUT_RETURN_BASE_URL") });
-export const adminClient = () => createClient(secret("SUPABASE_URL"), secret("SUPABASE_SERVICE_ROLE_KEY"), { auth: { persistSession: false } });
+export const adminClient = () => createClient(secret("SUPABASE_URL"), serverKey(), { auth: { persistSession: false } });
 type Admin = ReturnType<typeof adminClient>;
 
 export function realDeps(admin: Admin): Deps {

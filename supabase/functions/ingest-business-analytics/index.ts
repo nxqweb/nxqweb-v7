@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { pagePathOnly } from "../_shared/analytics-path.ts";
+import { serverKey } from "../_shared/database-keys.ts";
 
 type Event = {event_type?: string;page_path?: string;anonymous_session_key?: string;normalized_x?: number;normalized_y?: number;scroll_depth?: number;consent_version?: string;occurred_at?: string;metadata?: Record<string, unknown>;};
 type Payload = {schema_version?: string;ingest_key?: string;events?: Event[];};
@@ -27,7 +28,7 @@ Deno.serve(async (req) => {
   if(payloadSize>MAX_REQUEST_BYTES)return response({ok:false,error:"Request body is too large."},413,origin);
   let payload:Payload;
   try{payload=JSON.parse(rawBody) as Payload;}catch{return response({ok:false,error:"Request body must be valid JSON."},400,origin);}
-  const admin = createClient(secret("SUPABASE_URL"), secret("SUPABASE_SERVICE_ROLE_KEY"), { auth: { persistSession: false } });
+  const admin = createClient(secret("SUPABASE_URL"), serverKey(), { auth: { persistSession: false } });
   try {
     if (payload.schema_version !== "nxq-analytics-v1") return response({ ok: false, error: "Unsupported analytics schema." }, 400,origin);
     const key = boundedText(payload.ingest_key, 100);if (!key) return response({ ok: false, error: "Analytics key is required." }, 400,origin);

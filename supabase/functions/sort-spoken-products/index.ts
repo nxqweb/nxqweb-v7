@@ -6,6 +6,7 @@ import { aiAnswer, aiCall, resolveFeatureAi } from "../_shared/ai-provider.ts";
 import { anthropicOutput, anthropicPayload } from "../_shared/anthropic-messages.ts";
 import { DEFAULT_MODEL, sortWords, type Asked, type Deps, type Taken } from "./core.ts";
 import { withTwoStep } from "../_shared/two-step.ts";
+import { serverKey } from "../_shared/database-keys.ts";
 
 const AI_TIMEOUT_MS = 45_000;
 const optional = (name: string) => Deno.env.get(name)?.trim() || "";
@@ -20,7 +21,7 @@ function headers(): Record<string, string> {
 }
 const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: headers() });
 
-const adminClient = () => createClient(setting("SUPABASE_URL"), setting("SUPABASE_SERVICE_ROLE_KEY"), { auth: { persistSession: false } });
+const adminClient = () => createClient(setting("SUPABASE_URL"), serverKey(), { auth: { persistSession: false } });
 
 function realDeps(admin: ReturnType<typeof adminClient>): Deps {
   const call = async (name: string, args: Record<string, unknown>) => {

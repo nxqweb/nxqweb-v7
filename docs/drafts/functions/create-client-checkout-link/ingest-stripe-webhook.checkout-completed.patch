@@ -1,5 +1,5 @@
 diff --git a/supabase/functions/ingest-stripe-webhook/index.ts b/supabase/functions/ingest-stripe-webhook/index.ts
-index 5b594afe..447ea0b2 100644
+index a27804b..9ae7cf0 100644
 --- a/supabase/functions/ingest-stripe-webhook/index.ts
 +++ b/supabase/functions/ingest-stripe-webhook/index.ts
 @@ -2,6 +2,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
@@ -8,12 +8,12 @@ index 5b594afe..447ea0b2 100644
  import type { CreditDeps, StripeInvoiceObject } from "../_shared/referral-invoice-credit.ts";
 +import { readCheckoutCompleted } from "../_shared/checkout-completed.ts";
  import { checkoutEvents, invoiceTaxCents, readPaidCheckout } from "../_shared/plan-checkout.ts";
+ import { serverKey } from "../_shared/database-keys.ts";
  import { STRIPE_VERSION } from "../_shared/store-card/stripe.ts"; // the same pinned version as store payments, so a change in the Stripe dashboard changes nothing here
- 
-@@ -127,6 +128,18 @@ Deno.serve(async(req)=>{
+@@ -128,6 +129,18 @@ Deno.serve(async(req)=>{
      if(event.livemode&&Deno.env.get("NXQ_STRIPE_LIVE_MODE_ENABLED")?.trim().toLowerCase()!=="true")throw new Error("Live-mode Stripe events are disabled.");
  
-     const admin=createClient(secret("SUPABASE_URL"),secret("SUPABASE_SERVICE_ROLE_KEY"),{auth:{persistSession:false}});
+     const admin=createClient(secret("SUPABASE_URL"),serverKey(),{auth:{persistSession:false}});
 +    // A client finished the hosted checkout Terium created for them (its reference is the client's id, not a pay code). This only RECORDS that fact: the customer was linked before the
 +    // checkout existed, and the money arrives with invoice.paid. The checkout must belong to that customer and client, so one from some other Stripe product can never touch a client.
 +    if(eventType==="checkout.session.completed"&&/^[0-9a-f]{8}-[0-9a-f-]{27}$/.test(String(object.client_reference_id||""))){

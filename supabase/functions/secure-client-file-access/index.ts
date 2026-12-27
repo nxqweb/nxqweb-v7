@@ -1,5 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { withTwoStep } from "../_shared/two-step.ts";
+import { publicKey, serverKey } from "../_shared/database-keys.ts";
 
 function requestOrigin(req: Request) {
   const value = (req.headers.get("origin") || "").trim();
@@ -40,8 +41,8 @@ Deno.serve(async (req) => {
 
   try {
     const supabaseUrl = requiredSecret("SUPABASE_URL");
-    const anonKey = requiredSecret("SUPABASE_ANON_KEY");
-    const serviceRole = requiredSecret("SUPABASE_SERVICE_ROLE_KEY");
+    const anonKey = publicKey();
+    const serviceRole = serverKey();
     const authorization = req.headers.get("Authorization")?.trim() || "";
     if (!authorization.toLowerCase().startsWith("bearer ")) {
       return response({ ok: false, error: "Authentication required." }, 401, origin);

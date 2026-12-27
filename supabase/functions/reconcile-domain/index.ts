@@ -3,6 +3,7 @@ import { constantTimeEqual } from "../_shared/constant-time-equal.ts";
 import { domainInstructions, domainRecords, mainAddress, netlifyHost } from "../_shared/domain-records.mjs";
 import { requirePublicHttpsUrl } from "../_shared/outbound-security.ts";
 import { withTwoStep } from "../_shared/two-step.ts";
+import { publicKey, serverKey } from "../_shared/database-keys.ts";
 
 type JsonRecord = Record<string, unknown>;
 type AutomationJob = {
@@ -96,8 +97,8 @@ Deno.serve(async (request) => {
   if (request.method !== "POST") return response({ error: "POST required." }, 405);
 
   const supabaseUrl = requiredSecret("SUPABASE_URL");
-  const anonKey = requiredSecret("SUPABASE_ANON_KEY");
-  const serviceRole = requiredSecret("SUPABASE_SERVICE_ROLE_KEY");
+  const anonKey = publicKey();
+  const serviceRole = serverKey();
   const internalToken = Deno.env.get("NXQ_AUTOMATION_WORKER_TOKEN")?.trim() || "";
   const suppliedInternalToken = request.headers.get("x-nxq-worker-token")?.trim() || "";
   const authorization = request.headers.get("Authorization") || "";

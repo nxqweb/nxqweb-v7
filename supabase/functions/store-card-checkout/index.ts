@@ -1,12 +1,13 @@
 // store-card-checkout: a SHOPPER pays by card. No sign-in. Three actions: start (make the order and Stripe's payment page), check (did it work?), leave (came back
 // without paying). Switched OFF by default (503). Setup steps: docs/drafts/functions/store-card-payments/README.md.
 import { checkCardOrder, leaveCardOrder, startCardOrder } from "../_shared/store-card/core.ts";
-import { adminClient, config, cors, readBody, realDeps, reply, secret, switchedOn } from "../_shared/store-card/runtime.ts";
+import { adminClient, config, cors, readBody, realDeps, reply, switchedOn } from "../_shared/store-card/runtime.ts";
 import { visitorFingerprintSource } from "../_shared/visitor-address.mjs";
+import { serverKey } from "../_shared/database-keys.ts";
 
 const LIMITS = { start: 12, check: 120, leave: 40 }; // per visitor and store, in an hour
 async function fingerprint(req: Request) {
-  const source = visitorFingerprintSource(secret("SUPABASE_SERVICE_ROLE_KEY"), req.headers);
+  const source = visitorFingerprintSource(serverKey(), req.headers);
   return [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(source)))].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 

@@ -1,5 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { constantTimeEqual } from "../_shared/constant-time-equal.ts";
+import { serverKey } from "../_shared/database-keys.ts";
 
 type Job = {
   id: string;
@@ -51,7 +52,7 @@ Deno.serve(async (req) => {
 
   const admin = createClient(
     secret("SUPABASE_URL"),
-    secret("SUPABASE_SERVICE_ROLE_KEY"),
+    serverKey(),
     { auth: { persistSession: false } },
   );
   let job: Job | null = null;

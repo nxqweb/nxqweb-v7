@@ -17,6 +17,7 @@ import { ASSISTANT_LIMITS, matchQuestion } from "../_shared/assistant-match.mjs"
 import { visitorFingerprintSource } from "../_shared/visitor-address.mjs";
 import { aiSwitchedOn, askAi, chatPass } from "./ai.ts";
 import { cleanVisitorText, looksLikeATrick, looksLikeSpam, urgentNotice } from "./ai-core.ts";
+import { serverKey } from "../_shared/database-keys.ts";
 
 type Payload = { form_key?: string; action?: string; question?: string; company_website?: string; earlier?: unknown; pass?: unknown };
 type FormRow = { id: string; client_id: string; status: string; allowed_origins: string[] | null };
@@ -105,7 +106,7 @@ Deno.serve(async (req) => {
   // Bot trap: look like success, do nothing (no database work at all).
   if (clean(payload.company_website, 500)) return respond({ ok: true, matched: false, message: BOT_REPLY }, 200, origin);
 
-  const admin = createClient(secret("SUPABASE_URL"), secret("SUPABASE_SERVICE_ROLE_KEY"), { auth: { persistSession: false } });
+  const admin = createClient(secret("SUPABASE_URL"), serverKey(), { auth: { persistSession: false } });
   try {
     const formResult = await admin.from("business_lead_forms").select("id,client_id,status,allowed_origins").eq("form_key", formKey).single();
     const form = formResult.data as FormRow | null;

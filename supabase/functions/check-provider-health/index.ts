@@ -2,6 +2,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { requirePublicHttpsUrl } from "../_shared/outbound-security.ts";
 import { constantTimeEqual } from "../_shared/constant-time-equal.ts";
 import { classifyHealthStatus } from "../_shared/provider-health-status.mjs";
+import { serverKey } from "../_shared/database-keys.ts";
 
 type ProviderConnection = {
   id: string;
@@ -127,7 +128,7 @@ Deno.serve(async (req) => {
     return response({ ok: false, error: "Unauthorized." }, 401);
   }
 
-  const admin = createClient(secret("SUPABASE_URL"), secret("SUPABASE_SERVICE_ROLE_KEY"), {
+  const admin = createClient(secret("SUPABASE_URL"), serverKey(), {
     auth: { persistSession: false },
   });
 

@@ -15,7 +15,8 @@ async function ask(name: string, body: Record<string, string | number>, signal: 
   const key = settings("VITE_SUPABASE_ANON_KEY");
   const base = settings("VITE_SUPABASE_URL").replace(/\/+$/, "");
   if (!key || !/^https?:\/\//.test(base)) throw new Error("The public database address is not set.");
-  const answer = await fetch(`${base}/rest/v1/rpc/${name}`, { method: "POST", headers: { "content-type": "application/json", apikey: key, authorization: `Bearer ${key}` }, body: JSON.stringify(body), signal });
+  // Supabase's new public key ("sb_...") is not a login token and is refused when it is sent as one.
+  const answer = await fetch(`${base}/rest/v1/rpc/${name}`, { method: "POST", headers: { "content-type": "application/json", apikey: key, ...(key.startsWith("sb_") ? {} : { authorization: `Bearer ${key}` }) }, body: JSON.stringify(body), signal });
   if (!answer.ok) throw new Error(`${name} answered ${answer.status}`);
   return answer.json();
 }

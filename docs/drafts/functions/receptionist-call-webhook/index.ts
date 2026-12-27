@@ -8,6 +8,7 @@ import { buildBusinessKnowledge, type KnowledgeBooking } from "./knowledge.ts";
 import { pickProvider } from "./pick.ts";
 import { preparePhone, savedSetup } from "./prepare.ts";
 import { zoneWorks } from "./setup.ts";
+import { publicKey, serverKey } from "../_shared/database-keys.ts";
 
 const headers = { "Content-Type": "application/json" };
 const MAX_BODY_BYTES = 65_536;
@@ -47,7 +48,7 @@ Deno.serve(async (req) => {
   if (req.headers.get("x-terium-action") === "prepare") return await prepare(req);
   if (!on("NXQ_RECEPTIONIST_ENABLED")) return respond({ ok: false, error: "The receptionist is switched off." }, 503);
   try {
-    const admin = createClient(secret("SUPABASE_URL"), secret("SUPABASE_SERVICE_ROLE_KEY"), { auth: { persistSession: false } });
+    const admin = createClient(secret("SUPABASE_URL"), serverKey(), { auth: { persistSession: false } });
     const providerKey = Deno.env.get("NXQ_RECEPTIONIST_PROVIDER")?.trim() || "";
     let provider = pickProvider(providerKey, { assistantId: "", toolUrl: callsUrl() });
     if (!provider) return respond({ ok: false, error: "The receptionist is not configured." }, 503);
@@ -197,12 +198,12 @@ async function prepare(req: Request): Promise<Response> {
   try {
     const url = secret("SUPABASE_URL"); const login = req.headers.get("authorization") || "";
     // Asked with the caller's own login, so the owner list and the two-step rule decide, not this function.
-    const asCaller = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")?.trim() || "", { auth: { persistSession: false }, global: { headers: { Authorization: login } } });
+    const asCaller = createClient(url, publicKey(), { auth: { persistSession: false }, global: { headers: { Authorization: login } } });
     const owner = login ? await asCaller.rpc("is_nxq_owner") : null;
     if (!owner || owner.error || owner.data !== true) return answer({ ok: false, reason: "owner_only" }, 403);
     const phoneKey = Deno.env.get("NXQ_RECEPTIONIST_PROVIDER_KEY")?.trim(); const aiKey = Deno.env.get("NXQ_RECEPTIONIST_AI_KEY")?.trim();
     if (!phoneKey || !aiKey) return answer({ ok: false, reason: phoneKey ? "ai_key_missing" : "phone_key_missing" });
-    const admin = createClient(url, secret("SUPABASE_SERVICE_ROLE_KEY"), { auth: { persistSession: false } });
+    const admin = createClient(url, serverKey(), { auth: { persistSession: false } });
     const row = await admin.from("receptionist_global_settings").select("phone_setup").eq("singleton", true).maybeSingle();
     if (row.error) throw new Error("settings");
     const done = await preparePhone({ phoneKey, aiKey, callsUrl: callsUrl(), saved: savedSetup(row.data?.phone_setup), now: new Date().toISOString() });

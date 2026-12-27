@@ -5,6 +5,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { trustedVisitorAddress } from "../_shared/visitor-address.mjs";
 import { checkPublicForm, MAX_BODY_BYTES, type CheckResult, type Deps } from "./core.ts";
+import { serverKey } from "../_shared/database-keys.ts";
 
 // Any site may ask: there are no cookies here, and an answer is only worth something together with the form it belongs to.
 const headers = { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info", "Access-Control-Allow-Methods": "POST, OPTIONS" };
@@ -40,7 +41,7 @@ Deno.serve(async (req) => {
   try { payload = JSON.parse(raw); } catch { return respond({ allowed: false, error: "Request body must be valid JSON." }, 400); }
 
   try {
-    const admin = createClient(secret("SUPABASE_URL"), secret("SUPABASE_SERVICE_ROLE_KEY"), { auth: { persistSession: false } });
+    const admin = createClient(secret("SUPABASE_URL"), serverKey(), { auth: { persistSession: false } });
     const key = Deno.env.get("NXQ_FORM_CHECK_SECRET")?.trim() || "";
     const deps: Deps = {
       verifyToken: key ? (token, address) => verifyToken(key, token, address) : null,

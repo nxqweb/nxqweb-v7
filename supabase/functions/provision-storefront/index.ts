@@ -3,6 +3,7 @@ import { SignJWT, importPKCS8 } from "npm:jose@6";
 import type { DynamicDatabase } from "../_shared/dynamic-database.ts";
 import { ensureNetlifyBuildsStopped } from "../_shared/netlify-builds.ts";
 import { withTwoStep } from "../_shared/two-step.ts";
+import { publicKey, serverKey } from "../_shared/database-keys.ts";
 
 
 type ProviderMetadata = {
@@ -537,8 +538,8 @@ Deno.serve(async (request) => {
   if (request.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
 
   const supabaseUrl = requiredSecret("SUPABASE_URL");
-  const anonKey = requiredSecret("SUPABASE_ANON_KEY");
-  const serviceRoleKey = requiredSecret("SUPABASE_SERVICE_ROLE_KEY");
+  const anonKey = publicKey();
+  const serviceRoleKey = serverKey();
   const authorization = request.headers.get("Authorization") || "";
   const suppliedWorkerToken = request.headers.get("x-nxq-worker-token")?.trim() || "";
   const expectedWorkerToken = Deno.env.get("NXQ_AUTOMATION_WORKER_TOKEN")?.trim() || "";

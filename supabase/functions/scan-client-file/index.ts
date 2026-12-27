@@ -1,6 +1,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { constantTimeEqual } from "../_shared/constant-time-equal.ts";
 import { type CheckClient, type CheckOutcome, checkOneFile, readClaim, removeLeftovers, virusCheckConfigured } from "../_shared/file-check.ts";
+import { serverKey } from "../_shared/database-keys.ts";
 
 // Woken every two minutes while files wait. Each file goes through the same check as right after an upload: _shared/file-check.ts.
 const headers = { "Content-Type": "application/json" };
@@ -25,7 +26,7 @@ Deno.serve(async (req) => {
     return response({ ok: false, error: "Unauthorized." }, 401);
   }
 
-  const admin = createClient(secret("SUPABASE_URL"), secret("SUPABASE_SERVICE_ROLE_KEY"), {
+  const admin = createClient(secret("SUPABASE_URL"), serverKey(), {
     auth: { persistSession: false },
   });
 

@@ -90,8 +90,8 @@ for (const [secretName, functionName] of vaultRuntimeRoutes) {
 }
 if (!process.exitCode) pass(`All ${vaultRuntimeRoutes.length} Vault routes target captured Edge functions`);
 
-// The upload check and the AI switch read their settings in a shared file, because several functions use them.
-const allFunctionSource = [...sourceByName.values(), ...["file-check.ts", "ai-provider.ts"].map((file) => fs.readFileSync(path.join(root, "supabase", "functions", "_shared", file), "utf8"))].join("\n");
+// The upload check, the AI switch and the database keys read their settings in a shared file, because several functions use them.
+const allFunctionSource = [...sourceByName.values(), ...["file-check.ts", "ai-provider.ts", "database-keys.ts"].map((file) => fs.readFileSync(path.join(root, "supabase", "functions", "_shared", file), "utf8"))].join("\n");
 const referencedSecretNames = new Set();
 for (const regex of [
   /Deno\.env\.get\(["']([A-Z0-9_]+)["']\)/g,

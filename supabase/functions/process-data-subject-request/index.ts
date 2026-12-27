@@ -1,6 +1,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { constantTimeEqual } from "../_shared/constant-time-equal.ts";
 import { runDueDeletions } from "../_shared/data-deletion.mjs";
+import { serverKey } from "../_shared/database-keys.ts";
 
 type Job={id:string;client_id:string|null;project_id:string|null;job_type:string;payload?:Record<string,unknown>|null};
 type RequestRow={id:string;nxq_account_id:string|null;client_id:string|null;request_type:string;status:string;scope:Record<string,unknown>|null};
@@ -28,7 +29,7 @@ async function deleteDueClients(admin:ReturnType<typeof createClient>){
 Deno.serve(async(req)=>{
   if(req.method!=="POST")return response({ok:false,error:"Method not allowed."},405);
   if(!(await constantTimeEqual(req.headers.get("x-nxq-worker-token")||"",secret("NXQ_AUTOMATION_WORKER_TOKEN"))))return response({ok:false,error:"Unauthorized."},401);
-  const admin=createClient(secret("SUPABASE_URL"),secret("SUPABASE_SERVICE_ROLE_KEY"),{auth:{persistSession:false}});
+  const admin=createClient(secret("SUPABASE_URL"),serverKey(),{auth:{persistSession:false}});
   const asked=await req.json().catch(()=>null) as {mode?:string}|null;
   if(asked?.mode==="deletions")try{return await deleteDueClients(admin as never);}catch(error){return response({ok:false,error:error instanceof Error?error.message:"Deletions stopped."},500);}
   let job:Job|null=null;

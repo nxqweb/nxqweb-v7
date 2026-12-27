@@ -6,6 +6,7 @@ import { constantTimeEqual } from "../_shared/constant-time-equal.ts";
 import { requirePublicHttpsUrl } from "../_shared/outbound-security.ts";
 import { processNextRequest, type Deps, type Taken } from "./core.ts";
 import { buildImageRequest, readImageResponse, readProviderConfig, MAX_IMAGE_BYTES } from "./provider.ts";
+import { serverKey } from "../_shared/database-keys.ts";
 
 const headers = { "Content-Type": "application/json" };
 const BUCKET = "commerce-website-content";
@@ -28,7 +29,7 @@ Deno.serve(async (req) => {
   const config = configured.config;
 
   const supabaseUrl = secret("SUPABASE_URL");
-  const admin = createClient(supabaseUrl, secret("SUPABASE_SERVICE_ROLE_KEY"), { auth: { persistSession: false } });
+  const admin = createClient(supabaseUrl, serverKey(), { auth: { persistSession: false } });
   await admin.rpc("nxq_background_expire_stuck", { older_than_minutes: 30 }); // a crashed earlier run must not block a store; errors here are not fatal
 
   const deps: Deps = {

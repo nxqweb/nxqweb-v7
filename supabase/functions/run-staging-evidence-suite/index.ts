@@ -3,6 +3,7 @@ import { SignJWT, importPKCS8 } from "npm:jose@6";
 import { normalizeGithubPrivateKey } from "../_shared/github-private-key.ts";
 import { constantTimeEqual } from "../_shared/constant-time-equal.ts";
 import { CLEANUP_RETRY, removeOneByOne } from "../_shared/fixture-cleanup.mjs";
+import { publicKey, serverKey } from "../_shared/database-keys.ts";
 
 const workerName = "run-staging-evidence-suite";
 const headers = { "Content-Type": "application/json" };
@@ -187,8 +188,8 @@ Deno.serve(async (req) => {
   if (secret("NXQ_RUNTIME_ENVIRONMENT").toLowerCase() !== "staging") return response({ ok: false, error: "Staging evidence suite refused outside staging." }, 403);
 
   const url = secret("SUPABASE_URL");
-  const anonKey = secret("SUPABASE_ANON_KEY");
-  const admin = createClient(url, secret("SUPABASE_SERVICE_ROLE_KEY"), { auth: { persistSession: false, autoRefreshToken: false } });
+  const anonKey = publicKey();
+  const admin = createClient(url, serverKey(), { auth: { persistSession: false, autoRefreshToken: false } });
   const runId = crypto.randomUUID();
   const bucket = "client-files";
   const userIds: string[] = [];

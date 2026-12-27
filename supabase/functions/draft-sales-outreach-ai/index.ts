@@ -4,6 +4,7 @@ import { aiAnswer, aiCall, aiSettings, resolveAi } from "../_shared/ai-provider.
 import { sanitizeAuditFinding, validateOutreachDraft } from "../_shared/outreach-compliance.ts";
 import { AI_DATA_RULE } from "../_shared/hidden-instructions.mjs";
 import { withTwoStep } from "../_shared/two-step.ts";
+import { publicKey, serverKey } from "../_shared/database-keys.ts";
 
 const jsonHeaders = { "Content-Type": "application/json" };
 function response(body: unknown, status = 200) { return new Response(JSON.stringify(body), { status, headers: jsonHeaders }); }
@@ -17,13 +18,13 @@ function deterministic(name: string, city: string, findings: string[]) {
 Deno.serve(async (req) => {
   if (req.method !== "POST") return response({ ok: false, error: "Method not allowed." }, 405);
   try {
-    const admin = createClient(secret("SUPABASE_URL"), secret("SUPABASE_SERVICE_ROLE_KEY"), { auth: { persistSession: false } });
+    const admin = createClient(secret("SUPABASE_URL"), serverKey(), { auth: { persistSession: false } });
     const token = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "") || "";
     const user = await withTwoStep(req, admin.auth.getUser(token));
     if (user.error || !user.data.user) return response({ ok: false, error: "Authentication required." }, 401);
     const owner = await admin.from("owner_users").select("id").eq("auth_user_id", user.data.user.id).maybeSingle();
     if (owner.error || !owner.data) return response({ ok: false, error: "Owner access required." }, 403);
-    const userClient = createClient(secret("SUPABASE_URL"), secret("SUPABASE_ANON_KEY"), { global: { headers: { Authorization: `Bearer ${token}` } }, auth: { persistSession: false } });
+    const userClient = createClient(secret("SUPABASE_URL"), publicKey(), { global: { headers: { Authorization: `Bearer ${token}` } }, auth: { persistSession: false } });
     const body = await req.json() as { prospect_id?: string; sequence_step?: number };
     if (!body.prospect_id) throw new Error("prospect_id is required.");
     const prospect = await admin.from("nxq_sales_prospects").select("id,business_name,niche_key,city,state_region,website_url,website_audit_summary,status,source_provider").eq("id", body.prospect_id).single();

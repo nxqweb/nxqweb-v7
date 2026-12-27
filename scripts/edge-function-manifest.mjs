@@ -62,6 +62,9 @@ export const managedEdgeSecrets = Object.freeze([
   "SUPABASE_URL",
   "SUPABASE_ANON_KEY",
   "SUPABASE_SERVICE_ROLE_KEY",
+  // The new pair, there once the keys are made in the Supabase dashboard (docs/DATABASE_KEYS.md).
+  "SUPABASE_PUBLISHABLE_KEYS",
+  "SUPABASE_SECRET_KEYS",
 ]);
 
 const sourceRef = "NXQ_AUTOMATION_SOURCE_REF";

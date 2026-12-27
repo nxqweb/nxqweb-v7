@@ -2,6 +2,7 @@
 // Draft, NOT in supabase/functions: see README.md in this folder. Read-only; it answers the same "not found" for a wrong, ended or malformed link.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { calendarFile, eventsFrom, tokenFromPath } from "./core.ts";
+import { serverKeyIfSet } from "../_shared/database-keys.ts";
 
 const notFound = () => new Response("Not found", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
 
@@ -10,7 +11,7 @@ Deno.serve(async (req) => {
   const token = tokenFromPath(new URL(req.url).pathname);
   if (!token) return notFound();
   try {
-    const url = Deno.env.get("SUPABASE_URL")?.trim(); const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")?.trim();
+    const url = Deno.env.get("SUPABASE_URL")?.trim(); const key = serverKeyIfSet();
     if (!url || !key) throw new Error("not configured");
     const admin = createClient(url, key, { auth: { persistSession: false } });
     const result = await admin.rpc("nxq_calendar_feed", { p_token: token });

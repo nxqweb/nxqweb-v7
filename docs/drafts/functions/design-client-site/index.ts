@@ -13,6 +13,7 @@ import { suggestedPages } from "../_shared/page-plan.mjs";
 import { withTwoStep } from "../_shared/two-step.ts";
 import { drawingRoom } from "../_shared/drawing-room.mjs";
 import { designStep, publicView, readWork } from "../_shared/ai-designer-steps.mjs";
+import { serverKey } from "../_shared/database-keys.ts";
 
 type Request_ = { step: keyof typeof STEPS; system: string; user: string; schema: Record<string, unknown>; pictures?: { wide: string[]; phone: string[] } };
 type Asked = { state: "answered"; output: unknown } | { state: "stopped"; reason: string } | { state: "failed" };
@@ -28,7 +29,7 @@ function headers(): Record<string, string> {
   return { "Access-Control-Allow-Origin": origin, "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info", "Access-Control-Allow-Methods": "POST, OPTIONS", "Cache-Control": "no-store", "Content-Type": "application/json", Vary: "Origin" };
 }
 const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: headers() });
-const adminClient = () => createClient(setting("SUPABASE_URL"), setting("SUPABASE_SERVICE_ROLE_KEY"), { auth: { persistSession: false } });
+const adminClient = () => createClient(setting("SUPABASE_URL"), serverKey(), { auth: { persistSession: false } });
 type Admin = ReturnType<typeof adminClient>;
 async function call(admin: Admin, name: string, args: Record<string, unknown>) {
   const result = await admin.rpc(name, args);
