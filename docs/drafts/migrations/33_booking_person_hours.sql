@@ -74,7 +74,7 @@ begin
   if p_hours is null or jsonb_typeof(p_hours) <> 'array' then raise exception 'Send the hours as a list.'; end if;
   if jsonb_array_length(p_hours) > 28 then raise exception 'Use at most 28 time ranges.'; end if;
   create temp table if not exists pg_temp.nxq_person_hours (weekday integer, start_local time, end_local time) on commit drop;
-  delete from pg_temp.nxq_person_hours;
+  delete from pg_temp.nxq_person_hours where true;
   for item in select * from jsonb_array_elements(p_hours) loop
     if jsonb_typeof(item) <> 'object' or coalesce(item->>'weekday', '') !~ '^[0-6]$' or coalesce(item->>'start', '') !~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' or coalesce(item->>'end', '') !~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' then
       raise exception 'Each range needs a weekday (0 to 6) and start and end times like 09:00.';

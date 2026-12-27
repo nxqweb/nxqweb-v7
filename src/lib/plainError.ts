@@ -7,6 +7,7 @@ const rules: [RegExp, string][] = [
   [/schema cache|(?:function|relation|column) .*does not exist/i, "This part is not switched on in the database yet."],
   [/statement timeout|timed out|gateway time-?out|upstream/i, "That took too long. Please try again in a minute."],
   [/non-2xx status|failed to send a request to the edge function|relay error/i, "The server did not finish this. Please try again in a minute."],
+  [/requires a where clause/i, "This could not be saved, and nothing was changed. It is a mistake on our side, not yours."],
   [/duplicate key value/i, "This already exists."],
   [/violates .*constraint|invalid input (?:syntax|value)|syntax error at|cannot coerce|null value in column/i, "The database did not accept this. Check what you typed and try again."],
 ];

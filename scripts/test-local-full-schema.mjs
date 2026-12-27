@@ -20,6 +20,7 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { collectRpcCallSites } from "./lib/rpc-call-sites.mjs";
 import { isWaitingForDraft } from "./lib/waiting-for-draft.mjs";
+import { builtWithoutWhere, changesWithoutWhere } from "./lib/changes-without-where.mjs";
 
 const root = process.cwd();
 const osUser = process.env.NXQ_LOCAL_PG_OS_USER || "";
@@ -398,6 +399,15 @@ if (setupComplete && fs.existsSync(draftDir)) {
       record(`draft ${name} passes its sidecar test`, t.status === 0 && t.stdout.includes("DRAFT_TEST_OK"), t.status === 0 ? t.stdout.trim().slice(-200) : firstError(t.stderr));
     }
   }
+}
+
+// ---- 6. No function changes rows without naming them -------------------------------------
+// The hosted database refuses that for every request from the website or a server function; this one does not, so the functions are read as they are now, drafts included.
+if (setupComplete) {
+  const found = psql({ db: dbName, tuples: true, sql: "select json_agg(json_build_array(p.proname, p.prosrc)) from pg_proc p join pg_namespace n on n.oid = p.pronamespace join pg_language l on l.oid = p.prolang where n.nspname = 'public' and l.lanname in ('sql', 'plpgsql');" });
+  const functions = found.status === 0 ? JSON.parse(found.stdout) : [];
+  const wrong = functions.flatMap(([name, body]) => [...changesWithoutWhere(body), ...builtWithoutWhere(body)].map(({ text }) => `${name}: ${text}`));
+  record("no function changes or deletes rows without a WHERE (the hosted database refuses it)", functions.length > 500 && wrong.length === 0, wrong.join(" | ") || `${functions.length} functions read`);
 }
 
 // ---- Teardown and summary ----------------------------------------------------------------
