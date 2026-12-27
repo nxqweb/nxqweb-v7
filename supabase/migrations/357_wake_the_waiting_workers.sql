@@ -1,3 +1,4 @@
+-- 357 (promoted from draft 87, owner yes 2026-12-27; NOT applied until the guarded staging run)
 -- Draft 87 (2026-12-27, found by walking a made-up client through the app): two workers had no timer of their own and only ran when somebody started the dispatcher by hand.
 --   apply-business-change-request   a client's simple change ("new phone number") said "It will be built soon" and then waited
 --   build-business-location-pages   new pages for a client's locations
