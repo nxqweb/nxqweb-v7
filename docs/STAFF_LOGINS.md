@@ -40,6 +40,7 @@ Owner's wish (2026-12-27): workers get a portal of their own, not the main one w
 
 ## Adding something for staff
 
+- When the switch goes on, the help answer "Can my staff have their own login?" changes by itself (`src/lib/assistantFaq.ts`).
 - A new page: add it to `staffTabs` in `src/lib/staffAccess.ts`, and its files to `scripts/test-staff-logins.mjs`. Hide what only the main account may do with `isMainLogin()`, and changing buttons with `mayChange(area)`.
 - A new function: add it to `client_staff_actions` in a new migration, with its area and level. It must check the business by itself and return a value.
 - Until then both are closed to staff.

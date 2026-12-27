@@ -35,7 +35,7 @@ for (const file of ["src/components/ClientFileUpload.tsx", "src/lib/sitePhotoUpl
 const css = fs.readFileSync("src/styles/plan-forms.css", "utf8");
 const report = fs.readFileSync("src/components/ReportProblem.tsx", "utf8");
 check("on a phone the Report a problem button is a 44px round flag so it stops covering page buttons", /@media \(max-width: 640px\) \{\s*\.report-problem-btn \{[^}]*width: 44px;[^}]*height: 44px;/.test(css));
-check("its words stay for screen readers and wide screens (aria-label plus a visually hidden label on phones)", report.includes('aria-label="Report a problem"') && report.includes('<span className="report-problem-label">Report a problem</span>') && /\.report-problem-btn \.report-problem-label \{ position: absolute; width: 1px; height: 1px;/.test(css));
+check("its words stay for screen readers and wide screens (aria-label plus a visually hidden label on phones)", report.includes('aria-label="Help, or report a problem"') && report.includes('<span className="report-problem-label">Help</span>') && /\.report-problem-btn \.report-problem-label \{ position: absolute; width: 1px; height: 1px;/.test(css));
 
 console.log(failures ? `\n${failures} check(s) failed.` : "\nAll upload-denied checks passed (offline).");
 process.exit(failures ? 1 : 0);

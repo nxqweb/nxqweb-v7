@@ -705,3 +705,12 @@ button.receptionist-item { cursor: pointer; }
 .exception-more { margin-top: 14px; }
 .exception-more > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; }
 .exception-more > .subtle { margin-bottom: 12px; }
+
+/* Help on every client page */
+.portal-help { display: grid; gap: 14px; }
+.portal-help-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.portal-help-head h2 { margin: 0; }
+.portal-help-head .icon-btn { width: 44px; padding: 0; justify-content: center; }
+.portal-help .assistant-log { margin-top: 14px; max-height: min(42vh, 340px); }
+.assistant-choices { display: grid; gap: 8px; margin-top: 8px; }
+.assistant-choices .icon-btn { width: 100%; margin: 0; text-align: left; justify-content: flex-start; white-space: normal; }
