@@ -100,7 +100,7 @@ for (const state of ["not_configured", "cancelled", "activation_pending"]) {
   client.billing_status = state;
   ({ page, ctx } = await newPage(390));
   await page.goto(`${base}/client/billing`, { waitUntil: "networkidle" });
-  await page.waitForSelector("text=Billing status");
+  await page.waitForSelector("text=Monthly price");
   ok(`the cancel panel is not shown while billing is ${state}`, (await page.getByTestId("cancel-request").count()) === 0);
   await ctx.close();
 }

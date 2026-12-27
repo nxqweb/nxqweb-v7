@@ -5,7 +5,7 @@ import { OwnerClientDomains } from "../components/OwnerClientDomains";
 import { OwnerHouseSite } from "../components/OwnerHouseSite";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
 import {
-  createClientLifecycleGateway, emptyOverview, firstMonthLabel, firstMonthTone, validNote,
+  createClientLifecycleGateway, emptyOverview, validNote,
   type LifecycleOverview, type LifecycleRow,
 } from "../lib/clientLifecycle";
 
@@ -21,7 +21,6 @@ export function OwnerClientLifecycle() {
   const [cancelNote, setCancelNote] = useState("");
   const [backId, setBackId] = useState("");
   const [backNote, setBackNote] = useState("");
-  const [startDate, setStartDate] = useState("");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -77,7 +76,7 @@ export function OwnerClientLifecycle() {
         <div className="portal-header">
           <div>
             <p className="eyebrow">Owner</p>
-            <h1>Pause, cancel and free first month</h1>
+            <h1>Pause or cancel a client</h1>
             <p className="subtle">Pausing stops new orders, requests, inquiries and booking requests; the site stays visible. Cancelling does the same and gives you a take-down to-do.</p>
           </div>
           <div className="stat-card">
@@ -104,16 +103,6 @@ export function OwnerClientLifecycle() {
         </section>
 
         <section className="panel panel-wide">
-          <div className="panel-title"><h2>Free first month</h2></div>
-          {overview.first_month.length === 0 ? <p className="subtle">{loading ? "Loading..." : "No free months running."}</p> : overview.first_month.map((row) => (
-            <Row key={row.client_id} row={row}>
-              <p className="subtle" data-tone={firstMonthTone(row.first_month_days_left)}>{firstMonthLabel(row.first_month_days_left)}</p>
-              <button className="wide-btn" type="button" disabled={busy} onClick={() => void run(() => gateway!.noteFirstInvoice(row.client_id))}>I started invoicing</button>
-            </Row>
-          ))}
-        </section>
-
-        <section className="panel panel-wide">
           <div className="panel-title"><h2>Paused</h2></div>
           {overview.paused.length === 0 ? <p className="subtle">{loading ? "Loading..." : "Nobody is paused."}</p> : overview.paused.map((row) => (
             <Row key={row.client_id} row={row}>
@@ -124,7 +113,7 @@ export function OwnerClientLifecycle() {
         </section>
 
         <section className="panel panel-wide">
-          <div className="panel-title"><h2>Change a client</h2></div>
+          <div className="panel-title"><h2>Pause a client</h2></div>
           <label className="field">Client
             <select value={pickId} onChange={(e) => setPickId(e.target.value)}>
               <option value="">Choose a client</option>
@@ -137,10 +126,6 @@ export function OwnerClientLifecycle() {
           <div className="button-row">
             <button className="wide-btn" type="button" disabled={busy || !pickId || !noteOk} onClick={() => void run(() => gateway!.pause(pickId, note))}>Pause</button>
           </div>
-          <label className="field">Start the free month on (optional, to set it by hand)
-            <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
-          </label>
-          <button className="wide-btn" type="button" disabled={busy || !pickId || !startDate} onClick={() => void run(() => gateway!.setFirstMonth(pickId, startDate))}>Set free month</button>
         </section>
 
         <section className="panel panel-wide" data-testid="cancel-client">

@@ -56,7 +56,8 @@ check("reloading the page data never wipes the 'done' message", !/setActionMessa
 const sales = read("src/pages/OwnerSalesPipeline.tsx");
 check("a prospect or permission that did not save stays in the form", /if \(!saved\) return;[^\n]*\n\s*setBusinessName\(""\)/.test(sales) && /if \(saved\) setPermissionEvidence\(""\)/.test(sales));
 const life = read("src/pages/OwnerClientLifecycle.tsx");
-check("Cancel sits in its own section with its own client and note, and a cancelled client can come back", life.indexOf('data-testid="cancel-client"') > life.indexOf("Set free month") && /gateway!\.cancel\(cancelId, cancelNote\)/.test(life) && /gateway!\.reactivate\(backId, backNote\)/.test(life));
+check("Cancel sits in its own section with its own client and note, and a cancelled client can come back", life.indexOf('data-testid="cancel-client"') > life.indexOf("Pause a client") && /gateway!\.cancel\(cancelId, cancelNote\)/.test(life) && /gateway!\.reactivate\(backId, backNote\)/.test(life));
+check("the page offers no free month (owner decision 2026-12-24: clients pay from the first month)", !/free (first )?month/i.test(life) && life.includes("Pause a client"));
 check("a cancelled client reads that the plan is cancelled", /status === "cancelled"[\s\S]{0,160}Your plan is cancelled/.test(read("src/pages/ClientBillingStatus.tsx")));
 
 // ---- plain words instead of raw database messages, on every owner page

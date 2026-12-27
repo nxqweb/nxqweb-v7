@@ -9,7 +9,7 @@ import { PlanPayCard } from "../components/PlanPayCard";
 import { payCardFor } from "../lib/accountView";
 import { longDay } from "../lib/paymentDates";
 import { paymentRequestMessage } from "../lib/planPayment";
-import { formatStatus, formatUsd as formatMoney } from "../lib/format";
+import { formatUsd as formatMoney } from "../lib/format";
 
 type ClientBillingRow = {
   business_name: string;
@@ -119,8 +119,8 @@ export function ClientBillingStatus() {
       return {
         tone: "warning",
         icon: <Clock3 size={22} />,
-        title: "Billing is under freeze review",
-        body: "The 14-day grace period has ended and the account is waiting for owner review. Your service has not been frozen automatically. Contact support as soon as possible.",
+        title: "Your payment is very late",
+        body: "The 14 extra days are over and a person at Terium looks at your account now. Your website has not been frozen automatically. Please write to us as soon as you can.",
       };
     }
 
@@ -129,7 +129,7 @@ export function ClientBillingStatus() {
         tone: "warning",
         icon: <Clock3 size={22} />,
         title: "Payment is past due",
-        body: "Your account is in the 14-day grace period. Website service is still available for now, but the account may move to owner freeze review if payment is not resolved.",
+        body: "You have 14 extra days to pay. Your website stays on in that time. After that a person at Terium looks at your account.",
       };
     }
 
@@ -168,8 +168,8 @@ export function ClientBillingStatus() {
           <div className="panel-title">
             <Clock3 size={22} />
             <div>
-              <h1>Billing status</h1>
-              <p className="subtle">Review your current billing state and account timing.</p>
+              <h1>Billing</h1>
+              <p className="subtle">Your plan, what you paid, and when the next payment is.</p>
             </div>
           </div>
 
@@ -200,34 +200,33 @@ export function ClientBillingStatus() {
               <h2>{client.business_name}</h2>
               <div className="settings-grid">
                 <article className="settings-card">
-                  <span>Status</span>
-                  <strong>{formatStatus(client.billing_status)}</strong>
-                  <p>Current billing state for this account.</p>
+                  <span>Your plan is</span>
+                  <strong>{({ active: "On", past_due: "Payment late", freeze_review: "Payment late", frozen: "On hold", cancelled: "Cancelled" } as Record<string, string>)[client.billing_status] ?? "Not on yet"}</strong>
+                  <p>{client.billing_status === "active" ? "Everything is paid." : client.billing_status === "cancelled" ? "You are not billed any more." : "It goes on when your payment arrives."}</p>
                 </article>
                 <article className="settings-card">
-                  <span>Monthly plan</span>
+                  <span>Monthly price</span>
                   <strong>{formatMoney(Number(client.monthly_price || 0))}</strong>
-                  <p>Current monthly plan amount.</p>
+                  <p>Sales tax can come on top. Your receipts show it.</p>
                 </article>
-                <article className="settings-card">
-                  <span>Provider</span>
-                  <strong>{client.billing_provider || "Not configured"}</strong>
-                  <p>No card or bank charge is processed by this status screen.</p>
-                </article>
-                <article className="settings-card">
-                  <span>Overdue since</span>
-                  <strong>{formatDate(client.billing_overdue_since)}</strong>
-                  <p>The grace-period clock begins from this timestamp.</p>
-                </article>
-                <article className="settings-card">
-                  <span>Frozen at</span>
-                  <strong>{formatDate(client.billing_frozen_at)}</strong>
-                  <p>Only set after the owner confirms a freeze.</p>
-                </article>
+                {client.billing_overdue_since && ["past_due", "freeze_review", "frozen"].includes(client.billing_status) ? (
+                  <article className="settings-card">
+                    <span>Payment late since</span>
+                    <strong>{formatDate(client.billing_overdue_since)}</strong>
+                    <p>Pay above, or write to us if something is wrong. A person looks before anything is switched off.</p>
+                  </article>
+                ) : null}
+                {client.billing_frozen_at && client.billing_status === "frozen" ? (
+                  <article className="settings-card">
+                    <span>On hold since</span>
+                    <strong>{formatDate(client.billing_frozen_at)}</strong>
+                    <p>It is switched on again when your payment arrives.</p>
+                  </article>
+                ) : null}
                 <article className="settings-card">
                   <span>Next payment</span>
-                  <strong>{client.billing_due_at ? longDay(client.billing_due_at) : "Not set"}</strong>
-                  <p>Moves on by itself each time a payment arrives.</p>
+                  <strong>{client.billing_status === "cancelled" ? "None" : client.billing_due_at ? longDay(client.billing_due_at) : "Not set"}</strong>
+                  <p>{client.billing_status === "cancelled" ? "Nothing more is due." : "Moves on by itself each time a payment arrives."}</p>
                 </article>
               </div>
             </section>

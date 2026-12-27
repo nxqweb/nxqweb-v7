@@ -6,7 +6,7 @@ export const ownerLinks: OwnerLink[] = [
   { href: "/owner/sales", label: "Sales", hint: "Leads and where each one stands" },
   { href: "/owner/billing", label: "Billing", hint: "Payments, grace periods and pauses" },
   { href: "/owner/plan-changes", label: "Plan changes", hint: "Clients asking for another plan" },
-  { href: "/owner/client-lifecycle", label: "Pause and cancel", hint: "Pause, cancel or give a free first month" },
+  { href: "/owner/client-lifecycle", label: "Pause and cancel", hint: "Pause a client, or stop their plan" },
   { href: "/owner/client-products", label: "Client products", hint: "What each client has switched on" },
   { href: "/owner/files", label: "Client files", hint: "Everything clients uploaded" },
   { href: "/owner/preview-requests", label: "Preview requests", hint: "Previews waiting to be made" },

@@ -829,7 +829,7 @@ function parseBuildPlanSections(buildPlan: Record<string, unknown>) {
     }
 
     const confirmed = window.confirm(
-      `Request targeted setup info\n\nClient: ${client.business_name}\n\nField: ${selectedField.label}\n\nRequested info:\n${cleanRequestedInfo}\n\nSupabase will reopen the requested field for the client. Continue?`
+      `Request targeted setup info\n\nClient: ${client.business_name}\n\nField: ${selectedField.label}\n\nRequested info:\n${cleanRequestedInfo}\n\nThey see this question at the top of their portal. Send it?`
     );
 
     if (!confirmed) return;

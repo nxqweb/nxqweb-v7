@@ -132,7 +132,7 @@ const run = {
     await t.page.getByRole("button", { name: /Print or save/ }).click();
     ok("print opens the print window", (await t.page.evaluate(() => window.__printed)) === 1);
     await t.page.emulateMedia({ media: "print" });
-    ok("on paper only the receipt is visible", (await t.page.getByTestId("receipt-sheet").isVisible()) && !(await t.page.getByRole("heading", { name: "Billing status" }).isVisible()));
+    ok("on paper only the receipt is visible", (await t.page.getByTestId("receipt-sheet").isVisible()) && !(await t.page.getByRole("heading", { name: "Billing", exact: true }).isVisible()));
     if (process.env.SHOT) await t.page.screenshot({ path: `${process.env.SHOT}/receipt-paper.png` });
     await t.done();
     const old = await open("/client/billing", { client: { billing_status: "past_due" }, rpc: { current_client_payment_receipts: missing, current_client_value_history: { payments: [{ id: "ff00ff00-1", status: "active", amount: 50, currency: "USD", provider: "manual", note: "owner note", recorded_at: "2026-11-25T20:00:00Z" }] }, current_client_payment_options: { ...due, pay_url: null } } });

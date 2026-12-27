@@ -29,7 +29,7 @@ const checks = [
   ["Legacy broad billing RPC is retired from authenticated use", migration.includes("revoke execute on function public.set_client_billing_state")],
   ["Owner UI uses the guarded billing RPC", billingUi.includes('rpc("owner_set_client_billing_state"') && !billingUi.includes('rpc("set_client_billing_state"')],
   ["Owner UI requires a freeze reason and explains the grace clock", billingUi.includes("Required freeze reason") && billingUi.includes("graceLabel") && billingUi.includes("Confirm Human Freeze")],
-  ["Client billing copy accurately promises human review", clientBilling.includes("has not been frozen automatically") && clientBilling.includes("Only set after the owner confirms a freeze")],
+  ["Client billing copy accurately promises human review", clientBilling.includes("has not been frozen automatically") && clientBilling.includes("A person looks before anything is switched off")],
   ["Verified provider success can restore while one event never freezes", billingEvents.includes("auto_unfreeze_on_verified_payment") && billingEvents.includes("'auto_freeze',false") && !billingEvents.includes("then 'frozen'")],
   ["Maintenance recovery requires an authenticated owner", maintenanceRuntime.includes("public.owner_users") && maintenanceRuntime.includes("auth.uid()")],
   ["Maintenance recovery accepts only failed or blocked safe task types", maintenanceRuntime.includes("task_row.status not in ('failed','blocked')") && maintenanceRuntime.includes("'security_scan','seo_check','backup_check','monthly_report'")],
