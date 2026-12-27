@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { CheckCircle2, CircleAlert, RefreshCcw, Save, ShieldCheck, Truck } from "lucide-react";
 import { CommerceNav } from "../components/CommerceNav";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
+import { savedOver } from "../lib/savedOver";
 
 type ReadinessCheck = {
   key: string;
@@ -119,7 +120,7 @@ export function ClientCommerceReadiness() {
 
     const nextData = (result.data as ReadinessData) || {};
     setData(nextData);
-    setForm({ ...emptyForm, ...(nextData.settings || {}) });
+    setForm(savedOver(emptyForm, nextData.settings));
     setVerified(true);
     setLoading(false);
     return true;

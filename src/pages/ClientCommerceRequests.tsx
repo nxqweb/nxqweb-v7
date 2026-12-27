@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { ChevronDown, ChevronUp, Mail, MessageSquareText, RefreshCw, Save, Settings2, TestTube2 } from "lucide-react";
 import { CommerceNav } from "../components/CommerceNav";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
+import { savedOver } from "../lib/savedOver";
 import { isMainLogin, mayChange, staffBusiness } from "../lib/staffAccess";
 import { mailtoHref, requestReplyDraft, splitInspirationLink } from "../lib/commerceRequestExtras";
 
@@ -123,7 +124,7 @@ export function ClientCommerceRequests() {
       return;
     }
 
-    setSettings(settingsResult.data ? { ...initialSettings, ...(settingsResult.data as RequestSettings) } : initialSettings);
+    setSettings(savedOver(initialSettings, settingsResult.data));
     setRequests((requestsResult.data || []) as CustomerRequest[]);
     setVerified(true);
     setLoading(false);
@@ -149,7 +150,7 @@ export function ClientCommerceRequests() {
       setError("Request settings could not be saved. The previous verified settings remain in effect.");
       return;
     }
-    setSettings({ ...initialSettings, ...(result.data as RequestSettings) });
+    setSettings(savedOver(initialSettings, result.data));
     setSettingsOpen(false);
     setMessage("Customer request settings saved. This does not create an order, charge a customer, or publish a storefront.");
   }

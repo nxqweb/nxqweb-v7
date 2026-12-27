@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { ArrowLeft, FileText, ImagePlus, Save, Sparkles } from "lucide-react";
 import { CommerceNav } from "../components/CommerceNav";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
+import { savedOver } from "../lib/savedOver";
 import { StorePhotoChecks } from "../components/StorePhotoChecks";
 import { shrinkPhoto } from "../lib/photoShrink";
 import { checkUpload, listStorePhotos, sendStorePhoto, storePhotoWords } from "../lib/storePhotoUpload";
@@ -110,7 +111,7 @@ export function ClientCommerceWebsiteContent() {
       return;
     }
 
-    setContent({ ...initialContent, ...(result.data as WebsiteContent) });
+    setContent(savedOver(initialContent, result.data));
     setVerified(true);
     setLoading(false);
   }
@@ -149,7 +150,7 @@ export function ClientCommerceWebsiteContent() {
       return;
     }
 
-    setContent({ ...initialContent, ...(result.data as WebsiteContent) });
+    setContent(savedOver(initialContent, result.data));
     setMessage("Website content saved. This did not deploy code, activate payments, or bypass storefront controls.");
     setSaving(false);
   }

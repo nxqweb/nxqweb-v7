@@ -3,6 +3,7 @@ import { OptionalSection } from "../components/OptionalSection";
 import { ArrowLeft, CheckCircle2, MonitorPlay, Save, ShoppingBag } from "lucide-react";
 import { commerceSetupPrefill } from "../lib/productFlow";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
+import { savedOver } from "../lib/savedOver";
 
 type CommerceIntake = {
   id?: string;
@@ -147,7 +148,7 @@ export function ClientCommerceSetup() {
       setError("Commerce setup could not be verified right now. Unverified setup fields are not shown.");
     } else {
       const saved = (result.data || {}) as Partial<CommerceIntake>;
-      const next = { ...initialIntake, ...saved };
+      const next = savedOver(initialIntake, saved);
       // A store not saved yet starts from what the client typed at signup instead of an empty page (never overwrites anything saved).
       if (!saved.store_name?.trim() && !saved.product_types?.trim()) {
         const own = await supabase.from("clients").select("business_name").limit(1).maybeSingle();

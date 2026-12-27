@@ -2,6 +2,7 @@
 // required, and hides the optional rules block until needed. A client had to retype everything after creating the account.
 import fs from "node:fs";
 import { signupPrefillForSetup } from "../src/lib/signupPrefill.ts";
+import { savedOver } from "../src/lib/savedOver.ts";
 
 let failures = 0;
 function check(name, ok, detail = "") { if (ok) console.log(`PASS  ${name}`); else { failures += 1; console.log(`FAIL  ${name}${detail ? ` - ${detail}` : ""}`); } }
@@ -25,6 +26,14 @@ check("the marks match what submit really requires", ["Enter the client's indust
 check("lead and assistant rules are one collapsed optional block that opens when already filled", /<OptionalSection defaultOpen=\{leadAndAssistantHaveContent\} title="Rules for new customers and the website assistant"/.test(page) && /leadAndAssistantHaveContent = \[preferredContactMethod, urgentLeadRules, rejectedJobs, areasNotServed, aiCanAnswer, aiNeverPromise, escalationRules\]/.test(page));
 const inside = page.slice(page.indexOf("<OptionalSection defaultOpen={leadAndAssistantHaveContent}"), page.indexOf('<div className="agreement-box">'));
 check("all seven optional inputs stay inside that block and the block closes before the agreement", ["preferred-contact-method", "urgent-lead-rules", "rejected-jobs", "areas-not-served", "ai-can-answer", "ai-never-promise", "escalation-rules"].every((id) => inside.includes(`id="${id}"`)) && inside.includes("</OptionalSection>"));
+
+// A new store has no answers yet: the database sends null for each of them, and the setup page broke on that.
+{
+  const start = { name: "", style: "", on: true, ways: [] };
+  check("an answer that is not there yet keeps the starting value, a real one wins (also empty, off and none)", JSON.stringify(savedOver(start, { name: null, style: "calm", on: false, ways: ["pickup"] })) === '{"name":"","style":"calm","on":false,"ways":["pickup"]}' && savedOver({ a: "x" }, { a: "" }).a === "");
+  check("nothing saved at all is fine", [null, undefined, "junk"].every((saved) => JSON.stringify(savedOver(start, saved)) === JSON.stringify(start)));
+  check("the store pages lay saved answers over their form this way only", ["Setup", "Requests", "Readiness", "WebsiteContent"].every((name) => { const code = fs.readFileSync(`src/pages/ClientCommerce${name}.tsx`, "utf8"); return code.includes("savedOver(") && !/\{ \.\.\.(?:initial|empty)\w+, \.\.\./.test(code); }));
+}
 
 console.log(failures ? `\n${failures} check(s) failed.` : "\nAll client-setup-sheet checks passed (offline).");
 process.exit(failures ? 1 : 0);
