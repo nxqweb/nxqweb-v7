@@ -1,5 +1,6 @@
 // Offline test (CI): the owner screen for products per client (migration 312, decision G2).
 import fs from "node:fs";
+import { ownerProductChoices } from "../src/lib/productCatalog.ts";
 import { PRODUCT_STATUSES, PRODUCT_TIER_KEYS, createClientProductsGateway, normalizeOwnerProducts, sourceWords, statusWords, validProductNote } from "../src/lib/clientProducts.ts";
 
 let failures = 0;
@@ -29,5 +30,7 @@ check("a product the owner sets is explained as never overwritten by a plan chan
 
 check("pausing or cancelling asks for confirmation first, and turning a product on does not", /status !== "active" && !window\.confirm\(/.test(page));
 check("quick switching between clients can never show the previous client's rows (only the newest answer is used)", /const seq = \+\+loadSeq\.current/.test(page) && /if \(seq === loadSeq\.current\) setRows\(next\)/.test(page));
+const offered = (has = []) => ownerProductChoices(has).map((family) => family.slug).join();
+check("only built products can be switched on, and one a client already has can still be switched off", offered() === "business,booking,commerce,membership" && offered(["menu"]).split(",").includes("menu") && /ownerProductChoices\(rows\.map/.test(page));
 console.log(failures ? `\n${failures} check(s) failed.` : "\nAll client-products screen checks passed (offline).");
 process.exit(failures ? 1 : 0);

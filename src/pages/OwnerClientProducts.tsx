@@ -1,7 +1,7 @@
 import { plainError } from "../lib/plainError";
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft } from "lucide-react";
-import { productFamilyCatalog, productTiers } from "../lib/productCatalog";
+import { ownerProductChoices, productFamilyCatalog, productTiers } from "../lib/productCatalog";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
 import {
   PRODUCT_STATUSES, createClientProductsGateway, savedWords, sourceWords, statusWords, validProductNote,
@@ -88,7 +88,7 @@ export function OwnerClientProducts() {
         <section className="panel panel-wide">
           <div className="panel-title"><h2>Choose a client</h2></div>
           <label className="field">Client
-            <select value={pickId} onChange={(e) => { setPickId(e.target.value); setMessage(""); void loadRows(e.target.value); }}>
+            <select value={pickId} onChange={(e) => { setPickId(e.target.value); setMessage(""); setProduct("booking"); void loadRows(e.target.value); }}>
               <option value="">{loading ? "Loading..." : "Choose a client"}</option>
               {clients.map((c) => <option key={c.id} value={c.id}>{c.business_name}</option>)}
             </select>
@@ -112,7 +112,7 @@ export function OwnerClientProducts() {
             <div className="panel-title"><h2>Add or change a product</h2></div>
             <label className="field">Product
               <select value={product} onChange={(e) => setProduct(e.target.value)}>
-                {productFamilyCatalog.map((f) => <option key={f.slug} value={f.slug}>{f.name}</option>)}
+                {ownerProductChoices(rows.map((row) => row.product)).map((f) => <option key={f.slug} value={f.slug}>{f.name}</option>)}
               </select>
             </label>
             <label className="field">Plan level

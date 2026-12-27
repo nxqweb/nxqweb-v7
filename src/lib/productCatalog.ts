@@ -424,6 +424,11 @@ export function isPubliclySelectableFamily(family: ProductFamilyDefinition) {
 
 export const publiclySelectableProductFamilies = productFamilyCatalog.filter(isPubliclySelectableFamily);
 
+// What the owner can switch on for a client: the products that are really built. The others are only plans, and switching one on would give a client nothing.
+// A product the client already has stays in the list, so it can always be paused or cancelled.
+const builtFamilies = ["business", "booking", "commerce", "membership"];
+export const ownerProductChoices = (alreadyThere: string[]) => productFamilyCatalog.filter((family) => builtFamilies.includes(family.slug) || alreadyThere.includes(family.slug));
+
 // Existing clients may request Commerce through the guarded owner-review flow while
 // Commerce remains publicly marked as planned and unavailable for direct signup.
 export const planChangeProductFamilies = productFamilyCatalog.filter(
