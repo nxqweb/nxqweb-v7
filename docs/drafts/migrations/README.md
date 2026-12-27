@@ -203,4 +203,4 @@ Draft 83 (moving an appointment, came or did not come) was promoted on 2026-12-2
 
 Draft 85 (two owner saves that left out their WHERE) was promoted on 2026-12-27 (UTC, owner said yes in chat) to real migration `356_owner_saves_name_their_row`; its test now lives in `scripts/sql/local-full-schema/regression/`. Applied to staging 2026-12-27 (UTC), run #395, read back.
 
-Draft 87 (a timer for the two workers that had none) was promoted on 2026-12-27 (UTC, owner said yes in chat) to real migration `357_wake_the_waiting_workers`; its test now lives in `scripts/sql/local-full-schema/regression/`. NOT applied yet.
+Draft 87 (a timer for the two workers that had none) was promoted on 2026-12-27 (UTC, owner said yes in chat) to real migration `357_wake_the_waiting_workers`; its test now lives in `scripts/sql/local-full-schema/regression/`. Applied to staging 2026-12-27 (UTC), run #398, read back.
