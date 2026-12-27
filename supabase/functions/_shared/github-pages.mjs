@@ -14,7 +14,8 @@ export async function blobName(text) {
 // call(method, path, body) -> parsed answer, throws when GitHub says no. before(): the last check right before something is written.
 // Returns { commit: "" when nothing changed, written: [paths], removed: [paths], paths: every file on the branch afterwards }.
 export async function savePages({ call, repository, branch, files, owned, message, before = async () => {} }) {
-  if (!/^safe\/./.test(branch)) throw new Error("Pages are only written to a safe branch.");
+  // The two kinds of working branches we make: "nxq/client-...-build" for a website (named by the database, migration 245) and "safe/..." for the search refresh. Never the live one.
+  if (!/^(nxq|safe)\/./.test(branch)) throw new Error("Pages are only written to a safe branch.");
   if (Object.keys(files).some((path) => !owned.test(path))) throw new Error("A page has a path outside its own folder.");
   const root = `/repos/${repository}/git`;
   const head = (await call("GET", `${root}/ref/heads/${branch.split("/").map(encodeURIComponent).join("/")}`))?.object?.sha;

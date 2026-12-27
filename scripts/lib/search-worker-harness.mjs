@@ -1,5 +1,6 @@
 // Runs the REAL build-business-website, build-business-seo-artifacts, build-business-location-pages and run-website-maintenance functions inside Deno with a pretend database, GitHub, Netlify and website. No network.
 // Started by scripts/lib/run-search-worker.mjs, for test-search-ready.mjs and test-town-and-location-pages.mjs. It proves which files the functions write and what they save. It does not prove how GitHub and Netlify really answer.
+const siteBranch = "nxq/client-00000000000000000000000000000001-build"; // the shape the database really gives (migration 245)
 const { Deno } = globalThis;
 let db;
 
@@ -81,7 +82,7 @@ export async function runScenarios(scenarios) {
       projects: [{ id: "project-1", client_id: "client-1", product_family_id: "family-1", build_plan: plan }], product_families: [{ id: "family-1", slug: "business" }],
       project_deployment_configs: [{ id: "config-1", project_id: "project-1", client_id: "client-1", github_owner: "clients", github_repo: "maple", netlify_site_id: "site-1", production_url: site.custom_domain ? `https://${site.custom_domain}` : site.ssl_url, auto_publish_locked: true }],
       owner_approval_requests: [{ id: "a1", client_id: "client-1", request_type: "website_setup_review", status: "accepted" }],
-      website_automation_runs: [{ id: "run-1", project_id: "project-1", source_branch: "safe/site", status: "queued" }], website_automation_steps: [{ run_id: "run-1", step_key: "generate_website_draft" }],
+      website_automation_runs: [{ id: "run-1", project_id: "project-1", source_branch: siteBranch, status: "queued" }], website_automation_steps: [{ run_id: "run-1", step_key: "generate_website_draft" }],
       website_analytics_profiles: [{ project_id: "project-1", public_ingest_key: "key", status: "enabled" }],
       website_maintenance_plans: [{ id: "plan-1", project_id: "project-1", status: "active", monitored_url: site.custom_domain ? `https://${site.custom_domain}` : site.ssl_url }],
       client_location_pages: [], client_page_words: scenario.words || [], client_locations: (scenario.locations || []).map((row) => ({ client_id: "client-1", status: "active", ...row })), client_location_services: (scenario.locationServices || []).map((row) => ({ client_id: "client-1", active: true, ...row })), business_seo_issues: [], project_seo_artifacts: [], project_seo_refresh_runs: [],
@@ -153,9 +154,9 @@ export async function runScenarios(scenarios) {
       db.calls = [];
       const res = await workers[{ build: "build", check: "check", website_location_seo_refresh: "location" }[step.run] ?? "seo"](new Request("https://worker.example.com", { method: "POST", headers: { "x-nxq-worker-token": "pretend-worker" }, body: "{}" }));
       const body = await res.json();
-      if (step.run === "build" && res.ok) { branches.main = { ...branches["safe/site"] }; heads.main = `live-${db.commits}`; }
+      if (step.run === "build" && res.ok) { branches.main = { ...branches[siteBranch] }; heads.main = `live-${db.commits}`; }
       if (step.publish && res.ok) { const refreshed = Object.keys(branches).find((name) => name.startsWith("safe/seo-")); branches.main = { ...branches[refreshed] }; heads.main = `live-${db.commits}`; delete branches[refreshed]; delete heads[refreshed]; }
-      const branch = step.publish ? "main" : step.run === "website_project_seo_refresh" ? Object.keys(branches).find((name) => name.startsWith("safe/seo-")) : "safe/site";
+      const branch = step.publish ? "main" : step.run === "website_project_seo_refresh" ? Object.keys(branches).find((name) => name.startsWith("safe/seo-")) : siteBranch;
       const files = Object.fromEntries(Object.entries(branches[branch] || {}).filter(([name]) => /^(?:[a-z]+\.(?:html|xml|txt)|site\.config\.js|(?:service|town|locations)\/.+|seo\.schema\.json)$/.test(name)).map(([name, content]) => [name, toText(content)]));
       runs.push(structuredClone({ status: res.status, body, files, commits: db.commits - commits, queued: db.calls.filter((call) => call.name === "enqueue_automation_job").map((call) => call.args.target_job_type), rows: db.tables.client_location_pages, issues: db.tables.business_seo_issues, artifacts: db.tables.project_seo_artifacts, config: db.tables.project_deployment_configs[0], step: db.tables.website_automation_steps[0].output }));
       served = "main";

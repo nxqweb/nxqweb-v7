@@ -88,6 +88,10 @@ const save = (hub, files, over = {}) => savePages({ call: hub.call, repository: 
   check("only changed pages are written and only old pages of these kinds are removed, in one commit", same(result.written, ["town/c/index.html"]) && same(result.removed, ["town/b/index.html"]) && hub.calls.filter((call) => call.path.endsWith("/commits")).length === 1 && hub.calls.at(-1).body.force === false && result.paths.includes("locations/readme.txt"));
   const again = await github({ "town/a/index.html": "a" });
   check("nothing changed: nothing is written", (await save(again, { "town/a/index.html": "a" })).commit === "" && again.calls.every((call) => call.method === "GET"));
+  // Found on 2026-12-27 with pretend clients on a real database: the rule only knew "safe/...", while every website is built on the branch the database names, so no website could be built.
+  const makers = fs.readdirSync("supabase/migrations").sort().flatMap((file) => [...fs.readFileSync(`supabase/migrations/${file}`, "utf8").matchAll(/safe_branch\s*:=\s*'([^']+)'/g)].map((match) => match[1]));
+  const real = await Promise.all([...new Set(makers)].map(async (start) => (await save(await github({}), { "town/a/index.html": "a" }, { branch: `${start}0123456789abcdef-build` })).commit === "new"));
+  check(`pages can be saved on the branch the database gives a client's website (${[...new Set(makers)].join(", ")})`, makers.length > 0 && real.every(Boolean));
   const fails = async (hubNow, files, over) => save(hubNow, files, over).then(() => false, () => hubNow.calls.every((call) => call.method === "GET"));
   check("never on the live branch, never outside its own folders, never from half a list", await fails(await github({}), {}, { branch: "main" }) && await fails(await github({}), { "index.html": "x" }) && await fails(await github({}, { truncated: true }), { "town/a/index.html": "a" }));
 }
