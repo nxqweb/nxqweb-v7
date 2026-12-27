@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { ArrowLeft } from "lucide-react";
+import { OwnerPhoneSetup } from "../components/receptionist/OwnerPhoneSetup";
+import { phoneSetupOn } from "../lib/receptionistPhoneSetup";
 import { supabase } from "../lib/supabaseClient";
 import { normalizePhone } from "../lib/receptionist";
 import { capProblem, eligibleForReceptionist, maskNumber, needsAttention, perCallProblem, summarizeHealth, type OwnerCall, type OwnerClient, type OwnerLedgerRow } from "../lib/receptionistOwner";
@@ -82,6 +84,7 @@ export function OwnerReceptionist() {
             <p>{globalOn ? "ON: allowed clients can be answered." : "OFF: no call is answered by the assistant, whatever the client settings say."}</p>
             <button className="wide-btn" disabled={busy} onClick={() => { if (!globalOn || window.confirm("Turn the receptionist OFF for every client?")) void call("owner_set_receptionist_global", { target_enabled: !globalOn }, globalOn ? "Master switch is OFF." : "Master switch is ON."); }} type="button">{globalOn ? "Turn OFF for everyone" : "Turn ON"}</button>
           </section>
+          {phoneSetupOn ? <OwnerPhoneSetup /> : null}
           <section className="panel panel-wide" aria-labelledby="orx-clients">
             <h2 id="orx-clients">Clients</h2>
             <form onSubmit={(event) => { event.preventDefault(); if (!pick || capError || perCallError) return; void call("owner_set_receptionist_client", { target_client_id: pick, target_owner_allowed: true, target_monthly_cap: Number(cap || 0), target_per_call_seconds: Number(perCall) }, "Saved."); }}>

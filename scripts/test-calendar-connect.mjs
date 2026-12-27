@@ -146,5 +146,14 @@ check("redirects are never followed by themselves", (read("index.ts").match(/red
 check("the assistant's code never reads a busy time from another calendar", ["core.ts", "setup.ts", "index.ts", "knowledge.ts", "telnyx.ts"].every((f) => !/client_calendar_events|calendar_claim|freeBusy|client_calendar_connections/.test(fs.readFileSync(`docs/drafts/functions/receptionist-call-webhook/${f}`, "utf8"))));
 check("still a draft: not among the real functions, and the migration is not a real one", !fs.existsSync("supabase/functions/calendar-connect") && !fs.readdirSync("supabase/migrations").some((f) => /connected_calendars/.test(f)));
 
+// ======== the pages: the setup steps and the owner's button ========
+const page = await import("../src/lib/calendarConnections.ts"); const setup = await import("../src/lib/receptionistSetup.ts"); const phone = await import("../src/lib/receptionistPhoneSetup.ts");
+check("the page and the server mean the same words when a client agrees", page.AGREED_VERSION === AGREED_VERSION);
+const week = setup.daysOf(null); const tuesday = (change) => setup.hoursOf(week.map((day) => (day.d === 2 ? { ...day, ...change } : day)));
+check("opening hours go out and come back the same, with a lunch break and midnight", (() => { const { hours, problem } = tuesday({ to: "12:00", from2: "13:00", to2: "23:59" }); return problem === "" && hours.filter((h) => h.d === 2).map((h) => `${h.from}-${h.to}`).join() === "09:00-12:00,13:00-24:00" && JSON.stringify(setup.hoursOf(setup.daysOf(setup.readOpenHours(hours))).hours) === JSON.stringify(hours); })());
+check("impossible hours are named by their day", ["to", "from2"].every((key) => /Tuesday/.test(tuesday({ [key]: "08:00", to2: key === "from2" ? "18:00" : "" }).problem)));
+check("forbidden subjects are counted once each and kept short", setup.readTopics(" Staff  names\nstaff names\n\nPrices").topics.join() === "staff names,Prices" && /10/.test(setup.readTopics(Array.from({ length: 11 }, (_, n) => `t${n}`).join("\n")).problem) && /80/.test(setup.readTopics("x".repeat(81)).problem));
+check("the owner's phone setup button is off, and every answer of the server has plain words", phone.phoneSetupOn === false && phone.phoneSetupResult({ ok: true }).ok && ["owner_only", "phone_key_missing", "ai_key_missing", "phone_key", "ai_key", "no_claude", "company"].every((reason) => !phone.phoneSetupResult({ ok: false, reason }).ok && !/^That did not work/.test(phone.phoneSetupResult({ ok: false, reason }).text)) && /^That did not work/.test(phone.phoneSetupResult(null).text) && phone.phoneSetupDay({ preparedAt: "x" }) === "" && /2026/.test(phone.phoneSetupDay({ preparedAt: "2026-12-27T20:00:00Z" })));
+
 console.log(failures ? `\n${failures} check(s) failed.` : "\nAll calendar connection checks passed (offline, made-up calendars, pretend Google).");
 process.exit(failures ? 1 : 0);

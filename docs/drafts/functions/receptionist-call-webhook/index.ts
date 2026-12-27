@@ -5,7 +5,8 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { constantTimeEqual } from "../_shared/constant-time-equal.ts";
 import { handleCallCost, handleCallEnded, handleCallStarted, sweepStuckCalls, type Alert, type EndDeps, type StartDeps } from "./core.ts";
 import { buildBusinessKnowledge, type KnowledgeBooking } from "./knowledge.ts";
-import { providers } from "./provider.ts";
+import { pickProvider } from "./pick.ts";
+import { preparePhone, savedSetup } from "./prepare.ts";
 import { zoneWorks } from "./setup.ts";
 
 const headers = { "Content-Type": "application/json" };
@@ -40,12 +41,15 @@ async function readLimited(req: Request): Promise<string | null> {
 }
 
 Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: portalHeaders() });
   if (req.method !== "POST") return respond({ ok: false, error: "Method not allowed." }, 405);
+  // The owner's setup button (prepare below): also while the receptionist is off, because nothing it creates can answer a call by itself.
+  if (req.headers.get("x-terium-action") === "prepare") return await prepare(req);
   if (!on("NXQ_RECEPTIONIST_ENABLED")) return respond({ ok: false, error: "The receptionist is switched off." }, 503);
   try {
     const admin = createClient(secret("SUPABASE_URL"), secret("SUPABASE_SERVICE_ROLE_KEY"), { auth: { persistSession: false } });
     const providerKey = Deno.env.get("NXQ_RECEPTIONIST_PROVIDER")?.trim() || "";
-    const provider = providers[providerKey];
+    let provider = pickProvider(providerKey, { assistantId: "", toolUrl: callsUrl() });
     if (!provider) return respond({ ok: false, error: "The receptionist is not configured." }, 503);
 
     // Owner alerts: one open item per (type, call). No phone numbers or caller words ever go into an alert.
@@ -90,6 +94,8 @@ Deno.serve(async (req) => {
     if (!event) return respond({ ok: true, ignored: true }, 202);
 
     if (event.type === "call_started") {
+      const setup = await admin.from("receptionist_global_settings").select("phone_setup").eq("singleton", true).maybeSingle();
+      provider = pickProvider(providerKey, { assistantId: savedSetup(setup.data?.phone_setup)?.assistantId ?? "", toolUrl: callsUrl() }) ?? provider;
       const perMinuteRaw = Deno.env.get("NXQ_RECEPTIONIST_ESTIMATED_CENTS_PER_MINUTE")?.trim();
       const deps: StartDeps = {
         async startCall({ dialed, caller, providerKey: key, providerCallId }) {
@@ -177,3 +183,32 @@ Deno.serve(async (req) => {
     return respond({ ok: false, error: "The receptionist could not process this event." }, 500);
   }
 });
+
+function callsUrl(): string { return `${secret("SUPABASE_URL").replace(/\/+$/, "")}/functions/v1/receptionist-call-webhook`; }
+function portalHeaders(): Record<string, string> {
+  let origin = "https://invalid.local";
+  try { origin = new URL(Deno.env.get("NXQ_RECEPTIONIST_PORTAL_URL")?.trim() || "").origin; } catch { /* the button then does not work, calls do */ }
+  return { ...headers, "Access-Control-Allow-Origin": origin, "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info, x-terium-action", "Access-Control-Allow-Methods": "POST, OPTIONS", Vary: "Origin" };
+}
+
+// ----- the owner's "Set up the phone side" button (prepare.ts). -----
+async function prepare(req: Request): Promise<Response> {
+  const answer = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: portalHeaders() });
+  try {
+    const url = secret("SUPABASE_URL"); const login = req.headers.get("authorization") || "";
+    // Asked with the caller's own login, so the owner list and the two-step rule decide, not this function.
+    const asCaller = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")?.trim() || "", { auth: { persistSession: false }, global: { headers: { Authorization: login } } });
+    const owner = login ? await asCaller.rpc("is_nxq_owner") : null;
+    if (!owner || owner.error || owner.data !== true) return answer({ ok: false, reason: "owner_only" }, 403);
+    const phoneKey = Deno.env.get("NXQ_RECEPTIONIST_PROVIDER_KEY")?.trim(); const aiKey = Deno.env.get("NXQ_RECEPTIONIST_AI_KEY")?.trim();
+    if (!phoneKey || !aiKey) return answer({ ok: false, reason: phoneKey ? "ai_key_missing" : "phone_key_missing" });
+    const admin = createClient(url, secret("SUPABASE_SERVICE_ROLE_KEY"), { auth: { persistSession: false } });
+    const row = await admin.from("receptionist_global_settings").select("phone_setup").eq("singleton", true).maybeSingle();
+    if (row.error) throw new Error("settings");
+    const done = await preparePhone({ phoneKey, aiKey, callsUrl: callsUrl(), saved: savedSetup(row.data?.phone_setup), now: new Date().toISOString() });
+    if (!done.ok) return answer(done);
+    const saved = await admin.from("receptionist_global_settings").update({ phone_setup: done.setup }).eq("singleton", true);
+    if (saved.error) throw new Error("save");
+    return answer({ ok: true, prepared_at: done.setup.preparedAt });
+  } catch { return answer({ ok: false, reason: "broken" }, 500); }
+}

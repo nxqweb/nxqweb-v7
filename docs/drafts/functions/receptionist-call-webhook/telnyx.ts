@@ -1,5 +1,5 @@
 // The adapter for one real phone company (Telnyx Voice API with its hosted AI assistant). Written 2026-12-25 from its public API description and tested with made-up events only:
-// it has never talked to the real service. It is NOT in the provider list (provider.ts), so it cannot be selected. What only a real test call can prove is listed in README.md.
+// it has never talked to the real service. It is chosen in pick.ts by its name in the settings. What only a real test call can prove is listed in README.md.
 // How it works: every event is signed and answered at once; what to do with the call goes out as separate orders. Between events nothing is stored: the phone company hands our own
 // small note (client_state) back with every event of the same call.
 import { ASK_FOR, FIXED_MESSAGES, normalizePhone, type Instruction } from "./core.ts";
@@ -237,7 +237,7 @@ export function telnyxProvider(options: { assistantId: string; toolUrl: string; 
   };
 }
 
-// The body for creating the ONE stored assistant (by hand, once, with the owner's yes). Kept as code so a test can hold it to our rules: nothing recorded, nothing kept, short silences, Claude only.
+// The body for the ONE stored assistant (created by prepare.ts when the owner presses the button). Kept as code so a test can hold it to our rules: nothing recorded, nothing kept, short silences, Claude only.
 export function assistantSetup(input: { model: string; modelKeyRef: string; voice: string }) {
   if (!/claude/i.test(input.model)) throw new Error("Only a Claude model may answer calls.");
   return {

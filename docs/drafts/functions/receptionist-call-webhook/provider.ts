@@ -106,5 +106,5 @@ export const pretendProvider: VoiceProvider = {
   },
 };
 
-// Only providers listed here can be selected. One real adapter is written next to this file (README.md) but NOT listed: adding it is one line, after the owner says yes to an account.
+// The providers that need no account. The real phone company is chosen in pick.ts.
 export const providers: Record<string, VoiceProvider> = { pretend: pretendProvider };

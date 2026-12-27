@@ -2,7 +2,8 @@
 // No phone network, no account, no key, no real call. Proves our side only: what the real service does is for the first test calls (README.md, "First test calls").
 import fs from "node:fs";
 import { FIXED_MESSAGES, handleCallCost, handleCallEnded, handleCallStarted } from "../docs/drafts/functions/receptionist-call-webhook/core.ts";
-import { providers } from "../docs/drafts/functions/receptionist-call-webhook/provider.ts";
+import { pickProvider } from "../docs/drafts/functions/receptionist-call-webhook/pick.ts";
+import { pickModel, preparePhone, savedSetup } from "../docs/drafts/functions/receptionist-call-webhook/prepare.ts";
 import { assistantSetup, telnyxProvider } from "../docs/drafts/functions/receptionist-call-webhook/telnyx.ts";
 
 let failures = 0;
@@ -128,8 +129,43 @@ const setup = assistantSetup({ model: "anthropic/claude-example", modelKeyRef: "
 check("the stored assistant records nothing, keeps nothing and stops on silence", setup.telephony_settings.recording_settings.enabled === false && setup.privacy_settings.data_retention === false && setup.telephony_settings.user_idle_timeout_secs === 15 && setup.telephony_settings.send_message_history_updates === true && setup.telephony_settings.conversation_ended_full_history === true && setup.telephony_settings.supports_unauthenticated_web_calls === false);
 let refused = false; try { assistantSetup({ model: "openai/gpt-x", modelKeyRef: "r", voice: "v" }); } catch { refused = true; }
 check("only a Claude model may answer calls", refused);
-check("it cannot be selected: the phone company is not in the list and the function is not adopted", !("telnyx" in providers) && !fs.existsSync("supabase/functions/receptionist-call-webhook"));
+check("it is chosen by its name in the settings, an unknown name chooses nobody, and the function is not adopted", pickProvider("telnyx", { assistantId: "", toolUrl: "https://t.test" })?.key === "telnyx" && ["", "toString", "Telnyx "].every((name) => pickProvider(name, { assistantId: "", toolUrl: "" }) === null) && !fs.existsSync("supabase/functions/receptionist-call-webhook"));
+
+// ======== the owner's "Set up the phone side" button ========
+// A made-up phone company that remembers what was created.
+function company(options = {}) {
+  const log = []; const secrets = options.secrets ?? []; const made = { assistants: 0, apps: 0 };
+  const answer = (status, body) => new Response(JSON.stringify(body), { status });
+  const ask = async (url, init) => {
+    const path = url.replace("https://api.telnyx.com/v2", ""); const body = init.body ? JSON.parse(init.body) : null; log.push({ path, method: init.method, body, auth: init.headers.Authorization });
+    if (options.down) throw new Error("no network");
+    if (options.badKey) return answer(401, {});
+    if (path === "/ai/openai/models") return answer(200, { data: (options.models ?? ["anthropic/claude-haiku-4-5", "anthropic/claude-haiku-5-5", "anthropic/claude-haiku-4-5-20251001", "anthropic/claude-opus-5-6", "openai/gpt-x"]).map((id) => ({ id })) });
+    if (path.startsWith("/integration_secrets") && init.method === "GET") return answer(200, { data: secrets.map((identifier) => ({ identifier })) });
+    if (path === "/integration_secrets") { if (options.secretRefused) return answer(422, {}); secrets.push(body.identifier); return answer(201, { data: {} }); }
+    if (path === "/ai/assistants") { made.assistants += 1; return answer(200, { id: `assistant-${made.assistants}` }); }
+    if (path === "/call_control_applications") { made.apps += 1; return answer(201, { data: { id: `90${made.apps}` } }); }
+    return answer(options.deleted ? 404 : 200, {});
+  };
+  return { ask, log, secrets, made };
+}
+const press = (fake, extra = {}) => preparePhone({ phoneKey: "KEY_FAKE", aiKey: "AI_FAKE", callsUrl: "https://t.test/calls", saved: null, now: "2026-12-27T00:00:00Z", ask: fake.ask, ...extra });
+const c1 = company(); const first = await press(c1);
+check("one press hands over the key and creates the assistant and the phone app", first.ok && first.setup.assistantId === "assistant-1" && first.setup.appId === "901" && c1.secrets.length === 1 && c1.log.every((l) => l.auth === "Bearer KEY_FAKE"));
+const sentAssistant = c1.log.find((l) => l.path === "/ai/assistants").body; const sentApp = c1.log.find((l) => l.path === "/call_control_applications").body;
+check("the assistant gets our rules and the newest quick Claude, the app gets our address and reports the price of a call", sentAssistant.model === "anthropic/claude-haiku-5-5" && sentAssistant.llm_api_key_ref === c1.secrets[0] && sentAssistant.privacy_settings.data_retention === false && sentApp.webhook_event_url === "https://t.test/calls" && sentApp.call_cost_in_webhooks === true && sentApp.webhook_api_version === "2");
+check("the AI key goes to one place only and is in nothing we keep", c1.log.filter((l) => JSON.stringify(l.body ?? "").includes("AI_FAKE")).map((l) => l.path).join() === "/integration_secrets" && !JSON.stringify(first).includes("FAKE") && !c1.secrets[0].includes("AI_FAKE"));
+check("it buys no number and places no call", c1.log.every((l) => !/number_orders|phone_numbers|\/calls/.test(l.path)));
+c1.log.length = 0; const again = await press(c1, { saved: savedSetup(first.setup) });
+check("pressing again renews and creates nothing twice", again.ok && again.setup.assistantId === "assistant-1" && c1.made.assistants === 1 && c1.made.apps === 1 && c1.secrets.length === 1);
+const newKey = await press(c1, { saved: savedSetup(first.setup), aiKey: "AI_OTHER" });
+check("a new AI key gets its own name and the assistant moves to it", newKey.ok && c1.secrets.length === 2 && c1.log.findLast((l) => l.path === "/ai/assistants/assistant-1").body.llm_api_key_ref === c1.secrets[1]);
+const gone = company({ deleted: true }); const rebuilt = await press(gone, { saved: savedSetup(first.setup) });
+check("what was deleted at the phone company is created again", rebuilt.ok && gone.made.assistants === 1 && gone.made.apps === 1);
+check("each problem has its own answer", (await press(company({ badKey: true }))).reason === "phone_key" && (await press(company({ models: ["openai/gpt-x"] }))).reason === "no_claude" && (await press(company({ secretRefused: true }))).reason === "ai_key" && (await press(company({ down: true }))).reason === "company");
+check("a saved setup that makes no sense counts as none, and a model list that makes no sense picks none", savedSetup({ assistantId: "../x", appId: "9" }) === null && savedSetup(null) === null && pickModel({ data: "x" }) === null);
 const index = fs.readFileSync(`${dir}/index.ts`, "utf8");
+check("only the owner's own login can press it", index.indexOf('asCaller.rpc("is_nxq_owner")') > 0 && index.indexOf("owner.data !== true") < index.indexOf("await preparePhone("));
 check("the handler checks the signature before the tool answer, the orders and the event", index.indexOf("provider.verify(") > 0 && ["provider.toolReply", "provider.during", "provider.parse(", "provider.begin("].every((part) => index.indexOf(part) > index.indexOf("provider.verify(")));
 check("the adapter writes nothing to the log", !/console\./.test(fs.readFileSync(`${dir}/telnyx.ts`, "utf8")));
 

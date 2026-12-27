@@ -9,6 +9,7 @@ function check(name, ok, detail = "") { if (ok) console.log(`PASS  ${name}`); el
 
 const notInCi = new Map([
   ["test-local-full-schema.mjs", "needs a local PostgreSQL server; run it by hand before promoting or changing a migration"],
+  ["test-receptionist-call-local.mjs", "needs a local PostgreSQL server; run it by hand after changing the receptionist, its database draft or the connected calendars"],
   ["test-backup-restore-local.mjs", "needs the local PostgreSQL database that test-local-full-schema leaves behind; run it by hand after changing the backup"],
 ]);
 

@@ -15,18 +15,25 @@ export type OpenFacts = {
   legalApproved: boolean;
   ticks: readonly string[];
 };
-export type OpenStep = { text: string; href?: string; names?: readonly string[] };
+export type OpenStep = { text: string; href?: string; names?: readonly string[]; put?: Readonly<Record<string, string>> }; // put: what goes into the box of each name
 export type OpenItem = {
   key: string; title: string; why: string; money: boolean;
   state: "done" | "started" | "missing" | "unknown";
   now: string; // what the page sees right now
   tick?: string; // the words of the owner's own tick, only where the page cannot see it
   steps: OpenStep[];
+  later?: boolean; // an extra: nothing on it stands between today and the first client
 };
 
 const SECRETS = "https://supabase.com/dashboard/project/_/functions/secrets";
 export const planPaymentEvents = ["invoice.paid", "invoice.payment_failed", "invoice.payment_action_required", "invoice.created", "customer.subscription.created", "customer.subscription.updated", "customer.subscription.deleted", "charge.refunded", "charge.dispute.created"] as const;
 export const aiSecretNames = ["NXQ_AI_MODEL_PROVIDER_TOKEN"] as const; // the key is enough for Claude; the other settings of the switch are for an AI of our own (docs/AI_SWITCH.md)
+
+// A draft function reads them (docs/drafts/functions/receptionist-call-webhook).
+export const receptionistSecrets = {
+  NXQ_RECEPTIONIST_PROVIDER_KEY: "Telnyx's API key", NXQ_RECEPTIONIST_WEBHOOK_SECRET: "Telnyx's public key, it stands next to the API keys", NXQ_RECEPTIONIST_AI_KEY: "the Claude key for calls",
+  NXQ_RECEPTIONIST_PROVIDER: "the word telnyx", NXQ_RECEPTIONIST_PORTAL_URL: "the address clients log in at", NXQ_RECEPTIONIST_ESTIMATED_CENTS_PER_MINUTE: "the most a minute may cost, in cents, like 10",
+} as const;
 
 const record = (value: unknown): Record<string, unknown> => (value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {});
 const ownAddress = (host: string) => host !== "" && !/(^|\.)netlify\.app$|^localhost$|^127\.|^\[/.test(host);
@@ -136,11 +143,28 @@ export function openItems(facts: OpenFacts): OpenItem[] {
       now: facts.checks ? `${green} of ${needed.length} checks are green.` : "The checks could not be read.",
       steps: [{ text: "Tell Claude you want to open. It starts the tests, you approve them." }, { text: "See every check, and give your final OK there.", href: "/owner/launch-readiness" }],
     },
+    {
+      key: "receptionist", title: "AI receptionist", money: true, later: true, state: "unknown", tick: "A real test call worked, start to finish",
+      why: "It answers a client's phone, takes messages and writes down appointment wishes. You can open without it.",
+      now: "It is built and switched off. It has only had pretend calls.",
+      steps: [
+        { text: "Tell Claude yes to its database updates, one at a time (60, then 84 for clients' own calendars). Claude then puts the server part and the pages online, still switched off." },
+        { text: "Telnyx (the phone company): make an account, add a little money, set a spending limit, and make an API key.", href: "https://portal.telnyx.com" },
+        { text: "Claude Console: make a second key, only for calls, with its own monthly limit. Telnyx gets this one, never your main key.", href: "https://platform.claude.com/settings/keys" },
+        { text: "Supabase, Edge Functions, Secrets: these six.", href: SECRETS, names: Object.keys(receptionistSecrets), put: receptionistSecrets },
+        { text: "Receptionist page: press \"Set up the phone side\". It creates everything else at Telnyx for you.", href: "/owner/receptionist" },
+        { text: "Telnyx: buy one number and point it at \"Terium receptionist\". Then type that number in on your Receptionist page, for a test business." },
+        { text: "Have a lawyer read the words it opens every call with, and the rules for recording. It records nothing." },
+        { text: "Supabase, same place: one more, to switch the calls on. Then switch it on for the test business and call it from a company phone.", href: SECRETS, names: ["NXQ_RECEPTIONIST_ENABLED"], put: { NXQ_RECEPTIONIST_ENABLED: "the word true" } },
+        { text: "Clients set the rest up themselves: what it does, their hours, and their calendar. A calendar by link needs no key from you. \"Sign in with Google\" is one more step, free, and can come later: ask Claude." },
+      ],
+    },
   ];
   return items.map((item) => (item.tick && facts.ticks.includes(item.key) ? { ...item, state: "done", now: "You ticked this one." } : item));
 }
 
-export function openHeadline(items: OpenItem[]): { left: number; next: OpenItem | null; text: string } {
+export function openHeadline(all: OpenItem[]): { left: number; next: OpenItem | null; text: string } {
+  const items = all.filter((item) => !item.later);
   const open = items.filter((item) => item.state !== "done");
   if (!open.length) return { left: 0, next: null, text: "Everything on this list is done. You can open." };
   return { left: open.length, next: open[0], text: `${items.length - open.length} of ${items.length} done. Next: ${open[0].title}.` };

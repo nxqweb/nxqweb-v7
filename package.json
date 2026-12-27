@@ -21,6 +21,7 @@
     "test:public-pages": "node scripts/test-public-pages.mjs",
     "test:client-basics": "node scripts/test-client-basics.mjs",
     "test:nightly-backup": "node scripts/test-nightly-backup.mjs",
+    "test:receptionist-call-local": "node scripts/test-receptionist-call-local.mjs",
     "test:backup-restore-local": "node scripts/test-backup-restore-local.mjs",
     "test:staff-logins": "node scripts/test-staff-logins.mjs",
     "test:two-step": "node scripts/test-two-step.mjs",

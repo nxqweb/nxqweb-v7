@@ -92,7 +92,11 @@ begin
   r2 := public.nxq_receptionist_finish_call((r->>'call_id')::uuid, 40, 'booking_requested', 'Wants a visit', 'Robin Caller', '+15561119002', 'Visit', 'normal', now() + interval '2 days', 5);
   select id into ev from public.client_calendar_events where client_id = c1 and source = 'call' and external_id = r->>'call_id' and title = 'Asked by phone: Robin Caller' and not blocks_booking;
   if ev is null or r2->>'outcome' <> 'booking_requested' or r2->>'lead_id' is null or r2->>'booking_request_id' is not null then raise exception 'the wish is not on the calendar: %', r2; end if;
-  if jsonb_array_length(pg_temp.run_as(u1, 'select public.client_my_receptionist_calls(''bookings'')')::jsonb) <> 1 then raise exception 'the wish is missing from the bookings list'; end if;
+  r2 := pg_temp.start('+15561119004', 'tab-wish-same-time');
+  perform public.nxq_receptionist_finish_call((r2->>'call_id')::uuid, 40, 'booking_requested', 'Wants a visit', 'Second Caller', '+15561119004', 'Visit', 'normal', now() + interval '2 days', 5);
+  if not exists (select 1 from public.client_calendar_events where client_id = c1 and source = 'call' and title = 'Asked by phone, time is taken: Second Caller') then raise exception 'two wishes at the same time look free'; end if;
+  delete from public.client_calendar_events where client_id = c1 and title like '%Second Caller';
+  if jsonb_array_length(pg_temp.run_as(u1, 'select public.client_my_receptionist_calls(''bookings'')')::jsonb) <> 2 then raise exception 'the wish is missing from the bookings list'; end if;
   if pg_temp.run_as(u2, format('select public.client_delete_my_calendar_event(%L)::text', ev)) not like '%Event not found%' then raise exception 'another business deleted it'; end if;
   perform pg_temp.run_as(u1, format('select public.client_delete_my_calendar_event(%L)::text', ev)); if exists (select 1 from public.client_calendar_events where id = ev) then raise exception 'the wish could not be deleted'; end if;
   -- bookings switched off: the same call is a plain message

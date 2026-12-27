@@ -1,5 +1,8 @@
 # NXQX AI Receptionist: plan (written 2026-12-02, plan only: nothing built, nothing bought, nothing applied)
 
+> **State 2026-12-27: built, tested with pretend calls, switched off.** The parts: the server side and its plug-in list (`docs/drafts/functions/receptionist-call-webhook/README.md`), the client's calendar
+> (`docs/drafts/functions/calendar-connect/README.md`), database drafts 60 and 84, the client's setup steps (`/client/receptionist?part=setup`), and the owner's list on `/owner/ready-to-open`. The text below is the first plan.
+
 Owner goal (restated 2026-11-26): NXQX runs a business's whole digital life as one ecosystem. The AI receptionist answers the business's phone and links into
 the website, the client portal, leads and bookings. Built so that only the provider account and the AI key have to be plugged in.
 Decisions already on record: not part of the June launch; extra-minute price is tested later (no price is written here on purpose); a small demo-minutes test spend is

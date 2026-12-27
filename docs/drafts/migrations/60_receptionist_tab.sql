@@ -35,6 +35,8 @@ alter table public.receptionist_calls
   add column if not exists passed_on_at timestamptz;
 
 -- The global number was "one live call for everybody". It is now only the ceiling over all businesses together.
+-- Names and ids at the phone company, written by the server when the owner presses "Set up the phone side". No key and nothing secret.
+alter table public.receptionist_global_settings add column if not exists phone_setup jsonb check (phone_setup is null or jsonb_typeof(phone_setup) = 'object');
 alter table public.receptionist_global_settings drop constraint if exists receptionist_global_settings_max_concurrent_calls_check;
 alter table public.receptionist_global_settings add constraint receptionist_global_settings_max_concurrent_calls_check check (max_concurrent_calls between 0 and 500);
 update public.receptionist_global_settings set max_concurrent_calls = 20 where singleton and not enabled and max_concurrent_calls = 1;
@@ -313,10 +315,13 @@ begin
         time_taken := public.nxq_booking_peak_load(workspace.id, target_requested_start, target_requested_start + interval '60 minutes') >= workspace.parallel_slots;
       elsif workspace_count = 0 and time_ok then
         -- No booking page: the wish goes straight on the business's own calendar. It blocks nothing until the business says so.
+        -- Something else at that time (their own entry, a connected calendar, an earlier wish) is said in the title, so nobody confirms two at once by mistake.
+        time_taken := exists (select 1 from public.client_calendar_events e where e.client_id = call_row.client_id and (e.blocks_booking or e.source = 'call')
+                              and e.starts_at < target_requested_start + interval '60 minutes' and e.ends_at > target_requested_start);
         insert into public.client_calendar_events(client_id, source, external_id, title, starts_at, ends_at, blocks_booking)
-        values (call_row.client_id, 'call', call_row.id::text, left('Asked by phone: ' || coalesce(name_value, phone, 'a caller'), 120), target_requested_start, target_requested_start + interval '60 minutes', false)
+        values (call_row.client_id, 'call', call_row.id::text, left(case when time_taken then 'Asked by phone, time is taken: ' else 'Asked by phone: ' end || coalesce(name_value, phone, 'a caller'), 120), target_requested_start, target_requested_start + interval '60 minutes', false)
         on conflict (client_id, source, external_id) do nothing;
-        lead_meta := jsonb_build_object('requested_start', target_requested_start, 'on_calendar', true);
+        lead_meta := jsonb_build_object('requested_start', target_requested_start, 'on_calendar', true, 'time_taken', time_taken);
       else
         outcome_value := 'lead_created';
         lead_meta := jsonb_build_object('booking_request_skipped', case when workspace_count <> 1 then 'no_single_workspace' else 'no_valid_time' end,

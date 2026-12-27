@@ -36,6 +36,10 @@ for (const width of [390, 1280]) {
   ok(`${width}: Stripe says what is there and gives the exact webhook address`, /1 has a test link/.test(stripe) && /Stripe messages arrive here/.test(stripe) && /mock\.supabase\.co\/functions\/v1\/ingest-stripe-webhook/.test(stripe));
   ok(`${width}: no sideways scroll`, !(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)));
   if (process.env.SHOT) await page.getByTestId("ready-stripe").screenshot({ path: `${process.env.SHOT}/ready-stripe-${width}.png` });
+  ok(`${width}: the receptionist stands under "later" and names its keys`, await page.getByRole("heading", { name: "Later, when you want it" }).isVisible());
+  await page.getByTestId("ready-receptionist").locator("summary").click();
+  ok(`${width}: with every key it needs`, /NXQ_RECEPTIONIST_PROVIDER_KEY[\s\S]*NXQ_RECEPTIONIST_ENABLED/.test(await page.getByTestId("ready-receptionist").innerText()));
+  if (process.env.SHOT) await page.getByTestId("ready-receptionist").screenshot({ path: `${process.env.SHOT}/ready-receptionist-${width}.png` });
   await page.getByTestId("ready-hosting").locator("summary").click(); await page.getByLabel("Both are on a paid plan").check();
   ok(`${width}: a tick counts`, /^1 of 10/.test(await page.getByTestId("ready-headline").innerText()) && (await page.getByTestId("ready-hosting").getAttribute("data-state")) === "done");
   await page.reload(); await page.getByTestId("ready-headline").waitFor();

@@ -9,7 +9,7 @@ and the booking page do not offer a time that is taken somewhere else.
 | Private calendar link (Google, Apple, Outlook) | Copies one link out of their calendar and pastes it | Nothing: no key, no account |
 | Sign in with Google | Presses one button and says yes at Google | A free Google Cloud project with two keys |
 
-The link way only reads. Signing in at Google also writes the appointments from Terium into one calendar of its own ("Terium"), and looks fresher: a link can lag hours behind, up to about a day.
+The link way only reads. Signing in at Google also writes the appointments from Terium into one calendar of its own ("Terium bookings"), and looks fresher: a link can lag hours behind, up to about a day.
 
 ## Rules it keeps (checked 2026-12-27 against Google's page for apps that use AI)
 - **Plain code syncs, the AI never does.** The assistant on the phone is not told what is in the calendar, not even that a time is taken; our database marks such a wish "time taken" afterwards.

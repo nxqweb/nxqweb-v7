@@ -23,8 +23,9 @@ check("a tick counts only where the page cannot see it", by({ ticks }).hosting.s
 const all = openItems({ ...nothing, host: "example.com", links: three(false), stripeHeard: true, checks: [...ai("ready", true).checks, { check_key: "x", required: true, status: "ready" }], backup: "good", twoStep: true, legalApproved: true, ticks });
 check("when all is done it says so", openHeadline(all).left === 0 && openHeadline(all).next === null && /You can open/.test(openHeadline(all).text));
 
+check("the receptionist is an extra: it never stands in the way of opening, and says what it needs", (() => { const item = all.find((one) => one.key === "receptionist"); return item.later === true && item.state === "unknown" && item.steps.length >= 8 && by({ ticks: ["receptionist"] }).receptionist.state === "done"; })());
 const read = (file) => fs.readFileSync(file, "utf8");
-const functions = fs.readdirSync("supabase/functions", { recursive: true }).filter((file) => /\.(ts|mjs)$/.test(file)).map((file) => read(`supabase/functions/${file}`)).join("\n");
+const functions = ["supabase/functions", "docs/drafts/functions/receptionist-call-webhook"].flatMap((dir) => fs.readdirSync(dir, { recursive: true }).filter((file) => /\.(ts|mjs)$/.test(file)).map((file) => read(`${dir}/${file}`))).join("\n");
 const names = openItems(nothing).flatMap((item) => item.steps.flatMap((step) => step.names ?? []));
 check("every secret named on the page is one a function reads", names.filter((name) => /^[A-Z_]+$/.test(name)).length >= 8 && names.filter((name) => /^[A-Z_]+$/.test(name)).every((name) => functions.includes(`"${name}"`)) && aiSecretNames.length === 1);
 const webhook = read("supabase/functions/ingest-stripe-webhook/index.ts");

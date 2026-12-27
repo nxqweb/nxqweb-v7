@@ -14,13 +14,18 @@ built behind a provider-neutral adapter so the owner's provider choice (plan sec
 ## Files
 | File | Purpose |
 |---|---|
-| `provider.ts` | The adapter interface, the PRETEND provider (HMAC signature, replay window) and the registry (only `pretend` can be selected today) |
+| `provider.ts` | The adapter interface, the PRETEND provider (HMAC signature, replay window) and the registry (the real company is chosen in `pick.ts`) |
 | `core.ts` | All the rules, pure, with every outside call passed in |
 | `guard.ts` | Stops inside a call (2026-12-25): silence, the same words again and again, too many turns, another machine on the line, one hand-off per call. The vendor adapter must call it on every turn |
-| `telnyx.ts` | The adapter for one real phone company (2026-12-25), written from its public API description. NOT in the provider list, so it cannot be selected |
+| `telnyx.ts` | The adapter for one real phone company (2026-12-25), written from its public API description |
+| `pick.ts` | Which phone company answers, by its name in the settings (2026-12-27) |
+| `prepare.ts` | The owner's "Set up the phone side" button (2026-12-27): hands the phone company the AI key for calls, creates or renews the stored assistant and the phone app. Buys no number, places no call |
+| `setup.ts` | What the client set up (2026-12-27): what the assistant does, opening hours, subjects to stay away from, and the time a caller asked for in the business's own time zone |
 | `knowledge.ts` | What the receptionist knows: the website plan, the business's own answers and (only when open) Booking, as one capped fact list; prices cut out (2026-12-15) |
 | `index.ts` | The thin Edge handler. 503 unless `NXQ_RECEPTIONIST_ENABLED` is `true` |
 | `docs/drafts/migrations/14_ai_receptionist.sql` (+ `.test.sql`) | Settings, numbers, calls, append-only minute ledger and the service-role, owner and client functions |
+
+**The whole way, on one computer:** `NXQ_LOCAL_PG_OS_USER=postgres npm run test:receptionist-call-local` runs the real function against a real local database with a made-up phone company that signs its events: from ringing to the client's calendar, taken times, spam, the cost stop, used-up minutes (2026-12-27).
 
 Tests: `npm run test:receptionist` (`scripts/test-receptionist.mjs`, also in `npm run test:store`), the control run `npm run test:receptionist-control`, and the database test inside `npm run test:local-full-schema`.
 
@@ -49,16 +54,27 @@ Tested with made-up events only (`scripts/test-receptionist-phone.mjs`); every o
 - **Cost refused means a fixed message, not a forward.** Forwarding still costs phone minutes, and the cost cap exists to stop spending.
 - **Stuck calls keep their cost reservation** (the plan first said "release"; holding is the safe side because the provider may have charged).
 - **No transcript and no audio are stored in this draft.** Transcripts stay off until the owner decides retention (plan section 4).
-- **Booking:** a REQUEST is created only when the client has exactly one booking workspace and a future time was asked for; otherwise the lead carries the requested time in a note.
+- **Booking:** a REQUEST is created when the client has exactly one booking page and a future time was asked for. Without a booking page the wish goes onto the client's own calendar as unconfirmed, and its title says when the time is already taken (draft 60).
 - Caller numbers are not stored on the call row (only a one-way digest used for flood limits); the number lives once, on the lead.
 
 ## Adopting (every step is gated: needs the owner's explicit go in chat)
 1. Owner decisions (plan section 11) and the lawyer read of the disclosure wording and retention.
 2. Promote draft 14 to a real migration (number on approval; drafts 05 and 13 are waiting too); guarded staging apply (validate first; the owner types the phrase and clicks Approve).
 3. Copy this folder to `supabase/functions/receptionist-call-webhook/` (without test-only files), add the manifest entry and `[functions.receptionist-call-webhook]` with `verify_jwt = false` (the provider signs the request instead), write the real provider adapter, flip the "still a draft" checks, run `npm run test:ci-parity`.
-4. Guarded deploy.
-   Then add the adapter to `providers` in `provider.ts` (one line, with the stored assistant's id and this function's address) and change the two "cannot be selected" checks.
-5. Plug in (owner, by hand, test or demo mode only): the provider account and its OWN spending limit, function secrets `NXQ_RECEPTIONIST_WEBHOOK_SECRET` and the provider key, settings `NXQ_RECEPTIONIST_ENABLED`, `NXQ_RECEPTIONIST_PROVIDER`, `NXQ_RECEPTIONIST_ESTIMATED_CENTS_PER_MINUTE`; then the owner switch, one number, one test client, a minute cap. No value goes in chat, files or logs.
+4. Guarded deploy, then `phoneSetupOn = true` in `src/lib/receptionistPhoneSetup.ts`, the two gateways in `src/lib/receptionistConfig.ts`, and a site publish.
+5. Plug in (owner, by hand; the same list with links is on `/owner/ready-to-open`, "AI receptionist"). No value goes in chat, files or logs.
+
+   | Function secret | What goes in |
+   |---|---|
+   | `NXQ_RECEPTIONIST_PROVIDER_KEY` | the phone company's API key |
+   | `NXQ_RECEPTIONIST_AI_KEY` | a Claude key made only for calls, with its own monthly limit (the phone company gets this one, never the main key) |
+   | `NXQ_RECEPTIONIST_WEBHOOK_SECRET` | the phone company's public key |
+   | `NXQ_RECEPTIONIST_PROVIDER` | `telnyx` |
+   | `NXQ_RECEPTIONIST_PORTAL_URL` | the address of the client portal |
+   | `NXQ_RECEPTIONIST_ESTIMATED_CENTS_PER_MINUTE` | what a minute may cost at most |
+   | `NXQ_RECEPTIONIST_ENABLED` | `true`, last |
+
+   Then the button on `/owner/receptionist`, the company's own spending limit, one number pointed at "Terium receptionist", the owner switch, one test client, a minute cap.
 6. Demo-minutes test on a non-QA staging client; read the call record, the ledger and the cost reconciliation. Roll back by switching the code switch or the owner switch off.
 
 ## NOT built
