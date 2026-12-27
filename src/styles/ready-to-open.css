@@ -1,0 +1,14 @@
+.ready-item > summary { display: flex; align-items: center; gap: 12px; min-height: 44px; cursor: pointer; list-style: none; }
+.ready-item > summary::-webkit-details-marker { display: none; }
+.ready-item > summary svg { flex: none; }
+.ready-item[data-state="done"] > summary svg { color: #4ade80; }
+.ready-item[data-state="started"] > summary svg { color: #fbbf24; }
+.ready-title { display: grid; gap: 2px; flex: 1; min-width: 0; }
+.ready-state { flex: none; font-size: 0.85rem; font-weight: 600; }
+.ready-item p { margin: 14px 0 0; }
+.ready-item ol { display: grid; gap: 10px; margin: 12px 0 0; padding-left: 22px; overflow-wrap: anywhere; }
+.ready-item ol a { text-decoration: underline; }
+.ready-names { display: grid; gap: 4px; margin: 6px 0 0; padding-left: 18px; }
+.ready-tick { display: flex; align-items: center; gap: 10px; min-height: 44px; margin-top: 12px; cursor: pointer; }
+.ready-tick input { width: 20px; height: 20px; }
+.ready-title .subtle { font-weight: 400; }

@@ -85,6 +85,7 @@ const OwnerExceptionCenter = named(() => import("./pages/OwnerExceptionCenter"),
 const OwnerFiles = named(() => import("./pages/OwnerFiles"), "OwnerFiles");
 const OwnerGrowthCenter = named(() => import("./pages/OwnerGrowthCenter"), "OwnerGrowthCenter");
 const OwnerLaunchReadiness = named(() => import("./pages/OwnerLaunchReadiness"), "OwnerLaunchReadiness");
+const OwnerReadyToOpen = named(() => import("./pages/OwnerReadyToOpen"), "OwnerReadyToOpen");
 const OwnerPlanChanges = named(() => import("./pages/OwnerPlanChanges"), "OwnerPlanChanges");
 const OwnerStoreLook = named(() => import("./pages/OwnerStoreLook"), "OwnerStoreLook");
 const OwnerReceptionist = named(() => import("./pages/OwnerReceptionist"), "OwnerReceptionist");
@@ -141,6 +142,7 @@ function PageRoutes() {
   if (path === "/owner/providers") return <OwnerProtectedRoute><OwnerProviderHealth /></OwnerProtectedRoute>;
   if (path === "/owner/automation-health") return <OwnerProtectedRoute><OwnerAutomationHealth /></OwnerProtectedRoute>;
   if (path === "/owner/launch-readiness") return <OwnerProtectedRoute><OwnerLaunchReadiness /></OwnerProtectedRoute>;
+  if (path === "/owner/ready-to-open") return <OwnerProtectedRoute><OwnerReadyToOpen /></OwnerProtectedRoute>;
   if (path === "/owner/growth") return <OwnerProtectedRoute><OwnerGrowthCenter /></OwnerProtectedRoute>;
   if (path === "/owner/sales") return <OwnerProtectedRoute><OwnerSalesPipeline /></OwnerProtectedRoute>;
   if (path === "/owner/outreach-card") return <OwnerProtectedRoute><OwnerOutreachCard /></OwnerProtectedRoute>;

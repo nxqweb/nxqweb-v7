@@ -297,6 +297,7 @@ export function OwnerCommandCenter() {
         <a href="/owner/automation-health">Automation health</a>
         <a href="/owner/providers">Provider health</a>
         <a href="/owner/exceptions">Exception center</a>
+        <a href="/owner/ready-to-open">Ready to open</a>
         <a href="/owner/launch-readiness">Launch readiness</a>
         <a href="/owner/sales">Sales pipeline</a>
         <a href="/owner/outreach-card">Outreach card</a>

@@ -27,7 +27,8 @@ export const ownerLinks: OwnerLink[] = [
   { href: "/owner/exceptions", label: "Problems", hint: "What automation could not finish" },
   { href: "/owner/automation-health", label: "Automation health", hint: "Background jobs" },
   { href: "/owner/providers", label: "Outside services", hint: "Services we depend on" },
-  { href: "/owner/launch-readiness", label: "Launch readiness", hint: "What is left before launch" },
+  { href: "/owner/ready-to-open", label: "Ready to open", hint: "What is missing before real clients, and where it goes" },
+  { href: "/owner/launch-readiness", label: "Launch checks", hint: "Every technical check, one by one" },
   { href: "/owner/netlify-budget", label: "Build limit", hint: "Website builds left" },
   { href: "/owner/product-families", label: "Website kinds", hint: "Which products are ready" },
 ];
