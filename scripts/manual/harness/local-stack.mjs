@@ -53,6 +53,7 @@ function build() {
     if (file.startsWith("197_")) sql = `select vault.create_secret('https://disposable-local-placeholder.supabase.co/functions/v1/provision-project-infrastructure','nxq_automation_edge_url','walk');\nselect vault.create_secret('walk-worker','nxq_automation_worker_token','walk');\n${sql}`;
     try { psql(sql, { tx: true }); } catch (error) { throw new Error(`${file}: ${error.message}`); }
   }
+  psql(`select vault.create_secret('https://disposable-local-placeholder.supabase.co/functions/v1','nxq_runtime_function_base_url','walk') where not exists (select 1 from vault.secrets where name = 'nxq_runtime_function_base_url');`);
   psql(`update vault.secrets set secret = replace(secret, 'https://disposable-local-placeholder.supabase.co', '${base}');`);
   // PostgREST hands over the login as one JSON setting, like the hosted database; the stand-ins of the schema test read the older single settings.
   psql(`create or replace function auth.jwt() returns jsonb language sql stable as $$ select coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb $$;
