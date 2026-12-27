@@ -3,6 +3,9 @@
 Everyday cases only. For big incidents (a leaked key, a defaced site, lost data) use `docs/ROLLBACK_AND_EMERGENCY_PLAN.md` and `docs/BACKUP_AND_RESTORE.md`. Owner screens named here exist in the app under `/owner/...`; a card that is new may need the next site deploy before it shows (see `docs/PLUG_IN_CHECKLIST.md`).
 Rules that always apply: answer honestly; never promise a response time, uptime, sales or results; never invent a reason, a review or a number; secret values never go in a message, screenshot or ticket; when unsure, say "let me check and come back to you" and then do.
 
+## What clients can solve by themselves first
+Help on every client page answers about 50 common questions right away (`supabase/functions/_shared/help-answers.ts`), and offers a person for the rest. If the same question reaches you twice, add its answer there. A message that starts with `[Assistant question]` names the page the client was on and what Help already told them.
+
 ## Who sees what
 | Where | What it is for |
 |---|---|

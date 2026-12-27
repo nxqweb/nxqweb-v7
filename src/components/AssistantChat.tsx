@@ -1,8 +1,11 @@
-import { useId, useRef, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import { Bot, Send, UserRound } from "lucide-react";
+import { askHelpAi } from "../lib/portalHelpAi";
+import { portalHelpAiOn } from "../lib/portalHelpConfig";
+import { supabase } from "../lib/supabaseClient";
 import { answerById, answerQuestion, maxTeamQuestionLength, personMessage, teamMessage, type AssistantChoice, type AssistantLink, type AssistantReply } from "../lib/assistantAnswers";
 
-type Turn = { id: number; from: "you" | "assistant"; text: string; link?: AssistantLink; offerTeam?: string; offerPerson?: string; told?: string | null; choices?: AssistantChoice[] };
+type Turn = { id: number; from: "you" | "assistant"; text: string; link?: AssistantLink; offerTeam?: string; offerPerson?: string; told?: string | null; ai?: boolean; thinking?: boolean; choices?: AssistantChoice[] };
 
 // Ask-the-assistant chat for the client portal. Instant answers come from a prepared list (see assistantAnswers.ts). Only when the client presses
 // "Send to the Terium team" does anything leave the screen, and it goes through the normal portal message, so the team reply shows in Message history.
@@ -19,15 +22,31 @@ export function AssistantChat({ canSend, suggestions, sendToTeam, plain = false,
   const nextId = useRef(1);
   const logRef = useRef<HTMLDivElement | null>(null);
 
+  // The newest message is always in view: all of it when it fits, otherwise from its first line.
+  useLayoutEffect(() => {
+    const log = logRef.current, newest = log?.lastElementChild;
+    if (log && newest) log.scrollTop += newest.getBoundingClientRect().top - log.getBoundingClientRect().top;
+  }, [turns]);
+  const asTurn = (id: number, question: string, reply: AssistantReply): Turn => ({ id, from: "assistant", text: reply.text, link: reply.link, offerTeam: reply.offerTeam ? question : undefined, offerPerson: !reply.offerTeam && reply.matched ? question : undefined, told: reply.matched, choices: reply.choices });
+
   function ask(question: string, known?: AssistantReply) {
     const clean = question.trim();
     if (!clean) return;
     const reply = known ?? answerQuestion(clean);
     const youId = nextId.current++;
     const botId = nextId.current++;
-    setTurns((current) => [...current, { id: youId, from: "you", text: clean }, { id: botId, from: "assistant", text: reply.text, link: reply.link, offerTeam: reply.offerTeam ? clean : undefined, offerPerson: !reply.offerTeam && reply.matched ? clean : undefined, told: reply.matched, choices: reply.choices }]);
+    // The prepared list comes first and is free. The AI helper is asked only when it is switched on and the list has no sure answer.
+    const useAi = portalHelpAiOn && supabase && !known && !reply.sure && clean.length > 2;
+    setTurns((current) => [...current, { id: youId, from: "you", text: clean }, useAi ? { id: botId, from: "assistant", text: "Let me look…", thinking: true } : asTurn(botId, clean, reply)]);
     setDraft("");
-    window.setTimeout(() => { const el = logRef.current; if (el) el.scrollTop = el.scrollHeight; }, 0);
+    if (!useAi) return;
+    const earlier = turns.filter((turn) => turn.from === "you").map((turn) => turn.text);
+    void askHelpAi(supabase!, clean, earlier).then((found) => {
+      const next: Turn = found.kind === "answer"
+        ? { id: botId, from: "assistant", text: found.text, ai: true, link: found.topic ? answerById(found.topic).link : undefined, offerPerson: clean, told: found.topic }
+        : found.kind === "person" ? { id: botId, from: "assistant", text: "This one is for a person. I can send it to the Terium team, and they reply in your messages on the start page.", offerTeam: clean } : asTurn(botId, clean, reply);
+      setTurns((current) => current.map((turn) => (turn.id === botId ? next : turn)));
+      });
   }
 
   async function send(turn: Turn) {
@@ -52,7 +71,6 @@ export function AssistantChat({ canSend, suggestions, sendToTeam, plain = false,
     const botId = nextId.current++;
     setTurns((current) => [...current, { id: youId, from: "you", text: clean }, { id: botId, from: "assistant", text: ok ? "Sent to the Terium team. A person reads it and replies in your messages on the start page." : "I could not send that just now. Nothing was sent. Please try again in a moment." }]);
     if (ok) setDraft("");
-    window.setTimeout(() => { const el = logRef.current; if (el) el.scrollTop = el.scrollHeight; }, 0);
   }
 
   function submit() { if (mode === "person") void sendToPerson(draft); else ask(draft); }
@@ -69,6 +87,7 @@ export function AssistantChat({ canSend, suggestions, sendToTeam, plain = false,
           <div key={turn.id} className={`assistant-turn assistant-${turn.from}`}>
             <span className="assistant-who">{turn.from === "you" ? <><UserRound size={14} /> You</> : <><Bot size={14} /> Assistant</>}</span>
             <p>{turn.text}</p>
+            {turn.ai ? <small className="subtle">Written by AI. It can be wrong.</small> : null}
             {turn.link ? <a className="icon-btn" href={turn.link.href}>{turn.link.label}</a> : null}
             {turn.choices ? <div className="assistant-choices">{turn.choices.map((choice) => <button className="icon-btn" key={choice.id} onClick={() => ask(choice.title, answerById(choice.id))} type="button">{choice.title}</button>)}</div> : null}
             {turn.offerTeam ? <button className="wide-btn" type="button" disabled={!canSend || sendingId !== null || sentIds.includes(turn.id)} onClick={() => void send(turn)}>{sentIds.includes(turn.id) ? "Sent to the team" : sendingId === turn.id ? "Sending..." : "Send this to the Terium team"}</button> : null}

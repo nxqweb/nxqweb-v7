@@ -89,6 +89,18 @@ await page.getByRole("button", { name: "What is SEO?" }).first().click();
 ok("the ? button shows the meaning and Escape hides it", (await page.getByRole("note").filter({ hasText: "search engine optimization" }).count()) === 1);
 await page.keyboard.press("Escape");
 ok("pressing Escape on the ? hides it again", (await page.getByRole("note").filter({ hasText: "search engine optimization" }).count()) === 0);
+// The AI helper, switched on in this browser only, with a pretend answer from the server
+await page.route("**/src/lib/portalHelpConfig.ts*", async (route) => { const real = await route.fetch(); const text = await real.text(); if (!text.includes("portalHelpAiOn = false")) throw new Error("The switch was not found"); await route.fulfill({ response: real, body: text.replace("portalHelpAiOn = false", "portalHelpAiOn = true") }); });
+const aiAsked = []; let aiSays = { ok: true, kind: "answer", text: "Your store is not open yet, so shoppers cannot see it. Press Open on Live store.", topic: "open-store" };
+await page.route("**/functions/v1/answer-portal-help", (route) => { if (route.request().method() === "OPTIONS") return route.fulfill({ status: 200, headers: cors, body: "" }); aiAsked.push(route.request().postDataJSON().question); return route.fulfill({ status: 200, contentType: "application/json", headers: cors, body: JSON.stringify(aiSays) }); });
+await page.goto(base + "/client", { waitUntil: "networkidle" }); await page.getByTestId("report-problem-open").click();
+const box = page.getByTestId("portal-help"); const say = async (words) => { await box.getByLabel("Your question").fill(words); await page.keyboard.press("Enter"); await page.waitForTimeout(500); return box.locator(".assistant-assistant").last(); };
+await say("What is SEO?"); ok("AI on: a question the list knows never reaches the AI", aiAsked.length === 0);
+const written = await say("nobody can find my little shop online, what is wrong"); ok("AI on: other questions do, and the reply says that AI wrote it, with our own page button and a way to a person", aiAsked.length === 1 && /Written by AI/.test(await written.innerText()) && (await written.getByRole("link", { name: "Open Live store" }).count()) === 1 && /send my question to a person/.test(await written.innerText()));
+ok("the newest answer is in view, not cut off below", await box.locator(".assistant-log").evaluate((log) => { const a = log.getBoundingClientRect(), b = log.lastElementChild.getBoundingClientRect(); return b.bottom <= a.bottom + 1 || Math.abs(b.top - a.top) <= 1; }));
+if (process.env.OUT) await page.screenshot({ path: `${process.env.OUT}/help-ai.png` });
+aiSays = { ok: true, kind: "person" }; ok("AI on: what only a person can do is offered to a person", /for a person/.test(await (await say("this went wrong and i am really unhappy about it")).innerText()));
+aiSays = { ok: false }; ok("AI on: when the AI cannot answer, the normal answer is there", /Terium team/.test(await (await say("purple elephants dancing slowly")).innerText()));
 ok("no page errors happened", errors.length === 0, errors.join(" | "));
 await browser.close();
 console.log(failCount ? `\n${failCount} FAILED` : "\nAll browser checks passed");

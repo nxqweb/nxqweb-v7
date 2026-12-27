@@ -5,8 +5,9 @@ import { tokens } from "../../supabase/functions/_shared/assistant-match.mjs";
 import { faq, type AssistantLink, type FaqEntry } from "./assistantFaq.ts";
 export { faq, type AssistantLink, type FaqEntry };
 export type AssistantChoice = { id: string; title: string };
+/** `sure`: the client's own words fit the prepared answer well. Only then the AI helper (when it is on) is not asked. */
 /** `choices`: the assistant is not sure and asks which one is meant, instead of guessing. */
-export type AssistantReply = { text: string; link?: AssistantLink; offerTeam: boolean; matched: string | null; choices?: AssistantChoice[] };
+export type AssistantReply = { text: string; link?: AssistantLink; offerTeam: boolean; matched: string | null; choices?: AssistantChoice[]; sure?: boolean };
 
 const normalize = (text: string) => ` ${text.toLowerCase().replace(/[^a-z0-9.\s]/g, " ").replace(/\s+/g, " ").trim()} `;
 
@@ -62,10 +63,10 @@ export function answerQuestion(question: string): AssistantReply {
   const asked = normalize(question.replace(/['’]/g, ""));
   if (asked.trim().length < 2) return { text: "Type your question and I will do my best to help.", offerTeam: false, matched: null };
   const same = faq.find((entry) => entry.title && normalize(entry.title.replace(/['’]/g, "")) === asked);
-  if (same) return answered(same);
+  if (same) return { ...answered(same), sure: true };
   const fixed = repaired(asked);
   const top = bestPhrase(asked) ?? bestPhrase(fixed);
-  if (top) return answered(top);
+  if (top) return { ...answered(top), sure: Boolean(top.needsTeam) || score(fixed, top) >= 2 };
   const choices = closeOnes(fixed);
   if (choices.length) return { text: "I am not sure what you mean. Is it one of these? If not, I can send your question to the Terium team.", offerTeam: true, matched: null, choices };
   return { text: noAnswerText, offerTeam: true, matched: null };
