@@ -1,3 +1,4 @@
+-- 356 (promoted from draft 85, owner yes 2026-12-27; NOT applied until the guarded staging run)
 -- Two owner saves always failed on the hosted database: "Ask the client to look first" (/owner/exceptions) and the payment links (/owner/billing).
 -- Why: every request that comes in through the website is refused when it changes rows without saying which ones ("UPDATE requires a WHERE clause"). Both settings tables hold exactly
 -- one row, and both saves left the WHERE out. The database a test runs on did not have that rule, so the tests were green.

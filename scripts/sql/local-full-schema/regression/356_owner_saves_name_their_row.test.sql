@@ -1,4 +1,4 @@
--- Sidecar test for draft 85 (the two owner saves that forgot their WHERE). Rolled-back transaction. Must end by selecting DRAFT_TEST_OK.
+-- Regression test for migration 356 (promoted from draft 85; the two owner saves that forgot their WHERE). Rolled-back transaction. Must end by selecting DRAFT_TEST_OK.
 begin;
 insert into auth.users(id,instance_id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data) values
  ('eeeeeeee-0000-0000-0000-0000000085a1','00000000-0000-0000-0000-000000000000','authenticated','authenticated','saves-client@synthetic.invalid','',now(),'{}','{"business_name":"Saves Client","product_family_slug":"business"}'),
