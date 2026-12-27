@@ -29,6 +29,7 @@ import { withTwoStep } from "../_shared/two-step.ts";
 import { oneSiteKey, PUBLIC_ONLY_KEY } from "../_shared/one-site-key.mjs";
 import { removePhotoDetails } from "../_shared/photo-privacy.mjs";
 import { publicKey, serverKey } from "../_shared/database-keys.ts";
+import { buildLimitOver, waitForBuildLimit } from "../_shared/build-limit.ts";
 
 type AutomationJob = {
   id: string;
@@ -1070,9 +1071,11 @@ Deno.serve(async (request) => {
       target_result: result,
     });
     if (completed.error) throw new Error(completed.error.message);
+    await buildLimitOver(admin, job);
     return response({ ok: true, job_id: job.id, ...result });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unknown Business website build failure.";
+    if (await waitForBuildLimit(admin, job, workerName, message)) return response({ ok: true, job_id: job.id, deferred: true, blocker: "monthly_build_limit" });
     const billingBlocker = providerBillingBlockReason(message);
     if (billingBlocker) {
       const deferred = await admin.rpc("defer_external_automation_job_v2", {

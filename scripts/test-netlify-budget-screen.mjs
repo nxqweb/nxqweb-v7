@@ -96,6 +96,22 @@ check("the page never mentions a secret, a key or the service role", !/service_r
 const app = read("src/App.tsx");
 check("/owner/netlify-budget is behind the owner login", /path === "\/owner\/netlify-budget"\) return <OwnerProtectedRoute><OwnerNetlifyBudget \/><\/OwnerProtectedRoute>/.test(app) && app.includes('import("./pages/OwnerNetlifyBudget")'));
 check("the owner portal links to the build limit screen", read("src/pages/OwnerPortal.tsx").includes('href="/owner/netlify-budget"'));
+// The limit is reached: the build waits, keeps its tries, and the owner hears about it once (supabase/functions/_shared/build-limit.ts).
+{
+  const { buildLimitOver, buildLimitReason, LIMIT_ITEM, waitForBuildLimit } = await import("../supabase/functions/_shared/build-limit.ts");
+  const said = "NETLIFY_BUDGET_BLOCKER: Cycle build limit reached (12).";
+  const pretend = (open) => { const calls = []; const admin = { rpc: async (name, args) => { calls.push([name, args]); return { error: null }; },
+    from: () => { const chain = { then: (done) => done({ data: open ? [{ id: "e" }] : [], error: null }) }; for (const step of ["select", "eq", "in", "limit"]) chain[step] = () => chain; for (const step of ["insert", "update"]) chain[step] = (row) => { calls.push([step, row]); return chain; }; return chain; } }; return { admin, calls }; };
+  const job = { id: "j", client_id: "c", project_id: "p", lock_token: "t" };
+  check("every sentence the database says no with is one of ours, anything else is not", [...read("supabase/migrations/234_netlify_deployment_credit_guard.sql").matchAll(/'(NETLIFY_BUDGET_BLOCKER[^']*)'/g)].every(([, text]) => buildLimitReason(text)) && buildLimitReason("Netlify returned 500") === "" && !/NETLIFY|BLOCKER/.test(buildLimitReason(said)));
+  let p = pretend(false); let held = await waitForBuildLimit(p.admin, job, "w", said);
+  check("the job is put on hold with its own lease and the owner gets one open item", held && p.calls[0][0] === "defer_external_automation_job_v2" && p.calls[0][1].target_lock_token === "t" && p.calls[1][0] === "insert" && p.calls[1][1].escalation_type === LIMIT_ITEM && p.calls.length === 2);
+  p = pretend(true); await waitForBuildLimit(p.admin, job, "w", said); check("the owner is not told twice", p.calls.length === 1);
+  p = pretend(false); held = await waitForBuildLimit(p.admin, job, "w", "Netlify returned 500"); check("another problem fails as before", !held && p.calls.length === 0);
+  p = pretend(false); await waitForBuildLimit(p.admin, { ...job, lock_token: undefined }, "w", said); check("a worker without a lease uses the older hold function", p.calls[0][0] === "defer_external_provider_billing_job");
+  p = pretend(true); await buildLimitOver(p.admin, job); check("a build that goes through closes the item", p.calls[0][0] === "update" && p.calls[0][1].status === "resolved");
+  check("all three workers that build client websites use it", ["build-business-website", "promote-business-production", "build-business-seo-artifacts"].every((name) => { const code = read(`supabase/functions/${name}/index.ts`); return /await waitForBuildLimit\(admin, ?job, ?workerName, ?message\)/.test(code) && /await buildLimitOver\(admin, ?job\)/.test(code); }));
+}
 check("test:store runs this test", read("scripts/run-store-tests.mjs").includes('"test-netlify-budget-screen"'));
 
 console.log(failures ? `\n${failures} Netlify budget screen check(s) failed.` : "\nNetlify budget screen test passed.");
