@@ -35,7 +35,7 @@ async function open(path, { tables = {}, rpc = {}, width = 390, mount = "" } = {
     } else if (url.includes("/rest/")) {
       const one = (route.request().headers().accept || "").includes("pgrst.object");
       const table = url.split("/rest/v1/")[1].split("?")[0];
-      const found = { clients: [row], projects: [{ id: "p1", client_id: "c1", website_status: "live" }], owner_users: [{ auth_user_id: user.id, id: "o1" }], ...tables }[table];
+      const found = { clients: [row], projects: [{ id: "p1", client_id: "c1", website_status: "live" }], owner_users: [{ auth_user_id: user.id, id: "o1" }], ...tables }[url.includes("qa_only=eq.true") ? "test_clients" : table];
       data = one ? found?.[0] ?? {} : found ?? [];
     }
     await route.fulfill({ status, contentType: "application/json", headers: cors, body: JSON.stringify(data) });
@@ -72,6 +72,19 @@ const run = {
     if (process.env.SHOT) await reader.screenshot({ path: `${process.env.SHOT}/data-file.png`, fullPage: true });
     ok("the file fits a phone", await noSideScroll(reader)); await reader.close();
     await t.done();
+  },
+  async ownerExceptions() {
+    const job = (id, more) => ({ source: "automation", id, client_id: "c1", business_name: "Dana Plumbing", severity: "high", status: "failed", title: "Automation retries exhausted", summary: "Netlify preview state lookup failed (401).", type: "website_check_preview", attempts: 5, max_attempts: 5, created_at: inDays(-2), ...more });
+    const list = { ...center, exceptions: [job("j1"), job("j2", { client_id: "t1", business_name: "Test Tree Service" }), job("j3", { status: "waiting_on_billing", severity: "warning", title: "Waiting on the client's plan or billing" })] };
+    const tables = { test_clients: [{ id: "t1" }], automation_escalations: [{ id: "e1", client_id: "t1", escalation_type: "client_file_security_alert", severity: "critical", status: "open", title: "Uploaded client file was quarantined", summary: "Not released.", created_at: inDays(-80), clients: { business_name: "Test Tree Service" } }] };
+    for (const width of [390, 1280]) {
+      const t = await open("/owner/exceptions", { width, tables, rpc: { ...ownerRpc, owner_exception_center: list } });
+      const count = t.page.locator("section.panel", { hasText: "Needs owner attention" }).first();
+      ok(`${width}: only the one thing the owner can act on is counted`, /^\s*1\s/.test(await count.innerText().catch(() => "")), await count.innerText().catch(() => "missing"));
+      ok(`${width}: the rest is still there, folded`, await t.page.getByText("Waiting by itself (1)").isVisible() && await t.page.getByText("Test accounts (2)").isVisible());
+      await t.page.getByText("Test accounts (2)").click(); ok(`${width}: and opens`, await t.page.getByText("Uploaded client file was quarantined").isVisible());
+      ok(`${width}: nothing sticks out`, await noSideScroll(t.page)); await t.shot(`owner-exceptions-${width}`); await t.done();
+    }
   },
   async ownerLooks() {
     let state = { ask_first: false, days: 3, waiting: [] };

@@ -1,67 +1,12 @@
 import { plainError } from "../lib/plainError";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { AlertTriangle, ArrowLeft, CheckCircle2, RefreshCcw, RotateCcw, ShieldAlert } from "lucide-react";
-import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
+import { type ExceptionItem } from "../lib/ownerExceptions"; // source: "maintenance" | "automation" | string
+import { readOwnerExceptions, type OwnerExceptions } from "../lib/ownerExceptionsRead";
+import { supabase } from "../lib/supabaseClient";
 import { OwnerChangeRequests } from "../components/OwnerChangeRequests";
 import { OwnerSiteLooks } from "../components/OwnerSiteLooks";
 import { OwnerRedesignRequests } from "../components/OwnerRedesignRequests";
-
-type ExceptionItem = {
-  source: "maintenance" | "automation" | string;
-  id: string;
-  client_id: string;
-  project_id?: string | null;
-  business_name?: string | null;
-  severity: string;
-  status: string;
-  title: string;
-  summary: string;
-  type: string;
-  execution_target?: string;
-  attempts?: number;
-  max_attempts?: number;
-  created_at?: string;
-};
-
-type ExceptionCenterData = {
-  healthy_clients: number;
-  auto_retrying: number;
-  needs_owner_attention: number;
-  open_maintenance_alerts: number;
-  exceptions: ExceptionItem[];
-  generated_at: string;
-};
-
-type RuntimeDispatchIncident = {
-  id: string;
-  client_id: string;
-  project_id?: string | null;
-  business_name?: string | null;
-  severity: string;
-  status: string;
-  title: string;
-  summary: string;
-  created_at?: string;
-};
-
-type RuntimeDispatchData = {
-  open_count: number;
-  incidents: RuntimeDispatchIncident[];
-  generated_at: string;
-};
-
-type EscalationRow = {
-  id: string;
-  client_id: string;
-  project_id?: string | null;
-  escalation_type: string;
-  severity: string;
-  status: string;
-  title: string;
-  summary: string;
-  created_at?: string;
-  clients?: { business_name?: string | null } | { business_name?: string | null }[] | null;
-};
 
 function formatTime(value?: string) {
   if (!value) return "Unknown time";
@@ -69,7 +14,7 @@ function formatTime(value?: string) {
 }
 
 export function OwnerExceptionCenter() {
-  const [data, setData] = useState<ExceptionCenterData | null>(null);
+  const [data, setData] = useState<OwnerExceptions | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -79,87 +24,9 @@ export function OwnerExceptionCenter() {
     setLoading(true);
     setError("");
 
-    if (!isSupabaseConfigured || !supabase) {
-      setError("Supabase is not configured.");
-      setLoading(false);
-      return;
-    }
-
-    const [exceptionResult, runtimeResult, escalationResult] = await Promise.all([
-      supabase.rpc("owner_exception_center"),
-      supabase.rpc("owner_runtime_dispatch_incidents"),
-      // Billing, file-security and infrastructure escalations are written to
-      // automation_escalations but are not part of owner_exception_center().
-      // The dispatch-outage type is excluded: it is already shown via the
-      // runtime incidents above.
-      supabase
-        .from("automation_escalations")
-        .select("id, client_id, project_id, escalation_type, severity, status, title, summary, created_at, clients(business_name)")
-        .in("status", ["open", "acknowledged"])
-        .neq("escalation_type", "internal_edge_dispatch_network_unreachable")
-        .order("created_at", { ascending: false })
-        .limit(100),
-    ]);
-
-    if (exceptionResult.error) {
-      setError(`Exception center failed to load: ${plainError(exceptionResult.error.message)}`);
-      setLoading(false);
-      return;
-    }
-
-    const base = exceptionResult.data as ExceptionCenterData;
-    const escalationItems: ExceptionItem[] = ((escalationResult.data || []) as unknown as EscalationRow[]).map((row) => {
-      const client = Array.isArray(row.clients) ? row.clients[0] : row.clients;
-      return {
-        source: "escalation",
-        id: row.id,
-        client_id: row.client_id,
-        project_id: row.project_id,
-        business_name: client?.business_name,
-        severity: row.severity,
-        status: row.status,
-        title: row.title,
-        summary: row.summary,
-        type: row.escalation_type,
-        created_at: row.created_at,
-      };
-    });
-    const escalationNotice = escalationResult.error
-      ? `Escalations failed to load: ${plainError(escalationResult.error.message)}`
-      : "";
-    if (runtimeResult.error) {
-      setData({
-        ...base,
-        needs_owner_attention: base.needs_owner_attention + escalationItems.length,
-        exceptions: [...(base.exceptions || []), ...escalationItems],
-      });
-      setError(`Runtime dispatch health failed to load: ${plainError(runtimeResult.error.message)}`);
-      setLoading(false);
-      return;
-    }
-    if (escalationNotice) setError(escalationNotice);
-
-    const runtime = runtimeResult.data as RuntimeDispatchData;
-    const runtimeItems: ExceptionItem[] = (runtime.incidents || []).map((incident) => ({
-      source: "runtime",
-      id: incident.id,
-      client_id: incident.client_id,
-      project_id: incident.project_id,
-      business_name: incident.business_name,
-      severity: incident.severity,
-      status: incident.status,
-      title: incident.title,
-      summary: incident.summary,
-      type: "internal_edge_dispatch_network_unreachable",
-      created_at: incident.created_at,
-    }));
-
-    setData({
-      ...base,
-      needs_owner_attention: base.needs_owner_attention + (runtime.open_count || 0) + escalationItems.length,
-      exceptions: [...(base.exceptions || []), ...runtimeItems, ...escalationItems],
-      generated_at: runtime.generated_at || base.generated_at,
-    });
+    const { data: found, failed } = await readOwnerExceptions();
+    if (found) setData(found);
+    setError(failed);
     setLoading(false);
   }
 
@@ -184,10 +51,40 @@ export function OwnerExceptionCenter() {
     void load();
   }, []);
 
-  const sortedExceptions = useMemo(() => {
-    const priority: Record<string, number> = { critical: 0, high: 1, warning: 2, info: 3 };
-    return [...(data?.exceptions || [])].sort((a, b) => (priority[a.severity] ?? 9) - (priority[b.severity] ?? 9));
-  }, [data]);
+  const card = (item: ExceptionItem) => (
+    <article className="owner-message-card" key={`${item.source}-${item.id}`}>
+      <div className="panel-title panel-title-row">
+        <div>
+          <strong>{item.business_name || "Unknown client"}</strong>
+          <div className="subtle">{item.title}</div>
+        </div>
+        <span className="status-chip">{item.severity}</span>
+      </div>
+      <p>{item.summary}</p>
+      <p className="subtle">
+        {item.source === "automation" ? "Next step: press \"Retry safely\". Every safety check runs again." : null}
+        {item.source === "maintenance" ? "Next step: press \"Retry safely\". This goes away once the check passes." : null}
+        {item.source === "runtime" ? "The database could not reach the server functions. Jobs wait and lose nothing. If this stays for an hour, tell Claude." : null}
+        {item.source === "escalation" && item.type.startsWith("client_file_") ? <>Next step: <a href="/owner/files">open Client files</a>. The file is locked, so nothing is urgent.</> : null}
+        {item.source === "escalation" && !item.type.startsWith("client_file_") ? "Next step: look at what it says above, or ask Claude about it." : null}
+        {item.source === "seo_publish" ? "Next step: check Automation Health for its matching SEO worker job. Production remains unchanged while this run is blocked." : null}
+        {item.source === "change_request" ? "Next step: review the requested risk and missing information. Unsafe or ambiguous changes are never force-published." : null}
+      </p>
+      <div className="subtle">
+        Source: {item.source} · Type: {item.type}
+        {typeof item.attempts === "number" ? ` · Attempts: ${item.attempts}/${item.max_attempts ?? "?"}` : ""}
+        {item.execution_target ? ` · Lane: ${item.execution_target}` : ""}
+        {` · ${formatTime(item.created_at)}`}
+      </div>
+      {["automation", "maintenance"].includes(item.source) ? (
+        <div style={{ marginTop: ".7rem" }}>
+          <button className="icon-btn" type="button" disabled={actionId === item.id} onClick={() => void retryException(item)}>
+            <RotateCcw size={15} /> {actionId === item.id ? "Queueing…" : "Retry safely"}
+          </button>
+        </div>
+      ) : null}
+    </article>
+  );
 
   return (
     <main className="nxq-page">
@@ -217,17 +114,17 @@ export function OwnerExceptionCenter() {
             <div className="owner-detail-grid">
               <section className="panel">
                 <CheckCircle2 size={22} />
-                <h2>{data.healthy_clients}</h2>
+                <h2>{data.healthyClients}</h2>
                 <p className="subtle">Healthy clients</p>
               </section>
               <section className="panel">
                 <RotateCcw size={22} />
-                <h2>{data.auto_retrying}</h2>
+                <h2>{data.autoRetrying}</h2>
                 <p className="subtle">Auto-retrying now</p>
               </section>
               <section className="panel">
                 <AlertTriangle size={22} />
-                <h2>{data.needs_owner_attention}</h2>
+                <h2>{data.act.length}</h2>
                 <p className="subtle">Needs owner attention</p>
               </section>
             </div>
@@ -240,50 +137,25 @@ export function OwnerExceptionCenter() {
                 <ShieldAlert size={20} />
                 <div>
                   <h2>Exceptions</h2>
-                  <p className="subtle">Routine retries stay hidden here until Terium exhausts its safe recovery path.</p>
+                  <p className="subtle">What Terium tried and could not finish by itself.</p>
                 </div>
               </div>
 
-              {sortedExceptions.length === 0 ? (
-                <div className="empty-state">No owner exceptions. Automation is handling current work.</div>
-              ) : (
-                <div style={{ display: "grid", gap: ".8rem" }}>
-                  {sortedExceptions.map((item) => (
-                    <article className="owner-message-card" key={`${item.source}-${item.id}`}>
-                      <div className="panel-title panel-title-row">
-                        <div>
-                          <strong>{item.business_name || "Unknown client"}</strong>
-                          <div className="subtle">{item.title}</div>
-                        </div>
-                        <span className="status-chip">{item.severity}</span>
-                      </div>
-                      <p>{item.summary}</p>
-                      <p className="subtle">
-                        {item.source === "automation" ? "Next step: retry through the normal worker lane; every approval, tenant, provider, and publication check runs again." : null}
-                        {item.source === "maintenance" ? "Next step: requeue the original check. The alert stays acknowledged until a worker completes the task successfully." : null}
-                        {item.source === "runtime" ? "Terium detected an internal dispatch transport outage. Client jobs stay queued without burning retry attempts; use the external staging dispatcher until database networking recovers." : null}
-                        {item.source === "escalation" && item.type.startsWith("client_file_") ? <>Next step: <a href="/owner/files">open Client files</a>. The file is locked, so nothing is urgent.</> : null}
-                        {item.source === "escalation" && !item.type.startsWith("client_file_") ? "Next step: resolve the underlying billing, file-security or infrastructure cause. This view is read-only; the escalation record is unchanged." : null}
-                        {item.source === "seo_publish" ? "Next step: check Automation Health for its matching SEO worker job. Production remains unchanged while this run is blocked." : null}
-                        {item.source === "change_request" ? "Next step: review the requested risk and missing information. Unsafe or ambiguous changes are never force-published." : null}
-                      </p>
-                      <div className="subtle">
-                        Source: {item.source} · Type: {item.type}
-                        {typeof item.attempts === "number" ? ` · Attempts: ${item.attempts}/${item.max_attempts ?? "?"}` : ""}
-                        {item.execution_target ? ` · Lane: ${item.execution_target}` : ""}
-                        {` · ${formatTime(item.created_at)}`}
-                      </div>
-                      {["automation", "maintenance"].includes(item.source) ? (
-                        <div style={{ marginTop: ".7rem" }}>
-                          <button className="icon-btn" type="button" disabled={actionId === item.id} onClick={() => void retryException(item)}>
-                            <RotateCcw size={15} /> {actionId === item.id ? "Queueing…" : "Retry safely"}
-                          </button>
-                        </div>
-                      ) : null}
-                    </article>
-                  ))}
-                </div>
-              )}
+              {data.act.length === 0 ? <div className="empty-state">Nothing needs you right now.</div> : <div className="exception-list">{data.act.map(card)}</div>}
+              {data.waiting.length ? (
+                <details className="exception-more">
+                  <summary>Waiting by itself ({data.waiting.length})</summary>
+                  <p className="subtle">Nothing for you to do. These go on when the client's plan or payment allows it, or when the next check passes.</p>
+                  <div className="exception-list">{data.waiting.map(card)}</div>
+                </details>
+              ) : null}
+              {data.tests.length ? (
+                <details className="exception-more">
+                  <summary>Test accounts ({data.tests.length})</summary>
+                  <p className="subtle">Made-up clients. They are not counted above.</p>
+                  <div className="exception-list">{data.tests.map(card)}</div>
+                </details>
+              ) : null}
             </section>
             <section className="panel panel-wide">
               <div className="panel-title panel-title-row">

@@ -13,6 +13,7 @@ import {
   Users,
 } from "lucide-react";
 import { createPortal } from "react-dom";
+import { readOwnerExceptions, type OwnerExceptions } from "../lib/ownerExceptionsRead";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
 
 type OwnerPortalSummary = {
@@ -23,16 +24,6 @@ type OwnerPortalSummary = {
   pipeline_monthly_value: number;
   unread_client_messages: number;
   pending_approvals: number;
-};
-
-type ExceptionCenterData = {
-  healthy_clients: number;
-  auto_retrying: number;
-  needs_owner_attention: number;
-};
-
-type RuntimeDispatchData = {
-  open_count: number;
 };
 
 type ReadinessCheck = {
@@ -53,12 +44,10 @@ function money(value: number) {
 export function OwnerCommandCenter() {
   const [host, setHost] = useState<HTMLElement | null>(null);
   const [summary, setSummary] = useState<OwnerPortalSummary | null>(null);
-  const [exceptions, setExceptions] = useState<ExceptionCenterData | null>(null);
-  const [runtimeOpen, setRuntimeOpen] = useState<number | null>(null);
+  const [exceptions, setExceptions] = useState<OwnerExceptions | null>(null);
   const [readiness, setReadiness] = useState<ReadinessCheck[]>([]);
   const [summaryState, setSummaryState] = useState<SourceState>("idle");
   const [exceptionState, setExceptionState] = useState<SourceState>("idle");
-  const [runtimeState, setRuntimeState] = useState<SourceState>("idle");
   const [readinessState, setReadinessState] = useState<SourceState>("idle");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -85,23 +74,20 @@ export function OwnerCommandCenter() {
     setError("");
     setSummaryState("loading");
     setExceptionState("loading");
-    setRuntimeState("loading");
     setReadinessState("loading");
 
     if (!isSupabaseConfigured || !supabase) {
       setError("Operational data is unavailable because Supabase is not configured.");
       setSummaryState("error");
       setExceptionState("error");
-      setRuntimeState("error");
       setReadinessState("error");
       setLoading(false);
       return;
     }
 
-    const [summaryResult, exceptionResult, runtimeResult, readinessResult] = await Promise.all([
+    const [summaryResult, exceptionResult, readinessResult] = await Promise.all([
       supabase.rpc("owner_portal_summary"),
-      supabase.rpc("owner_exception_center"),
-      supabase.rpc("owner_runtime_dispatch_incidents"),
+      readOwnerExceptions(),
       supabase
         .from("launch_readiness_checks")
         .select("required,status")
@@ -120,24 +106,10 @@ export function OwnerCommandCenter() {
       setSummaryState("ready");
     }
 
-    if (exceptionResult.error) {
-      setExceptionState("error");
-      setExceptions(null);
-      failures.push("exception center");
-    } else {
-      setExceptions((exceptionResult.data || null) as ExceptionCenterData | null);
-      setExceptionState("ready");
-    }
-
-    if (runtimeResult.error) {
-      setRuntimeState("error");
-      setRuntimeOpen(null);
-      failures.push("runtime incidents");
-    } else {
-      const runtime = (runtimeResult.data || {}) as RuntimeDispatchData;
-      setRuntimeOpen(Number(runtime.open_count || 0));
-      setRuntimeState("ready");
-    }
+    // Part of it missing would make the number too low, so then it counts as unknown.
+    setExceptions(exceptionResult.data);
+    setExceptionState(exceptionResult.failed ? "error" : "ready");
+    if (exceptionResult.failed) failures.push("exception center");
 
     if (readinessResult.error) {
       setReadinessState("error");
@@ -175,10 +147,7 @@ export function OwnerCommandCenter() {
     return { required, ready, blocked: Math.max(0, required - ready) };
   }, [readiness, readinessState]);
 
-  const ownerAttentionKnown = exceptionState === "ready" && runtimeState === "ready";
-  const ownerAttention = ownerAttentionKnown
-    ? Number(exceptions?.needs_owner_attention || 0) + Number(runtimeOpen || 0)
-    : null;
+  const ownerAttention = exceptionState === "ready" ? exceptions?.act.length ?? 0 : null;
   const summaryKnown = summaryState === "ready";
   const pendingApprovals = summaryKnown ? Number(summary?.pending_approvals || 0) : null;
   const unreadMessages = summaryKnown ? Number(summary?.unread_client_messages || 0) : null;
@@ -187,7 +156,7 @@ export function OwnerCommandCenter() {
     (pendingApprovals ?? 0) > 0 ||
     (unreadMessages ?? 0) > 0;
   const hasUnknownOperationalData =
-    [summaryState, exceptionState, runtimeState, readinessState].some((state) => state === "error");
+    [summaryState, exceptionState, readinessState].some((state) => state === "error");
 
   if (!host) return null;
 
@@ -287,9 +256,9 @@ export function OwnerCommandCenter() {
           <strong>{summaryKnown ? `${Number(summary?.active_clients || 0)} active · ${Number(summary?.total_clients || 0)} total` : "—"}</strong>
         </div>
         <div className="owner-command-metric">
-          {exceptionState === "ready" && Number(exceptions?.auto_retrying || 0) > 0 ? <Clock3 size={18} /> : <CheckCircle2 size={18} />}
+          {exceptionState === "ready" && Number(exceptions?.autoRetrying || 0) > 0 ? <Clock3 size={18} /> : <CheckCircle2 size={18} />}
           <span>Automation recovery</span>
-          <strong>{exceptionState === "ready" ? `${Number(exceptions?.auto_retrying || 0)} auto-retrying` : "—"}</strong>
+          <strong>{exceptionState === "ready" ? `${Number(exceptions?.autoRetrying || 0)} auto-retrying` : "—"}</strong>
         </div>
       </div>
 

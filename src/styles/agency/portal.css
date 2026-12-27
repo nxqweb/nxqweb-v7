@@ -699,3 +699,9 @@ button.receptionist-item { cursor: pointer; }
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
 }
 @media print { .portal-bar, .portal-tabs, .portal-pages, .quick-links-footer { display: none !important; } }
+
+/* Exception Center: the folded lists under what needs the owner */
+.exception-list { display: grid; gap: .8rem; }
+.exception-more { margin-top: 14px; }
+.exception-more > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; }
+.exception-more > .subtle { margin-bottom: 12px; }

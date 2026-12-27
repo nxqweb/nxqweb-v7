@@ -14,7 +14,7 @@ const checks = [
   ['Client health exposes NXQ ID and Web client code', migration.includes("'nxq_id'") && migration.includes("'client_code'")],
   ['Client health reports deployment and maintenance independently', migration.includes("'deployment_status'") && migration.includes("'maintenance_status'")],
   ['Client health includes recent evidence-based checks', migration.includes("'recent_checks'") && migration.includes('website_maintenance_tasks')],
-  ['Owner exception center uses server-side RPC', owner.includes('owner_exception_center')],
+  ['Owner exception center uses server-side RPC', owner.includes('readOwnerExceptions') && fs.readFileSync('src/lib/ownerExceptionsRead.ts', 'utf8').includes('owner_exception_center')],
   ['Client health page uses server-side RPC', client.includes('current_client_operational_health')],
   ['Owner exception route is protected', app.includes('/owner/exceptions') && app.includes('<OwnerProtectedRoute><OwnerExceptionCenter /></OwnerProtectedRoute>')],
   ['Client health route exists', app.includes('/client/health') && app.includes('<ClientWebsiteHealth />')],
