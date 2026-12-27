@@ -90,6 +90,8 @@ export function timeZoneOptions(selected: string): { value: string; label: strin
   if (!selected || timeZoneChoices.some((zone) => zone.value === selected)) return timeZoneChoices;
   return [{ value: selected, label: (selected.split("/").pop() || selected).replace(/_/g, " ") }, ...timeZoneChoices];
 }
+// The same zone in words a customer knows ("Pacific Time (Los Angeles)").
+export const timeZoneWords = (zone: string): string => timeZoneOptions(zone).find((choice) => choice.value === zone)?.label ?? "local time";
 export const weekdayNames = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"] as const;
 // Monday first, the way a business thinks of its week.
 export const weekdayDisplayOrder = [1, 2, 3, 4, 5, 6, 0] as const;

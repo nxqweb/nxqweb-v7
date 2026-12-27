@@ -40,6 +40,9 @@ type PlanChangeView = PlanChangeRow & {
   requestedPlanLabel: string;
 };
 
+const requestWords: Record<string, string> = { pending_owner_review: "We are looking at it", approved: "Approved", completed: "Done", denied: "Not changed", cancelled: "Taken back" };
+const planRequestWords = (status: string) => requestWords[status] ?? formatStatus(status);
+
 function formatMoney(value: number | null) {
   if (value === null) return "Custom";
 
@@ -261,7 +264,7 @@ export function ClientPlanManagement() {
       return;
     }
 
-    setMessage("Plan change request sent for owner review. Nothing changes until the request is approved.");
+    setMessage("Sent. We look at it and answer you. Nothing changes until then.");
     setNote("");
     await loadPlan();
   }
@@ -308,7 +311,7 @@ export function ClientPlanManagement() {
             <div className="notice-card warning plan-pending-review">
               <Clock3 size={18} />
               <div>
-                <strong>Owner review is already in progress</strong>
+                <strong>We are looking at your request</strong>
                 <p>{pendingRequest.currentPlanLabel} → {pendingRequest.requestedPlanLabel}</p>
                 <small>Requested {formatDateTime(pendingRequest.created_at)}. Your current plan stays active until Terium approves the change.</small>
               </div>
@@ -327,7 +330,7 @@ export function ClientPlanManagement() {
                 >
                   {PRODUCT_FAMILIES.map((family) => (
                     <option key={family.slug} value={family.slug}>
-                      {family.name}{family.status === "planned" ? " — owner review only" : ""}
+                      {family.name}{family.status === "planned" ? " (we check it with you first)" : ""}
                     </option>
                   ))}
                 </select>
@@ -395,7 +398,7 @@ export function ClientPlanManagement() {
             >
               <CheckCircle2 size={16} />
               {hasPendingRequest
-                ? "Awaiting owner review"
+                ? "We are looking at it"
                 : isSamePlan
                   ? "Current plan selected"
                   : submitting
@@ -409,7 +412,7 @@ export function ClientPlanManagement() {
               <Clock3 size={18} />
               <div>
                 <h3>Plan-change history</h3>
-                <p className="subtle">A record of requested and resolved plan changes.</p>
+                <p className="subtle">What you asked for and what came of it.</p>
               </div>
             </div>
 
@@ -421,7 +424,7 @@ export function ClientPlanManagement() {
                   <article className="plan-history-card" key={request.id}>
                     <div className="approval-top">
                       <strong>{request.currentPlanLabel} → {request.requestedPlanLabel}</strong>
-                      <small>{formatStatus(request.status)}</small>
+                      <small>{planRequestWords(request.status)}</small>
                     </div>
                     <p>
                       Requested {formatDateTime(request.created_at)}
@@ -434,7 +437,7 @@ export function ClientPlanManagement() {
                       <p>One-time amount: {formatUsd(Number(request.one_time_change_fee))}</p>
                     ) : null}
                     {request.client_note ? <p>Client request: {request.client_note}</p> : null}
-                    {request.owner_note ? <p className="recommendation">Terium response: {request.owner_note}</p> : null}
+                    {request.owner_note ? <p className="recommendation">Our answer: {request.owner_note}</p> : null}
                   </article>
                 ))}
               </div>

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, CalendarCheck, Copy, ExternalLink, Trash2 } from "lucide-react";
 import { appConfig } from "../lib/appConfig";
-import { serviceKeyFromName, startingTimeZone, timeZoneOptions, weekdayDisplayOrder, weekdayNames } from "../lib/bookingForm";
+import { serviceKeyFromName, startingTimeZone, timeZoneOptions, timeZoneWords, weekdayDisplayOrder, weekdayNames } from "../lib/bookingForm";
 import { defaultDay, draftToHours, hoursProblem, hoursToDraft, splitForBreak, type DayDraft } from "../lib/bookingHours";
 import { noticeMinutes, noticeParts, noticeUnits, type NoticeUnit } from "../lib/bookingNotice";
 import { formatSlot, isValidTimeZone, type HoursPeriod } from "../lib/bookingTime";
@@ -366,7 +366,7 @@ export function ClientBooking({ gateway }: { gateway: OwnerBookingGateway | null
 
         <section className="panel panel-wide" data-testid="booking-hours">
           <h2>Opening hours</h2>
-          <p className="subtle">Customers can only ask for times inside these hours, in {setup.timezone.replace(/_/g, " ")}.</p>
+          <p className="subtle">Customers can only ask for times inside these hours, in {timeZoneWords(setup.timezone)}.</p>
           {weekdayDisplayOrder.map((weekday) => (
             <div className="booking-hours-row" key={weekday}>
               <label className="booking-hours-day"><input type="checkbox" checked={days[weekday].open} onChange={(e) => setDays((c) => c.map((d, i) => (i === weekday ? { ...d, open: e.target.checked } : d)))} /> <span>{weekdayNames[weekday]}</span></label>

@@ -231,7 +231,7 @@ export function OwnerPlanChanges() {
     const note = (notes[request.id] || "").trim();
 
     if (!note) {
-      setError("Enter an owner note before approving or denying this request.");
+      setError("Write a short note for the client first. They read it with your answer.");
       return;
     }
 
@@ -429,7 +429,7 @@ export function OwnerPlanChanges() {
                       </div>
 
                       <label className="auth-label" htmlFor={`owner-note-${request.id}`}>
-                        Your note (the client can read it)
+                        Your note (needed, the client can read it)
                       </label>
                       <textarea
                         className="auth-input"

@@ -42,6 +42,7 @@ process.on("SIGINT", () => stop()); process.on("SIGTERM", () => stop());
 function build() {
   for (const [role, extra] of [["anon", ""], ["authenticated", ""], ["service_role", " bypassrls"], ["authenticator", " noinherit"]]) psql(`do $$ begin if not exists (select 1 from pg_roles where rolname='${role}') then create role ${role} nologin${extra}; end if; end $$;`, { database: "postgres" });
   psql(`alter role authenticator login password '${dbPassword}'; grant anon, authenticated, service_role to authenticator;`, { database: "postgres" });
+  psql("alter role authenticator reset pgrst.db_pre_request;", { database: "postgres" }); // a setting of the whole server: a run with the drafts (draft 63) leaves it behind and then nobody can sign in
   psql(`create database "${db}";`, { database: "postgres" });
   psql(fs.readFileSync("scripts/sql/local-full-schema/stubs.sql", "utf8"), { tx: true });
   // The timers: kept in a list here, and run by hand with /walk/tick.

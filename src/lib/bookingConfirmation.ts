@@ -1,5 +1,6 @@
 // What the visitor sees right after sending a booking request (audit P0, 2026-12-21): a clear summary, the request code, honest next steps and a way to
 // check the status. Pure rules only: no database call, no email. Nothing here confirms an appointment; the business still decides.
+import { timeZoneWords } from "./bookingForm.ts";
 import { cleanBookingEmail } from "./bookingManageRules.ts";
 
 export type BookingConfirmationInput = {
@@ -33,10 +34,10 @@ export function formatRequestedTime(startIso: string, timeZone: string): string 
 export function bookingConfirmation(input: BookingConfirmationInput): BookingConfirmation {
   const business = input.businessName.trim() || "The business";
   const when = formatRequestedTime(input.startIso, input.timeZone);
-  const zone = input.timeZone.replace(/_/g, " ");
+  const zone = timeZoneWords(input.timeZone);
   const summary = [
     { label: "What", value: input.serviceName.trim() || "Appointment" },
-    ...(when ? [{ label: "When you asked for", value: `${when} (${zone} time)` }] : []),
+    ...(when ? [{ label: "When you asked for", value: `${when} (${zone})` }] : []),
     { label: "With", value: input.personName?.trim() || "Anyone available" },
   ];
   const checkEmail = input.canCheckOnline ? cleanBookingEmail(input.email) : null;

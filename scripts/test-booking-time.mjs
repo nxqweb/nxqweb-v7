@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { addDaysToDateKey, formatSlot, generateSlots, isValidTimeZone, localDateKey, localParts, weekdayOfDateKey, zonedTimeToUtcMs } from "../src/lib/bookingTime.ts";
-import { checkBookingRequest, friendlyBookingError, newIdempotencyKey, startingTimeZone, timeZoneChoices, timeZoneOptions } from "../src/lib/bookingForm.ts";
+import { checkBookingRequest, friendlyBookingError, newIdempotencyKey, startingTimeZone, timeZoneChoices, timeZoneOptions, timeZoneWords } from "../src/lib/bookingForm.ts";
 import { friendlyOwnerBookingError, hoursFromRows, pageFromRow, requestRowsFromRows, setupFromRow } from "../src/lib/bookingGateway.ts";
 
 let failures = 0;
@@ -27,6 +27,7 @@ check("a new page starts in the zone of the client's own computer, and in Pacifi
 check("a zone that is not in our list can still be chosen, by its city name, and a known one is not listed twice", timeZoneOptions("America/New_York") === timeZoneChoices && timeZoneOptions("").length === timeZoneChoices.length
   && timeZoneOptions("America/Indiana/Knox_City")[0].label === "Knox City" && timeZoneOptions("America/Detroit").length === timeZoneChoices.length + 1);
 
+check("a customer reads the zone in words, never as a computer name", timeZoneWords(LA) === "Pacific Time (Los Angeles)" && timeZoneWords("America/Detroit") === "Detroit" && timeZoneWords("") === "local time");
 // ---- slot generation
 const weekdays = [1, 2, 3, 4, 5].map((weekday) => ({ weekday, start: "09:00", end: "17:00" }));
 const monday = Date.UTC(2026, 9, 19, 15, 0); // Mon 2026-10-19 08:00 in Los Angeles

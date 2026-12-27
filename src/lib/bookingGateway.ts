@@ -106,7 +106,7 @@ export const bookingStatusLabel: Record<string, string> = { requested: "New", ne
 // Owner-side messages in plain words. Unknown messages never leak raw database text.
 export function friendlyOwnerBookingError(message: string | null | undefined): string {
   const t = String(message ?? "");
-  if (/website project is not set up/i.test(t)) return "Your website project is not set up yet, so booking cannot start. Please contact us.";
+  if (/website project is not set up/i.test(t)) return "Please send us your website setup first (it is on your Home page). After that you can switch booking on here.";
   if (/already taken/i.test(t)) return "That page address is already taken. Choose another.";
   if (/reserved/i.test(t)) return "That page address is reserved. Choose another.";
   if (/page address must be/i.test(t)) return "The page address must be 3 to 60 letters, numbers and single dashes.";

@@ -90,7 +90,7 @@ export function ClientSecurityPrivacy() {
             <ShieldCheck size={22} />
             <div>
               <h1>Security & privacy</h1>
-              <p className="subtle">Terium ID security activity, trusted credentials, consent state, and data requests.</p>
+              <p className="subtle">Recent sign-in activity, your privacy choices, and your data.</p>
             </div>
           </div>
           <a className="icon-btn" href="/client/settings"><ArrowLeft size={16} /> Settings</a>
@@ -101,18 +101,18 @@ export function ClientSecurityPrivacy() {
 
         <div className="owner-detail-grid">
           <section className="panel panel-wide">
-            <div className="panel-title"><KeyRound size={20} /><div><h2>Trusted credentials</h2><p className="subtle">Passkeys/security keys store provider/public credential references only — never fingerprints, face scans, or private keys.</p></div></div>
-            {credentials.length === 0 ? <div className="empty-state">No trusted credential metadata is registered yet.</div> : credentials.map((credential) => <div className="owner-message-card" key={credential.id}><strong>{credential.display_name || credential.credential_type}</strong><span className="subtle">{credential.credential_type} · assurance {credential.assurance_level} · {credential.status}</span></div>)}
+            <div className="panel-title"><KeyRound size={20} /><div><h2>Passkeys and security keys</h2><p className="subtle">We never store fingerprints, face scans or private keys.</p></div></div>
+            {credentials.length === 0 ? <div className="empty-state">None added yet.</div> : credentials.map((credential) => <div className="owner-message-card" key={credential.id}><strong>{credential.display_name || credential.credential_type}</strong><span className="subtle">{credential.credential_type} · assurance {credential.assurance_level} · {credential.status}</span></div>)}
           </section>
 
           <section className="panel panel-wide">
             <h2>Recent security activity</h2>
-            {events.length === 0 ? <div className="empty-state">No security events recorded yet.</div> : events.map((eventRow) => <div className="owner-message-card" key={eventRow.id}><strong>{eventRow.event_type.replaceAll("_", " ")}</strong><span className="subtle">{eventRow.severity} · {eventRow.trusted ? "trusted" : "unverified context"} · {new Date(eventRow.created_at).toLocaleString()}</span></div>)}
+            {events.length === 0 ? <div className="empty-state">Nothing to show yet.</div> : events.map((eventRow) => <div className="owner-message-card" key={eventRow.id}><strong>{eventRow.event_type.replaceAll("_", " ")}</strong><span className="subtle">{eventRow.severity} · {eventRow.trusted ? "trusted" : "unverified context"} · {new Date(eventRow.created_at).toLocaleString()}</span></div>)}
           </section>
 
           <section className="panel panel-wide">
             <h2>Privacy consent</h2>
-            {consents.length === 0 ? <div className="empty-state">No account-level consent records yet. Visitor analytics consent on managed websites is also kept separate from Terium account identity.</div> : consents.map((consent) => <div className="owner-message-card" key={consent.id}><strong>{consent.consent_type.replaceAll("_", " ")}</strong><span className="subtle">{consent.status} · policy {consent.policy_version}</span></div>)}
+            {consents.length === 0 ? <div className="empty-state">No choices recorded yet. What visitors of your website agree to is kept separately and never tied to your account.</div> : consents.map((consent) => <div className="owner-message-card" key={consent.id}><strong>{consent.consent_type.replaceAll("_", " ")}</strong><span className="subtle">{consent.status} · policy {consent.policy_version}</span></div>)}
           </section>
 
           <section className="panel panel-wide">

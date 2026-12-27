@@ -11,7 +11,7 @@ ok("the summary names the service, the time in the business's zone and the perso
   const c = bookingConfirmation({ ...base, personName: "Alex" });
   assert.deepEqual(c.summary.map((r) => r.label), ["What", "When you asked for", "With"]);
   assert.equal(c.summary[0].value, "Haircut"); assert.equal(c.summary[2].value, "Alex");
-  assert.match(c.summary[1].value, /America\/Los Angeles|Los Angeles time/); assert.match(c.summary[1].value, /10:00/);
+  assert.match(c.summary[1].value, /Pacific Time \(Los Angeles\)/); assert.match(c.summary[1].value, /10:00/);
 });
 ok("no person picked reads as Anyone available", () => assert.equal(bookingConfirmation(base).summary[2].value, "Anyone available"));
 ok("with an email and the check offered: three steps, status check pre-filled", () => {

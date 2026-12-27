@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { BookingFrame, BookingServiceChoices } from "../components/BookingFrame";
 import { BookingManage } from "../components/BookingManage";
-import { checkBookingRequest, friendlyBookingError, newIdempotencyKey, type BookingFieldErrors } from "../lib/bookingForm";
+import { checkBookingRequest, friendlyBookingError, newIdempotencyKey, timeZoneWords, type BookingFieldErrors } from "../lib/bookingForm";
 import { generateSlots } from "../lib/bookingTime";
 import type { BookingPage, PublicBookingGateway } from "../lib/bookingGateway";
 import { freeTimeWindows, keepFreeSlots } from "../lib/bookingFree";
@@ -128,7 +128,7 @@ export function PublicBooking({ slug, gateway, ticket }: { slug: string; gateway
   if (state === "failed") return <main className="nxq-page store-theme"><section className="portal-shell"><h1>Appointment requests</h1><div className="empty-state" role="alert" data-testid="booking-load-failed"><p>This page did not load. It may just be the connection.</p><button className="wide-btn" type="button" onClick={() => setLoadTry((n) => n + 1)}>Try again</button></div></section></main>;
   if (state === "closed" || !page) return <main className="nxq-page store-theme"><section className="portal-shell"><h1>Appointment requests</h1><div className="empty-state" role="status" data-testid="booking-closed">This booking page is not open right now. If someone sent you this link, please contact them another way.</div></section></main>;
 
-  const zoneName = page.timezone.replace(/_/g, " ");
+  const zoneName = timeZoneWords(page.timezone);
   return (
     <BookingFrame intro={page.intro} look={look} name={page.displayName}>
       {done ? (
