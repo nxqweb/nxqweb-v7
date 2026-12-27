@@ -35,13 +35,13 @@ function pretendRoom(path, init, s, sent) {
 export async function runScenarios(scenarios, file) {
   let handler; const serve = Deno.serve; Deno.serve = (fn) => { handler = fn; };
   await import(file); Deno.serve = serve;
-  const aiUrl = "https://ai.example.com/v1/messages";
+  const aiUrl = "https://api.anthropic.com/v1/messages";
   for (const s of scenarios) {
     db = { calls: [], work: s.work ?? {}, fresh: null, kept: s.kept ?? null, hold: s.hold, busy: s.busy, clients: { id: "11111111-1111-4111-8111-111111111111", status: "active", notes: "", ...s.client }, client_intakes: s.intake ?? null, product_family_tiers: s.tier ? { tier_key: s.tier } : null };
-    for (const [key, value] of Object.entries({ SUPABASE_URL: "https://db.example.com", SUPABASE_SERVICE_ROLE_KEY: "pretend", SITE_DESIGNER_ENABLED: s.off ? "" : "true", SITE_DESIGNER_PORTAL_URL: "https://portal.example.com/x", NXQ_AI_MODEL_PROVIDER_URL: aiUrl, NXQ_AI_MODEL_PROVIDER_TOKEN: s.noKey ? "" : "pretend-key", NXQ_AI_MODEL_PROVIDER_PROTOCOL: "anthropic_messages" })) Deno.env.set(key, value);
+    for (const [key, value] of Object.entries({ SUPABASE_URL: "https://db.example.com", SUPABASE_SERVICE_ROLE_KEY: "pretend", SITE_DESIGNER_ENABLED: s.off ? "" : "true", SITE_DESIGNER_PORTAL_URL: "https://portal.example.com/x", NXQ_AI_MODEL_PROVIDER_URL: s.ownAi ? "https://ai.example.com/v1/messages" : "", NXQ_AI_MODEL_PROVIDER_MODEL: s.ownAi ? "our-model" : "", NXQ_AI_MODEL_PROVIDER_TOKEN: s.noKey ? "" : "pretend-key", NXQ_AI_MODEL_PROVIDER_PROTOCOL: "anthropic_messages" })) Deno.env.set(key, value);
     const sent = [];
     globalThis.fetch = async (url, init) => {
-      if (String(url).startsWith("https://api.anthropic.com/v1/")) return pretendRoom(String(url).slice(28), init, s, sent);
+      if (String(url) !== aiUrl && String(url).startsWith("https://api.anthropic.com/v1/")) return pretendRoom(String(url).slice(28), init, s, sent);
       if (String(url) !== aiUrl) throw new Error("unexpected network call");
       sent.push(JSON.parse(init.body));
       if (s.ai === "down") throw new Error("connection lost");

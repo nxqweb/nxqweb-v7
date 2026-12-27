@@ -3,13 +3,12 @@
 // Pure functions only: no network, no database, no environment reads, no secrets. Nothing calls
 // this yet. The database stays the authority for spend (economic reservations and the minimum
 // margin ceiling); this module only chooses a model and estimates cost before a reservation.
-// Prices below are REFERENCE values (cached table dated 2026-09-25) and must be re-verified
-// before they are used for pricing decisions. OpenAI entries are supplied by configuration
-// because their model names and prices are not hard-coded here.
+// Prices below are REFERENCE values (table dated 2026-12-10) and must be re-verified
+// before they are used for pricing decisions. An AI of our own is supplied by configuration.
 
 export type Tier = "none" | "light" | "standard" | "premium";
 export type PlanTier = "starter" | "growth" | "intelligence" | "enterprise";
-export type Protocol = "anthropic_messages" | "openai_responses" | "openai_chat_completions";
+export type Protocol = "anthropic_messages" | "openai_chat_completions";
 
 export type ModelEntry = {
   provider: string;
@@ -22,11 +21,11 @@ export type ModelEntry = {
 export type RouteConfig = Record<Exclude<Tier, "none">, ModelEntry[]>;
 
 export const DEFAULT_CLAUDE_ROUTES: RouteConfig = {
-  light: [{ provider: "anthropic", protocol: "anthropic_messages", model: "claude-haiku-4-5", inputPerMTokUsd: 1, outputPerMTokUsd: 5 }],
-  standard: [{ provider: "anthropic", protocol: "anthropic_messages", model: "claude-sonnet-5-5", inputPerMTokUsd: 2, outputPerMTokUsd: 10 }],
+  light: [{ provider: "anthropic", protocol: "anthropic_messages", model: "claude-haiku-5-5", inputPerMTokUsd: 0.1, outputPerMTokUsd: 0.5 }],
+  standard: [{ provider: "anthropic", protocol: "anthropic_messages", model: "claude-sonnet-5-6", inputPerMTokUsd: 2, outputPerMTokUsd: 10 }],
   premium: [
-    { provider: "anthropic", protocol: "anthropic_messages", model: "claude-fable-5-1", inputPerMTokUsd: 10, outputPerMTokUsd: 50 },
-    { provider: "anthropic", protocol: "anthropic_messages", model: "claude-opus-5-5", inputPerMTokUsd: 4, outputPerMTokUsd: 20 },
+    { provider: "anthropic", protocol: "anthropic_messages", model: "claude-fable-5-2", inputPerMTokUsd: 8, outputPerMTokUsd: 40 },
+    { provider: "anthropic", protocol: "anthropic_messages", model: "claude-opus-5-6", inputPerMTokUsd: 4, outputPerMTokUsd: 20 },
   ],
 };
 

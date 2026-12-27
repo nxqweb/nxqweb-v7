@@ -19,9 +19,9 @@ check("headers use x-api-key and a pinned anthropic-version, not a Bearer header
   headers["x-api-key"] === "TEST_TOKEN_NOT_REAL" && headers["anthropic-version"] === "2023-06-01" && !("Authorization" in headers));
 
 const schema = { type: "object", properties: { a: { type: "string" } }, required: ["a"], additionalProperties: false };
-const payload = anthropicPayload({ model: "claude-sonnet-5-5", system: "SYS", user: "USER", schema, maxTokens: 8000 });
+const payload = anthropicPayload({ model: "claude-sonnet-5-6", system: "SYS", user: "USER", schema, maxTokens: 8000 });
 check("payload carries model, max_tokens, system, one user message",
-  payload.model === "claude-sonnet-5-5" && payload.max_tokens === 8000 && payload.system === "SYS"
+  payload.model === "claude-sonnet-5-6" && payload.max_tokens === 8000 && payload.system === "SYS"
   && payload.messages.length === 1 && payload.messages[0].role === "user" && payload.messages[0].content === "USER");
 check("payload requests JSON-schema structured output via output_config.format",
   payload.output_config?.format?.type === "json_schema" && payload.output_config.format.schema === schema);
@@ -40,15 +40,12 @@ check("unknown or missing stop reason is rejected",
 check("empty text output is rejected",
   throwsWith(() => anthropicOutput({ stop_reason: "end_turn", content: [{ type: "thinking", thinking: "x" }] }, "r"), "without structured output"));
 
-// Wiring: both AI workers must accept the protocol and use the helper headers/output.
-for (const file of ["generate-business-build-plan", "classify-business-change-request"]) {
-  const source = fs.readFileSync(`supabase/functions/${file}/index.ts`, "utf8");
-  check(`${file} imports the shared Claude helpers`, source.includes("../_shared/anthropic-messages.ts"));
-  check(`${file} accepts anthropic_messages as a protocol`, source.includes("value === ANTHROPIC_PROTOCOL"));
-  check(`${file} uses the Claude headers for that protocol`, source.includes("anthropicHeaders("));
-  check(`${file} reads Claude output through anthropicOutput`, source.includes("anthropicOutput("));
-  check(`${file} keeps the OpenAI protocols`, source.includes('"openai_responses"') && source.includes('"openai_chat_completions"'));
-  check(`${file} still validates the provider URL as public HTTPS`, source.includes("requirePublicHttpsUrl("));
+// Wiring: every function that uses an AI takes it from the one switch, and none names a provider of its own.
+for (const file of ["generate-business-build-plan/index.ts", "classify-business-change-request/index.ts", "draft-sales-outreach-ai/index.ts", "answer-site-question/ai.ts", "sort-spoken-products/index.ts"]) {
+  const source = fs.readFileSync(`supabase/functions/${file}`, "utf8");
+  check(`${file} takes its AI from the one switch`, source.includes("../_shared/ai-provider.ts") && /aiCall\((?:selected\.)?ai,/.test(source) && /aiAnswer\((?:selected\.)?ai,/.test(source));
+  check(`${file} reads the answer through anthropicOutput`, source.includes("anthropicOutput("));
+  check(`${file} knows no AI provider of its own`, !/openai|api\.anthropic|NXQ_AI_MODEL_PROVIDER/i.test(source));
 }
 
 // The AI instructions must name the words the grounding validator rejects, or the model keeps writing them and the build-plan job fails after retries.

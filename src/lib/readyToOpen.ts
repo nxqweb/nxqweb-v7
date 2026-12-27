@@ -26,7 +26,7 @@ export type OpenItem = {
 
 const SECRETS = "https://supabase.com/dashboard/project/_/functions/secrets";
 export const planPaymentEvents = ["invoice.paid", "invoice.payment_failed", "invoice.payment_action_required", "invoice.created", "customer.subscription.created", "customer.subscription.updated", "customer.subscription.deleted", "charge.refunded", "charge.dispute.created"] as const;
-export const aiSecretNames = ["NXQ_AI_MODEL_PROVIDER_URL", "NXQ_AI_MODEL_PROVIDER_TOKEN", "NXQ_AI_MODEL_PROVIDER_MODEL", "NXQ_AI_MODEL_PROVIDER_PROTOCOL"] as const;
+export const aiSecretNames = ["NXQ_AI_MODEL_PROVIDER_TOKEN"] as const; // the key is enough for Claude; the other settings of the switch are for an AI of our own (docs/AI_SWITCH.md)
 
 const record = (value: unknown): Record<string, unknown> => (value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {});
 const ownAddress = (host: string) => host !== "" && !/(^|\.)netlify\.app$|^localhost$|^127\.|^\[/.test(host);
@@ -95,7 +95,7 @@ export function openItems(facts: OpenFacts): OpenItem[] {
       now: ai?.status === "ready" ? "The key works, a real plan was written with it." : aiKey ? "A key is in, but it has not written a real plan yet." : "No key is in yet.",
       steps: [
         { text: "Claude Console: make a key and set a monthly limit first.", href: "https://platform.claude.com/settings/keys" },
-        { text: "Supabase, Edge Functions, Secrets: these four. The address is https://api.anthropic.com/v1/messages, the protocol is anthropic_messages, the model name comes from the Console.", href: SECRETS, names: aiSecretNames },
+        { text: "Supabase, Edge Functions, Secrets: only the key. Claude is picked by itself, with a fitting model for each job.", href: SECRETS, names: aiSecretNames },
         { text: "Tell Claude the key is in (never the key itself). It starts one test and reads the result." },
       ],
     },

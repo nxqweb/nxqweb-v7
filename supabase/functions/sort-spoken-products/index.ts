@@ -2,8 +2,8 @@
 // checks the answer against the words (src/lib/talkSorter.ts), shows the drafts, and the client saves them. Capped per client per month. Switched OFF by default (503).
 // Settings and the order to switch it on: docs/drafts/functions/sort-spoken-products/README.md.
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { ANTHROPIC_PROTOCOL, anthropicHeaders, anthropicOutput, anthropicPayload } from "../_shared/anthropic-messages.ts";
-import { requirePublicHttpsUrl } from "../_shared/outbound-security.ts";
+import { aiAnswer, aiCall, resolveFeatureAi } from "../_shared/ai-provider.ts";
+import { anthropicOutput, anthropicPayload } from "../_shared/anthropic-messages.ts";
 import { DEFAULT_MODEL, sortWords, type Asked, type Deps, type Taken } from "./core.ts";
 import { withTwoStep } from "../_shared/two-step.ts";
 
@@ -32,27 +32,22 @@ function realDeps(admin: ReturnType<typeof adminClient>): Deps {
     take: async (clientId) => await call("nxq_talk_sort_take", { client_uuid: clientId }) as Taken,
     giveBack: async (clientId) => { await call("nxq_talk_sort_give_back", { client_uuid: clientId }); },
     async ask(system, user, schema, maxTokens): Promise<Asked> {
-      const aiToken = optional("NXQ_AI_MODEL_PROVIDER_TOKEN");
-      if (optional("NXQ_AI_MODEL_PROVIDER_PROTOCOL") !== ANTHROPIC_PROTOCOL || !aiToken) return { state: "not_spent" };
-      let url: string;
-      try { url = requirePublicHttpsUrl(optional("NXQ_AI_MODEL_PROVIDER_URL"), "AI model provider URL").toString(); } catch { return { state: "not_spent" }; }
+      const { ai } = resolveFeatureAi((name) => Deno.env.get(name), "PRODUCT_SORTER_MODEL", DEFAULT_MODEL);
+      if (!ai) return { state: "not_spent" };
       // The platform's own monthly money limit and emergency stop come first. It counts whole cents, so each use is written down as 1 cent (the real cost is lower).
       const key = `talk-sort:${crypto.randomUUID()}`;
       const reserved = await admin.rpc("nxq_reserve_platform_usage", { target_operation_key: "talk_to_add_sort", target_estimated_cost_cents: 1, target_idempotency_key: key, target_metadata: {} });
       if (reserved.error || reserved.data?.allowed !== true) return { state: "not_spent" };
       const settle = async (release: boolean) => { await admin.rpc("nxq_finalize_platform_usage", { target_idempotency_key: key, target_actual_cost_cents: release ? null : 1, target_release: release }); };
-      const payload = anthropicPayload({ model: optional("PRODUCT_SORTER_MODEL") || DEFAULT_MODEL, system, user, schema: schema as Record<string, unknown>, maxTokens });
+      const payload = anthropicPayload({ model: ai.model, system, user, schema: schema as Record<string, unknown>, maxTokens });
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), AI_TIMEOUT_MS);
       let refused = false; // the AI service said no before doing any work: nothing to pay
       try {
-        const answer = await fetch(url, {
-          method: "POST", redirect: "error", signal: controller.signal, headers: anthropicHeaders(aiToken),
-          body: JSON.stringify({ ...payload, output_config: { ...payload.output_config, effort: "low" } }),
-        });
+        const answer = await fetch(ai.url, { ...aiCall(ai, { ...payload, output_config: { ...payload.output_config, effort: "low" } }), signal: controller.signal });
         const body = await answer.text();
         if (!answer.ok) { refused = true; return { state: "not_spent" }; }
-        try { return { state: "answered", output: anthropicOutput(JSON.parse(body.slice(0, 256_000)), "refused") }; } catch { return { state: "spent" }; }
+        try { return { state: "answered", output: anthropicOutput(aiAnswer(ai, JSON.parse(body.slice(0, 256_000))), "refused") }; } catch { return { state: "spent" }; }
       } finally {
         clearTimeout(timer);
         await settle(refused);

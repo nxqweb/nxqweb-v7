@@ -16,9 +16,7 @@ before using it for pricing decisions.
   Haiku 4.5 ($1/$5).
 - **Most checks need no AI.** Deployment verification, safety checks, SSRF guards are plain code.
   AI is used only in the build plan and the change classifier.
-- **Code gap:** the AI adapter (`generate-business-build-plan`) supports only
-  `openai_responses` and `openai_chat_completions`. Using Claude means adding a protocol option
-  and a guarded staging deploy of that function.
+- **Which AI:** Claude by default, or an AI of our own, one switch for all features (`docs/AI_SWITCH.md`).
 - **Margin rule in the database:** target 90%, hard minimum 85%. Monthly AI budget per client:
   $50 plan -> $5.00 included / $7.50 ceiling; $100 -> $10 / $15; $150 -> $15 / $22.50;
   $200 -> $20 / $30. A ~$14 Fable build fits $150+ but is borderline at $100 and breaks $50.

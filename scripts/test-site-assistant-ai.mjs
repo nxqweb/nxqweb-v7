@@ -118,6 +118,8 @@ const scenarios = [
   one("answers"),
   one("own answer first", {}, { question: "Do you give estimates?" }),
   one("switched off here", { env: { SITE_ASSISTANT_AI_ENABLED: "false" } }),
+  one("our own ai", { env: { NXQ_AI_MODEL_PROVIDER_URL: "https://ai.example.com/v1/chat/completions", NXQ_AI_MODEL_PROVIDER_MODEL: "our-model" } }),
+  one("our own ai without a model", { env: { NXQ_AI_MODEL_PROVIDER_URL: "https://ai.example.com/v1/chat/completions" } }),
   one("no key", { env: { NXQ_AI_MODEL_PROVIDER_TOKEN: "" } }),
   one("unknown model", { env: { SITE_ASSISTANT_AI_MODEL: "claude-mystery-9" } }),
   one("switched off by the client", { clientOff: true }),
@@ -178,7 +180,9 @@ if (results.size === scenarios.length) {
   check("the hold names the right client and feature, and visitors get only part of the allowance", held(done).target_client_id === "client-1" && held(done).target_feature === "site_assistant" && held(done).target_feature_share === 50 && held(done).target_max_micros > 3000);
   check("the greeting says AI is on and offers the business's own questions", results.get("answers").opened.ai === true && results.get("answers").opened.ideas.length === 2);
   check("the business's own answer comes first and costs nothing", first("own answer first").reply.answer === site.entries[0].answer && !first("own answer first").reply.ai && first("own answer first").sent.length === 0);
-  for (const name of ["switched off here", "no key"]) check(`${name}: the button works as before`, quiet(name) && !("ai" in results.get(name).opened) && !("pass" in results.get(name).opened));
+  const ours = first("our own ai");
+  check("an AI of our own answers the same way, with the same checks, limits and money hold", ours.reply.answer === fine.reply && ours.sent.length === 1 && ours.sent[0].model === "our-model" && ours.sent[0].max_tokens === done.sent[0].max_tokens && held(ours).target_max_micros === held(done).target_max_micros && settled(ours).target_actual_micros === 3000 && names(ours).join() === order.join());
+  for (const name of ["switched off here", "no key", "our own ai without a model"]) check(`${name}: the button works as before`, quiet(name) && !("ai" in results.get(name).opened) && !("pass" in results.get(name).opened));
   check("switched off by the client: no pass, no AI", quiet("switched off by the client") && !results.get("switched off by the client").opened.pass);
   for (const name of ["unknown model", "old chat without a pass", "made-up pass", "too fast", "pass from another connection", "counter broken", "another client's facts"]) check(`${name}: the AI is not asked`, quiet(name), first(name));
   check("a refused pass comes with a new one, so a real visitor can go on", ["made-up pass", "too fast", "pass from another connection"].every((name) => /^\d{10}\./.test(first(name).reply.new_pass ?? "")));

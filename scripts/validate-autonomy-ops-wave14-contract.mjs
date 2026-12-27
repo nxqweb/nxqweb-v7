@@ -1,14 +1,15 @@
 import fs from "node:fs";
 const read=(p)=>fs.readFileSync(p,"utf8");
 const worker=read("supabase/functions/classify-business-change-request/index.ts");
+const aiSwitch=read("supabase/functions/_shared/ai-provider.ts");
 const compactWorker=worker.replace(/\s+/g,"");
 const dispatch=read("supabase/migrations/166_change_classifier_dispatch_readiness.sql");
 const exceptions=read("supabase/migrations/167_change_request_owner_exception_visibility.sql");
 const checks=[
 ["Classifier worker consumes AI change jobs",compactWorker.includes('target_execution_target:"ai"')&&compactWorker.includes('target_job_types:["classify_website_change_request"]')],
 ["Classifier requires protected worker token",worker.includes('NXQ_AUTOMATION_WORKER_TOKEN')&&worker.includes('x-nxq-worker-token')],
-["Classifier provider configuration is protected and provider-neutral",["NXQ_AI_MODEL_PROVIDER_URL","NXQ_AI_MODEL_PROVIDER_TOKEN","NXQ_AI_MODEL_PROVIDER_MODEL","NXQ_AI_MODEL_PROVIDER_PROTOCOL"].every((name)=>worker.includes(name))&&!worker.includes('https://api.openai.com')],
-["Classifier timeout is bounded",compactWorker.includes('setTimeout(()=>controller.abort(),15_000)')],
+["Classifier provider configuration is protected and provider-neutral",["NXQ_AI_MODEL_PROVIDER_URL","NXQ_AI_MODEL_PROVIDER_TOKEN","NXQ_AI_MODEL_PROVIDER_MODEL","NXQ_AI_MODEL_PROVIDER_PROTOCOL"].every((name)=>aiSwitch.includes(name))&&worker.includes("resolveAi(aiSettings(")&&!worker.includes('https://api.openai.com')],
+["Classifier timeout is bounded",compactWorker.includes('setTimeout(()=>controller.abort(),30_000)')],
 ["Classifier accepts only safe patch needs-info or owner-review",compactWorker.includes('"safe_patch"|"needs_info"|"owner_review"')],
 ["Safe AI patch needs high confidence",compactWorker.includes('result.confidence<0.9')],
 ["Safe AI patch keys are allowlisted",worker.includes('supportedPatchKeys')&&compactWorker.includes('keys.some((key)=>!supportedPatchKeys.has(key))')],

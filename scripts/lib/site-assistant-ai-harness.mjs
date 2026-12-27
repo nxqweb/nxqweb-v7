@@ -4,7 +4,8 @@
 
 const { Deno } = globalThis;
 let db;
-const AI_URL = "https://ai.example.com/v1/messages";
+const AI_URL = "https://api.anthropic.com/v1/messages";
+const OWN_URL = "https://ai.example.com/v1/chat/completions"; // an AI of our own
 const SITE = "https://one.example.test";
 
 function freshDb(scenario) {
@@ -58,12 +59,14 @@ export async function runScenarios(scenarios) {
   console.error = (...parts) => { logged.push(parts.join(" ")); };
 
   globalThis.fetch = async (url, init) => {
-    if (String(url) !== AI_URL) throw new Error(`unexpected network call: ${url}`);
+    const own = String(url) === OWN_URL;
+    if (!own && String(url) !== AI_URL) throw new Error(`unexpected network call: ${url}`);
     db.sent.push(JSON.parse(init.body));
     const { ai } = db.scenario;
     if (ai.breaks) throw new Error("connection lost");
     if (ai.status) return new Response("{}", { status: ai.status });
     const text = typeof ai.output === "string" ? ai.output : JSON.stringify(ai.output);
+    if (own) return Response.json({ choices: [{ finish_reason: "stop", message: { content: text } }], usage: { prompt_tokens: 1000, completion_tokens: 100 } });
     return Response.json({ type: "message", role: "assistant", stop_reason: ai.stop ?? "end_turn", content: [{ type: "text", text }], usage: ai.usage === undefined ? { input_tokens: 1000, output_tokens: 100 } : ai.usage });
   };
 
@@ -73,7 +76,7 @@ export async function runScenarios(scenarios) {
     logged.length = 0;
     const env = {
       SUPABASE_URL: "https://db.example.com", SUPABASE_SERVICE_ROLE_KEY: "pretend", NXQ_LEAD_FINGERPRINT_SALT: "pretend-salt",
-      SITE_ASSISTANT_AI_ENABLED: "true", SITE_ASSISTANT_AI_MODEL: "", NXQ_AI_MODEL_PROVIDER_URL: AI_URL, NXQ_AI_MODEL_PROVIDER_TOKEN: "pretend-ai", NXQ_AI_MODEL_PROVIDER_PROTOCOL: "anthropic_messages", ...scenario.env,
+      SITE_ASSISTANT_AI_ENABLED: "true", SITE_ASSISTANT_AI_MODEL: "", NXQ_AI_MODEL_PROVIDER_URL: "", NXQ_AI_MODEL_PROVIDER_TOKEN: "pretend-ai", NXQ_AI_MODEL_PROVIDER_MODEL: "", ...scenario.env,
     };
     for (const [key, value] of Object.entries(env)) Deno.env.set(key, value);
     const post = async (body, address = "203.0.113.7") => {

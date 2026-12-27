@@ -14,7 +14,7 @@ Off by default: without `PRODUCT_SORTER_ENABLED=true` every request is answered 
 | `PRODUCT_SORTER_ENABLED` | `true` turns it on |
 | `PRODUCT_SORTER_PORTAL_URL` | the portal's address, the only site that may call it |
 | `PRODUCT_SORTER_MODEL` | optional; empty means `claude-haiku-5-5`, the low-cost model the cap was worked out for |
-| `NXQ_AI_MODEL_PROVIDER_URL`, `NXQ_AI_MODEL_PROVIDER_TOKEN`, `NXQ_AI_MODEL_PROVIDER_PROTOCOL` | the same AI settings the site planner uses (`docs/PLUG_IN_CHECKLIST.md`); the protocol must be `anthropic_messages` |
+| `NXQ_AI_MODEL_PROVIDER_TOKEN` | the one AI key every feature uses (`docs/AI_SWITCH.md`) |
 
 Set a monthly spending limit at the AI provider too. The platform's own cost limit and emergency stop (`nxq_platform_cost_settings`) also apply; they count whole cents, so each use is written down as 1 cent although it costs less.
 

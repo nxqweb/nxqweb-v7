@@ -5,6 +5,8 @@ support described in section 1.1 (local only, not deployed).** Items marked (gat
 approval before work starts: migrations, deployments, external services, secrets, payments, or
 changes to a product rule. Not legal advice; get outreach and privacy terms reviewed by a lawyer.
 
+**Update 2026-12-27: Claude only, no ChatGPT (owner). Which AI answers is one switch now, `docs/AI_SWITCH.md`; what this section says about OpenAI is history.**
+
 ## 1. Use Claude or ChatGPT, routed by task to the cheapest adequate model
 
 ### 1.1 What exists

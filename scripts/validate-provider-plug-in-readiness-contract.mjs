@@ -19,10 +19,7 @@ const externalSecretNames = [
   "NXQ_NOTIFICATION_FROM_EMAIL",
   "NXQ_SCANII_API_KEY",
   "NXQ_SCANII_API_SECRET",
-  "NXQ_AI_MODEL_PROVIDER_URL",
   "NXQ_AI_MODEL_PROVIDER_TOKEN",
-  "NXQ_AI_MODEL_PROVIDER_MODEL",
-  "NXQ_AI_MODEL_PROVIDER_PROTOCOL",
 ];
 const requiredSecretNames = [...internalSecretNames, ...externalSecretNames];
 

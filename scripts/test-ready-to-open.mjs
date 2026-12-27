@@ -26,7 +26,7 @@ check("when all is done it says so", openHeadline(all).left === 0 && openHeadlin
 const read = (file) => fs.readFileSync(file, "utf8");
 const functions = fs.readdirSync("supabase/functions", { recursive: true }).filter((file) => /\.(ts|mjs)$/.test(file)).map((file) => read(`supabase/functions/${file}`)).join("\n");
 const names = openItems(nothing).flatMap((item) => item.steps.flatMap((step) => step.names ?? []));
-check("every secret named on the page is one a function reads", names.filter((name) => /^[A-Z_]+$/.test(name)).length >= 11 && names.filter((name) => /^[A-Z_]+$/.test(name)).every((name) => functions.includes(`"${name}"`)) && aiSecretNames.length === 4);
+check("every secret named on the page is one a function reads", names.filter((name) => /^[A-Z_]+$/.test(name)).length >= 8 && names.filter((name) => /^[A-Z_]+$/.test(name)).every((name) => functions.includes(`"${name}"`)) && aiSecretNames.length === 1);
 const webhook = read("supabase/functions/ingest-stripe-webhook/index.ts");
 const handled = [...new Set(webhook.match(/eventType===?=?"[a-z_.]+"/g).map((found) => found.split('"')[1]))].sort();
 check("the Stripe events named are exactly the ones the webhook acts on", JSON.stringify(handled) === JSON.stringify([...planPaymentEvents].sort()));

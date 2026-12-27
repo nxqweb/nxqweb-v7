@@ -54,17 +54,14 @@ export const providerSetupGroups: readonly ProviderSetupGroup[] = [
   {
     id: "ai",
     title: "AI classification and build planning",
-    purpose: "Uses one provider-neutral strict-output configuration for classification and build-plan enrichment.",
-    accountTask: "Create the model-provider account, choose a strict-structured-output model, and issue a restricted API key.",
+    purpose: "Sorts change requests and writes website plans. One switch for every AI feature: Claude by itself, or later an AI of your own.",
+    accountTask: "Create a key in the Claude Console with a monthly limit. For Claude the key is the only setting; the address, model and protocol are for an AI of your own.",
     preparedSecretNames: [
       "NXQ_BUILD_PLAN_AI_ADAPTER_URL",
       "NXQ_BUILD_PLAN_AI_ADAPTER_TOKEN",
     ],
     accountSecretNames: [
-      "NXQ_AI_MODEL_PROVIDER_URL",
       "NXQ_AI_MODEL_PROVIDER_TOKEN",
-      "NXQ_AI_MODEL_PROVIDER_MODEL",
-      "NXQ_AI_MODEL_PROVIDER_PROTOCOL",
     ],
     proof: "Complete one successful staging classification and one validated AI-enriched build plan.",
   },

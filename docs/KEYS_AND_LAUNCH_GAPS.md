@@ -6,7 +6,7 @@ Status of every launch line lives in `docs/NXQ_RUNTIME_HANDOFF.md` ("Canonical l
 ## Part 1: the keys, what each unlocks, and the one test that proves it
 | Secret name(s) | Unlocks | Proof after entering it |
 |---|---|---|
-| `NXQ_AI_MODEL_PROVIDER_URL`, `NXQ_AI_MODEL_PROVIDER_TOKEN`, `NXQ_AI_MODEL_PROVIDER_PROTOCOL`, `NXQ_AI_MODEL_PROVIDER_MODEL`, `NXQ_AI_PROVIDER_ROUTE` | AI-written site copy and smarter change requests (owner priority 1); the receptionist later | One disposable client builds a preview; the owner reads the copy and checks nothing is invented (the claim checker must pass) |
+| `NXQ_AI_MODEL_PROVIDER_TOKEN` (only this one for Claude, `docs/AI_SWITCH.md`) | AI-written site copy and smarter change requests (owner priority 1); the receptionist later | One disposable client builds a preview; the owner reads the copy and checks nothing is invented (the claim checker must pass) |
 | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `NXQ_STRIPE_LIVE_MODE_ENABLED`, `NXQ_BILLING_ENABLED` | Real plan billing and store checkout | Test mode first end to end, then one real small payment on a disposable client, refunded; the webhook must flip billing to active |
 | `NXQ_EMAIL_NOTIFICATIONS_ENABLED`, `NXQ_NOTIFICATION_FROM_EMAIL`, `NXQ_NOTIFICATION_ADAPTER_URL`, `NXQ_NOTIFICATION_ADAPTER_TOKEN` | Client and owner emails | One test email arrives in the inbox (not spam) |
 | `NXQ_MALWARE_SCAN_ADAPTER_URL`, `NXQ_MALWARE_SCAN_ADAPTER_TOKEN`, `NXQ_MALWARE_SCAN_PROVIDER_KEY` | Production file scanning | Clean test file released, safe test signature file quarantined |

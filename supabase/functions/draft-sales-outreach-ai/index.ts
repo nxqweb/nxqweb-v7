@@ -1,12 +1,13 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { requirePublicHttpsUrl } from "../_shared/outbound-security.ts";
+import { anthropicOutput, anthropicPayload } from "../_shared/anthropic-messages.ts";
+import { aiAnswer, aiCall, aiSettings, resolveAi } from "../_shared/ai-provider.ts";
 import { sanitizeAuditFinding, validateOutreachDraft } from "../_shared/outreach-compliance.ts";
+import { AI_DATA_RULE } from "../_shared/hidden-instructions.mjs";
 import { withTwoStep } from "../_shared/two-step.ts";
 
 const jsonHeaders = { "Content-Type": "application/json" };
 function response(body: unknown, status = 200) { return new Response(JSON.stringify(body), { status, headers: jsonHeaders }); }
 function secret(name: string) { const value = Deno.env.get(name)?.trim(); if (!value) throw new Error(`Missing protected secret: ${name}`); return value; }
-function optional(name: string) { return Deno.env.get(name)?.trim() || ""; }
 function text(value: unknown, max: number) { return typeof value === "string" ? value.trim().slice(0, max) : ""; }
 function deterministic(name: string, city: string, findings: string[]) {
   const observation = findings[0] || "I could not find a clear, mobile-friendly path for customers to request service";
@@ -30,9 +31,8 @@ Deno.serve(async (req) => {
     if (prospect.data.status === "do_not_contact") throw new Error("This prospect is on the do-not-contact list.");
     const findings = Array.isArray(prospect.data.website_audit_summary?.findings) ? prospect.data.website_audit_summary.findings.map(sanitizeAuditFinding).filter(Boolean).slice(0, 5) : [];
     let draft = deterministic(prospect.data.business_name, prospect.data.city || "", findings);
-    const endpoint = optional("NXQ_AI_MODEL_PROVIDER_URL"); const apiToken = optional("NXQ_AI_MODEL_PROVIDER_TOKEN"); const model = optional("NXQ_AI_MODEL_PROVIDER_MODEL");
-    if (endpoint && apiToken && model && prospect.data.source_provider !== "zero_key_fictional") {
-      const safeEndpoint = requirePublicHttpsUrl(endpoint, "AI provider URL");
+    const { ai } = resolveAi(aiSettings((name) => Deno.env.get(name)));
+    if (ai && prospect.data.source_provider !== "zero_key_fictional") {
       const costReservationKey = `sales-outreach-draft:${prospect.data.id}:${crypto.randomUUID()}`;
       const costReservation = await admin.rpc("nxq_reserve_platform_usage", {
         target_operation_key: "sales_outreach_ai_draft",
@@ -43,15 +43,20 @@ Deno.serve(async (req) => {
       if (costReservation.error || costReservation.data?.allowed !== true) {
         return response({ ok: false, blocked: true, error: "AI outreach drafting is blocked by the protected platform cost budget." }, 409);
       }
-      const prompt = { task: "draft_truthful_small_business_outreach", rules: ["Use only supplied facts.", "Do not claim guaranteed results.", "Describe Terium as a premium done-for-you website service, not an AI product.", "Ask one low-pressure question.", "No markdown."], prospect: { business_name: prospect.data.business_name, niche: prospect.data.niche_key, city: prospect.data.city, state: prospect.data.state_region, website: prospect.data.website_url, factual_findings: findings } };
-      const controller = new AbortController(); const timeout = setTimeout(() => controller.abort(), 12000);
+      const system = ["Write one short, truthful first email from Terium Web to a business.", "Use only supplied facts.", "Do not claim guaranteed results.", "Describe Terium as a premium done-for-you website service, not an AI product.", "Ask one low-pressure question.", "No markdown.", AI_DATA_RULE].join("\n");
+      const facts = { business_name: prospect.data.business_name, niche: prospect.data.niche_key, city: prospect.data.city, state: prospect.data.state_region, website: prospect.data.website_url, factual_findings: findings };
+      const schema = { type: "object", properties: { subject: { type: "string" }, body: { type: "string" } }, required: ["subject", "body"], additionalProperties: false };
+      const payload = anthropicPayload({ model: ai.model, system, user: JSON.stringify(facts), schema, maxTokens: 2_500 });
+      const controller = new AbortController(); const timeout = setTimeout(() => controller.abort(), 20_000);
       try {
-        const ai = await fetch(safeEndpoint, { method: "POST", redirect: "error", signal: controller.signal, headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiToken}` }, body: JSON.stringify({ model, store: false, input: JSON.stringify(prompt), text: { format: { type: "json_schema", name: "nxq_outreach_draft", strict: true, schema: { type: "object", properties: { subject: { type: "string" }, body: { type: "string" } }, required: ["subject", "body"], additionalProperties: false } } }, max_output_tokens: 700 }) });
-        if (ai.ok) {
-          const payload = await ai.json() as Record<string, unknown>; const output = Array.isArray(payload.output) ? payload.output as Array<Record<string, unknown>> : [];
-          const raw = output.flatMap((item) => Array.isArray(item.content) ? item.content as Array<Record<string, unknown>> : []).map((item) => text(item.text, 6000)).find(Boolean);
-          if (raw) { const parsed = JSON.parse(raw) as { subject?: unknown; body?: unknown }; const subject = text(parsed.subject, 180); const message = text(parsed.body, 5000); if (subject && message) draft = { subject, body: message, ai_used: true }; }
+        const answer = await fetch(ai.url, { ...aiCall(ai, { ...payload, output_config: { ...payload.output_config, effort: "low" } }), signal: controller.signal });
+        if (answer.ok) {
+          const parsed = JSON.parse(anthropicOutput(aiAnswer(ai, await answer.json()), "refused")) as { subject?: unknown; body?: unknown };
+          const subject = text(parsed.subject, 180); const message = text(parsed.body, 5000);
+          if (subject && message) draft = { subject, body: message, ai_used: true };
         }
+      } catch {
+        // No usable answer in time: the written draft above is used.
       } finally {
         clearTimeout(timeout);
         await admin.rpc("nxq_finalize_platform_usage", {

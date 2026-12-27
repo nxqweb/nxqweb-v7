@@ -1,12 +1,11 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { constantTimeEqual } from "../_shared/constant-time-equal.ts";
-import { requirePublicHttpsUrl } from "../_shared/outbound-security.ts";
 import { stagingFallback } from "../_shared/build-plan-staging-fallback.ts";
-import { ANTHROPIC_PROTOCOL, anthropicHeaders, anthropicOutput, anthropicPayload } from "../_shared/anthropic-messages.ts";
+import { anthropicOutput, anthropicPayload } from "../_shared/anthropic-messages.ts";
+import { aiAnswer, aiCall, aiSettings, OPEN_CHAT_PROTOCOL, resolveAi, type AiProvider } from "../_shared/ai-provider.ts";
 import { AI_DATA_RULE } from "../_shared/hidden-instructions.mjs";
 
 type JsonRecord = Record<string, unknown>;
-type ProviderProtocol = "openai_responses" | "openai_chat_completions" | typeof ANTHROPIC_PROTOCOL;
 type ProviderRoute = "external_provider" | "local_adapter";
 type BuildPlanRequest = {
   task: "enrich_business_build_plan_v1";
@@ -34,13 +33,7 @@ type BuildPlanRequest = {
   };
 };
 
-type ProviderSelection = {
-  route: ProviderRoute;
-  urlRaw: string;
-  token: string;
-  model: string;
-  protocolRaw: string;
-};
+type ProviderSelection = { route: ProviderRoute; ai: AiProvider };
 
 const workerName = "generate-business-build-plan";
 const workerVersion = "v2-provider-router";
@@ -109,43 +102,34 @@ function isNonProductionEnvironment() {
   return nonProductionEnvironments.has(runtimeEnvironment());
 }
 
-function configured(urlRaw: string, token: string, model: string) {
-  return Boolean(urlRaw && token && model);
-}
-
+// The AI of the one switch (_shared/ai-provider.ts), or, on staging only, a test AI on somebody's own computer. Null: none is set up.
 function selectProvider(): ProviderSelection | null {
-  const external = {
-    route: "external_provider" as const,
-    urlRaw: optionalSecret("NXQ_AI_MODEL_PROVIDER_URL"),
-    token: optionalSecret("NXQ_AI_MODEL_PROVIDER_TOKEN"),
-    model: optionalSecret("NXQ_AI_MODEL_PROVIDER_MODEL"),
-    protocolRaw: optionalSecret("NXQ_AI_MODEL_PROVIDER_PROTOCOL") || "openai_responses",
+  const chosen = (route: ProviderRoute, settings: Parameters<typeof resolveAi>[0]): ProviderSelection | null => {
+    const { ai, problem } = resolveAi(settings);
+    if (problem) throw new Error(problem);
+    return ai && { route, ai };
   };
-
-  const local = {
-    route: "local_adapter" as const,
-    urlRaw: optionalSecret("NXQ_LOCAL_AI_ADAPTER_URL"),
-    token: optionalSecret("NXQ_LOCAL_AI_ADAPTER_TOKEN"),
-    model: optionalSecret("NXQ_LOCAL_AI_ADAPTER_MODEL"),
-    protocolRaw: optionalSecret("NXQ_LOCAL_AI_ADAPTER_PROTOCOL") || "openai_chat_completions",
+  const external = () => chosen("external_provider", aiSettings((name) => Deno.env.get(name)));
+  const local = () => {
+    const settings = {
+      url: optionalSecret("NXQ_LOCAL_AI_ADAPTER_URL"),
+      token: optionalSecret("NXQ_LOCAL_AI_ADAPTER_TOKEN"),
+      model: optionalSecret("NXQ_LOCAL_AI_ADAPTER_MODEL"),
+      protocol: optionalSecret("NXQ_LOCAL_AI_ADAPTER_PROTOCOL") || OPEN_CHAT_PROTOCOL,
+    };
+    return settings.url && settings.token && settings.model ? chosen("local_adapter", settings) : null;
   };
 
   const requestedRoute = optionalSecret("NXQ_AI_PROVIDER_ROUTE").toLowerCase();
   if (requestedRoute && requestedRoute !== "external_provider" && requestedRoute !== "local_adapter") {
     throw new Error("NXQ_AI_PROVIDER_ROUTE must be external_provider or local_adapter.");
   }
-
   if (requestedRoute === "local_adapter") {
     if (!isNonProductionEnvironment()) throw new Error("Local AI adapter is forbidden outside non-production environments.");
-    return configured(local.urlRaw, local.token, local.model) ? local : null;
+    return local();
   }
-  if (requestedRoute === "external_provider") {
-    return configured(external.urlRaw, external.token, external.model) ? external : null;
-  }
-
-  if (isNonProductionEnvironment() && configured(local.urlRaw, local.token, local.model)) return local;
-  if (configured(external.urlRaw, external.token, external.model)) return external;
-  return null;
+  if (requestedRoute === "external_provider") return external();
+  return (isNonProductionEnvironment() ? local() : null) ?? external();
 }
 
 function validateRequest(value: unknown): BuildPlanRequest {
@@ -268,70 +252,10 @@ function instructions(request: BuildPlanRequest) {
   ].join("\n");
 }
 
-function providerProtocol(value: string): ProviderProtocol {
-  if (value === "openai_responses" || value === "openai_chat_completions" || value === ANTHROPIC_PROTOCOL) return value;
-  throw new Error("AI provider protocol must be openai_responses, openai_chat_completions, or anthropic_messages.");
-}
-
-function providerPayload(protocol: ProviderProtocol, model: string, request: BuildPlanRequest) {
-  const schema = buildOutputSchema(request);
-  const systemInstructions = instructions(request);
-  const userInput = JSON.stringify({ task: request.task, input: request.input });
-  if (protocol === ANTHROPIC_PROTOCOL) {
-    return anthropicPayload({ model, system: systemInstructions, user: userInput, schema, maxTokens: 16_000 });
-  }
-  if (protocol === "openai_responses") {
-    return {
-      model,
-      store: false,
-      instructions: systemInstructions,
-      input: userInput,
-      text: { format: { type: "json_schema", name: "nxq_business_build_plan", strict: true, schema } },
-      max_output_tokens: 5_000,
-    };
-  }
-  return {
-    model,
-    messages: [
-      { role: "system", content: systemInstructions },
-      { role: "user", content: userInput },
-    ],
-    response_format: {
-      type: "json_schema",
-      json_schema: { name: "nxq_business_build_plan", strict: true, schema },
-    },
-    max_completion_tokens: 5_000,
-  };
-}
-
-function responsesOutput(root: JsonRecord) {
-  if (root.status !== "completed") {
-    const reason = record(root.incomplete_details).reason;
-    throw new Error(`AI provider response was incomplete${reason ? `: ${String(reason).slice(0, 80)}` : "."}`);
-  }
-  if (typeof root.output_text === "string" && root.output_text.trim()) return root.output_text.trim();
-  const outputs = Array.isArray(root.output) ? root.output : [];
-  const pieces: string[] = [];
-  for (const output of outputs) {
-    const content = Array.isArray(record(output).content) ? record(output).content as unknown[] : [];
-    for (const item of content) {
-      const part = record(item);
-      if (part.type === "refusal" || typeof part.refusal === "string") throw new Error("AI provider refused the build-plan request.");
-      if (part.type === "output_text" && typeof part.text === "string") pieces.push(part.text);
-    }
-  }
-  if (pieces.length === 0) throw new Error("AI provider completed without structured output.");
-  return pieces.join("").trim();
-}
-
-function chatOutput(root: JsonRecord) {
-  const choices = Array.isArray(root.choices) ? root.choices : [];
-  const choice = record(choices[0]);
-  if (choice.finish_reason !== "stop") throw new Error(`AI provider did not finish cleanly (${String(choice.finish_reason || "unknown")}).`);
-  const message = record(choice.message);
-  if (typeof message.refusal === "string" && message.refusal.trim()) throw new Error("AI provider refused the build-plan request.");
-  if (typeof message.content !== "string" || !message.content.trim()) throw new Error("AI provider completed without structured output.");
-  return message.content.trim();
+function providerPayload(model: string, request: BuildPlanRequest) {
+  const user = JSON.stringify({ task: request.task, input: request.input });
+  const payload = anthropicPayload({ model, system: instructions(request), user, schema: buildOutputSchema(request), maxTokens: 8_000 });
+  return { ...payload, output_config: { ...payload.output_config, effort: "low" } };
 }
 
 function validateProviderResult(value: unknown, request: BuildPlanRequest) {
@@ -428,38 +352,12 @@ Deno.serve(async (request) => {
     return response({ ok: false, error: error instanceof Error ? error.message : "Invalid Terium build-plan request." }, 400);
   }
 
-  let protocol: ProviderProtocol;
-  let providerUrl: string;
-  try {
-    if (selected.route === "local_adapter" && !isNonProductionEnvironment()) {
-      throw new Error("Local AI adapter is forbidden outside non-production environments.");
-    }
-    protocol = providerProtocol(selected.protocolRaw);
-    providerUrl = requirePublicHttpsUrl(selected.urlRaw, selected.route === "local_adapter" ? "Local AI adapter URL" : "AI model provider URL").toString();
-    text(selected.model, "AI model provider model", 1, 200);
-  } catch (error) {
-    const message = error instanceof Error ? error.message : "AI model provider configuration is invalid.";
-    await recordHeartbeat(admin, "degraded", {
-      provider_configured: false,
-      provider_call_proven: false,
-      provider_route: selected.route,
-      schema_version: schemaVersion,
-    }, message);
-    return response({ ok: false, configured: false, error: message }, 503);
-  }
-
   try {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 20_000);
+    const timer = setTimeout(() => controller.abort(), 60_000);
     let providerResponse: Response;
     try {
-      providerResponse = await fetch(providerUrl, {
-        method: "POST",
-        redirect: "error",
-        headers: protocol === ANTHROPIC_PROTOCOL ? anthropicHeaders(selected.token) : { "Content-Type": "application/json", Authorization: `Bearer ${selected.token}` },
-        body: JSON.stringify(providerPayload(protocol, selected.model, parsedRequest)),
-        signal: controller.signal,
-      });
+      providerResponse = await fetch(selected.ai.url, { ...aiCall(selected.ai, providerPayload(selected.ai.model, parsedRequest)), signal: controller.signal });
     } finally {
       clearTimeout(timer);
     }
@@ -470,9 +368,7 @@ Deno.serve(async (request) => {
     let providerBody: unknown;
     try { providerBody = providerText ? JSON.parse(providerText) : null; }
     catch { throw new Error("AI provider returned invalid JSON."); }
-    const outputText = protocol === ANTHROPIC_PROTOCOL
-      ? anthropicOutput(record(providerBody), "AI provider refused the build-plan request.")
-      : protocol === "openai_responses" ? responsesOutput(record(providerBody)) : chatOutput(record(providerBody));
+    const outputText = anthropicOutput(aiAnswer(selected.ai, providerBody), "AI provider refused the build-plan request.");
     if (outputText.length > 64_000) throw new Error("AI structured output exceeded the 64 KB safety limit.");
     let structured: unknown;
     try { structured = JSON.parse(outputText); }
@@ -482,7 +378,7 @@ Deno.serve(async (request) => {
 
     await recordHeartbeat(admin, "healthy", {
       provider_configured: true,
-      provider_protocol: protocol,
+      provider_protocol: selected.ai.protocol,
       provider_route: selected.route,
       local_adapter: selected.route === "local_adapter",
       model_configured: true,
@@ -508,7 +404,7 @@ Deno.serve(async (request) => {
     const message = error instanceof Error ? error.message : "AI build-plan runtime failed.";
     await recordHeartbeat(admin, "error", {
       provider_configured: true,
-      provider_protocol: protocol,
+      provider_protocol: selected.ai.protocol,
       provider_route: selected.route,
       local_adapter: selected.route === "local_adapter",
       model_configured: true,

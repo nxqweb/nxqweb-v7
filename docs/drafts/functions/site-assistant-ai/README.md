@@ -24,7 +24,7 @@ writes a short reply from that one business's public facts, or the visitor is sh
 ## Switching it on (each step needs the owner's yes)
 1. Apply draft 54, then the owner fills in the amounts. Then apply draft 56. One at a time.
 2. `deploy_functions` (`answer-site-question`). Nothing changes for visitors while the settings below are missing.
-3. The owner types these into the Supabase function settings, never into chat or files: `NXQ_AI_MODEL_PROVIDER_URL`, `NXQ_AI_MODEL_PROVIDER_TOKEN`, `NXQ_AI_MODEL_PROVIDER_PROTOCOL` = `anthropic_messages`,
+3. The owner types these into the Supabase function settings, never into chat or files: `NXQ_AI_MODEL_PROVIDER_TOKEN` (the one AI key, `docs/AI_SWITCH.md`)
    and last `SITE_ASSISTANT_AI_ENABLED` = `true`. Optional: `SITE_ASSISTANT_AI_MODEL` (default `claude-sonnet-5-6`; `claude-haiku-5-5` is the cheap one; any other model is refused because its price is unknown).
 4. `siteAssistantAiOn = true` in `src/lib/siteAssistantConfig.ts` and one site deploy: clients see the switch on "My assistant".
 5. A client site gets the new chat with its next build.

@@ -145,5 +145,6 @@ Sorted oldest first. "Mentions" = how many other files name it (0 = nothing poin
 | 2026-12-16 | 4 | `docs/MEMBERSHIP_PRODUCT_PLAN.md` |
 | 2026-12-16 | 6 | `docs/BOOKING_STAGING_TEST_SHEET.md` |
 | 2026-12-17 | 2 | `docs/BOOKING_PARALLEL_SLOTS_DESIGN.md` |
+| 2026-12-27 | 1 | `docs/AI_SWITCH.md` |
 
 Folders: `docs/drafts/` (parked migrations and screen patches, see their READMEs), `docs/archive/`, `docs/design/`, `docs/prototypes/`.

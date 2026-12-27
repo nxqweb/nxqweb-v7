@@ -33,9 +33,7 @@ Keep these defaults until their prerequisites are complete:
 
 Set values only in Supabase Edge Function Secrets or Vault. Never put secret values in GitHub, the browser, screenshots, or client-side environment variables.
 
-- `NXQ_AI_MODEL_PROVIDER_URL`
-- `NXQ_AI_MODEL_PROVIDER_TOKEN`
-- `NXQ_AI_MODEL_PROVIDER_MODEL`
+- `NXQ_AI_MODEL_PROVIDER_TOKEN` (`docs/AI_SWITCH.md`)
 - `NXQ_PROSPECT_DISCOVERY_PROVIDER_URL`
 - `NXQ_PROSPECT_DISCOVERY_PROVIDER_TOKEN`
 - `NXQ_OUTREACH_PROVIDER_URL`

@@ -23,7 +23,7 @@ After changing one of the checks, `site-ideas.mjs` or the template's `lead-form.
 |---|---|
 | `SITE_DESIGNER_ENABLED` | `true` turns it on; anything else answers "off" (503) |
 | `SITE_DESIGNER_PORTAL_URL` | the portal's address, the only site that may call it |
-| `NXQ_AI_MODEL_PROVIDER_URL`, `NXQ_AI_MODEL_PROVIDER_TOKEN`, `NXQ_AI_MODEL_PROVIDER_PROTOCOL` | the same AI settings the site planner uses (`docs/PLUG_IN_CHECKLIST.md`); the protocol must be `anthropic_messages`. The drawing room uses the same key and always `api.anthropic.com` |
+| `NXQ_AI_MODEL_PROVIDER_TOKEN` | the one AI key every feature uses (`docs/AI_SWITCH.md`). The designer works with Claude only: with an AI of our own it is simply off |
 
 The models are fixed in `_shared/ai-prices.mjs` together with their prices, because the money limit is worked out from both: Opus 5.6 for the ideas, the drawing and the second look, Haiku 5.5 for the questions. The limits are in `_shared/design-parts.mjs`.
 

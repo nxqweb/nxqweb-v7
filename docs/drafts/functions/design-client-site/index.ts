@@ -3,8 +3,8 @@
 // Settings and the order to switch it on: docs/drafts/functions/design-client-site/README.md.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { parse } from "npm:acorn@8.17.0";
-import { ANTHROPIC_PROTOCOL, anthropicHeaders, anthropicOutput, anthropicPayload } from "../_shared/anthropic-messages.ts";
-import { requirePublicHttpsUrl } from "../_shared/outbound-security.ts";
+import { aiSettings, resolveAi } from "../_shared/ai-provider.ts";
+import { anthropicHeaders, anthropicOutput, anthropicPayload } from "../_shared/anthropic-messages.ts";
 import { readBusiness, setupField } from "../_shared/client-brief-facts.mjs";
 import { COLOR_REPORT_LABEL } from "../_shared/design-mixer.mjs";
 import { maxMicros, MODELS, realMicros, STEPS } from "../_shared/ai-prices.mjs";
@@ -36,10 +36,12 @@ async function call(admin: Admin, name: string, args: Record<string, unknown>) {
   return result.data;
 }
 
+// The designer works with Claude only (it draws in a room on Claude's side), so a key for an AI of our own is never sent there: then it is simply off.
+const theClaude = () => { const { ai } = resolveAi(aiSettings((name) => Deno.env.get(name))); return ai?.claude ? ai : null; };
+
 async function askClaude(admin: Admin, clientId: string, request: Request_, key: string): Promise<Asked> {
-  const token = optional("NXQ_AI_MODEL_PROVIDER_TOKEN");
-  if (optional("NXQ_AI_MODEL_PROVIDER_PROTOCOL") !== ANTHROPIC_PROTOCOL || !token) return { state: "stopped", reason: "switched_off" };
-  const url = requirePublicHttpsUrl(optional("NXQ_AI_MODEL_PROVIDER_URL"), "AI model provider URL").toString();
+  const claude = theClaude();
+  if (!claude) return { state: "stopped", reason: "switched_off" };
   const { who, maxTokens, effort } = STEPS[request.step];
   const most = maxMicros(request.step, request.system, request.user, (request.pictures?.wide.length ?? 0) + (request.pictures?.phone.length ?? 0));
   const held = await call(admin, "nxq_ai_hold", { target_client_id: clientId, target_feature: "site_designer", target_max_micros: most, target_hold_key: key });
@@ -50,7 +52,7 @@ async function askClaude(admin: Admin, clientId: string, request: Request_, key:
   try {
     const pictures = [...request.pictures?.wide ?? [], ...request.pictures?.phone ?? []].map((data) => ({ type: "image", source: { type: "base64", media_type: "image/jpeg", data } }));
     const payload = anthropicPayload({ model: MODELS[who].model, system: request.system, user: request.user, schema: request.schema, maxTokens });
-    const answer = await fetch(url, { method: "POST", redirect: "error", signal: controller.signal, headers: anthropicHeaders(token), body: JSON.stringify({ ...payload, ...(pictures.length ? { messages: [{ role: "user", content: [...pictures, { type: "text", text: request.user }] }] } : {}), output_config: { ...payload.output_config, effort } }) });
+    const answer = await fetch(claude.url, { method: "POST", redirect: "error", signal: controller.signal, headers: anthropicHeaders(claude.token), body: JSON.stringify({ ...payload, ...(pictures.length ? { messages: [{ role: "user", content: [...pictures, { type: "text", text: request.user }] }] } : {}), output_config: { ...payload.output_config, effort } }) });
     const text = await answer.text();
     if (!answer.ok) { cost = null; return { state: "failed" }; } // turned down before doing any work
     const root = JSON.parse(text.slice(0, 512_000));
@@ -95,12 +97,12 @@ Deno.serve(async (req) => {
     const taken = await call(admin, "nxq_site_design_take", { target_client_id: clientId });
     if (taken.busy) return reply({ ok: body.action === "state", reason: "busy", ...publicView(readWork(taken.work), business), busy: true });
     const save = async (work: unknown, mark: unknown, finished = false) => { if (await call(admin, "nxq_site_design_save", { target_client_id: clientId, lock_token: taken.token, new_work: work, new_mark: mark ?? null, finished }) !== true) throw new Error("the lock was lost"); };
-    const token = optional("NXQ_AI_MODEL_PROVIDER_TOKEN"); const drawing = async (act: string, value: unknown = null) => { if (await call(admin, "nxq_site_drawing_put", { target_client_id: clientId, lock_token: taken.token, act, new_drawing: value }) !== true) throw new Error("the lock was lost"); };
+    const token = theClaude()?.token || ""; const drawing = async (act: string, value: unknown = null) => { if (await call(admin, "nxq_site_drawing_put", { target_client_id: clientId, lock_token: taken.token, act, new_drawing: value }) !== true) throw new Error("the lock was lost"); };
     try {
       return reply(await designStep(body, {
         business, work: taken.work, save: (work: unknown, mark?: unknown) => save(work, mark),
         ask: (request: Request_, key: string) => askClaude(admin, clientId, request, `${clientId}:${key}`),
-        hold: (key: string, micros: number) => (!token || optional("NXQ_AI_MODEL_PROVIDER_PROTOCOL") !== ANTHROPIC_PROTOCOL ? Promise.resolve("switched_off") : holdFor(admin, clientId, key, micros)),
+        hold: (key: string, micros: number) => (!token ? Promise.resolve("switched_off") : holdFor(admin, clientId, key, micros)),
         settle: (key: string, micros: number | null) => call(admin, "nxq_ai_settle", { target_client_id: clientId, target_hold_key: `${clientId}:${key}`, target_actual_micros: micros === null ? null : Math.round(micros) }),
         roomKey: (key: string) => `${taken.token}:${key}`, // tells Anthropic nothing about who the client is
         room: drawingRoom({ token, fetch }), parse, now: Date.now,

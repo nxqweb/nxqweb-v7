@@ -317,7 +317,7 @@ function adapterRequestBody(requestFingerprint: string, input: JsonRecord, servi
 async function requestAiStrategy(adapterUrl: string, adapterToken: string, requestFingerprint: string, input: JsonRecord, services: string[], pages: string[]) {
   const endpoint = validateAdapterUrl(adapterUrl);
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 25_000);
+  const timeout = setTimeout(() => controller.abort(), 65_000);
   try {
     const res = await fetch(endpoint, {
       method: "POST",

@@ -34,10 +34,7 @@ Claude can start the run itself once you approve in chat; the Approve click is a
 Needs migration 293 (the build-plan check only counted the OpenAI protocol names before it).
 | Edge secret | Value to enter |
 |---|---|
-| `NXQ_AI_MODEL_PROVIDER_URL` | `https://api.anthropic.com/v1/messages` |
-| `NXQ_AI_MODEL_PROVIDER_TOKEN` | the Anthropic API key (console key, only you see it) |
-| `NXQ_AI_MODEL_PROVIDER_MODEL` | a model name copied from the Anthropic console (a Sonnet-class model is the sensible first choice for build plans) |
-| `NXQ_AI_MODEL_PROVIDER_PROTOCOL` | `anthropic_messages` |
+| `NXQ_AI_MODEL_PROVIDER_TOKEN` | the Anthropic API key (console key, only you see it). Nothing else: address and models are picked by themselves (`docs/AI_SWITCH.md`) |
 Then: owner runs `prove_business_build_plan_ai` (typed phrase, Approve); Claude reads the log. Expected: a real structured build plan, and "AI build-plan enrichment" moves toward ready once a real
 enrichment is seen by the build worker. The change classifier proves itself the first time a client change request is classified (it has no protocol test). Not proven until a real key is used:
 the exact request shape against Anthropic's live API (it is covered by offline tests only).

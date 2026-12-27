@@ -1,4 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { missingAiSettings } from "../_shared/ai-provider.ts";
 import { withTwoStep } from "../_shared/two-step.ts";
 
 const corsHeaders = {
@@ -38,21 +39,10 @@ const providerRequirements: Record<string, string[]> = {
     "NXQ_NOTIFICATION_FROM_EMAIL",
   ],
   provider_health_adapter: ["NXQ_PROVIDER_HEALTH_ADAPTER_URL", "NXQ_PROVIDER_HEALTH_ADAPTER_TOKEN"],
-  change_classifier_ai: [
-    "NXQ_AI_MODEL_PROVIDER_URL",
-    "NXQ_AI_MODEL_PROVIDER_TOKEN",
-    "NXQ_AI_MODEL_PROVIDER_MODEL",
-    "NXQ_AI_MODEL_PROVIDER_PROTOCOL",
-  ],
-  business_build_plan_ai: [
-    "NXQ_BUILD_PLAN_AI_ADAPTER_URL",
-    "NXQ_BUILD_PLAN_AI_ADAPTER_TOKEN",
-    "NXQ_AI_MODEL_PROVIDER_URL",
-    "NXQ_AI_MODEL_PROVIDER_TOKEN",
-    "NXQ_AI_MODEL_PROVIDER_MODEL",
-    "NXQ_AI_MODEL_PROVIDER_PROTOCOL",
-  ],
+  change_classifier_ai: [],
+  business_build_plan_ai: ["NXQ_BUILD_PLAN_AI_ADAPTER_URL", "NXQ_BUILD_PLAN_AI_ADAPTER_TOKEN"],
 };
+const needsTheAi = new Set(["change_classifier_ai", "business_build_plan_ai"]); // plus whatever the one AI switch still misses (_shared/ai-provider.ts)
 
 Deno.serve(async (request) => {
   if (request.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
@@ -90,7 +80,7 @@ Deno.serve(async (request) => {
   const configuredProviderKeys: string[] = [];
   const missingProviderSecrets: Record<string, string[]> = {};
   for (const [providerKey, names] of Object.entries(providerRequirements)) {
-    const missing = names.filter((name) => !Deno.env.get(name)?.trim());
+    const missing = [...names.filter((name) => !Deno.env.get(name)?.trim()), ...(needsTheAi.has(providerKey) ? missingAiSettings((name) => Deno.env.get(name)) : [])];
     if (missing.length) missingProviderSecrets[providerKey] = missing;
     else configuredProviderKeys.push(providerKey);
   }

@@ -1,13 +1,12 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { requirePublicHttpsUrl } from "../_shared/outbound-security.ts";
 import { classifyCapabilityRequest } from "../_shared/capability-rules.ts";
 import { constantTimeEqual } from "../_shared/constant-time-equal.ts";
-import { ANTHROPIC_PROTOCOL, anthropicHeaders, anthropicOutput, anthropicPayload } from "../_shared/anthropic-messages.ts";
+import { anthropicOutput, anthropicPayload } from "../_shared/anthropic-messages.ts";
+import { aiAnswer, aiCall, aiSettings, resolveAi, type AiProvider } from "../_shared/ai-provider.ts";
 import { AI_DATA_RULE } from "../_shared/hidden-instructions.mjs";
 
 type Job = { id: string; client_id: string; project_id: string; job_type: string; payload?: Record<string, unknown> | null };
 type JsonRecord = Record<string, unknown>;
-type ProviderProtocol = "openai_responses" | "openai_chat_completions" | typeof ANTHROPIC_PROTOCOL;
 type ClassifierResult = { route: "safe_patch" | "needs_info" | "owner_review"; confidence: number; patch?: JsonRecord; question?: string; reason?: string };
 
 const workerName = "classify-business-change-request";
@@ -20,7 +19,6 @@ function secret(name: string) {
   if (!value) throw new Error(`Missing protected secret: ${name}`);
   return value;
 }
-function optionalSecret(name: string) { return Deno.env.get(name)?.trim() || ""; }
 function response(body: unknown, status = 200) { return new Response(JSON.stringify(body), { status, headers }); }
 function record(value: unknown): JsonRecord { return value && typeof value === "object" && !Array.isArray(value) ? value as JsonRecord : {}; }
 function cleanText(value: unknown, max: number) { return typeof value === "string" ? value.trim().slice(0, max) : ""; }
@@ -106,11 +104,6 @@ function deterministicResult(requestedPayload: unknown): ClassifierResult | null
   return { route: "safe_patch", confidence: 0.99, patch: normalized, reason: "A validated contact-only structured patch can use deterministic routing." };
 }
 
-function providerProtocol(value: string): ProviderProtocol {
-  if (value === "openai_responses" || value === "openai_chat_completions" || value === ANTHROPIC_PROTOCOL) return value;
-  throw new Error("NXQ_AI_MODEL_PROVIDER_PROTOCOL must be openai_responses, openai_chat_completions, or anthropic_messages.");
-}
-
 function classificationSchema() {
   return {
     type: "object",
@@ -139,74 +132,19 @@ function providerInstructions() {
   ].join("\n");
 }
 
-function providerPayload(protocol: ProviderProtocol, model: string, input: JsonRecord) {
-  const schema = classificationSchema();
+function providerPayload(model: string, input: JsonRecord) {
   const userInput = JSON.stringify({ task: "classify_business_change_request_v3", input });
   if (userInput.length > 64_000) throw new Error("AI classifier input exceeded the 64 KB safety limit.");
-  if (protocol === ANTHROPIC_PROTOCOL) {
-    return anthropicPayload({ model, system: providerInstructions(), user: userInput, schema, maxTokens: 8_000 });
-  }
-  if (protocol === "openai_responses") {
-    return {
-      model,
-      store: false,
-      instructions: providerInstructions(),
-      input: userInput,
-      text: { format: { type: "json_schema", name: "nxq_business_change_classification", strict: true, schema } },
-      max_output_tokens: 1_500,
-    };
-  }
-  return {
-    model,
-    messages: [
-      { role: "system", content: providerInstructions() },
-      { role: "user", content: userInput },
-    ],
-    response_format: { type: "json_schema", json_schema: { name: "nxq_business_change_classification", strict: true, schema } },
-    max_completion_tokens: 1_500,
-  };
+  const payload = anthropicPayload({ model, system: providerInstructions(), user: userInput, schema: classificationSchema(), maxTokens: 4_000 });
+  return { ...payload, output_config: { ...payload.output_config, effort: "low" } };
 }
 
-function responsesOutput(root: JsonRecord) {
-  if (root.status !== "completed") throw new Error("AI provider response was incomplete.");
-  if (typeof root.output_text === "string" && root.output_text.trim()) return root.output_text.trim();
-  const pieces: string[] = [];
-  for (const output of Array.isArray(root.output) ? root.output : []) {
-    for (const item of Array.isArray(record(output).content) ? record(output).content as unknown[] : []) {
-      const part = record(item);
-      if (part.type === "refusal" || typeof part.refusal === "string") throw new Error("AI provider refused the classification request.");
-      if (part.type === "output_text" && typeof part.text === "string") pieces.push(part.text);
-    }
-  }
-  if (!pieces.length) throw new Error("AI provider completed without structured output.");
-  return pieces.join("").trim();
-}
-
-function chatOutput(root: JsonRecord) {
-  const choice = record(Array.isArray(root.choices) ? root.choices[0] : null);
-  if (choice.finish_reason !== "stop") throw new Error(`AI provider did not finish cleanly (${String(choice.finish_reason || "unknown")}).`);
-  const message = record(choice.message);
-  if (typeof message.refusal === "string" && message.refusal.trim()) throw new Error("AI provider refused the classification request.");
-  if (typeof message.content !== "string" || !message.content.trim()) throw new Error("AI provider completed without structured output.");
-  return message.content.trim();
-}
-
-async function classify(input: JsonRecord, providerUrlRaw: string, providerToken: string, providerModel: string, protocolRaw: string) {
-  if (!providerUrlRaw || !providerToken || !providerModel || !protocolRaw) throw new Error("AI model provider is not configured.");
-  const providerUrl = requirePublicHttpsUrl(providerUrlRaw, "AI model provider URL");
-  const protocol = providerProtocol(protocolRaw);
-  if (providerModel.length > 200) throw new Error("AI model provider model is invalid.");
+async function classify(input: JsonRecord, ai: AiProvider) {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 15_000);
+  const timer = setTimeout(() => controller.abort(), 30_000);
   let providerResponse: Response;
   try {
-    providerResponse = await fetch(providerUrl, {
-      method: "POST",
-      redirect: "error",
-      headers: protocol === ANTHROPIC_PROTOCOL ? anthropicHeaders(providerToken) : { "Content-Type": "application/json", Authorization: `Bearer ${providerToken}` },
-      body: JSON.stringify(providerPayload(protocol, providerModel, input)),
-      signal: controller.signal,
-    });
+    providerResponse = await fetch(ai.url, { ...aiCall(ai, providerPayload(ai.model, input)), signal: controller.signal });
   } finally { clearTimeout(timer); }
   const providerText = await providerResponse.text();
   if (providerText.length > 128_000) throw new Error("AI provider response exceeded the 128 KB safety limit.");
@@ -214,9 +152,7 @@ async function classify(input: JsonRecord, providerUrlRaw: string, providerToken
   let providerBody: JsonRecord;
   try { providerBody = record(providerText ? JSON.parse(providerText) : null); }
   catch { throw new Error("AI provider returned invalid JSON."); }
-  const outputText = protocol === ANTHROPIC_PROTOCOL
-    ? anthropicOutput(providerBody, "AI provider refused the classification request.")
-    : protocol === "openai_responses" ? responsesOutput(providerBody) : chatOutput(providerBody);
+  const outputText = anthropicOutput(aiAnswer(ai, providerBody), "AI provider refused the classification request.");
   if (outputText.length > 16_000) throw new Error("AI classifier structured output exceeded the 16 KB safety limit.");
   let structured: unknown;
   try { structured = JSON.parse(outputText); }
@@ -228,11 +164,10 @@ Deno.serve(async (request) => {
   if (request.method !== "POST") return response({ ok: false, error: "Method not allowed." }, 405);
   if (!(await constantTimeEqual(request.headers.get("x-nxq-worker-token") || "", secret("NXQ_AUTOMATION_WORKER_TOKEN")))) return response({ ok: false, error: "Unauthorized." }, 401);
   const admin = createClient(secret("SUPABASE_URL"), secret("SUPABASE_SERVICE_ROLE_KEY"), { auth: { persistSession: false } });
-  const providerUrl = optionalSecret("NXQ_AI_MODEL_PROVIDER_URL");
-  const providerToken = optionalSecret("NXQ_AI_MODEL_PROVIDER_TOKEN");
-  const providerModel = optionalSecret("NXQ_AI_MODEL_PROVIDER_MODEL");
-  const protocolRaw = optionalSecret("NXQ_AI_MODEL_PROVIDER_PROTOCOL");
-  const providerConfigured = Boolean(providerUrl && providerToken && providerModel && protocolRaw);
+  const { ai, problem } = resolveAi(aiSettings((name) => Deno.env.get(name)));
+  const providerConfigured = ai !== null;
+  const protocolRaw = ai?.protocol ?? "";
+  const providerModel = ai?.model ?? "";
   let providerCallAttempted = false;
   let providerCallSucceeded = false;
   let job: Job | null = null;
@@ -245,7 +180,7 @@ Deno.serve(async (request) => {
       target_execution_target: "ai",
       target_status: providerConfigured ? "healthy" : "degraded",
       target_metadata: { worker_version: workerVersion, provider_configured: providerConfigured, provider_call_proven: false, provider_protocol: protocolRaw, model_configured: Boolean(providerModel), routing_authority: "database_trigger", checked_at: new Date().toISOString() },
-      target_last_error: providerConfigured ? null : "AI model provider URL/token/model/protocol are not configured.",
+      target_last_error: providerConfigured ? null : problem || "AI model provider is not configured.",
     });
     if (!job) return response({ ok: true, claimed: false, provider_configured: providerConfigured });
     const changeId = String(job.payload?.change_request_id || "");
@@ -272,13 +207,13 @@ Deno.serve(async (request) => {
       };
     }
     else if (deterministic) result = deterministic;
-    else if (!providerConfigured) {
+    else if (!ai) {
       // Without an AI nothing is guessed: a person decides, in every environment. (Before, this was only so on staging, and elsewhere a request stayed "classifying" for good.)
       result = { route: "owner_review", confidence: 1, reason: "No AI sorts requests right now, so a person decides." };
     }
     else {
       providerCallAttempted = true;
-      result = await classify({ request_type: changeRes.data.request_type, title: changeRes.data.title, description: changeRes.data.description, priority: changeRes.data.priority, risk_level: changeRes.data.risk_level, requested_payload: changeRes.data.requested_payload }, providerUrl, providerToken, providerModel, protocolRaw);
+      result = await classify({ request_type: changeRes.data.request_type, title: changeRes.data.title, description: changeRes.data.description, priority: changeRes.data.priority, risk_level: changeRes.data.risk_level, requested_payload: changeRes.data.requested_payload }, ai);
       providerCallSucceeded = true;
       const providerHealthUpdate = await admin.from("nxq_provider_connections").update({ status: "healthy", last_checked_at: new Date().toISOString(), last_success_at: new Date().toISOString(), last_error: null, updated_at: new Date().toISOString() }).eq("provider_key", "change_classifier_ai").eq("scope_type", "global").is("scope_id", null);
       if (providerHealthUpdate.error) throw new Error(`Classifier provider health update failed: ${providerHealthUpdate.error.message}`);

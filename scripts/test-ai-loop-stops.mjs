@@ -12,7 +12,7 @@ const root = "supabase/functions";
 const KNOWN = {
   "answer-site-question/ai.ts": { money: "held", by: "nxq_ai_hold", most: "outputTokens", mostIn: "answer-site-question/ai-core.ts" },
   "sort-spoken-products/index.ts": { money: "held", by: "nxq_reserve_platform_usage", most: "maxTokens" },
-  "draft-sales-outreach-ai/index.ts": { money: "held", by: "nxq_reserve_platform_usage", most: "max_output_tokens" },
+  "draft-sales-outreach-ai/index.ts": { money: "held", by: "nxq_reserve_platform_usage", most: "maxTokens" },
   "classify-business-change-request/index.ts": { money: "job", by: "claim_next_external_automation_job", most: "maxTokens" },
   "generate-business-build-plan/index.ts": { money: "job", by: "prepare-build-plan", most: "maxTokens" },
 };
@@ -21,10 +21,10 @@ const DRAFTS = { "design-client-site/index.ts": { money: "held", by: "nxq_ai_hol
 const draftRoot = "docs/drafts/functions";
 const place = (file) => (DRAFTS[file] && !fs.existsSync(path.join(root, file)) ? path.join(draftRoot, file) : path.join(root, file));
 // These read the address without ever calling it.
-const NO_CALL = new Set(["bootstrap-runtime-vault/index.ts", "_shared/anthropic-messages.ts"]);
+const NO_CALL = new Set(["bootstrap-runtime-vault/index.ts", "_shared/anthropic-messages.ts", "_shared/ai-provider.ts"]);
 
 const files = fs.readdirSync(root, { recursive: true }).map((file) => String(file).replaceAll("\\", "/")).filter((file) => file.endsWith(".ts"));
-const callers = files.filter((file) => /AI_MODEL_PROVIDER_URL|api\.anthropic\.com|api\.openai\.com/.test(fs.readFileSync(path.join(root, file), "utf8")) && !NO_CALL.has(file));
+const callers = files.filter((file) => /ai-provider\.ts|AI_MODEL_PROVIDER_URL|api\.anthropic\.com|api\.openai\.com/.test(fs.readFileSync(path.join(root, file), "utf8")) && !NO_CALL.has(file));
 check("every function that calls an AI is on the list with its stops", callers.every((file) => KNOWN[file] || DRAFTS[file]) && Object.keys(KNOWN).every((file) => callers.includes(file)), callers.filter((file) => !KNOWN[file] && !DRAFTS[file]).join(", ") || "a listed one is gone");
 
 // The code from a loop's opening bracket to its closing one.

@@ -50,6 +50,7 @@
     "test:site-assistant-ui": "node scripts/test-site-assistant-ui.mjs",
     "test:site-assistant-ai": "node scripts/test-site-assistant-ai.mjs",
     "test:ai-loop-stops": "node scripts/test-ai-loop-stops.mjs",
+    "test:ai-switch": "node scripts/test-ai-switch.mjs",
     "test:site-assistant-builder": "node scripts/test-site-assistant-builder.mjs",
     "test:commerce-seed": "node scripts/test-commerce-seed.mjs",
     "test:commerce-request-extras": "node scripts/test-commerce-request-extras.mjs",
