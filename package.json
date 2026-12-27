@@ -190,6 +190,7 @@
     "test:changes-name-their-rows": "node scripts/test-changes-name-their-rows.mjs",
     "test:owner-exceptions": "node scripts/test-owner-exceptions.mjs",
     "test:portal-help-ai": "node scripts/test-portal-help-ai.mjs",
+    "test:plan-checkout": "node scripts/test-plan-checkout.mjs",
     "test:auth-guards": "node scripts/test-auth-guards.mjs",
     "test:premium-ui": "node scripts/test-premium-ui-contract.mjs",
     "test:first-page": "node scripts/test-first-page.mjs",

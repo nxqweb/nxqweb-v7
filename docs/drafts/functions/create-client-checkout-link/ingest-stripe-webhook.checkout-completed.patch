@@ -1,39 +1,31 @@
 diff --git a/supabase/functions/ingest-stripe-webhook/index.ts b/supabase/functions/ingest-stripe-webhook/index.ts
-index 5e5587e..91ae97b 100644
+index 5b594afe..447ea0b2 100644
 --- a/supabase/functions/ingest-stripe-webhook/index.ts
 +++ b/supabase/functions/ingest-stripe-webhook/index.ts
-@@ -3,6 +3,7 @@ import type { DynamicDatabase } from "../_shared/dynamic-database.ts";
+@@ -2,6 +2,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
+ import type { DynamicDatabase } from "../_shared/dynamic-database.ts";
  import { applyReferralCreditToDraftInvoice } from "../_shared/referral-invoice-credit.ts";
  import type { CreditDeps, StripeInvoiceObject } from "../_shared/referral-invoice-credit.ts";
- import { STRIPE_VERSION } from "../_shared/store-card/stripe.ts"; // the same pinned version as store payments, so a change in the Stripe dashboard changes nothing here
 +import { readCheckoutCompleted } from "../_shared/checkout-completed.ts";
+ import { checkoutEvents, invoiceTaxCents, readPaidCheckout } from "../_shared/plan-checkout.ts";
+ import { STRIPE_VERSION } from "../_shared/store-card/stripe.ts"; // the same pinned version as store payments, so a change in the Stripe dashboard changes nothing here
  
- const jsonHeaders={"Content-Type":"application/json"};
- const encoder=new TextEncoder();
-@@ -117,7 +118,7 @@ Deno.serve(async(req)=>{
-     const createdSeconds=Number(event.created);
-     const mappedType=normalizedType(eventType,object);
-     // Events we do not act on are acknowledged before anything else, so a customer-less event never makes Stripe retry for days.
--    if(!mappedType&&eventType!=="invoice.created")return response({ok:true,ignored:true,event_type:eventType},202);
-+    if(!mappedType&&eventType!=="invoice.created"&&eventType!=="checkout.session.completed")return response({ok:true,ignored:true,event_type:eventType},202);
-     // A dispute object has no customer field: its customer is found through the charge (needs the Stripe key; without it the event fails loudly and Stripe retries).
-     const providerCustomerId=(eventType==="charge.dispute.created"&&typeof object.customer!=="string"?await customerFromCharge(object.charge):String(object.customer||"")).slice(0,180);
-     if(!eventId||!providerCustomerId)throw new Error("Stripe event identity is incomplete.");
-@@ -130,6 +131,17 @@ Deno.serve(async(req)=>{
-     const client=await admin.from("clients").select("id,qa_only").eq("id",link.data.client_id).single();
-     if(client.error||!client.data)throw new Error("Linked Terium client was not found.");
-     if(client.data.qa_only)throw new Error("Billing artifacts are forbidden for QA-only clients.");
-+    // A client finished the hosted checkout Terium created for them. This only RECORDS that fact (money events keep using the paths below). The checkout must belong
-+    // to the customer and client that the event was matched to above, so a checkout from some other Stripe product can never touch an Terium client.
-+    if(eventType==="checkout.session.completed"){
+@@ -127,6 +128,18 @@ Deno.serve(async(req)=>{
+     if(event.livemode&&Deno.env.get("NXQ_STRIPE_LIVE_MODE_ENABLED")?.trim().toLowerCase()!=="true")throw new Error("Live-mode Stripe events are disabled.");
+ 
+     const admin=createClient(secret("SUPABASE_URL"),secret("SUPABASE_SERVICE_ROLE_KEY"),{auth:{persistSession:false}});
++    // A client finished the hosted checkout Terium created for them (its reference is the client's id, not a pay code). This only RECORDS that fact: the customer was linked before the
++    // checkout existed, and the money arrives with invoice.paid. The checkout must belong to that customer and client, so one from some other Stripe product can never touch a client.
++    if(eventType==="checkout.session.completed"&&/^[0-9a-f]{8}-[0-9a-f-]{27}$/.test(String(object.client_reference_id||""))){
 +      const done=readCheckoutCompleted(object);
 +      if(!done.ok)return response({ok:true,ignored:true,reason:done.reason},202);
-+      if(done.value.customerId!==providerCustomerId||done.value.clientId!==client.data.id)throw new Error("Checkout session does not match the linked client.");
++      const owner=await admin.from("billing_provider_customer_links").select("client_id").eq("provider_key","stripe").eq("provider_customer_id",providerCustomerId).eq("status","active").maybeSingle();
++      if(owner.error||done.value.customerId!==providerCustomerId||done.value.clientId!==owner.data?.client_id)throw new Error("Checkout session does not match the linked client.");
 +      const marked=await admin.rpc("nxq_checkout_mark_completed",{target_session_id:done.value.sessionId,target_customer_id:done.value.customerId,target_subscription_id:done.value.subscriptionId,target_event_id:eventId});
 +      if(marked.error)throw new Error(`Checkout completion failed: ${marked.error.message}`);
 +      if((marked.data as {ok?:boolean;reason?:string}|null)?.ok!==true)return response({ok:true,ignored:true,reason:String((marked.data as {reason?:string}|null)?.reason||"checkout_not_recorded").slice(0,60)},202);
 +      return response({ok:true,checkout_completed:true});
 +    }
-     if(eventType==="invoice.created")return await creditNewInvoice(admin,object,client.data.id);
- 
-     const existing=await admin.from("billing_provider_events").select("id").eq("provider_key","stripe").eq("provider_event_id",eventId).maybeSingle();
+     // The payment page of a plan's link was paid. The client's own pay code says whose it is; the database checks it (and the price) and remembers the Stripe customer.
+     // Everything that does not fit switches nothing on and becomes one open item for the owner. After this the payment goes the same way as every other one.
+     const checkout=checkoutEvents.includes(eventType)?readPaidCheckout(object):null;

@@ -12,6 +12,8 @@ Owner decision 2026-11-26: **Terium creates a hosted Stripe checkout link for a 
 6. The owner sends the link to the client (by hand). The client pays on Stripe's page, so no card detail ever touches Terium.
 7. Webhook: `checkout.session.completed` marks the attempt completed (patch below). Money events (`invoice.paid`, subscription events) keep using the existing, tested webhook paths.
 
+**Since 2026-12-27 the pay links per plan are the normal way** (`docs/drafts/migrations/86_first_payment_by_itself.sql`): the same `checkout.session.completed` event is used there with a pay code, and here with the client's id. The webhook patch keeps the two apart.
+
 ## Files
 | File | Purpose |
 |---|---|

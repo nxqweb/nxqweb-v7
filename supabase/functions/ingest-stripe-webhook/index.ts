@@ -2,6 +2,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import type { DynamicDatabase } from "../_shared/dynamic-database.ts";
 import { applyReferralCreditToDraftInvoice } from "../_shared/referral-invoice-credit.ts";
 import type { CreditDeps, StripeInvoiceObject } from "../_shared/referral-invoice-credit.ts";
+import { checkoutEvents, invoiceTaxCents, readPaidCheckout } from "../_shared/plan-checkout.ts";
 import { STRIPE_VERSION } from "../_shared/store-card/stripe.ts"; // the same pinned version as store payments, so a change in the Stripe dashboard changes nothing here
 
 const jsonHeaders={"Content-Type":"application/json"};
@@ -90,7 +91,7 @@ async function customerFromCharge(charge:unknown):Promise<string>{
 
 type StripeEvent={id?:string;type?:string;created?:number;livemode?:boolean;data?:{object?:Record<string,unknown>}};
 function normalizedType(eventType:string,object:Record<string,unknown>){
-  if(eventType==="invoice.paid")return "payment_succeeded";
+  if(eventType==="invoice.paid"||checkoutEvents.includes(eventType))return "payment_succeeded";
   if(eventType==="invoice.payment_failed"||eventType==="invoice.payment_action_required")return "payment_failed";
   if(eventType==="charge.refunded")return "payment_refunded";
   if(eventType==="charge.dispute.created")return "payment_disputed";
@@ -126,6 +127,18 @@ Deno.serve(async(req)=>{
     if(event.livemode&&Deno.env.get("NXQ_STRIPE_LIVE_MODE_ENABLED")?.trim().toLowerCase()!=="true")throw new Error("Live-mode Stripe events are disabled.");
 
     const admin=createClient(secret("SUPABASE_URL"),secret("SUPABASE_SERVICE_ROLE_KEY"),{auth:{persistSession:false}});
+    // The payment page of a plan's link was paid. The client's own pay code says whose it is; the database checks it (and the price) and remembers the Stripe customer.
+    // Everything that does not fit switches nothing on and becomes one open item for the owner. After this the payment goes the same way as every other one.
+    const checkout=checkoutEvents.includes(eventType)?readPaidCheckout(object):null;
+    if(checkoutEvents.includes(eventType)){
+      if(!checkout)return response({ok:true,ignored:true,reason:"not_a_paid_plan"},202);
+      const connected=await admin.rpc("nxq_connect_paying_client",{target_pay_code:checkout.payCode,target_customer_id:checkout.customerId,target_net_amount:(checkout.totalCents-checkout.taxCents)/100,target_currency:checkout.currency,target_checkout_id:checkout.checkoutId});
+      if(connected.error?.code==="PGRST202")return response({ok:true,ignored:true,reason:"not_set_up"},202); // the database part (draft 86) is not there yet: the owner connects the customer by hand, as before
+      if(connected.error)throw new Error(`Connecting the paying client failed: ${connected.error.message}`);
+      if((connected.data as {outcome?:string}|null)?.outcome!=="connected")return response({ok:true,needs_look:true,reason:(connected.data as {reason?:string}|null)?.reason},202);
+      // Without the invoice's number the same money could be counted twice. The invoice's own message follows and is counted then.
+      if(!checkout.invoiceId)return response({ok:true,connected:true},202);
+    }
     const link=await admin.from("billing_provider_customer_links").select("client_id,status").eq("provider_key","stripe").eq("provider_customer_id",providerCustomerId).eq("status","active").maybeSingle();
     // A customer that was never linked (not one of ours) is refused for a day, so linking it late still works, and then acknowledged: endless failures would make Stripe switch this endpoint off.
     if(!link.error&&!link.data&&Date.now()/1000-createdSeconds>86400){
@@ -141,26 +154,32 @@ Deno.serve(async(req)=>{
     const existing=await admin.from("billing_provider_events").select("id").eq("provider_key","stripe").eq("provider_event_id",eventId).maybeSingle();
     let recordId=existing.data?.id as string|undefined;
     if(!recordId){
-      const amountRaw=mappedType==="payment_failed"?(object.amount_due??object.amount_paid):(object.amount_paid??object.amount_due??object.amount_refunded??object.amount);
+      const amountRaw=checkout?checkout.totalCents:mappedType==="payment_failed"?(object.amount_due??object.amount_paid):(object.amount_paid??object.amount_due??object.amount_refunded??object.amount);
       const amount=typeof amountRaw==="number"?amountRaw/100:null;
-      const inserted=await admin.from("billing_provider_events").insert({
+      const taxCents=checkout?checkout.taxCents:mappedType==="payment_succeeded"?invoiceTaxCents(object):0;
+      const invoiceId=checkout?checkout.invoiceId:mappedType==="payment_succeeded"?String(object.id||"").slice(0,180):"";
+      const row={
         provider_key:"stripe",provider_event_id:eventId,provider_customer_id:providerCustomerId,
         client_id:client.data.id,event_type:mappedType,amount,currency:typeof object.currency==="string"?object.currency.toUpperCase():null,
         occurred_at:new Date(createdSeconds*1000).toISOString(),
-        normalized_payload:{stripe_event_type:eventType,livemode:Boolean(event.livemode),object_id:String(object.id||"").slice(0,180)}
-      }).select("id").single();
+        normalized_payload:{stripe_event_type:eventType,livemode:Boolean(event.livemode),object_id:String(object.id||"").slice(0,180),...(invoiceId?{invoice_id:invoiceId}:{})}
+      };
+      const save=(values:Record<string,unknown>)=>admin.from("billing_provider_events").insert(values).select("id").single();
+      let inserted=await save(taxCents>0?{...row,tax_amount:taxCents/100}:row);
+      if(inserted.error?.code==="PGRST204")inserted=await save(row); // the tax has no column before draft 86: the payment itself must still count
+      // Stripe tells about a first payment twice, once for the payment page and once for its invoice. It is the same money: the database keeps one payment for each invoice.
+      if(inserted.error?.code==="23505")return response({ok:true,ignored:true,reason:"already_counted"},202);
       if(inserted.error)throw new Error(`Stripe event insert failed: ${inserted.error.message}`);
       recordId=inserted.data.id;
     }
     const applied=await admin.rpc("apply_verified_billing_provider_event",{target_event_id:recordId});
     if(applied.error)throw new Error(`Stripe event apply failed: ${applied.error.message}`);
-    const paidCents=Number(object.amount_paid??object.amount_due);
+    const paidCents=checkout?checkout.totalCents-checkout.taxCents:Number(object.amount_paid??object.amount_due)-(mappedType==="payment_succeeded"?invoiceTaxCents(object):0); // sales tax is not income
     // A $0 invoice (trial, 100% coupon) is not evidence of a real first payment, so it never starts the referral hold.
     if(mappedType==="payment_succeeded"&&Number.isFinite(paidCents)&&paidCents>0){
-      const amountRaw=object.amount_paid??object.amount_due;
       const referral=await admin.rpc("nxq_record_referral_first_payment",{
         target_client_id:client.data.id,target_provider:"stripe",target_event_id:eventId,
-        target_amount:typeof amountRaw==="number"?amountRaw/100:0,target_paid_at:new Date(createdSeconds*1000).toISOString()
+        target_amount:paidCents/100,target_paid_at:new Date(createdSeconds*1000).toISOString()
       });
       if(referral.error)throw new Error(`Referral payment evidence failed: ${referral.error.message}`);
     }else if(mappedType==="payment_refunded"||mappedType==="payment_disputed"){

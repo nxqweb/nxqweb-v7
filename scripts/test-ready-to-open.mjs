@@ -29,7 +29,8 @@ const functions = ["supabase/functions", "docs/drafts/functions/receptionist-cal
 const names = openItems(nothing).flatMap((item) => item.steps.flatMap((step) => step.names ?? []));
 check("every secret named on the page is one a function reads", names.filter((name) => /^[A-Z_]+$/.test(name)).length >= 8 && names.filter((name) => /^[A-Z_]+$/.test(name)).every((name) => functions.includes(`"${name}"`)) && aiSecretNames.length === 1);
 const webhook = read("supabase/functions/ingest-stripe-webhook/index.ts");
-const handled = [...new Set(webhook.match(/eventType===?=?"[a-z_.]+"/g).map((found) => found.split('"')[1]))].sort();
+const { checkoutEvents } = await import("../supabase/functions/_shared/plan-checkout.ts");
+const handled = [...new Set([...webhook.match(/eventType===?=?"[a-z_.]+"/g).map((found) => found.split('"')[1]), ...checkoutEvents])].sort();
 check("the Stripe events named are exactly the ones the webhook acts on", JSON.stringify(handled) === JSON.stringify([...planPaymentEvents].sort()));
 const app = read("src/App.tsx");
 check("links inside the site go to real pages, outside links are https", openItems(nothing).flatMap((item) => item.steps).filter((step) => step.href).every((step) => (step.href.startsWith("/") ? app.includes(`path === "${step.href}"`) : step.href.startsWith("https://"))));

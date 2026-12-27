@@ -26,7 +26,7 @@ export type OpenItem = {
 };
 
 const SECRETS = "https://supabase.com/dashboard/project/_/functions/secrets";
-export const planPaymentEvents = ["invoice.paid", "invoice.payment_failed", "invoice.payment_action_required", "invoice.created", "customer.subscription.created", "customer.subscription.updated", "customer.subscription.deleted", "charge.refunded", "charge.dispute.created"] as const;
+export const planPaymentEvents = ["checkout.session.completed", "checkout.session.async_payment_succeeded", "invoice.paid", "invoice.payment_failed", "invoice.payment_action_required", "invoice.created", "customer.subscription.created", "customer.subscription.updated", "customer.subscription.deleted", "charge.refunded", "charge.dispute.created"] as const;
 export const aiSecretNames = ["NXQ_AI_MODEL_PROVIDER_TOKEN"] as const; // the key is enough for Claude; the other settings of the switch are for an AI of our own (docs/AI_SWITCH.md)
 
 // A draft function reads them (docs/drafts/functions/receptionist-call-webhook).

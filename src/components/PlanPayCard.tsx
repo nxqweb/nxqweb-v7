@@ -3,6 +3,7 @@ import { CreditCard } from "lucide-react";
 import { supabase } from "../lib/supabaseClient";
 import { activationRequestMessage } from "../lib/assistantAnswers";
 import { formatUsd } from "../lib/format";
+import { tellPortalChanged } from "../lib/portalChanged";
 import { activationLabel, payMemoryKey, payStep, planPayHref, planPaymentFromRow, readPayMemory, type PayMemory, type PlanPaymentOptions } from "../lib/planPayment";
 
 type Props = { price: number; send: (message: string) => Promise<boolean>; askMessage: string; firstPayment?: boolean };
@@ -67,6 +68,24 @@ export function PlanPayCard({ price, send, askMessage, firstPayment = true }: Pr
     return () => { window.removeEventListener(CHANGED, reread); window.removeEventListener("storage", reread); };
   }, [reread]);
 
+  // Back from the payment page: look a few times if the payment has arrived, so the plan shows as on without a reload.
+  const waiting = loaded && firstPayment && options?.due === true && options.byItself && ["opened", "checking"].includes(payStep(memory, saidPaidAt));
+  useEffect(() => {
+    if (!waiting || !supabase) return;
+    let live = true, looks = 0;
+    const look = async () => {
+      if (document.visibilityState !== "visible" || looks >= 40) return;
+      looks += 1;
+      const result = await supabase!.rpc("current_client_payment_options");
+      const next = result.error ? null : planPaymentFromRow(result.data);
+      if (live && next && !next.due) { setOptions((current) => (current ? { ...current, due: false } : next)); tellPortalChanged(); }
+    };
+    const timer = window.setInterval(() => void look(), 15_000);
+    const now = () => void look();
+    document.addEventListener("visibilitychange", now);
+    return () => { live = false; window.clearInterval(timer); document.removeEventListener("visibilitychange", now); };
+  }, [waiting]);
+
   if (!loaded) return null;
   const step = firstPayment ? payStep(memory, saidPaidAt) : "pay";
   const amount = options?.amount || price;
@@ -104,19 +123,19 @@ export function PlanPayCard({ price, send, askMessage, firstPayment = true }: Pr
   if (step === "checking") return (
     <div className="notice-card plan-pay-card" data-testid="plan-pay-checking">
       <strong>We are checking your payment</strong>
-      <p role="status">You told us you have paid, so there is nothing more to pay right now. A person checks it, switches your plan on and replies in your messages.</p>
+      <p role="status">You told us you have paid, so there is nothing more to pay right now. {options?.byItself ? "Most plans switch on by themselves within a few minutes. If yours does not, a person checks it and replies in your messages." : "A person checks it, switches your plan on and replies in your messages."}</p>
       <div className="client-control-row">{againButton}</div>
       {againFailed}
     </div>
   );
-  if (options?.due === false) return paidButton;
+  if (options?.due === false) return options.byItself ? null : paidButton;
 
   return (
     <div className="notice-card plan-pay-card" data-testid="plan-pay-card">
       <strong>{amount > 0 ? `${formatUsd(amount)} a month` : "Your plan's price is agreed with you"}{options?.planName ? ` for ${options.planName}` : ""}</strong>
-      <p>{amount > 0 ? "Plus sales tax where it applies. " : ""}{firstPayment ? "Your first month is paid up front, and a person switches your plan on when it arrives." : "A person checks every payment and updates your account when it arrives."} You find your receipt on the <a href="/client/billing">Billing page</a>.</p>
+      <p>{amount > 0 ? "Plus sales tax where it applies. " : ""}{firstPayment ? options?.byItself && href ? "Your first month is paid up front. Your plan then switches on by itself, usually within a few minutes." : "Your first month is paid up front, and a person switches your plan on when it arrives." : "A person checks every payment and updates your account when it arrives."} You find your receipt on the <a href="/client/billing">Billing page</a>.</p>
       {options?.payNote ? <p className="plan-pay-note">{options.payNote}</p> : null}
-      {href && step === "opened" ? <p data-testid="plan-pay-opened" role="status"><strong>Did your payment go through?</strong> We opened the payment page for you. If you paid there, do not pay a second time: press "I have paid".</p> : null}
+      {href && step === "opened" ? <p data-testid="plan-pay-opened" role="status"><strong>Did your payment go through?</strong> We opened the payment page for you. {options?.byItself ? "If you paid there, you are done: your plan switches on by itself, usually within a few minutes. Do not pay a second time. If it is still not on later, press \"I have paid\"." : "If you paid there, do not pay a second time: press \"I have paid\"."}</p> : null}
       {href && step === "unknown" ? <p data-testid="plan-pay-unknown" role="status">We could not check if you already told us about a payment. Please load this page again before you pay.</p> : null}
       <div className="client-control-row">
         {!href

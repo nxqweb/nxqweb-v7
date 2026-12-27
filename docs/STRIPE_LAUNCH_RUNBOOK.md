@@ -29,9 +29,9 @@ Price IDs should be stored as protected plan configuration when products are cre
 1. Create the eligible Stripe business account and attach the payout bank account.
 2. Use Stripe test mode.
 3. Create the webhook endpoint for `ingest-stripe-webhook`.
-4. Subscribe only to invoice and customer subscription events used by the adapter.
+4. Subscribe only to the events named on `/owner/ready-to-open` (invoice, subscription, refund and dispute events, and the two `checkout.session` events for payment links).
 5. Add the test secret and webhook signing secret.
-6. Link a test Stripe Customer ID to a non-QA NXQ staging client in `billing_provider_customer_links`. (Today this is hand-written SQL; draft `docs/drafts/migrations/04_owner_link_stripe_customer.sql` adds owner-only functions for it, written and locally tested 2026-10-06 but NOT applied: it needs owner approval to promote and apply, and an owner screen is wired only after that.)
+6. Pay once with a Stripe test card through a client's own pay button. With draft 86 applied the webhook connects the Stripe customer to the client by itself and switches the plan on; anything that does not fit becomes one item on `/owner/exceptions`. Without it, connect the customer by hand on `/owner/billing`.
 7. Set `NXQ_BILLING_ENABLED=true` in staging only.
 8. Send signed test events and verify idempotency, out-of-order handling, recovery, and failure behavior.
 9. Confirm the billing readiness check becomes ready.

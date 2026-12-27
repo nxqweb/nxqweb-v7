@@ -101,6 +101,16 @@ const run = {
       ok(`${path}: and can take it back`, await other.page.getByTestId("plan-pay-link").waitFor({ timeout: 4000 }).then(() => true, () => false));
       await other.done();
     }
+    const self = await open("/client", { rpc: { current_client_payment_options: { ...due, by_itself: true } } });
+    ok("where plans switch on by themselves, the page says so", /switches on by itself/.test(await self.page.getByTestId("plan-pay-card").textContent()));
+    await self.page.getByTestId("plan-pay-link").evaluate((link) => { link.addEventListener("click", (event) => event.preventDefault()); link.click(); });
+    ok("and after the payment page it says there is nothing left to do", /you are done/.test(await self.page.getByTestId("plan-pay-opened").textContent()));
+    await self.shot("pay-by-itself");
+    const asked = self.calls.filter((c) => c.fn === "current_client_payment_options").length;
+    await self.page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    await self.page.waitForTimeout(400);
+    ok("coming back to the page looks for the payment", self.calls.filter((c) => c.fn === "current_client_payment_options").length > asked);
+    await self.done();
     const old = await open("/client", { rpc: { current_client_payment_options: missing } });
     await old.page.getByTestId("plan-pay-ask").click();
     await old.page.getByText("Asked. We reply in your messages.").waitFor();

@@ -3,7 +3,7 @@ import { orderPaymentHref } from "./paymentLinks.ts";
 // How a client pays Terium for their own plan, and the receipts they get back (owner chose "the four that hurt most", 2026-12-25). Pure rules only.
 // Not to be confused with paymentLinks.ts callers in a client's store: that money goes to the client, this money goes to Terium.
 
-export type PlanPaymentOptions = { due: boolean; amount: number; planName: string; payUrl: string | null; payNote: string; reference: string };
+export type PlanPaymentOptions = { due: boolean; amount: number; planName: string; payUrl: string | null; payNote: string; reference: string; byItself: boolean }; // byItself: a paid plan switches on without a person
 export type PaymentReceipt = { id: string; amount: number; tax: number; currency: string; provider: string; paidAt: string; oneTime: boolean; paidUntil: string | null };
 
 const planLink = /^https:\/\/buy\.stripe\.com\/[A-Za-z0-9_]{6,120}$/;
@@ -20,11 +20,11 @@ export function planPaymentFromRow(row: unknown): PlanPaymentOptions | null {
   const url = words(value.pay_url, 200);
   return {
     due: value.payment_due, amount: Number.isFinite(amount) && amount > 0 ? amount : 0, planName: words(value.plan_name, 80),
-    payUrl: isPlanPaymentLink(url) ? url : null, payNote: words(value.pay_note, 400), reference: words(value.reference, 60),
+    payUrl: isPlanPaymentLink(url) ? url : null, payNote: words(value.pay_note, 400), reference: words(value.reference, 80), byItself: value.by_itself === true,
   };
 }
 
-// Stripe shows the client code next to the payment, so the owner knows whose money arrived.
+// The reference is the client's own pay code (or only their client code until draft 86 is applied): it travels to Stripe and says whose money arrived.
 export function planPayHref(options: PlanPaymentOptions, email: string | null): string | null {
   if (!options.payUrl) return null;
   return orderPaymentHref("stripe", options.payUrl, { orderNumber: options.reference, total: options.amount, currency: "USD", email });
