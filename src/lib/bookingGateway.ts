@@ -20,6 +20,7 @@ export type BookingRequestRow = {
   id: string; requestCode: string; status: string; serviceName: string; requestedStartAt: string; timezone: string;
   contactName: string; contactEmail: string; contactPhone: string; notes: string; ownerNote: string; createdAt: string;
   staffName?: string; // the person the customer picked (draft migration 50); empty for "anyone"
+  placeId?: string; // the location it belongs to (draft migration 90); "" for the whole business
 };
 export type BookingRequestStatus = "requested" | "needs_review" | "declined" | "cancelled";
 
@@ -98,6 +99,7 @@ export function requestRowsFromRows(rows: unknown): BookingRequestRow[] {
     id: text(r.id), requestCode: text(r.request_code), status: text(r.status), serviceName: text(r.service_name), requestedStartAt: text(r.requested_start_at), timezone: text(r.timezone),
     contactName: text(r.contact_name), contactEmail: text(r.contact_email), contactPhone: text(r.contact_phone), notes: text(r.notes), ownerNote: text(r.owner_note), createdAt: text(r.created_at),
     ...(text(r.staff_name) ? { staffName: text(r.staff_name) } : {}),
+    ...("location_id" in r ? { placeId: text(r.location_id) } : {}), // draft 90
   }));
 }
 

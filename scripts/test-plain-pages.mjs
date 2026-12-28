@@ -86,8 +86,8 @@ const location = { display_name: "North <shop>", address_line1: "12 Elm St", cit
 const services = [{ service_name: "Tree <removal>", summary: "" }, { service_name: "Pruning", summary: "Careful & tidy." }];
 const make = (extra = {}) => locationPage({ businessName: facts.businessName, location, services, look: facts, styled: true, siteUrl: "https://oak.example/some/path?x=1", ...extra });
 const styled = make();
-check("a location page wears the client's look and has a header, contact link and footer", ['data-theme="warm_earth"', 'data-opening="block"', "/design.css", "/pages.css", 'class="site-header"', 'href="/contact.html"', "/privacy.html"].every((x) => styled.includes(x)));
-check("on a one-page site the contact link goes to the contact part of the home page", make({ look: { ...facts, multiPage: false } }).includes('href="/#contact"'));
+check("a location page wears the client's look and has a header, contact link and footer", ['data-theme="warm_earth"', 'data-opening="block"', "/design.css", "/pages.css", 'class="site-header"', 'href="/contact.html?place=chico-north"', "/privacy.html"].every((x) => styled.includes(x)));
+check("on a one-page site the contact link goes to the contact part of the home page", make({ look: { ...facts, multiPage: false } }).includes('href="/?place=chico-north#contact"'));
 check("nothing a client typed becomes markup or closes the structured data", [styled, make({ styled: false })].every((x) => !/<b>|<shop>|<removal>/.test(x) && (x.match(/<\/script>/g) || []).length === (x.includes("/pages.js") ? 2 : 1)));
 check("the phone link holds only digits", styled.includes('href="tel:5550102000"'));
 check("the structured data is still valid and has the location's facts", (() => { const data = JSON.parse(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/.exec(styled)[1]); return data["@type"] === "LocalBusiness" && data.address.addressLocality === "Chico" && data.areaServed === "Chico & Paradise" && data.url === "https://oak.example/locations/chico-north/" && !("aggregateRating" in data); })());

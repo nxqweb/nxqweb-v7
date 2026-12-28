@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { CalendarClock, Globe, House, LogOut, Package, ShoppingBag, type LucideIcon } from "lucide-react";
 import { mayChange, setStaffNow, staffPageFor, tabsForStaff, type StaffAccess, type StaffTabKey } from "../lib/staffAccess";
+import { placeWords } from "../lib/places";
 import { staffMark, unmarkStaff } from "../lib/staffConfig";
 import { loadStaffAccess, openStaffDoor, STAFF_REFUSED } from "../lib/staffDoor";
 import { signOutToLogin } from "../lib/signOut";
@@ -15,6 +16,7 @@ const icons: Record<StaffTabKey, LucideIcon> = { orders: ShoppingBag, products: 
 type State = "loading" | "unknown" | "gone" | "paused" | StaffAccess;
 const refusal: Record<string, string> = {
   staff_not_allowed: "Your role can't do this. Nothing was changed. Ask the main account of the business.",
+  staff_other_place: "This belongs to another location now, so nothing was changed. Refresh the page to see what is yours.",
   staff_two_step: "The business now asks for two-step login. Reload this page to set it up.",
   staff_no_access: "Your access has ended or is paused. Nothing was changed. Ask the main account of the business.",
 };
@@ -87,7 +89,7 @@ function StaffBar({ access, path }: { access: StaffAccess; path: string }) {
   return (
     <header className="portal-bar portal-bar-client staff-bar">
       <div className="portal-bar-inner">
-        <a className="portal-bar-brand" href="/client"><span aria-hidden="true" className="staff-initial">{access.businessName.trim().charAt(0).toUpperCase()}</span><span className="staff-bar-name">{access.businessName}</span><span className="staff-chip">Team</span></a>
+        <a className="portal-bar-brand" href="/client"><span aria-hidden="true" className="staff-initial">{access.businessName.trim().charAt(0).toUpperCase()}</span><span className="staff-bar-name">{access.businessName}</span><span className="staff-chip">{access.everywhere ? "Team" : placeWords(access.places, access.places.map((place) => place.id))}</span></a>
         <nav aria-label="Your tabs" className="portal-tabs">
           <a aria-current={here ? undefined : "page"} className="portal-tab" href="/client"><House aria-hidden="true" />Home</a>
           {tabs.map(({ key, href, label }) => { const Icon = icons[key]; return <a aria-current={here?.key === key ? "page" : undefined} className="portal-tab" href={href} key={key}><Icon aria-hidden="true" />{label}</a>; })}

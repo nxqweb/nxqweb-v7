@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { ArrowLeft, CircleAlert, Phone, RefreshCcw, Target } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
+import { PlacePick } from "../components/PlacePick";
 import { isMainLogin, mayChange } from "../lib/staffAccess";
 
 type Lead = {
@@ -15,6 +16,7 @@ type Lead = {
   message: string | null;
   lead_score: number;
   created_at: string;
+  location_id?: string | null; // draft 90
 };
 
 type LeadPage = { rows?: Lead[]; has_more?: boolean; next_offset?: number };
@@ -116,7 +118,7 @@ export function ClientBusinessLeads() {
 
         {loading ? <div className="empty-state" role="status">Loading your leads...</div> : null}
 
-        {!loading && verified ? <div style={{ display: "grid", gap: "1rem" }}>{leads.length === 0 ? <div className="empty-state">No leads in this view yet.</div> : leads.map((lead) => <article className="panel" key={lead.id}><div className="panel-title panel-title-row"><div><strong>{lead.contact_name || "Website visitor"}</strong><p className="subtle">{lead.lead_code} · {new Date(lead.created_at).toLocaleString()} · Score {lead.lead_score}</p></div>{["urgent", "emergency"].includes(lead.urgency) ? <span className="status-summary"><CircleAlert size={15}/> {statusLabel(lead.urgency)}</span> : null}</div>{lead.service_key ? <p><strong>Service:</strong> {lead.service_key}</p> : null}{lead.message ? <p>{lead.message}</p> : null}<p className="subtle">{lead.contact_email || ""}{lead.contact_email && lead.contact_phone ? " · " : ""}{lead.contact_phone || ""}</p><div className="client-control-row">{lead.contact_phone ? <a className="icon-btn" href={`tel:${lead.contact_phone}`}><Phone size={15}/> Call</a> : null}<select aria-label={`Status for ${lead.lead_code}`} className="auth-input" disabled={Boolean(busyId) || lead.status === "archived" || !mayChange("leads")} value={lead.status} onChange={(event) => void setStatus(lead, event.target.value)}>{statuses.map((status) => <option key={status} value={status}>{statusLabel(status)}</option>)}</select></div>{busyId === lead.id ? <p className="subtle">Saving securely...</p> : null}</article>)}{hasMore ? <button className="wide-btn" disabled={loadingMore || Boolean(busyId)} onClick={() => void load(filter, true, nextOffset)} type="button">{loadingMore ? "Loading…" : "Load more leads"}</button> : null}</div> : null}
+        {!loading && verified ? <div style={{ display: "grid", gap: "1rem" }}>{leads.length === 0 ? <div className="empty-state">No leads in this view yet.</div> : leads.map((lead) => <article className="panel" key={lead.id}><div className="panel-title panel-title-row"><div><strong>{lead.contact_name || "Website visitor"}</strong><p className="subtle">{lead.lead_code} · {new Date(lead.created_at).toLocaleString()} · Score {lead.lead_score}</p></div>{["urgent", "emergency"].includes(lead.urgency) ? <span className="status-summary"><CircleAlert size={15}/> {statusLabel(lead.urgency)}</span> : null}</div>{lead.service_key ? <p><strong>Service:</strong> {lead.service_key}</p> : null}{lead.message ? <p>{lead.message}</p> : null}<p className="subtle">{lead.contact_email || ""}{lead.contact_email && lead.contact_phone ? " · " : ""}{lead.contact_phone || ""}</p><div className="client-control-row">{lead.contact_phone ? <a className="icon-btn" href={`tel:${lead.contact_phone}`}><Phone size={15}/> Call</a> : null}<select aria-label={`Status for ${lead.lead_code}`} className="auth-input" disabled={Boolean(busyId) || lead.status === "archived" || !mayChange("leads")} value={lead.status} onChange={(event) => void setStatus(lead, event.target.value)}>{statuses.map((status) => <option key={status} value={status}>{statusLabel(status)}</option>)}</select></div><PlacePick about={lead.lead_code} id={lead.id} place={lead.location_id} what="lead" />{busyId === lead.id ? <p className="subtle">Saving securely...</p> : null}</article>)}{hasMore ? <button className="wide-btn" disabled={loadingMore || Boolean(busyId)} onClick={() => void load(filter, true, nextOffset)} type="button">{loadingMore ? "Loading…" : "Load more leads"}</button> : null}</div> : null}
       </section>
     </main>
   );

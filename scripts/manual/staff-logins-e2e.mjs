@@ -3,6 +3,7 @@
 // The switch in src/lib/staffConfig.ts stays off in the code; this check turns it on only inside its own browser. The pretend database keeps to the lists in draft 76, so a page that asks for more is refused here as it would be there.
 import fs from "node:fs";
 import { createRequire } from "node:module";
+import { WAITING_FOR_DRAFT } from "../lib/waiting-for-draft.mjs";
 const require = createRequire(process.env.PW_FROM || "/node-tools/node_modules/");
 const { chromium } = require("playwright");
 const base = process.env.BASE_URL || "http://127.0.0.1:5199"; const out = process.env.OUT; if (out) fs.mkdirSync(out, { recursive: true });
@@ -17,6 +18,8 @@ const block = (table) => sql.slice(sql.indexOf(`insert into public.${table}`)).s
 const roles = {}; for (const [, role, area, level] of block("client_staff_roles").matchAll(/\('(\w+)', '(\w+)', '(see|change)'\)/g)) (roles[role] ??= {})[area] = level;
 const actions = Object.fromEntries([...block("client_staff_actions").matchAll(/\('(\w+)', '(\w+)', '(see|change)'/g)].map((m) => [m[1], { area: m[2], level: m[3] }]));
 
+// Asked first and refused until their draft is applied; the page then asks the older function.
+const waiting = new Set(WAITING_FOR_DRAFT["src/lib/orderPages.ts"] ?? []);
 const soon = (hours) => new Date(Date.now() + hours * 3600_000).toISOString();
 const product = (id, name, status, price) => ({ id, name, status, product_type: "physical", base_price: price, sku: null, featured: false, attributes: [], variants: [{ id: `v-${id}`, title: "Default", sku: "", price, inventory_quantity: 14, reserved_quantity: 2, incoming_quantity: 0, low_stock_threshold: 5, reorder_point: 5, inventory_location: "", inventory_policy: "deny" }] });
 const order = (id, number, extra = {}) => ({ id, order_number: number, customer_name: "Ana Example", customer_email: "ana@customer.example", currency: "USD", subtotal: 48, total: 48, payment_status: "pending", fulfillment_status: "new", tracking_number: null, fulfillment_note: null, is_test: false, placed_at: soon(-5), updated_at: soon(-5), items: [{ id: `i-${id}`, product_name: "Cedar candle", variant_title: "Default", sku: null, quantity: 2, unit_price: 24, line_total: 48 }], events: [], ...extra });
@@ -68,7 +71,7 @@ async function open(browser, { who = "main", role = "manager", width = 1280, on 
     if (rpc === "staff_leave") { member = false; return json(r, true); }
     if (rpc === "staff_do") {
       const rule = actions[args.action]; const has = rule && roles[team][rule.area];
-      if (!rule || !has || (rule.level === "change" && has !== "change")) { seen.refused.push(args.action); return json(r, { code: "42501", message: "Your role cannot do this.", hint: "staff_not_allowed" }, 403); }
+      if (!rule || !has || (rule.level === "change" && has !== "change")) { if (!waiting.has(args.action)) seen.refused.push(args.action); return json(r, { code: "42501", message: "Your role cannot do this.", hint: "staff_not_allowed" }, 403); }
       seen.did.push(args.action); return json(r, business(w, args.action, args.details));
     }
     if (rpc) {

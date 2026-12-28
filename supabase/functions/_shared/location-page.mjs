@@ -91,7 +91,9 @@ const hoursText = (facts) => (facts.byAppointment ? "By appointment" : hoursForP
 function styledPage(facts, location, services, look, others) {
   const phone = flat(location.phone);
   const email = flat(location.email);
-  const contact = look.multiPage ? "/contact.html" : "/#contact";
+  // The message then says which location it is about, and goes to the people who work there (draft migration 90). Only a clean address part goes into the link.
+  const slug = flat(location.seo_slug), from = /^[a-z0-9][a-z0-9-]{0,99}$/.test(slug) ? `?place=${slug}` : "";
+  const contact = look.multiPage ? `/contact.html${from}` : `/${from}#contact`;
   const details = [
     [facts.street ? "Address" : "Location", facts.street ? [facts.street, [facts.place, flat(location.postal_code)].filter(Boolean).join(" ")].filter(Boolean).map(esc).join("<br />") : esc(facts.place)],
     ["Opening hours", hoursText(facts)],

@@ -5,6 +5,7 @@ import { ListFinder, ListMore } from "../components/ListFinder";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
 import { savedOver } from "../lib/savedOver";
 import { useShortList } from "../lib/shortList";
+import { PlacePick } from "../components/PlacePick";
 import { isMainLogin, mayChange, staffBusiness } from "../lib/staffAccess";
 import { mailtoHref, requestReplyDraft, splitInspirationLink } from "../lib/commerceRequestExtras";
 
@@ -27,6 +28,7 @@ type CustomerRequest = {
   id: string;
   request_type: string;
   customer_name: string;
+  location_id?: string | null; // draft 90
   customer_email: string;
   preferred_contact_method: string;
   product_name: string;
@@ -336,6 +338,7 @@ function RequestCard({ request, onSave, disabled, storeName }: { request: Custom
         <label><span>Store note</span><input className="auth-input" disabled={disabled || !mayChange("orders")} value={note} onChange={(event) => setNote(event.target.value)} placeholder="Internal note or response summary" /></label>
       </div>
       {mayChange("orders") ? <button className="wide-btn" disabled={disabled} type="button" onClick={() => void onSave(request, status, note)}><Save size={16} /> Save request update</button> : null}
+      <PlacePick about={`the request of ${request.customer_name}`} id={request.id} place={request.location_id} what="request" />
       {pictureError ? <div className="auth-error" role="alert">{pictureError}</div> : null}
       {replyHref ? <p><a className="icon-btn" href={replyHref} data-testid="email-customer"><Mail size={16} /> Email {request.customer_name.split(" ")[0] || "customer"} (opens your email app with a draft to edit)</a></p> : <p className="subtle">No usable email address on this request, so use the preferred contact: {request.preferred_contact_method || "not provided"}.</p>}
     </article>

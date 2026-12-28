@@ -11,6 +11,7 @@ import { BookingParallelSlots } from "../components/BookingParallelSlots";
 import { BookingStaffList } from "../components/BookingStaffList";
 import { appointmentForRequest, friendlyAppointmentError, groupAppointmentsByDay, splitAppointments, type AppointmentRow, type VisitOutcome } from "../lib/bookingAppointments";
 import { BookingAppointmentItem } from "../components/BookingAppointmentItem";
+import { PlacePick } from "../components/PlacePick";
 import { isMainLogin, mayChange } from "../lib/staffAccess";
 import { customerHearsIt, type CustomerEmails } from "../lib/bookingEmails";
 import { bookingStatusLabel, emptyBookingSetup, friendlyOwnerBookingError, type BookingRequestRow, type BookingRequestStatus, type BookingSetup, type OwnerBookingGateway } from "../lib/bookingGateway";
@@ -296,6 +297,7 @@ export function ClientBooking({ gateway }: { gateway: OwnerBookingGateway | null
               <strong>{row.contactName}</strong> <span className="status-summary">{appointmentsApi && appointmentForRequest(appointments, row.id) ? "Confirmed" : bookingStatusLabel[row.status] ?? row.status}</span>
               <div>{row.serviceName || "Service removed"} · {Number.isNaN(Date.parse(row.requestedStartAt)) ? "" : formatSlot(Date.parse(row.requestedStartAt), row.timezone || setup.timezone, true)}{row.staffName ? <> · asked for <strong data-testid="booking-request-person">{row.staffName}</strong></> : null}</div>
               <div className="subtle">{row.contactEmail ? <a href={`mailto:${row.contactEmail}`}>{row.contactEmail}</a> : null}{row.contactEmail && row.contactPhone ? " · " : ""}{row.contactPhone ? <a href={`tel:${row.contactPhone.replace(/[^0-9+]/g, "")}`}>{row.contactPhone}</a> : null}</div>
+              <PlacePick about={`the appointment of ${row.contactName}`} id={row.id} place={row.placeId} what="booking" />
               {row.notes ? <p className="subtle">“{row.notes}”</p> : null}
               <label className="auth-label" htmlFor={`note-${row.id}`}><span>{main ? "Your note (only you see this)" : "Note (only the team sees this)"}</span></label>
               <input id={`note-${row.id}`} className="auth-input" disabled={!may} maxLength={500} value={notes[row.id] ?? row.ownerNote} onChange={(e) => setNotes((c) => ({ ...c, [row.id]: e.target.value }))} />

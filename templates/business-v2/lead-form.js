@@ -104,6 +104,7 @@ if (config.enabled === true && endpoint && formKey) {
         company_website: String(data.get("company_website") || ""),
         challenge_token: challengeToken,
         service_area: siteConfig.business?.serviceArea || "",
+        place: new URLSearchParams(window.location.search).get("place") || "", // set by the link on a location's own page
         utm: Object.fromEntries([...new URLSearchParams(window.location.search)].filter(([key]) => key.startsWith("utm_"))),
       };
       try {

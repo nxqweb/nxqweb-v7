@@ -30,6 +30,14 @@ Owner's wish (2026-12-27): workers get a portal of their own, not the main one w
 - The start page (`src/components/StaffHome.tsx`) shows today in a few numbers, "Do this next" with the longest waiting things first, appointments of the next 7 days, and the pages of the role. Each role only gets the numbers of its own areas; nothing about money earned, the plan or settings.
 - The numbers come from functions and read rules staff already have (`src/lib/staffHome.ts`, `src/lib/staffHomeRead.ts`), so it needs no database change. An area that does not answer is named, the rest still shows.
 
+## People who work at certain locations (draft 90, not applied)
+
+- On the Team page the main account picks "The whole business" or one or more locations for a person. It shows for a business with two or more open locations (the list of the website, `client_locations`).
+- Somebody tied to locations sees and changes only the orders, customer requests, appointments and leads of those. They can look at products, not change them, and see no reports. Work without a location stays with the main account and with people who work for the whole business.
+- Where new work goes: a rule per kind on the Team page ("Where new work goes"), the location of the booked person, or the location page a website message was sent from (`?place=` in the link, checked by `ingest-business-lead`). Anything can be moved by hand with the location field on each item (`src/components/PlacePick.tsx`).
+- The database decides, never the page: `staff_do` refuses an item of another location (hint `staff_other_place`), and lists are filtered inside the functions.
+- The Products role cannot be tied to a location, because products are the same everywhere.
+
 ## Switch-on order
 
 1. Migration 334 (was draft 59), and best also draft 63, are applied (see `docs/drafts/migrations/README.md`).
@@ -43,12 +51,14 @@ Owner's wish (2026-12-27): workers get a portal of their own, not the main one w
 - When the switch goes on, the help answer "Can my staff have their own login?" changes by itself (`src/lib/assistantFaq.ts`).
 - A new page: add it to `staffTabs` in `src/lib/staffAccess.ts`, and its files to `scripts/test-staff-logins.mjs`. Hide what only the main account may do with `isMainLogin()`, and changing buttons with `mayChange(area)`.
 - A new function: add it to `client_staff_actions` in a new migration, with its area and level. It must check the business by itself and return a value.
-- Until then both are closed to staff.
+- With draft 90 also set `places` for the new action: `item` (one order, request, appointment or lead: teach it to `nxq_staff_item_here`), `sorted` (the function filters its list with `nxq_work_places()`) or `shared` (the same for every location). Left empty, it is closed to people who work at certain locations.
+- Until then all of it is closed to staff.
 
 ## Known limits
 
 - Edge functions are closed to staff. So there is no card refund, no opening of files or of pictures in customer requests, and no "talk to add products".
-- A role counts for the whole business. Managers for one location only are a next step (`location_scope` in the member table is free for it).
+- Until draft 90 is applied, a role counts for the whole business.
+- Locations: stock and products are the same everywhere, a shopper cannot pick a location when ordering, and the notes of who did what are only for the main account.
 - Removing a person ends their access at once; their empty login stays until they delete it.
 - A smaller number of logins on a plan keeps everybody who is in, but nobody new can be added.
 - The invitation link is copied and sent by the main account. The system sends no email.

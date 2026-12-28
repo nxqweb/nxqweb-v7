@@ -4,6 +4,7 @@ import { appConfig } from "../lib/appConfig";
 import { roleLabel, staffRoles, tabsForStaff, type StaffAccess } from "../lib/staffAccess";
 import { firstTasks, greeting } from "../lib/staffHome";
 import { readStaffHome, type StaffHomeAnswer } from "../lib/staffHomeRead";
+import { placeWords } from "../lib/places";
 import { signOutToLogin } from "../lib/signOut";
 import { supabase } from "../lib/supabaseClient";
 import { TwoStepCard } from "./TwoStepCard";
@@ -38,7 +39,7 @@ export function StaffHome({ access }: { access: StaffAccess }) {
   return (
     <main className="nxq-page"><section className="portal-shell" data-testid="staff-home">
       <div className="staff-hello">
-        <div><h1>{greeting(access.name, new Date().getHours())}</h1><p className="subtle">{new Intl.DateTimeFormat("en-US", { weekday: "long", month: "long", day: "numeric" }).format(new Date())}{updated ? `. Updated ${updated}.` : "."}</p></div>
+        <div><h1>{greeting(access.name, new Date().getHours())}</h1><p className="subtle">{new Intl.DateTimeFormat("en-US", { weekday: "long", month: "long", day: "numeric" }).format(new Date())}{updated ? `. Updated ${updated}.` : "."}</p>{access.everywhere ? null : <p className="subtle" data-testid="staff-where">You work for {placeWords(access.places, access.places.map((place) => place.id))}: you see the orders, requests, appointments and leads of {access.places.length === 1 ? "that location" : "those locations"}.</p>}</div>
         {pages.length ? <button className="icon-btn" disabled={busy} onClick={() => void load()} type="button"><RefreshCw aria-hidden="true" size={16} /> Refresh</button> : null}
       </div>
       {!pages.length ? <div className="empty-state">There is nothing for your role here yet. {access.businessName} has not switched on the parts you work with.</div> : null}
@@ -83,7 +84,7 @@ function StaffLogin({ access }: { access: StaffAccess }) {
   return (
     <>
       <section className="panel panel-wide" data-testid="staff-login">
-        <div className="panel-title"><CircleUserRound size={20} /><div><h2>Your login</h2><p className="subtle">Your role is {roleLabel(access.role)}: {staffRoles.find((role) => role.key === access.role)?.can}. Billing, settings and the team belong to the main account of {access.businessName}.</p><p className="subtle">This login is yours alone. Never share it: what you change is written down with your name, and {access.businessName} can see it.</p></div></div>
+        <div className="panel-title"><CircleUserRound size={20} /><div><h2>Your login</h2><p className="subtle">Your role is {roleLabel(access.role)}: {staffRoles.find((role) => role.key === access.role)?.can}.{access.everywhere ? "" : " Because you work at certain locations, you can look at products but not change them, and there are no reports."} Billing, settings and the team belong to the main account of {access.businessName}.</p><p className="subtle">This login is yours alone. Never share it: what you change is written down with your name, and {access.businessName} can see it.</p></div></div>
         <div className="client-control-row">
           <button className="icon-btn" onClick={() => void signOutToLogin()} type="button"><LogOut size={16} /> Log out</button>
           {leaving === "" ? <button className="icon-btn" onClick={() => setLeaving("asking")} type="button">Leave this team</button> : null}

@@ -17,6 +17,7 @@ export const WAITING_FOR_DRAFT = {
   ],
   "supabase/functions/ingest-stripe-webhook/index.ts": ["nxq_connect_paying_client"], // draft 86; without it a paid payment page is left alone and the owner connects the customer by hand
   "src/lib/orderPages.ts": ["get_my_commerce_orders_page", "get_my_commerce_order_numbers", "get_my_commerce_store_numbers"], // draft 89; without it the older functions that answer everything are asked
+  "src/lib/places.ts": ["my_places", "save_my_place_rules", "place_my_booking_person", "place_my_order", "place_my_customer_request", "place_my_booking_request", "place_my_lead"], // draft 90; without my_places there are no locations, so nothing that calls the others is shown
   "src/lib/dataDeletion.ts": ["confirm_current_account_deletion"], // draft 64
   "src/components/DeleteMyData.tsx": ["cancel_current_account_deletion"], // draft 64
   "src/components/DataDeletionCard.tsx": ["owner_data_deletions"], // draft 64

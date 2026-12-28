@@ -50,3 +50,14 @@ body[data-nxq-theme="light"] { --staff: #0b6358; --staff-soft: rgba(11, 99, 88, 
   .staff-week { gap: 4px; }
   .staff-week span { font-size: .72rem; letter-spacing: -.02em; }
 }
+/* Locations: where one piece of work belongs, and where a person works. */
+.place-pick { display: grid; gap: 6px; margin: 10px 0; }
+p.place-pick { display: flex; align-items: center; }
+.place-row { display: flex; align-items: center; gap: 8px; color: var(--ink-2); }
+.place-row > :is(svg, span) { flex: none; }
+.place-row select.auth-input { flex: 0 1 260px; width: auto; min-width: 0; margin: 0; }
+.staff-people-title { margin-top: 24px; }
+.place-list { display: grid; gap: 4px; padding: 4px 12px; }
+.place-list label { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; overflow-wrap: anywhere; }
+.place-list input { width: 20px; height: 20px; margin: 0; flex: none; }
+.place-change { flex-basis: 100%; display: grid; gap: 12px; }

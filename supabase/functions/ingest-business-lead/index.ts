@@ -3,7 +3,7 @@ import { requirePublicHttpsUrl } from "../_shared/outbound-security.ts";
 import { visitorAddress, visitorFingerprintSource } from "../_shared/visitor-address.mjs";
 import { serverKey } from "../_shared/database-keys.ts";
 
-type Payload={form_key?:string;name?:string;email?:string;phone?:string;service?:string;message?:string;service_area?:string;utm?:Record<string,unknown>;company_website?:string;challenge_token?:string};
+type Payload={form_key?:string;name?:string;email?:string;phone?:string;service?:string;message?:string;service_area?:string;place?:string;utm?:Record<string,unknown>;company_website?:string;challenge_token?:string};
 type FormRow={id:string;client_id:string;project_id:string;status:string;allowed_origins:string[]|null;allowed_service_keys:string[]|null;max_message_length:number;hourly_limit:number;require_challenge:boolean;challenge_provider:string|null};
 type QuotaReservation={allowed?:boolean;retry_after_seconds?:number};
 type ChallengeDecision={allowed:boolean;mode:"provider_verified"|"not_required"|"staging_rate_limit_honeypot"|"blocked"};
@@ -25,6 +25,12 @@ async function reserveLeadQuota(admin:SupabaseClient,form:FormRow,fingerprint:st
   const total=await admin.rpc("nxq_reserve_ingress_capacity",{target_scope_key:`lead-form:${form.id}`,target_operation_key:"lead_total_hourly",target_identity_hash:totalIdentity,target_units:1,target_limit_units:form.hourly_limit,target_window_seconds:3600});
   if(total.error){console.error("Lead quota reservation failed:",total.error.message);throw new Error("Lead quota reservation failed.");}
   return total.data as QuotaReservation;
+}
+// The message came from a location's own page: only an open location of this same client counts. A place that is not found never stops a message.
+async function leadLocation(admin:SupabaseClient,clientId:string,place:string){
+  if(!/^[a-z0-9][a-z0-9-]{0,99}$/.test(place))return null;
+  const found=await admin.from("client_locations").select("id").eq("client_id",clientId).eq("seo_slug",place).eq("status","active").maybeSingle();
+  return (found.data as {id?:string}|null)?.id??null;
 }
 function emailOkay(v:string){return !v||/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);}
 function phoneOkay(v:string){return !v||/^[+()\-\s\d.]{7,32}$/.test(v);}
@@ -99,7 +105,7 @@ Deno.serve(async(req)=>{
     const submissionReservationKey=`lead-submission:${form.id}:${crypto.randomUUID()}`;
     const submissionAuthorization=await admin.rpc("nxq_authorize_paid_capability",{target_client_id:form.client_id,target_feature_key:"lead_capture",target_resources:{form_submissions:1},target_estimated_provider_cost_cents:0,target_idempotency_key:submissionReservationKey,target_metadata:{form_id:form.id}});
     if(submissionAuthorization.error||submissionAuthorization.data?.allowed!==true)return response({ok:false,error:"Lead intake is unavailable under the current subscription, billing state, or resource limits."},409,origin);
-    const leadUrgency=urgency(message);const insert=await admin.from("client_leads").insert({client_id:form.client_id,project_id:form.project_id,source:"website",status:"new",urgency:leadUrgency,service_key:service||null,contact_name:name,contact_email:email||null,contact_phone:phone||null,message,service_area:serviceArea||null,lead_score:score(p),utm:p.utm&&typeof p.utm==="object"?p.utm:{},metadata:{form_id:form.id,origin,challenge_mode:challenge.mode}}).select("id,lead_code").single();
+    const leadUrgency=urgency(message);const locationId=await leadLocation(admin,form.client_id,clean(p.place,100));const insert=await admin.from("client_leads").insert({client_id:form.client_id,project_id:form.project_id,source:"website",status:"new",urgency:leadUrgency,service_key:service||null,contact_name:name,contact_email:email||null,contact_phone:phone||null,message,service_area:serviceArea||null,...(locationId?{location_id:locationId}:{}),lead_score:score(p),utm:p.utm&&typeof p.utm==="object"?p.utm:{},metadata:{form_id:form.id,origin,challenge_mode:challenge.mode}}).select("id,lead_code").single();
     if(insert.error||!insert.data){await admin.rpc("nxq_finalize_economic_usage",{target_client_id:form.client_id,target_idempotency_key:submissionReservationKey,target_release:true});console.error("Lead creation failed:",insert.error?.message||"unknown");throw new Error("Lead creation failed.");}
     const finalized=await admin.rpc("nxq_finalize_economic_usage",{target_client_id:form.client_id,target_idempotency_key:submissionReservationKey,target_actual_provider_cost_cents:0});
     if(finalized.error)throw new Error("Lead usage reservation could not be reconciled.");

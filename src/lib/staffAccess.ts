@@ -1,11 +1,15 @@
 // What a staff member may see and do, as plain rules without React or the database, so a test can check them against draft 76.
 // These rules only decide what is shown. What is allowed is decided in the database, by staff_do() and the read rules of draft 76.
+import { placeList, type Place } from "./places.ts";
+
 export type StaffArea = "orders" | "money" | "products" | "bookings" | "leads" | "reports";
 export type StaffLevel = "see" | "change";
 export type StaffRole = "manager" | "orders" | "products" | "bookings" | "viewer";
 export type StaffAccess = {
   clientId: string; businessName: string; name: string; role: StaffRole; needsTwoStep: boolean;
   areas: Partial<Record<StaffArea, StaffLevel>>; parts: { store: boolean; booking: boolean; website: boolean };
+  /** false: they work at `places` only (draft 90). true: the whole business, `places` are all its locations. */
+  everywhere: boolean; places: Place[]; placesInUse: boolean;
 };
 
 export const staffRoles: { key: StaffRole; label: string; can: string }[] = [
@@ -33,6 +37,7 @@ export function readStaffAccess(value: unknown): StaffAccess | "paused" | null {
     businessName: typeof row.business_name === "string" && row.business_name ? row.business_name : "Your team",
     name: typeof row.name === "string" ? row.name : "",
     parts: { store: parts.store === true, booking: parts.booking === true, website: parts.website === true },
+    everywhere: row.everywhere !== false, places: placeList(row.places), placesInUse: row.places_in_use === true,
   };
 }
 
@@ -79,6 +84,7 @@ export const staffPageFor = (access: StaffAccess, path: string) => tabsForStaff(
 let now: StaffAccess | null = null;
 export function setStaffNow(access: StaffAccess | null) { now = access; }
 export const isMainLogin = () => now === null;
+export const staffNow = () => now;
 /** The business a staff member works for, "" for the main account. */
 export const staffBusiness = () => now?.businessName ?? "";
 /** For a button that changes something: true for the main account and for a role that may change this area. */

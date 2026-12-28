@@ -28,8 +28,8 @@ begin
   old := pg_temp.asked('1', 'public.get_my_commerce_orders()'); page := pg_temp.asked('1', $q$public.get_my_commerce_orders_page('all', '', 500)$q$);
   if jsonb_array_length(old->'orders') <> 56 then raise exception 'the test store should have 56 orders, has %', jsonb_array_length(old->'orders'); end if;
 
-  -- The same orders with the same fields, items and history as the function that answers everything, newest first.
-  if (select jsonb_agg(e order by e->>'id') from jsonb_array_elements(old->'orders') e) is distinct from (select jsonb_agg(e order by e->>'id') from jsonb_array_elements(page->'orders') e) then raise exception 'an order looks different than before'; end if;
+  -- The same orders with the same fields, items and history as the function that answers everything, newest first. Draft 90 adds the location to it.
+  if (select jsonb_agg(e order by e->>'id') from jsonb_array_elements(old->'orders') e) is distinct from (select jsonb_agg(e - 'location_id' order by e->>'id') from jsonb_array_elements(page->'orders') e) then raise exception 'an order looks different than before'; end if;
   if page->'summary' is distinct from old->'summary' then raise exception 'the summary differs: % / %', old->'summary', page->'summary'; end if;
   if (page->>'matching')::int <> 56 or page->'orders'->0->>'order_number' <> 'BIG-1-1' then raise exception 'wrong count, or not newest first'; end if;
 

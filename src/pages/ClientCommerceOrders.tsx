@@ -10,6 +10,7 @@ import { OrderRefund } from "../components/OrderRefund";
 import { cardOrderNote } from "../lib/storeCard";
 import { customerEmail } from "../lib/orderCustomerEmail";
 import { PackingSlip } from "../components/PackingSlip";
+import { PlacePick } from "../components/PlacePick";
 import { isMainLogin, mayChange } from "../lib/staffAccess";
 import { packingSlip, type PackingSlipData } from "../lib/packingSlip";
 import { mostOrders, orderStep, readOrders, showWords, type OrdersPage, type OrdersShown } from "../lib/orderPages";
@@ -47,6 +48,7 @@ type CommerceOrder = {
   tracking_number: string | null;
   fulfillment_note: string | null;
   is_test: boolean;
+  location_id?: string | null; // draft 90
   placed_at: string;
   updated_at: string;
   items: OrderItem[];
@@ -280,6 +282,7 @@ export function ClientCommerceOrders() {
               <div style={{ textAlign: "right" }}><strong>{formatMoney(order.total, order.currency)}</strong><p>{humanize(order.fulfillment_status)} · {humanize(order.payment_status)}{badge ? ` · ${badge}` : ""}</p></div>
             </div>
             {going?.card ? <p className="subtle" data-testid="order-card-note" style={{ marginBottom: ".75rem" }}>{cardOrderNote(going.card, formatMoney(going.card.refunded, order.currency))}</p> : null}
+            <PlacePick about={order.order_number} id={order.id} place={order.location_id} what="order" />
             {owesMoneyBack(order, Boolean(going?.card)) ? <p className="subtle" data-testid="order-owes-money" style={{ marginBottom: ".75rem" }}>This order was paid and then cancelled. Send the money back the way it came, then open the order and set it to Refunded.</p> : null}
             {hold ? <p className="subtle" data-testid="order-hold" style={{ marginBottom: ".75rem" }}>{hold}</p> : null}
             {mayChange("money") ? <>

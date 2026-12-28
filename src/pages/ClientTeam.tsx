@@ -1,8 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { Copy, History, Mail, ShieldCheck, UserPlus, UsersRound } from "lucide-react";
+import { PlaceChecks } from "../components/PlaceChecks";
+import { TeamPlaces } from "../components/TeamPlaces";
 import { formatDateTimeShort } from "../lib/format";
+import { noPlaces, placeWords, readPlaces, type Places } from "../lib/places";
 import { roleLabel, staffRoles, type StaffRole } from "../lib/staffAccess";
 import { inviteLink, type Team, type TeamAnswer, type TeamApi, type TeamMember } from "../lib/teamApi";
+import { supabase } from "../lib/supabaseClient";
 import "../styles/staff.css";
 
 const day = (when: string) => new Date(when).toLocaleDateString(undefined, { month: "long", day: "numeric" });
@@ -22,10 +26,14 @@ export function ClientTeam({ api }: { api: TeamApi | null }) {
   const [fresh, setFresh] = useState<{ email: string; name: string; link: string } | null>(null);
   const [copied, setCopied] = useState(false);
   const [removing, setRemoving] = useState("");
+  const [places, setPlaces] = useState<Places>(noPlaces);
+  const [worksAt, setWorksAt] = useState<string[] | null>(null); // null: the whole business
+  const byPlace = places.list.length > 1 && role !== "products"; // products are the same at every location
 
   const load = useCallback(async () => {
     if (!api) return;
-    const answer = await api.load();
+    const [answer, found] = await Promise.all([api.load(), supabase ? readPlaces(supabase) : noPlaces]);
+    setPlaces(found);
     if (answer.ok) { setTeam(answer.value); setFailed(""); } else setFailed("Your team could not be loaded right now. Please try again shortly.");
   }, [api]);
   useEffect(() => { void load(); }, [load]);
@@ -43,9 +51,10 @@ export function ClientTeam({ api }: { api: TeamApi | null }) {
     if (!api || busy) return;
     const person = { email: email.trim(), name: name.trim() };
     if (!person.name || !person.email) { setMessage(""); setError("Type the person's name and email address."); return; }
+    if (byPlace && worksAt && !worksAt.length) { setMessage(""); setError("Pick at least one location, or choose the whole business."); return; }
     setBusy("invite"); setError(""); setMessage(""); setFresh(null);
-    const answer = await api.invite(person.email, person.name, role);
-    if (answer.ok) { setFresh({ ...person, link: inviteLink(window.location.origin, answer.value.code) }); setCopied(false); setEmail(""); setName(""); await load(); } else setError(answer.message);
+    const answer = await api.invite(person.email, person.name, role, byPlace ? worksAt ?? [] : undefined);
+    if (answer.ok) { setFresh({ ...person, link: inviteLink(window.location.origin, answer.value.code) }); setCopied(false); setEmail(""); setName(""); setWorksAt(null); await load(); } else setError(answer.message);
     setBusy("");
   }
   async function copy() {
@@ -77,10 +86,10 @@ export function ClientTeam({ api }: { api: TeamApi | null }) {
         <section className="panel panel-wide" data-testid="team-people">
           <div className="panel-title"><UsersRound size={20} /><div><h2>Your people</h2><p className="subtle" data-testid="team-seats">{team.seats === 0 ? "Your plan has no staff logins yet." : `${used} of ${team.seats} staff logins in use. Your own login does not count.`}</p></div></div>
           {!team.members.length && !team.invites.length ? <div className="empty-state">Only you so far.</div> : null}
-          {team.members.map((member) => <Member api={api} asking={removing === member.id} busy={Boolean(busy)} key={member.id} member={member} onAsk={setRemoving} run={run} />)}
+          {team.members.map((member) => <Member api={api} asking={removing === member.id} busy={Boolean(busy)} key={member.id} member={member} places={places} onAsk={setRemoving} run={run} />)}
           {team.invites.map((item) => (
             <article className="owner-message-card" data-testid="team-invite" key={item.id}>
-              <div className="staff-person"><strong>{item.name}</strong><span className="subtle">{item.email} · {roleLabel(item.role)} · invited, the link works until {day(item.expiresAt)}</span></div>
+              <div className="staff-person"><strong>{item.name}</strong><span className="subtle">{item.email} · {roleLabel(item.role)}{item.places.length ? ` at ${placeWords(places.list, item.places)}` : ""} · invited, the link works until {day(item.expiresAt)}</span></div>
               <button aria-label={`Take back the invitation for ${item.name}`} className="icon-btn" disabled={Boolean(busy)} onClick={() => { setFresh(null); void run(item.id, () => api.cancelInvite(item.id), `The invitation for ${item.name} does not work any more.`); }} type="button">Take it back</button>
             </article>
           ))}
@@ -98,10 +107,13 @@ export function ClientTeam({ api }: { api: TeamApi | null }) {
                 <legend className="auth-label">What can they do?</legend>
                 {staffRoles.map((item) => <label className="staff-role" key={item.key}><input checked={role === item.key} name="team-role" onChange={() => setRole(item.key)} type="radio" value={item.key} /><span><strong>{item.label}</strong><small className="subtle">{item.can}</small></span></label>)}
               </fieldset>
+              {byPlace ? <PlaceChecks list={places.list} name="team-new-place" onPick={setWorksAt} picked={worksAt} /> : null}
               <button className="wide-btn" type="submit"><UserPlus size={16} /> {busy === "invite" ? "Making the link..." : "Make an invitation link"}</button>
             </fieldset>
           </form>
         ) : null}
+
+        {team.seats > 0 && places.list.length > 1 ? <TeamPlaces onSaved={load} places={places} /> : null}
 
         <section className="panel panel-wide">
           <div className="panel-title"><ShieldCheck size={20} /><div><h2>Two-step login for the team</h2><p className="subtle">{team.requireTwoStep ? "On. Nobody on your team gets in without a code from an app on their phone." : "Off. Turn it on, and everybody needs a code from an app on their phone. They set it up at their next visit."}</p></div></div>
@@ -117,10 +129,14 @@ export function ClientTeam({ api }: { api: TeamApi | null }) {
   );
 }
 
-function Member({ api, asking, busy, member, onAsk, run }: { api: TeamApi; asking: boolean; busy: boolean; member: TeamMember; onAsk: (id: string) => void; run: (key: string, work: () => Promise<TeamAnswer<unknown>>, done: string) => Promise<boolean> }) {
+function Member({ api, asking, busy, member, onAsk, places, run }: { api: TeamApi; asking: boolean; busy: boolean; member: TeamMember; places: Places; onAsk: (id: string) => void; run: (key: string, work: () => Promise<TeamAnswer<unknown>>, done: string) => Promise<boolean> }) {
+  const [choosing, setChoosing] = useState(false);
+  const [picked, setPicked] = useState<string[] | null>(null);
+  const where = placeWords(places.list, member.places);
+  const mayPick = member.role !== "products" && (places.list.length > 1 || member.places.length > 0);
   return (
     <article className="owner-message-card" data-testid="team-member">
-      <div className="staff-person"><strong>{member.name}{member.paused ? " (paused)" : ""}</strong><span className="subtle">{member.email} · since {day(member.since)} · two-step login {member.twoStep ? "on" : "off"}</span></div>
+      <div className="staff-person"><strong>{member.name}{member.paused ? " (paused)" : ""}</strong><span className="subtle">{member.email} · since {day(member.since)} · two-step login {member.twoStep ? "on" : "off"}{mayPick ? ` · works for ${where}` : ""}</span></div>
       <div className="client-control-row">
         <select aria-label={`Role of ${member.name}`} className="auth-input" disabled={busy} onChange={(event) => { const next = event.target.value as StaffRole; void run(member.id, () => api.change(member.id, { role: next }), `${member.name} is now: ${roleLabel(next)}.`); }} value={member.role}>{staffRoles.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}</select>
         {asking ? <>
@@ -131,7 +147,15 @@ function Member({ api, asking, busy, member, onAsk, run }: { api: TeamApi; askin
           <button aria-label={`${member.paused ? "Let in again" : "Pause"} ${member.name}`} className="icon-btn" disabled={busy} onClick={() => void run(member.id, () => api.change(member.id, { paused: !member.paused }), member.paused ? `${member.name} can work again.` : `${member.name} can't get in until you let them in again.`)} type="button">{member.paused ? "Let in again" : "Pause"}</button>
           <button aria-label={`Remove ${member.name}`} className="icon-btn" disabled={busy} onClick={() => onAsk(member.id)} type="button">Remove</button>
         </>}
+        {mayPick && !choosing && !asking ? <button aria-label={`Change where ${member.name} works`} className="icon-btn" disabled={busy} onClick={() => { setPicked(member.places.length ? member.places.filter((id) => places.list.some((place) => place.id === id)) : null); setChoosing(true); }} type="button">Locations</button> : null}
       </div>
+      {choosing ? <div className="place-change">
+        <PlaceChecks list={places.list} name={`place-of-${member.id}`} onPick={setPicked} picked={picked} />
+        <div className="client-control-row">
+          <button className="icon-btn" disabled={busy || picked?.length === 0} onClick={() => void run(member.id, () => api.change(member.id, { places: picked ?? [] }), `${member.name} works for ${placeWords(places.list, picked ?? [])} now.`).then((ok) => { if (ok) setChoosing(false); })} type="button">Save</button>
+          <button className="icon-btn" disabled={busy} onClick={() => setChoosing(false)} type="button">Leave it</button>
+        </div>
+      </div> : null}
     </article>
   );
 }
