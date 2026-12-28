@@ -1,7 +1,10 @@
 import { plainError } from "../lib/plainError";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowLeft, ExternalLink, Play, RefreshCcw, Rocket, RotateCcw, ServerCog } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
+import { everyRow } from "../lib/everyRow";
+import { useShortList } from "../lib/shortList";
+import { ListFinder, ListMore } from "../components/ListFinder";
 
 type ProvisioningJob = {
   id: string;
@@ -46,6 +49,8 @@ export function OwnerStorefrontProvisioning() {
   const clientNames = useMemo(() => {
     return Object.fromEntries(clients.map((client) => [client.id, client.business_name]));
   }, [clients]);
+  const jobText = useCallback((job: ProvisioningJob) => `${clientNames[job.client_id] || ""} ${readableStatus(job.status)}`, [clientNames]);
+  const list = useShortList(jobs, jobText);
 
   async function loadJobs(keepMessages = false) {
     setLoading(true);
@@ -59,7 +64,7 @@ export function OwnerStorefrontProvisioning() {
 
     const [jobResult, clientResult] = await Promise.all([
       supabase.rpc("get_owner_storefront_provisioning_jobs"),
-      supabase.from("clients").select("id, business_name"),
+      everyRow((from, to) => supabase!.from("clients").select("id, business_name").order("business_name").order("id").range(from, to)),
     ]);
 
     if (jobResult.error) setError(`Provisioning load failed: ${plainError(jobResult.error.message)}`);
@@ -190,8 +195,9 @@ export function OwnerStorefrontProvisioning() {
         {loading ? <div className="panel panel-wide">Loading provisioning jobs…</div> : null}
         {!loading && jobs.length === 0 ? <div className="panel panel-wide"><h2>No provisioning jobs yet</h2><p className="subtle">The first approved Commerce client will appear here automatically after their storefront record exists.</p></div> : null}
 
+        <ListFinder label="Find a store or a status" list={list} />
         <div className="portal-grid">
-          {jobs.map((job) => {
+          {list.shown.map((job) => {
             const name = clientNames[job.client_id] || "Commerce client";
             const canRetry = job.status === "failed" || job.status === "cancelled";
             const canLaunch = job.status === "preview_ready" && Boolean(job.preview_url);
@@ -224,6 +230,7 @@ export function OwnerStorefrontProvisioning() {
             );
           })}
         </div>
+        <ListMore list={list} />
       </section>
     </main>
   );

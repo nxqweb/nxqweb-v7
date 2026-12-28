@@ -88,12 +88,13 @@ Deno.serve(async(req)=>{
     // A form that asks for the bot check and got no answer to it is refused here, before any of the client's monthly allowance is reserved.
     if(form.require_challenge&&!clean(p.challenge_token,4000)){await admin.from("business_lead_intake_attempts").insert({form_id:form.id,client_id:form.client_id,request_fingerprint_hash:fingerprint,outcome:"rejected",reason:"challenge_missing"});return response({ok:false,error:"Verification is required."},403,origin);}
     const challengeReservationKey=`lead-challenge:${form.id}:${crypto.randomUUID()}`;
-    const challengeAuthorization=await admin.rpc("nxq_authorize_paid_capability",{target_client_id:form.client_id,target_feature_key:"lead_capture",target_resources:{api_requests:1},target_estimated_provider_cost_cents:1,target_idempotency_key:challengeReservationKey,target_metadata:{form_id:form.id}});
-    if(challengeAuthorization.error||challengeAuthorization.data?.allowed!==true)return response({ok:false,error:"Lead verification is unavailable under the current subscription, billing state, or resource limits."},409,origin);
-    let challenge:ChallengeDecision;
     const challengeUsesProvider=Boolean(Deno.env.get("NXQ_LEAD_CHALLENGE_ENDPOINT")?.trim()&&Deno.env.get("NXQ_LEAD_CHALLENGE_TOKEN")?.trim()&&form.require_challenge);
+    // Only a check that really asks an outside service takes from the monthly allowance.
+    if(challengeUsesProvider){const challengeAuthorization=await admin.rpc("nxq_authorize_paid_capability",{target_client_id:form.client_id,target_feature_key:"lead_capture",target_resources:{api_requests:1},target_estimated_provider_cost_cents:1,target_idempotency_key:challengeReservationKey,target_metadata:{form_id:form.id}});
+    if(challengeAuthorization.error||challengeAuthorization.data?.allowed!==true)return response({ok:false,error:"Lead verification is unavailable under the current subscription, billing state, or resource limits."},409,origin);}
+    let challenge:ChallengeDecision;
     try{challenge=await verifyChallenge(form,clean(p.challenge_token,4000),origin,forwarded);}
-    finally{await admin.rpc("nxq_finalize_economic_usage",{target_client_id:form.client_id,target_idempotency_key:challengeReservationKey,target_actual_provider_cost_cents:challengeUsesProvider?1:0});}
+    finally{if(challengeUsesProvider)await admin.rpc("nxq_finalize_economic_usage",{target_client_id:form.client_id,target_idempotency_key:challengeReservationKey,target_actual_provider_cost_cents:1});}
     if(!challenge.allowed){await admin.from("business_lead_intake_attempts").insert({form_id:form.id,client_id:form.client_id,request_fingerprint_hash:fingerprint,outcome:"rejected",reason:"challenge_required_or_unavailable"});return response({ok:false,error:"Verification is required."},403,origin);}
     const submissionReservationKey=`lead-submission:${form.id}:${crypto.randomUUID()}`;
     const submissionAuthorization=await admin.rpc("nxq_authorize_paid_capability",{target_client_id:form.client_id,target_feature_key:"lead_capture",target_resources:{form_submissions:1},target_estimated_provider_cost_cents:0,target_idempotency_key:submissionReservationKey,target_metadata:{form_id:form.id}});

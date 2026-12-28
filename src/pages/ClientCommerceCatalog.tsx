@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { ImagePlus, PackageSearch, Save, Star, Trash2 } from "lucide-react";
 import { CommerceNav } from "../components/CommerceNav";
+import { ListFinder } from "../components/ListFinder";
+import { pickFrom, useShortList } from "../lib/shortList";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
 
 type Category = {
@@ -18,7 +20,6 @@ type MediaItem = {
   alt_text?: string | null;
   sort_order: number;
   is_primary: boolean;
-  signed_url?: string;
 };
 
 type Product = {
@@ -36,10 +37,14 @@ type CatalogManagerResult = {
   products?: Product[];
 };
 
+const productText = (product: Product) => product.name;
+
 export function ClientCommerceCatalog() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
+  const list = useShortList(products, productText);
   const [selectedProductId, setSelectedProductId] = useState("");
+  const [pictureLinks, setPictureLinks] = useState<Record<string, string>>({});
   const [selectedCategoryId, setSelectedCategoryId] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -58,6 +63,17 @@ export function ClientCommerceCatalog() {
   useEffect(() => {
     setSelectedCategoryId(selectedProduct?.category_id || "");
   }, [selectedProductId, selectedProduct?.category_id]);
+
+  // Private pictures need a link that works for an hour. Only the product on screen gets them: a store can have thousands of pictures.
+  const picturePaths = (selectedProduct?.media || []).map((item) => item.storage_path).join("\n");
+  useEffect(() => {
+    if (!supabase || !picturePaths) return;
+    let current = true;
+    void supabase.storage.from("commerce-product-media").createSignedUrls(picturePaths.split("\n"), 3600).then(({ data }) => {
+      if (current && data) setPictureLinks((now) => ({ ...now, ...Object.fromEntries(data.map((one) => [one.path ?? "", one.signedUrl ?? ""])) }));
+    }, () => undefined);
+    return () => { current = false; };
+  }, [picturePaths]);
 
   async function loadCatalog(preferredProductId?: string) {
     setLoading(true);
@@ -85,24 +101,10 @@ export function ClientCommerceCatalog() {
 
     const data = (result.data as CatalogManagerResult) || {};
     const loadedProducts = data.products || [];
-    const withSignedUrls = await Promise.all(
-      loadedProducts.map(async (product) => ({
-        ...product,
-        media: await Promise.all(
-          (product.media || []).map(async (item) => {
-            const signed = await client.storage
-              .from("commerce-product-media")
-              .createSignedUrl(item.storage_path, 3600);
-            return { ...item, signed_url: signed.data?.signedUrl || "" };
-          })
-        ),
-      }))
-    );
-
     setCategories(data.categories || []);
-    setProducts(withSignedUrls);
+    setProducts(loadedProducts);
 
-    const nextSelected = preferredProductId || selectedProductId || withSignedUrls[0]?.id || "";
+    const nextSelected = preferredProductId || selectedProductId || loadedProducts[0]?.id || "";
     setSelectedProductId(nextSelected);
     setLoading(false);
   }
@@ -192,6 +194,9 @@ export function ClientCommerceCatalog() {
     );
   }
 
+  // While someone is searching, the product they are on stays in the list, so its pictures never swap away by themselves.
+  const choices = pickFrom(list, selectedProduct);
+
   return (
     <main className="nxq-page">
       <section className="portal-shell">
@@ -218,11 +223,12 @@ export function ClientCommerceCatalog() {
         {!loading && products.length > 0 ? (
           <>
             <section className="panel panel-wide">
+              <ListFinder label="Find a product" list={list} />
               <div className="setup-form-grid">
                 <label>
                   <span>Product</span>
                   <select className="auth-input" value={selectedProductId} onChange={(event) => setSelectedProductId(event.target.value)}>
-                    {products.map((product) => (
+                    {choices.map((product) => (
                       <option key={product.id} value={product.id}>{product.name}</option>
                     ))}
                   </select>
@@ -258,8 +264,8 @@ export function ClientCommerceCatalog() {
               <div className="owner-detail-grid" style={{ marginTop: "1rem" }}>
                 {selectedProduct?.media.map((item) => (
                   <article className="settings-card" key={item.id}>
-                    {item.signed_url ? (
-                      <img alt={item.alt_text || item.file_name} src={item.signed_url} style={{ borderRadius: "16px", maxHeight: "240px", objectFit: "cover", width: "100%" }} />
+                    {pictureLinks[item.storage_path] ? (
+                      <img alt={item.alt_text || item.file_name} src={pictureLinks[item.storage_path]} style={{ borderRadius: "16px", maxHeight: "240px", objectFit: "cover", width: "100%" }} />
                     ) : null}
                     <strong>{item.file_name}</strong>
                     <p>{item.is_primary ? "Primary image" : "Gallery image"}</p>

@@ -8,6 +8,8 @@ type Rpc = SupabaseClient["rpc"];
 export const STAFF_REFUSED = "nxq-staff-refused";
 // The staff member's own functions. Everything else is the business's and goes through the door.
 const own = new Set(["staff_do", "my_staff_access", "staff_leave"]);
+// Newer functions that may not be on the staff list yet. Their page then asks the older way, so nobody is told their role is not enough.
+const mayBeMissing = new Set(["get_my_commerce_orders_page", "get_my_commerce_order_numbers", "get_my_commerce_store_numbers"]);
 const opened = new WeakSet<SupabaseClient>();
 
 export function openStaffDoor(client: SupabaseClient, onRefused: (hint: string) => void) {
@@ -19,7 +21,7 @@ export function openStaffDoor(client: SupabaseClient, onRefused: (hint: string) 
     const asked = direct("staff_do", { action: name, details: args ?? {} });
     const answer = asked.then.bind(asked) as typeof asked.then;
     // A page shows its own words when something fails. The reason "your role cannot do this" is told once, on top, by the staff side.
-    asked.then = ((done, failed) => answer((result) => { const hint = result.error?.hint ?? ""; if (hint.startsWith("staff_")) onRefused(hint); return result; }).then(done, failed)) as typeof asked.then;
+    asked.then = ((done, failed) => answer((result) => { const hint = result.error?.hint ?? ""; if (hint.startsWith("staff_") && !(hint === "staff_not_allowed" && mayBeMissing.has(name))) onRefused(hint); return result; }).then(done, failed)) as typeof asked.then;
     return asked;
   }) as Rpc;
 }

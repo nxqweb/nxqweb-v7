@@ -18,6 +18,8 @@ import { formatDateTimeShort as formatDateTime, formatStatus, formatUsdWhole as 
 import { setupFieldsFromNotes } from "../lib/aiDesk";
 import { OwnerAiDesk } from "../components/OwnerAiDesk";
 import { aiDeskGateway } from "../lib/aiDeskConfig";
+import { useShortList } from "../lib/shortList";
+import { ListFinder, ListMore } from "../components/ListFinder";
 import { loadApprovals, loadClientsById, messageSender, missingClientIds } from "../lib/ownerApprovals";
 import { loadStuckClients, missingWords, type StuckClient } from "../lib/missingBuildAnswers";
 
@@ -292,6 +294,9 @@ function groupSetupReportFields(fields: { label: string; value: string }[]) {
 
   return grouped;
 }
+const normalApprovalTypes = new Set(["website_setup_review", "commerce_intake_review"]);
+const approvalText = (approval: ApprovalRow) => `${approval.title} ${approval.summary}`;
+
 export function OwnerPortal() {
   const [approvals, setApprovals] = useState<ApprovalRow[]>([]);
   const [clients, setClients] = useState<ClientRow[]>([]);
@@ -867,14 +872,15 @@ function parseBuildPlanSections(buildPlan: Record<string, unknown>) {
     void loadOwnerData("");
   }, [loadOwnerData]);
 
-  const normalApprovalTypes = new Set(["website_setup_review", "commerce_intake_review"]);
   const deskClients = useMemo(() => clients
     .map((item) => ({ id: item.id, name: item.business_name, businessType: item.business_type, fields: setupFieldsFromNotes(item.notes, parseSetupReport) }))
     .filter((item) => item.fields.length > 0), [clients]);
 
-  const pendingApprovals = approvals.filter(
-    (approval) => approval.status === "pending" && normalApprovalTypes.has(approval.request_type)
+  const pendingApprovals = useMemo(
+    () => approvals.filter((approval) => approval.status === "pending" && normalApprovalTypes.has(approval.request_type)),
+    [approvals]
   );
+  const approvalList = useShortList(pendingApprovals, approvalText);
   const pendingExceptionApprovals = approvals.filter(
     (approval) => approval.status === "pending" && !normalApprovalTypes.has(approval.request_type)
   );
@@ -1066,7 +1072,8 @@ function parseBuildPlanSections(buildPlan: Record<string, unknown>) {
                 </div>
               ) : null}
 
-              {pendingApprovals.map((approval) => {
+              <ListFinder label="Find a request" list={approvalList} />
+              {approvalList.shown.map((approval) => {
                 const client = getClientForApproval(approval);
                 const clientName = client?.business_name || "Unknown client";
                 const isSetupReportApproval = isWebsiteSetupReport(approval);
@@ -1256,6 +1263,7 @@ function parseBuildPlanSections(buildPlan: Record<string, unknown>) {
                   </div>
                 );
               })}
+              <ListMore list={approvalList} />
 
               {recentCompletedApprovals.length > 0 ? (
                 <div className="completed-section">

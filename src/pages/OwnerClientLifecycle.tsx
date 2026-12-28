@@ -8,6 +8,7 @@ import {
   createClientLifecycleGateway, emptyOverview, validNote,
   type LifecycleOverview, type LifecycleRow,
 } from "../lib/clientLifecycle";
+import { everyRow } from "../lib/everyRow";
 
 type ClientOption = { id: string; business_name: string; cancelled_at: string | null };
 
@@ -32,7 +33,7 @@ export function OwnerClientLifecycle() {
     if (!gateway || !supabase || !isSupabaseConfigured) { setError("Supabase is not configured."); setLoading(false); return; }
     try {
       setOverview(await gateway.overview());
-      const list = await supabase.from("clients").select("id, business_name, cancelled_at").order("business_name").limit(300);
+      const list = await everyRow((from, to) => supabase!.from("clients").select("id, business_name, cancelled_at").order("business_name").order("id").range(from, to));
       if (!list.error) setClients((list.data || []) as ClientOption[]);
     } catch (e) {
       setError(e instanceof Error ? plainError(e.message) : "Could not load.");

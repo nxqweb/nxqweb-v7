@@ -197,6 +197,7 @@ const server = http.createServer((req, res) => {
       }
       if (area === "storage" && rest[0] === "object") {
         const signed = rest[1] === "sign"; const place = (["public", "sign", "authenticated"].includes(rest[1]) ? rest.slice(2) : rest.slice(1)).map(decodeURIComponent); const [bucket, ...names] = place; const name = names.join("/"); const id = `${bucket}/${name}`;
+        if (req.method === "POST" && signed && !name) return answer(200, (json().paths || []).map((path) => files.has(`${bucket}/${path}`) ? { path, error: null, signedURL: `/object/sign/${bucket}/${path}?token=walk` } : { path, error: "Either the object does not exist or you do not have access to it", signedURL: null }));
         if (req.method === "POST" && signed) return files.has(id) ? answer(200, { signedURL: `/object/sign/${id}?token=walk` }) : answer(400, { statusCode: "404", error: "not_found", message: "Object not found" });
         if (req.method === "GET") { const file = files.get(id); return file ? answer(200, file.data, { "content-type": file.type }) : answer(400, { message: "Object not found" }); }
         if (req.method === "DELETE") { const list = json().prefixes || [name]; for (const item of list) { files.delete(`${bucket}/${item}`); psql(`delete from storage.objects where bucket_id = ${lit(bucket)} and name = ${lit(item)};`); } return answer(200, list.map((item) => ({ name: item }))); }

@@ -39,8 +39,9 @@ Deno.serve(async (req) => {
     const origins = Array.isArray(profile.allowed_origins) ? profile.allowed_origins : [];if (!origins.includes(origin)) return response({ ok: false, error: "Origin is not allowed." }, 403,origin);
     const rows = payload.events.map((event) => normalizeEvent(event, profile));
     const quota=await reserveAnalyticsQuota(admin,profile,key,rows.length);if(!quota?.allowed)return response({ok:false,error:"Analytics rate limit reached.",retry_after_seconds:quota?.retry_after_seconds||3600},429,origin);
+    // Visits have limits of their own: the hourly event quota above and the plan's bandwidth. api_requests is for calls to outside services.
     const reservationKey=`analytics-ingest:${profile.id}:${crypto.randomUUID()}`;
-    const authorization=await admin.rpc("nxq_authorize_paid_capability",{target_client_id:profile.client_id,target_feature_key:"basic_analytics",target_resources:{api_requests:1,bandwidth_bytes:payloadSize},target_estimated_provider_cost_cents:0,target_idempotency_key:reservationKey,target_metadata:{analytics_profile_id:profile.id,event_count:rows.length}});
+    const authorization=await admin.rpc("nxq_authorize_paid_capability",{target_client_id:profile.client_id,target_feature_key:"basic_analytics",target_resources:{bandwidth_bytes:payloadSize},target_estimated_provider_cost_cents:0,target_idempotency_key:reservationKey,target_metadata:{analytics_profile_id:profile.id,event_count:rows.length}});
     if(authorization.error||authorization.data?.allowed!==true)return response({ok:false,error:"Analytics is unavailable under the current subscription, billing state, or resource limits."},409,origin);
     const insert = await admin.from("website_analytics_events").insert(rows);
     if (insert.error) {

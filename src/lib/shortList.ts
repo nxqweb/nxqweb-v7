@@ -16,3 +16,9 @@ export function useShortList<T>(items: T[], textOf: (item: T) => string): ShortL
   const found = useMemo(() => findInList(items, textOf, query), [items, textOf, query]);
   return { shown: found.slice(0, limit), found, all: items.length, query, search: (next) => { setQuery(next); setLimit(listStep); }, more: () => setLimit((now) => now + listStep) };
 }
+
+/** What a menu offers next to the find box: the first 200 that fit, and always the one that is picked. */
+export function pickFrom<T>(list: Pick<ShortList<T>, "found">, picked: T | null | undefined): T[] {
+  const first = list.found.slice(0, 200);
+  return picked && !first.includes(picked) ? [picked, ...first] : first;
+}

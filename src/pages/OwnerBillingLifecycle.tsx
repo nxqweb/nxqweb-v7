@@ -10,6 +10,9 @@ import { OwnerPaymentDates } from "../components/OwnerPaymentDates";
 import { OwnerAiAllowances } from "../components/OwnerAiAllowances";
 import { OwnerStaffSeats } from "../components/OwnerStaffSeats";
 import { OwnerPlanPaymentSettings } from "../components/OwnerPlanPaymentSettings";
+import { everyRow } from "../lib/everyRow";
+import { useShortList } from "../lib/shortList";
+import { ListFinder, ListMore } from "../components/ListFinder";
 
 type BillingStatus =
   | "not_configured"
@@ -90,6 +93,8 @@ function graceLabel(value: string | null) {
     : `Grace period ended ${Math.max(0, elapsedDays - 14)} day${elapsedDays - 14 === 1 ? "" : "s"} ago`;
 }
 
+const clientText = (client: ClientRow) => client.business_name;
+
 export function OwnerBillingLifecycle() {
   const [clients, setClients] = useState<ClientRow[]>([]);
   const [saidPaid, setSaidPaid] = useState<Record<string, string>>({});
@@ -114,12 +119,12 @@ export function OwnerBillingLifecycle() {
       return;
     }
 
-    const result = await supabase
+    const result = await everyRow((from, to) => supabase!
       .from("clients")
       .select(
         "id, business_name, monthly_price, billing_status, billing_provider, billing_overdue_since, billing_frozen_at, status, qa_only"
       )
-      .order("business_name");
+      .order("business_name").order("id").range(from, to));
 
     if (result.error) {
       setError(`Billing clients could not load: ${plainError(result.error.message)}`);
@@ -167,6 +172,9 @@ export function OwnerBillingLifecycle() {
     () => clients.filter((client) => ["past_due", "freeze_review", "frozen"].includes(client.billing_status)),
     [clients]
   );
+
+  const attentionList = useShortList(attentionClients, clientText);
+  const accountList = useShortList(clients, clientText);
 
   const clientNameById = useMemo(() => {
     const map = new Map<string, string>();
@@ -333,8 +341,9 @@ export function OwnerBillingLifecycle() {
             <div className="empty-state">No clients currently need billing attention.</div>
           ) : null}
 
+          <ListFinder label="Find a client" list={attentionList} />
           <div className="owner-message-list">
-            {attentionClients.map((client) => (
+            {attentionList.shown.map((client) => (
               <article className="owner-message-card" key={client.id}>
                 <div className="owner-message-top">
                   <strong>{client.business_name}</strong>
@@ -368,6 +377,7 @@ export function OwnerBillingLifecycle() {
               </article>
             ))}
           </div>
+          <ListMore list={attentionList} />
         </section>
 
         {overEntitlement.length > 0 ? (
@@ -477,8 +487,9 @@ export function OwnerBillingLifecycle() {
             </div>
           </div>
 
+          <ListFinder label="Find a client" list={accountList} />
           <div className="owner-message-list">
-            {clients.map((client) => (
+            {accountList.shown.map((client) => (
               <article className="owner-message-card" key={client.id}>
                 <div className="owner-message-top">
                   <strong>{client.business_name}</strong>
@@ -494,6 +505,7 @@ export function OwnerBillingLifecycle() {
               </article>
             ))}
           </div>
+          <ListMore list={accountList} />
         </section>
       </section>
     </main>

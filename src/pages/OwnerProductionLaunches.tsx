@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
 import { formatDateTimeShort as formatDateTime, formatStatus } from "../lib/format";
+import { everyRow } from "../lib/everyRow";
 
 type ClientRow = { id: string; business_name: string };
 type PreviewRow = {
@@ -127,15 +128,15 @@ export function OwnerProductionLaunches() {
       return;
     }
     const [clientResult, previewResult, configResult, launchResult] = await Promise.all([
-      supabase.from("clients").select("id, business_name").order("business_name"),
+      everyRow((from, to) => supabase!.from("clients").select("id, business_name").order("business_name").order("id").range(from, to)),
       supabase
         .from("preview_deployment_requests")
         .select("id, deployment_config_id, project_id, client_id, source_branch, preview_url, execution_status, execution_completed_at")
         .eq("execution_status", "published")
         .order("execution_completed_at", { ascending: false }),
-      supabase
+      everyRow((from, to) => supabase!
         .from("project_deployment_configs")
-        .select("id, project_id, client_id, production_branch, production_url"),
+        .select("id, project_id, client_id, production_branch, production_url").order("id").range(from, to)),
       supabase.from("production_launch_requests").select(launchSelect).order("created_at", { ascending: false }),
     ]);
     const firstError = clientResult.error || previewResult.error || configResult.error || launchResult.error;

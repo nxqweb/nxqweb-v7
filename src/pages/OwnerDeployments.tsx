@@ -1,5 +1,5 @@
 import { plainError } from "../lib/plainError";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ArrowLeft,
   CheckCircle2,
@@ -14,6 +14,9 @@ import {
 } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
 import { formatDateTimeShort as formatDateTime, formatStatus } from "../lib/format";
+import { everyRow } from "../lib/everyRow";
+import { useShortList } from "../lib/shortList";
+import { ListFinder, ListMore } from "../components/ListFinder";
 
 type ClientRow = {
   id: string;
@@ -116,12 +119,12 @@ export function OwnerDeployments() {
     }
 
     const [clientResult, projectResult, configResult, deploymentResult] = await Promise.all([
-      supabase.from("clients").select("id, business_name").order("business_name"),
-      supabase.from("projects").select("id, client_id, website_status"),
-      supabase
+      everyRow((from, to) => supabase!.from("clients").select("id, business_name").order("business_name").order("id").range(from, to)),
+      everyRow((from, to) => supabase!.from("projects").select("id, client_id, website_status").order("id").range(from, to)),
+      everyRow((from, to) => supabase!
         .from("project_deployment_configs")
         .select(deploymentConfigSelect)
-        .order("updated_at", { ascending: false }),
+        .order("updated_at", { ascending: false }).order("id").range(from, to)),
       supabase
         .from("project_deployments")
         .select(
@@ -161,9 +164,12 @@ export function OwnerDeployments() {
     [projects]
   );
 
-  const visibleConfigs = configs.filter(
-    (config) => !selectedClientId || config.client_id === selectedClientId
+  const visibleConfigs = useMemo(
+    () => configs.filter((config) => !selectedClientId || config.client_id === selectedClientId),
+    [configs, selectedClientId]
   );
+  const configText = useCallback((config: DeploymentConfigRow) => `${clientNameById.get(config.client_id) || ""} ${config.github_repo || ""} ${config.production_url || ""}`, [clientNameById]);
+  const configList = useShortList(visibleConfigs, configText);
 
   const visibleDeployments = deployments.filter(
     (deployment) => !selectedClientId || deployment.client_id === selectedClientId
@@ -405,8 +411,9 @@ export function OwnerDeployments() {
           {isLoading ? <div className="empty-state">Loading deployment records...</div> : null}
           {!isLoading && visibleConfigs.length === 0 ? <div className="empty-state">No deployment configuration records yet. This is expected until a project is connected.</div> : null}
 
+          <ListFinder label="Find a client, project or address" list={configList} />
           <div className="owner-message-list">
-            {visibleConfigs.map((config) => {
+            {configList.shown.map((config) => {
               const project = projectById.get(config.project_id);
               const repository = config.github_owner && config.github_repo ? `${config.github_owner}/${config.github_repo}` : "Not connected";
               const verification = verificationByConfigId[config.id];
@@ -469,6 +476,7 @@ export function OwnerDeployments() {
               );
             })}
           </div>
+          <ListMore list={configList} />
         </section>
 
         <section className="panel">

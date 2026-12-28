@@ -1,7 +1,8 @@
 // Offline test: stores with many products. The numbers behind the filter buttons, the short list put together from its parts, and long lists in the client's own pages.
 import fs from "node:fs";
 import { fourAtATime } from "../src/lib/fourAtATime.ts";
-import { findInList } from "../src/lib/shortList.ts";
+import { everyRow, partSize } from "../src/lib/everyRow.ts";
+import { findInList, pickFrom } from "../src/lib/shortList.ts";
 import { cartOptionIds } from "../src/lib/storeCatalog.ts";
 import { filterChoices, findProducts, noFilters } from "../src/lib/storeFilters.ts";
 import { productsFromParts, readShelf, readStoreProducts, shelfChoices, shelfFrom, withFresh } from "../src/lib/storeShelf.ts";
@@ -60,6 +61,18 @@ check("many saves run four at a time, all of them, and stop when told to", most 
 const live = read("src/pages/ClientCommerceLiveStore.tsx");
 check("showing many at once asks first, leaves products without a price hidden, and uses the same guarded call", /window\.confirm\(makingLive/.test(live) && /matching\.filter\(\(product\) => !\(Number\(product\.base_price\) > 0\)\)/.test(live) && /set_my_commerce_product_live/.test(live));
 check("the preview asks for photo links in batches, not one by one", /createSignedUrls\(/.test(read("src/pages/ClientCommercePreview.tsx")) && !/createSignedUrl\(/.test(read("src/pages/ClientCommercePreview.tsx")));
+
+// ---------- lists that have to be complete ----------
+const many = Array.from({ length: 2300 }, (_, n) => ({ id: n })); const askedFor = [];
+const complete = await everyRow(async (from, to) => { askedFor.push(`${from}-${to}`); return { data: many.slice(from, Math.min(to + 1, from + partSize)), error: null }; });
+check("a list over 1,000 rows is read in parts and comes back whole, each row once", new Set(complete.data).size === 2300 && complete.data.length === 2300 && askedFor.join() === "0-999,1000-1999,2000-2999", askedFor.join());
+check("exactly 1,000 rows, and none at all, both end", (await everyRow(async (from) => ({ data: many.slice(0, 1000).slice(from, from + 1000), error: null }))).data.length === 1000 && (await everyRow(async () => ({ data: null, error: null }))).data.length === 0);
+const half = await everyRow(async (from) => (from ? { data: null, error: { message: "gone" } } : { data: many.slice(0, 1000), error: null }));
+check("a part that fails gives the error, never half a list", half.data === null && half.error.message === "gone");
+check("a menu offers 200 and always keeps the one that is picked", pickFrom({ found: many }, many[2000]).length === 201 && pickFrom({ found: many }, many[2000])[0] === many[2000] && pickFrom({ found: many }, many[5]).length === 200 && pickFrom({ found: [] }, null).length === 0);
+const inParts = fs.readdirSync(new URL("../src/pages/", import.meta.url)).filter((file) => /\.tsx$/.test(file)).flatMap((file) => read(`src/pages/${file}`).split("everyRow((from, to) =>").slice(1).map((part) => [file, part.split(".range(from, to)")[0]]));
+const loose = inParts.filter(([, question]) => !/\.order\("(id|client_id)"\)\s*$/.test(question)).map(([file, question]) => `${file}: ${question.trim().slice(0, 80)}`);
+check("every question asked in parts has a fixed order that ends with a unique column", inParts.length > 10 && loose.length === 0, `${inParts.length} questions; ${loose.join(" | ")}`);
 
 console.log(failures ? `\n${failures} check(s) failed.` : "\nAll big store checks passed.");
 process.exit(failures ? 1 : 0);

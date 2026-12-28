@@ -1,11 +1,15 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Hammer } from "lucide-react";
+import { useShortList } from "../lib/shortList";
 import { supabase } from "../lib/supabaseClient";
+import { ListFinder, ListMore } from "./ListFinder";
 import { FACTS, factsToSend, noUpdateReason, waitingChangesFromRows, waitingWhy, type FactForm, type WaitingChange } from "../lib/changeRequests";
 import { longDay } from "../lib/paymentDates";
 import { plainError } from "../lib/plainError";
 
 type Decision = "ask" | "apply" | "rebuild" | "done" | "decline";
+const noItems: WaitingChange[] = [];
+const itemText = (item: WaitingChange) => `${item.businessName} ${item.title}`;
 type Open = { id: string; decision: Decision };
 const actions: { decision: Decision; label: string; needsSite: boolean }[] = [
   { decision: "apply", label: "Change these facts", needsSite: true }, { decision: "rebuild", label: "Update their website", needsSite: true },
@@ -26,6 +30,7 @@ const told: Record<Decision, string> = {
 // Owner card on /owner/exceptions: every website change that waits for a person. Until migration draft 70 is applied it shows `fallback`, the older card that knows redesigns only.
 export function OwnerChangeRequests({ fallback }: { fallback: ReactNode }) {
   const [items, setItems] = useState<WaitingChange[] | null>(null);
+  const list = useShortList(items ?? noItems, itemText);
   const [missing, setMissing] = useState(false);
   const [failed, setFailed] = useState(false);
   const [open, setOpen] = useState<Open | null>(null);
@@ -69,8 +74,9 @@ export function OwnerChangeRequests({ fallback }: { fallback: ReactNode }) {
       <div className="panel-title"><Hammer size={20} aria-hidden="true" /><div><h2>Website changes waiting for you</h2><p className="subtle">What clients asked for and the automatic part could not finish. Your answer goes to the client.</p></div></div>
       {message ? <p className="auth-success" role="status">{message}</p> : null}
       {failed ? <p className="auth-error" role="alert">The website changes could not be loaded. Nothing was changed. Refresh to try again.</p> : items === null ? <p className="subtle">Loading...</p> : items.length === 0 ? <p className="subtle">Nothing is waiting.</p> : (
+        <><ListFinder label="Find a client or a change" list={list} />
         <div className="owner-message-list open-list">
-          {items.map((item) => {
+          {list.shown.map((item) => {
             const active = open?.id === item.id ? open.decision : null;
             const blocked = noUpdateReason(item);
             return (
@@ -108,6 +114,7 @@ export function OwnerChangeRequests({ fallback }: { fallback: ReactNode }) {
             );
           })}
         </div>
+        <ListMore list={list} /></>
       )}
     </section>
   );

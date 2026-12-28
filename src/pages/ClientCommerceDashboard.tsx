@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { ArrowLeft, CircleHelp, ClipboardList, Inbox, PackagePlus, ShieldCheck, ShoppingBag } from "lucide-react";
 import { CommerceNav } from "../components/CommerceNav";
 import { launchGuideSteps, nextStepCard, provenSteps, readAutoOff, readDoneSteps, shouldShowGuidePrompt, writeAutoOff } from "../lib/commerceLaunchGuide";
-import { orderAttentionMessage, summarizeOrderAttention, type OrderAttention } from "../lib/orderAttention";
+import { orderAttentionMessage, type OrderAttention } from "../lib/orderAttention";
+import { readOrderNumbers, readStoreNumbers, startOfToday } from "../lib/orderPages";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
 
 type CatalogSummary = {
@@ -82,7 +83,7 @@ export function ClientCommerceDashboard() {
     }
 
     const [catalogResult, intakeResult, photoResult] = await Promise.all([
-      supabase.rpc("get_my_commerce_catalog"),
+      readStoreNumbers(supabase),
       supabase.rpc("get_my_commerce_intake"),
       supabase.from("commerce_product_media").select("id").limit(1), // the client only sees their own
     ]);
@@ -105,9 +106,8 @@ export function ClientCommerceDashboard() {
   async function loadOrderAttention() {
     if (!supabase) return;
     try {
-      const ordersResult = await supabase.rpc("get_my_commerce_orders");
-      if (!ordersResult.error) setOrderAttention(summarizeOrderAttention(ordersResult.data));
-      if (!ordersResult.error) setHasOrders(Array.isArray(ordersResult.data) && ordersResult.data.length > 0);
+      const { numbers } = await readOrderNumbers(supabase, startOfToday());
+      if (numbers) { setOrderAttention({ awaitingPayment: numbers.awaitingPayment, toShip: numbers.toSend, total: numbers.orders }); setHasOrders(numbers.ever > 0); }
     } catch { /* the card simply stays hidden */ }
   }
 

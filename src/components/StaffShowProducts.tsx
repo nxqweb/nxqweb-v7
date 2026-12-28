@@ -2,13 +2,19 @@ import { useCallback, useEffect, useState } from "react";
 import { Eye, EyeOff, Store } from "lucide-react";
 import { formatUsd } from "../lib/format";
 import { withCommerceReason } from "../lib/commerceRpcReason";
+import { useShortList } from "../lib/shortList";
 import { supabase } from "../lib/supabaseClient";
+import { ListFinder, ListMore } from "./ListFinder";
 
 type Product = { id: string; name: string; status: string; base_price: number | string | null };
+
+const none: Product[] = [];
+const nameOf = (product: Product) => product.name;
 
 // The staff side of the "Live store" page: only which products shoppers can see. Opening the store, payments and its look stay with the main account.
 export function StaffShowProducts() {
   const [products, setProducts] = useState<Product[] | null>(null);
+  const list = useShortList(products ?? none, nameOf);
   const [asking, setAsking] = useState("");
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
@@ -38,7 +44,7 @@ export function StaffShowProducts() {
       {message ? <div className="auth-success" role="status">{message}</div> : null}
       {!products && !error ? <div className="empty-state" role="status">Loading products...</div> : null}
       {products?.length === 0 ? <div className="empty-state">No products yet. <a href="/client/commerce/products">Add the first one</a>.</div> : null}
-      {products?.length ? <section className="panel panel-wide">{products.map((product) => {
+      {products?.length ? <section className="panel panel-wide"><ListFinder label="Find a product" list={list} />{list.shown.map((product) => {
         const shown = product.status === "active", free = !(Number(product.base_price) > 0);
         return (
           <article className="owner-message-card" data-testid="staff-product" key={product.id}>
@@ -48,7 +54,7 @@ export function StaffShowProducts() {
               : <button aria-label={`${shown ? "Hide" : "Show"} ${product.name}`} className="icon-btn" disabled={Boolean(busy)} onClick={() => setAsking(product.id)} type="button">{shown ? <EyeOff size={16} /> : <Eye size={16} />} {busy === product.id ? "Saving..." : shown ? "Hide" : "Show"}</button>}
           </article>
         );
-      })}</section> : null}
+      })}<ListMore list={list} /></section> : null}
     </section></main>
   );
 }

@@ -12,6 +12,8 @@ import { customerEmail } from "../lib/orderCustomerEmail";
 import { PackingSlip } from "../components/PackingSlip";
 import { isMainLogin, mayChange } from "../lib/staffAccess";
 import { packingSlip, type PackingSlipData } from "../lib/packingSlip";
+import { mostOrders, orderStep, readOrders, showWords, type OrdersPage, type OrdersShown } from "../lib/orderPages";
+import "../styles/list-finder.css";
 
 type OrderItem = {
   id: string;
@@ -51,11 +53,6 @@ type CommerceOrder = {
   events: OrderEvent[];
 };
 
-type OrdersResult = {
-  summary?: { orders?: number; new_orders?: number; open_orders?: number; completed_orders?: number };
-  orders?: CommerceOrder[];
-};
-
 const statusOptions = [
   ["new", "New"],
   ["processing", "Processing"],
@@ -75,7 +72,12 @@ function summaryValue(value: number | undefined, verified: boolean) {
 }
 
 export function ClientCommerceOrders() {
-  const [data, setData] = useState<OrdersResult | null>(null);
+  const [data, setData] = useState<OrdersPage<CommerceOrder> | null>(null);
+  // Which orders are asked for. A store can have thousands, so they come in steps.
+  const [show, setShow] = useState<OrdersShown>("all");
+  const [search, setSearch] = useState("");
+  const [limit, setLimit] = useState(orderStep);
+  const asked = useRef(0);
   const [loading, setLoading] = useState(true);
   const [verified, setVerified] = useState(false);
   const [busy, setBusy] = useState("");
@@ -99,13 +101,23 @@ export function ClientCommerceOrders() {
   }, [printing]);
   const [deliveryReadAt, setDeliveryReadAt] = useState(0); // the moment the hold times were read, so "held until" is judged against a fixed time
 
-  useEffect(() => { void loadOrders(); }, []); // eslint-disable-line react-hooks/exhaustive-deps -- loads once when the page opens
+  // Loads when the page opens and when other orders are asked for; while somebody types, only the last words are asked.
+  const typed = useRef("");
+  useEffect(() => {
+    const wait = typed.current === search ? 0 : 350;
+    typed.current = search;
+    const timer = window.setTimeout(() => { void loadOrders(); }, wait);
+    return () => window.clearTimeout(timer);
+  }, [show, search, limit]); // eslint-disable-line react-hooks/exhaustive-deps -- loadOrders reads what is asked for right now
 
-  async function loadDelivery() {
+  async function loadDelivery(ids: string[]) {
     if (!supabase) return;
     try {
-      const result = await supabase.from("commerce_orders").select(deliveryColumns).order("created_at", { ascending: false }).limit(500);
-      if (!result.error) { setDelivery(deliveryById(result.data)); setDeliveryReadAt(Date.now()); }
+      // In small groups, because the ids travel in the address.
+      const groups = Array.from({ length: Math.ceil(ids.length / 100) }, (_, i) => ids.slice(i * 100, (i + 1) * 100));
+      const answers = await Promise.all(groups.map((group) => supabase!.from("commerce_orders").select(deliveryColumns).in("id", group)));
+      const read = answers.flatMap((answer) => (answer.error ? [] : answer.data));
+      if (read.length > 0) { setDelivery((now) => ({ ...now, ...deliveryById(read) })); setDeliveryReadAt(Date.now()); }
     } catch { /* the delivery block simply stays hidden */ }
   }
 
@@ -115,41 +127,43 @@ export function ClientCommerceOrders() {
   }
 
   const orders = useMemo(() => data?.orders || [], [data]);
+  const narrowed = show !== "all" || search.trim() !== "";
   const summary = data?.summary || {};
   const sortedOrders = useMemo(() => [...orders].sort((a, b) => Date.parse(b.placed_at) - Date.parse(a.placed_at)), [orders]);
 
   const serverDrafts = useRef<Record<string, { status: string; tracking: string; note: string }>>({});
   async function loadOrders() {
+    const turn = ++asked.current; // an older, slower answer never replaces a newer one
     setLoading(true);
-    setVerified(false);
     setError("");
     if (!isSupabaseConfigured || !supabase) {
-      setData(null);
+      setData(null); setVerified(false);
       setError("Commerce orders are temporarily unavailable. No order changes were made.");
       setLoading(false);
       return;
     }
     const session = await supabase.auth.getSession();
     if (!session.data.session) { window.location.replace("/portal/login"); return; }
-    const result = await supabase.rpc("get_my_commerce_orders");
-    if (result.error) {
-      setData(null);
+    const result = await readOrders<CommerceOrder>(supabase, { show, search, limit });
+    if (turn !== asked.current) return;
+    if (!result.page) {
+      setData(null); setVerified(false);
       setError("Orders could not be loaded right now. Please try again shortly.");
     } else {
-      const next = (result.data as OrdersResult) || { orders: [], summary: {} };
+      const next = result.page;
       setData(next);
       setVerified(true);
-      if ((next.orders || []).length > 0) void loadDelivery();
+      if (next.orders.length > 0) void loadDelivery(next.orders.map((order) => order.id));
       // What the server holds now, per order. An order whose draft the owner has changed since the last load keeps what they typed (a refresh or saving ANOTHER
       // order must never wipe a tracking number or note that is still being typed); untouched drafts follow the server.
       const fresh: Record<string, { status: string; tracking: string; note: string }> = {};
-      for (const order of next.orders || []) {
+      for (const order of next.orders) {
         fresh[order.id] = { status: order.fulfillment_status, tracking: order.tracking_number || "", note: order.fulfillment_note || "" };
       }
       const previousServer = serverDrafts.current;
-      serverDrafts.current = fresh;
+      serverDrafts.current = { ...previousServer, ...fresh };
       setDrafts((current) => {
-        const merged: Record<string, { status: string; tracking: string; note: string }> = {};
+        const merged = { ...current }; // what is typed into an order that a search hides right now stays too
         for (const [id, value] of Object.entries(fresh)) {
           const typed = current[id]; const before = previousServer[id];
           merged[id] = typed && before && (typed.status !== before.status || typed.tracking !== before.tracking || typed.note !== before.note) ? typed : value;
@@ -244,8 +258,13 @@ export function ClientCommerceOrders() {
         <article className="settings-card"><span>Completed</span><strong>{summaryValue(summary.completed_orders, verified)}</strong><p>Orders marked delivered.</p></article>
       </div></section>
 
-      {loading ? <div className="empty-state">Loading orders...</div> : verified && sortedOrders.length === 0 ? (
-        <div className="empty-state">{isMainLogin() ? "No orders yet. Place a practice order from your store, or press Create practice order above." : "No orders yet."}</div>
+      {verified && ((summary.orders ?? 0) > 5 || narrowed) ? <div className="list-finder" role="search">
+        <label className="auth-label"><span>Find an order</span><input autoComplete="off" className="auth-input" maxLength={80} onChange={(event) => { setSearch(event.target.value); setLimit(orderStep); }} placeholder="Name, email or order number" type="search" value={search} /></label>
+        <label className="auth-label"><span>Show</span><select className="auth-input" onChange={(event) => { setShow(event.target.value as OrdersShown); setLimit(orderStep); }} value={show}>{(Object.keys(showWords) as OrdersShown[]).map((key) => <option key={key} value={key}>{showWords[key]}</option>)}</select></label>
+        <p className="subtle" role="status">{loading ? "Looking..." : `${(data?.matching ?? 0).toLocaleString("en-US")} ${data?.matching === 1 ? "order" : "orders"}`}</p>
+      </div> : null}
+      {loading && !data ? <div className="empty-state">Loading orders...</div> : verified && sortedOrders.length === 0 ? (
+        <div className="empty-state">{narrowed ? "No order fits. Try fewer letters, or show all orders." : isMainLogin() ? "No orders yet. Place a practice order from your store, or press Create practice order above." : "No orders yet."}</div>
       ) : verified ? sortedOrders.map((order) => {
         const draft = drafts[order.id] || { status: order.fulfillment_status, tracking: order.tracking_number || "", note: order.fulfillment_note || "" };
         const isOpen = Boolean(expanded[order.id]);
@@ -304,6 +323,7 @@ export function ClientCommerceOrders() {
           </section>
         );
       }) : null}
+      {verified && data && data.matching > sortedOrders.length ? <p className="list-more">{limit < mostOrders ? <button className="icon-btn" disabled={loading} onClick={() => setLimit((now) => Math.min(now + orderStep, mostOrders))} type="button">Show more</button> : null} <span className="subtle">Showing the newest {sortedOrders.length.toLocaleString("en-US")} of {data.matching.toLocaleString("en-US")}.{limit < mostOrders ? "" : " Search to find an older one."}</span></p> : null}
     </section>{printing ? <PackingSlip slip={printing} formatMoney={(amount) => formatMoney(amount, orders.find((o) => o.order_number === printing.orderNumber)?.currency || "USD")} /> : null}</main>
   );
 }

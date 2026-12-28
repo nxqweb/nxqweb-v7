@@ -2,7 +2,8 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { buildNeedsYou } from "../src/lib/needsYou.ts";
-import { countNewLeads, countNewCustomerRequests, countUnpaidOrders } from "../src/lib/needsYouReaders.ts";
+import { countNewLeads, countNewCustomerRequests } from "../src/lib/needsYouReaders.ts";
+import { numbersFromEverything } from "../src/lib/orderPages.ts";
 
 let n = 0;
 const ok = (name, fn) => { fn(); n++; console.log("PASS", name); };
@@ -35,6 +36,7 @@ ok("100 leads means 100 or more", () => { assert.equal(buildNeedsYou({ newLeads:
 ok("a failed or missing read (null) hides only its own line", () => assert.deepEqual(buildNeedsYou({ newBookingRequests: 2, newLeads: null, unpaidOrders: undefined, newCustomerRequests: 0 }).map((i) => i.id), ["booking-requests"]));
 ok("leads: only rows still marked new are counted", () => { assert.equal(countNewLeads({ rows: [{ status: "new" }, { status: "contacted" }, { status: "new" }, { status: "won" }] }), 2); assert.equal(countNewLeads({}), 0); assert.equal(countNewLeads(null), 0); assert.equal(countNewLeads("x"), 0); assert.equal(countNewLeads({ rows: "no" }), 0); });
 ok("customer requests: only new ones are counted, junk is ignored", () => { assert.equal(countNewCustomerRequests([{ status: "new" }, { status: "quoted" }, { status: "new" }, null, 5, "x"]), 2); assert.equal(countNewCustomerRequests({}), 0); assert.equal(countNewCustomerRequests(undefined), 0); });
+const countUnpaidOrders = (answer) => numbersFromEverything(answer, "2026-12-28T08:00:00Z").unpaid;
 ok("orders: paid, cancelled and test orders are never counted as waiting", () => {
   const orders = [
     { payment_status: "unpaid", fulfillment_status: "new", is_test: false },
@@ -46,9 +48,9 @@ ok("orders: paid, cancelled and test orders are never counted as waiting", () =>
   assert.equal(countUnpaidOrders({ orders }), 2);
   assert.equal(countUnpaidOrders({}), 0); assert.equal(countUnpaidOrders(null), 0); assert.equal(countUnpaidOrders({ orders: "x" }), 0);
 });
-ok("the readers only call the three existing read functions and never write", () => {
-  const src = read("src/lib/needsYouReaders.ts");
-  assert.deepEqual([...src.matchAll(/\.rpc\("(\w+)"/g)].map((m) => m[1]).sort(), ["current_client_leads_page", "get_my_commerce_orders", "list_my_commerce_customer_requests"]);
+ok("the readers only call functions that read, and never write", () => {
+  const src = read("src/lib/needsYouReaders.ts") + read("src/lib/orderPages.ts");
+  assert.deepEqual([...new Set([...src.matchAll(/\.rpc\("(\w+)"/g)].map((m) => m[1]))].sort(), ["current_client_leads_page", "get_my_commerce_catalog", "get_my_commerce_order_numbers", "get_my_commerce_orders", "get_my_commerce_orders_page", "get_my_commerce_store_numbers", "list_my_commerce_customer_requests"]);
   assert.ok(!/\.(insert|update|delete|upsert|from)\(/.test(src) && !/fetch\(|functions\.invoke|innerHTML/.test(src));
   const fns = ["current_client_leads_page", "get_my_commerce_orders", "list_my_commerce_customer_requests"];
   const all = fs.readdirSync(new URL("../supabase/migrations/", import.meta.url)).map((f) => read(`supabase/migrations/${f}`)).join("\n");

@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { ArrowLeft } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
 import { defaultLookDraft, draftFromRow, lookColorFields, lookPayload, lookProblem, readStores, storeLoadedNote, type LookDraft, type StoreRow } from "../lib/storeLookAdmin";
+import { everyRow } from "../lib/everyRow";
 
 export function OwnerStoreLook() {
   const [stores, setStores] = useState<StoreRow[] | null>(null); // null: still reading
@@ -26,7 +27,7 @@ export function OwnerStoreLook() {
 
   // The list comes straight from the stores, so a store that does not exist can not be picked, and a store that is not open yet shows its saved look too.
   async function readList(): Promise<StoreRow[]> {
-    const result = await supabase!.from("commerce_storefronts").select("store_name, store_slug, status, look:settings->look").order("store_name");
+    const result = await everyRow((from, to) => supabase!.from("commerce_storefronts").select("store_name, store_slug, status, look:settings->look").order("store_name").order("id").range(from, to));
     if (result.error) throw new Error(result.error.message);
     const rows = readStores(result.data);
     setStores(rows);

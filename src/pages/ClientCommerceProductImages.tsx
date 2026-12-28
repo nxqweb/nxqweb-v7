@@ -3,7 +3,7 @@ import { ArrowLeft, Images } from "lucide-react";
 import { CommerceNav } from "../components/CommerceNav";
 import { ListFinder } from "../components/ListFinder";
 import { ProductImageManager } from "../components/ProductImageManager";
-import { useShortList } from "../lib/shortList";
+import { pickFrom, useShortList } from "../lib/shortList";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
 import { isMainLogin } from "../lib/staffAccess";
 
@@ -70,7 +70,7 @@ export function ClientCommerceProductImages() {
 
   const selectedProduct = products.find((product) => product.id === selectedProductId);
   // While someone is searching, the product they are on stays in the list, so its photos never swap away by themselves.
-  const choices = selectedProduct && !list.found.includes(selectedProduct) ? [selectedProduct, ...list.found] : list.found;
+  const choices = pickFrom(list, selectedProduct);
 
   return (
     <main className="nxq-page">

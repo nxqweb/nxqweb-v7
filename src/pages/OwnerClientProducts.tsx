@@ -7,6 +7,7 @@ import {
   PRODUCT_STATUSES, createClientProductsGateway, savedWords, sourceWords, statusWords, validProductNote,
   type OwnerClientProduct,
 } from "../lib/clientProducts";
+import { everyRow } from "../lib/everyRow";
 
 type ClientOption = { id: string; business_name: string };
 
@@ -30,7 +31,7 @@ export function OwnerClientProducts() {
     let live = true;
     (async () => {
       if (!supabase || !isSupabaseConfigured) { setError("Supabase is not configured."); setLoading(false); return; }
-      const list = await supabase.from("clients").select("id, business_name").order("business_name").limit(300);
+      const list = await everyRow((from, to) => supabase!.from("clients").select("id, business_name").order("business_name").order("id").range(from, to));
       if (!live) return;
       if (list.error) setError("Could not load the client list."); else setClients((list.data || []) as ClientOption[]);
       setLoading(false);

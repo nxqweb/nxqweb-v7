@@ -5,6 +5,7 @@ import { phoneSetupOn } from "../lib/receptionistPhoneSetup";
 import { supabase } from "../lib/supabaseClient";
 import { normalizePhone } from "../lib/receptionist";
 import { capProblem, eligibleForReceptionist, maskNumber, needsAttention, perCallProblem, summarizeHealth, type OwnerCall, type OwnerClient, type OwnerLedgerRow } from "../lib/receptionistOwner";
+import { everyRow } from "../lib/everyRow";
 
 // Owner view of the AI receptionist: the global switch, which clients may use it and how many minutes, and call health. Not linked from anywhere until migration 306 is applied;
 // before that every read fails and the page says so. Nothing here places a call. Switching things ON is the owner's own decision.
@@ -29,8 +30,8 @@ export function OwnerReceptionist() {
     try {
       const [g, c, s, n, k, l] = await Promise.all([
         supabase.from("receptionist_global_settings").select("enabled").maybeSingle(),
-        supabase.from("clients").select("id, business_name, status, qa_only").order("business_name"),
-        supabase.from("receptionist_settings").select("client_id, owner_allowed, enabled, monthly_minute_cap, per_call_limit_seconds"),
+        everyRow((from, to) => supabase!.from("clients").select("id, business_name, status, qa_only").order("business_name").order("id").range(from, to)),
+        everyRow((from, to) => supabase!.from("receptionist_settings").select("client_id, owner_allowed, enabled, monthly_minute_cap, per_call_limit_seconds").order("client_id").range(from, to)),
         supabase.from("receptionist_numbers").select("client_id, phone_e164, status"),
         supabase.from("receptionist_calls").select("client_id, status, outcome, started_at, billed_minutes").order("started_at", { ascending: false }).limit(500),
         supabase.from("receptionist_minutes_ledger").select("client_id, month, minutes_billed").gte("month", `${new Date().toISOString().slice(0, 7)}-01`),

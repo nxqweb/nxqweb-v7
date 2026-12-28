@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
 import { ChevronDown, ChevronUp, Mail, MessageSquareText, RefreshCw, Save, Settings2, TestTube2 } from "lucide-react";
 import { CommerceNav } from "../components/CommerceNav";
+import { ListFinder, ListMore } from "../components/ListFinder";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
 import { savedOver } from "../lib/savedOver";
+import { useShortList } from "../lib/shortList";
 import { isMainLogin, mayChange, staffBusiness } from "../lib/staffAccess";
 import { mailtoHref, requestReplyDraft, splitInspirationLink } from "../lib/commerceRequestExtras";
 
@@ -78,9 +80,12 @@ const initialSettings: RequestSettings = {
   allowed_request_types: requestTypeOptions.map(([value]) => value),
 };
 
+const requestText = (request: CustomerRequest) => `${request.customer_name} ${request.customer_email} ${request.product_name} ${request.description}`;
+
 export function ClientCommerceRequests() {
   const [settings, setSettings] = useState<RequestSettings>(initialSettings);
   const [requests, setRequests] = useState<CustomerRequest[]>([]);
+  const list = useShortList(requests, requestText);
   const [storeName, setStoreName] = useState(staffBusiness);
   const [loading, setLoading] = useState(true);
   const [verified, setVerified] = useState(false);
@@ -264,7 +269,9 @@ export function ClientCommerceRequests() {
             <section className="panel panel-wide">
               <div className="panel-title"><MessageSquareText size={20} /><div><h2>Submitted requests</h2><p className="subtle">These are managed by the store owner, not approved by Terium. A request is not an order and does not authorize payment.</p></div></div>
               {requests.length === 0 ? <div className="empty-state">No customer requests yet. When a customer asks for a custom order, it shows up here.</div> : null}
-              {requests.map((request) => <RequestCard key={request.id} request={request} disabled={saving} onSave={updateRequest} storeName={storeName} />)}
+              <ListFinder label="Find a request" list={list} />
+              {list.shown.map((request) => <RequestCard key={request.id} request={request} disabled={saving} onSave={updateRequest} storeName={storeName} />)}
+              <ListMore list={list} />
             </section>
 
             {isMainLogin() ? <details className="panel panel-wide">

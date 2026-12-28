@@ -1,16 +1,21 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CalendarClock } from "lucide-react";
 import { plainError } from "../lib/plainError";
+import { useShortList } from "../lib/shortList";
 import { supabase } from "../lib/supabaseClient";
+import { ListFinder, ListMore } from "./ListFinder";
 import { formatStatus, formatUsd } from "../lib/format";
 import { PAYMENT_METHODS } from "../lib/firstPayment";
 import { checkPayment, longDay, nextPaymentLine, paymentDatesFromRows, type OneTimeAmount, type PaymentDateRow, type PaymentForm } from "../lib/paymentDates";
 
+const noRows: PaymentDateRow[] = [];
+const rowText = (row: PaymentDateRow) => row.businessName;
 type Open = { row: PaymentDateRow; kind: "month" | "once" | "date"; once?: OneTimeAmount };
 
 // Owner card on /owner/billing: who pays when, and one form to record money that arrived. Hidden until migration draft 69 is applied (the older buttons below stay until then).
 export function OwnerPaymentDates({ onLoaded, onSaved }: { onLoaded: (ready: boolean) => void; onSaved: () => Promise<void> | void }) {
   const [rows, setRows] = useState<PaymentDateRow[] | null>(null);
+  const list = useShortList(rows ?? noRows, rowText);
   const [failed, setFailed] = useState(false);
   const [open, setOpen] = useState<Open | null>(null);
   const [form, setForm] = useState<PaymentForm>({ amount: "", tax: "", method: "", reference: "", months: "1" });
@@ -74,8 +79,9 @@ export function OwnerPaymentDates({ onLoaded, onSaved }: { onLoaded: (ready: boo
       <div className="panel-title"><CalendarClock size={20} aria-hidden="true" /><div><h2 id="payment-dates-title">Who pays when</h2><p className="subtle">Clients who pay by hand are reminded three days before, on the day, and when they are late. Card clients are never reminded. Nothing is charged here.</p></div></div>
       {message ? <p className="auth-success" role="status">{message}</p> : null}
       {failed ? <p className="auth-error" role="alert">The payment dates could not be loaded. Refresh to try again.</p> : rows.length === 0 ? <p className="subtle">No paying clients yet. They show up here after their first payment.</p> : (
+        <><ListFinder label="Find a client" list={list} />
         <div className="owner-message-list open-list">
-          {rows.map((row) => {
+          {list.shown.map((row) => {
             const line = nextPaymentLine(row);
             const active = open?.row.clientId === row.clientId ? open : null;
             return (
@@ -111,6 +117,7 @@ export function OwnerPaymentDates({ onLoaded, onSaved }: { onLoaded: (ready: boo
             );
           })}
         </div>
+        <ListMore list={list} /></>
       )}
     </section>
   );

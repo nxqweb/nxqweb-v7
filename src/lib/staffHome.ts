@@ -3,7 +3,7 @@
 import type { AppointmentRow } from "./bookingAppointments";
 import type { BookingRequestRow } from "./bookingGateway";
 import { buildTodayView } from "./bookingToday.ts";
-import { summarizeOrderAttention, type OrderLike } from "./orderAttention.ts";
+import type { OrderNumbers } from "./orderPages.ts";
 import type { StaffAccess } from "./staffAccess";
 
 export type StaffTile = { key: string; label: string; value: string; note: string; href: string; waits: boolean };
@@ -32,19 +32,12 @@ export function greeting(name: string, hour: number): string {
   return name.trim() ? `${hello}, ${name.trim()}` : hello;
 }
 
-export function orderSection(answer: unknown, access: StaffAccess, nowMs: number, timeZone?: string): StaffSection {
-  const orders = rows(record(answer).orders).filter((order) => order.is_test !== true);
-  const { awaitingPayment, toShip } = summarizeOrderAttention({ orders });
-  const today = dayKey(nowMs, timeZone);
-  const placed = orders.filter((order) => { const at = Date.parse(text(order.placed_at)); return Number.isFinite(at) && dayKey(at, timeZone) === today; }).length;
-  const pickup = orders.filter((order) => order.fulfillment_status === "ready_for_pickup").length;
-  const tiles = [tile("orders-today", "New orders today", placed, "All orders", ORDERS), tile("to-send", "To pack or send", toShip, "Paid and waiting", ORDERS, true)];
-  if (pickup) tiles.push(tile("pickup", "Ready for pickup", pickup, "The customer comes by", ORDERS));
+export function orderSection(numbers: OrderNumbers, access: StaffAccess, nowMs: number, timeZone?: string): StaffSection {
+  const tiles = [tile("orders-today", "New orders today", numbers.placedToday, "All orders", ORDERS), tile("to-send", "To pack or send", numbers.toSend, "Paid and waiting", ORDERS, true)];
+  if (numbers.readyForPickup) tiles.push(tile("pickup", "Ready for pickup", numbers.readyForPickup, "The customer comes by", ORDERS));
   // Only a manager may say that money arrived, so only a manager is told about it.
-  if (access.areas.money === "change" && awaitingPayment) tiles.push(tile("payment", "Payment to confirm", awaitingPayment, "Did the money arrive?", ORDERS, true));
-  const tasks = orders.filter((order) => summarizeOrderAttention({ orders: [order as OrderLike] }).toShip === 1)
-    .sort((a, b) => Date.parse(text(a.placed_at)) - Date.parse(text(b.placed_at)))
-    .map((order): StaffTask => ({ key: `order-${text(order.id)}`, title: `Pack order ${text(order.order_number)}`, note: ["Paid", waitingSince(order.placed_at, nowMs, timeZone)].filter(Boolean).join(", waiting "), href: ORDERS }));
+  if (access.areas.money === "change" && numbers.awaitingPayment) tiles.push(tile("payment", "Payment to confirm", numbers.awaitingPayment, "Did the money arrive?", ORDERS, true));
+  const tasks = numbers.toSendNext.map((order): StaffTask => ({ key: `order-${text(order.id)}`, title: `Pack order ${text(order.order_number)}`, note: ["Paid", waitingSince(order.placed_at, nowMs, timeZone)].filter(Boolean).join(", waiting "), href: ORDERS }));
   return { tiles, tasks };
 }
 

@@ -14,6 +14,7 @@ import {
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
 import { formatDateTimeShort as formatDateTime } from "../lib/format";
 import { OwnerCaughtFiles } from "../components/OwnerCaughtFiles";
+import { everyRow } from "../lib/everyRow";
 
 type ClientRow = { id: string; business_name: string };
 type ClientFileRow = {
@@ -69,7 +70,7 @@ export function OwnerFiles() {
     }
 
     const [clientResult, fileResult, scanResult] = await Promise.all([
-      supabase.from("clients").select("id, business_name").order("business_name"),
+      everyRow((from, to) => supabase!.from("clients").select("id, business_name").order("business_name").order("id").range(from, to)),
       supabase.from("client_files")
         .select("id, client_id, bucket_id, storage_path, file_name, file_type, file_size, status, uploaded_at, expires_at")
         .order("uploaded_at", { ascending: false }),

@@ -16,6 +16,7 @@ export const WAITING_FOR_DRAFT = {
     "client_save_my_receptionist_setup", "client_my_calendar_connections", // the last one is draft 84
   ],
   "supabase/functions/ingest-stripe-webhook/index.ts": ["nxq_connect_paying_client"], // draft 86; without it a paid payment page is left alone and the owner connects the customer by hand
+  "src/lib/orderPages.ts": ["get_my_commerce_orders_page", "get_my_commerce_order_numbers", "get_my_commerce_store_numbers"], // draft 89; without it the older functions that answer everything are asked
   "src/lib/dataDeletion.ts": ["confirm_current_account_deletion"], // draft 64
   "src/components/DeleteMyData.tsx": ["cancel_current_account_deletion"], // draft 64
   "src/components/DataDeletionCard.tsx": ["owner_data_deletions"], // draft 64

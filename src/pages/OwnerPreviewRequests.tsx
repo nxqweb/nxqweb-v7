@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
 import { formatDateTimeShort as formatDateTime, formatStatus } from "../lib/format";
+import { everyRow } from "../lib/everyRow";
 
 type ClientRow = { id: string; business_name: string };
 
@@ -151,13 +152,13 @@ export function OwnerPreviewRequests() {
     }
 
     const [clientResult, configResult, requestResult] = await Promise.all([
-      supabase.from("clients").select("id, business_name").order("business_name"),
-      supabase
+      everyRow((from, to) => supabase!.from("clients").select("id, business_name").order("business_name").order("id").range(from, to)),
+      everyRow((from, to) => supabase!
         .from("project_deployment_configs")
         .select(
           "id, project_id, client_id, github_owner, github_repo, production_branch, auto_publish_locked"
         )
-        .order("updated_at", { ascending: false }),
+        .order("updated_at", { ascending: false }).order("id").range(from, to)),
       supabase
         .from("preview_deployment_requests")
         .select(previewRequestSelect)
