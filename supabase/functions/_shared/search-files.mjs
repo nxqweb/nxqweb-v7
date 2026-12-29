@@ -56,3 +56,30 @@ export function applyMainAddress(html, origin, path, { listed = true } = {}) {
   const address = `${siteOrigin(origin)}${path}`.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
   return bare.replace(/[ \t]*<\/head>/, (end) => `    <link rel="canonical" href="${address}" />\n    <meta property="og:url" content="${address}" />\n${end}`);
 }
+
+// The picture people see when they share a link to the site: the client's first photo, else their own background picture, else their logo. All three were checked before the builder
+// put them in the site. pictures: the part of the site's settings that names them ({ gallery, design, brand, business }). Nothing to show, or a site that is not listed: no picture.
+const SHARE_PICTURE = /[ \t]*<meta (?:property="og:image(?::alt)?"|name="twitter:card")[^>]*>\n?/g;
+const OWN_PICTURE = /^\.\/((?:gallery|brand)\/[a-z0-9-]+\.(?:jpg|png|webp))$/;
+export function sharePicture(pictures) {
+  const p = pictures && typeof pictures === "object" ? pictures : {};
+  const photo = Array.isArray(p.gallery?.items) ? p.gallery.items[0] : null;
+  const name = flat(p.business?.name);
+  const choices = [
+    { src: photo?.src, alt: flat(photo?.alt) || name, large: true },
+    { src: p.design?.background?.type === "image" ? p.design.background.src : "", alt: name, large: true },
+    { src: p.brand?.logo?.src, alt: name ? `${name} logo` : "", large: false },
+  ];
+  for (const { src, alt, large } of choices) { const own = OWN_PICTURE.exec(flat(src)); if (own) return { path: `/${own[1]}`, alt, large }; }
+  return null;
+}
+export function applySharePicture(html, origin, pictures, { listed = true } = {}) {
+  if (typeof html !== "string" || html.split("</head>").length !== 2) return html;
+  const bare = html.replace(SHARE_PICTURE, "");
+  const base = siteOrigin(origin);
+  const picture = sharePicture(pictures);
+  if (!listed || !base || !picture) return bare;
+  const safe = (text) => text.replace(/\s+/g, " ").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const lines = [`<meta property="og:image" content="${base}${picture.path}" />`, ...(picture.alt ? [`<meta property="og:image:alt" content="${safe(picture.alt)}" />`] : []), `<meta name="twitter:card" content="${picture.large ? "summary_large_image" : "summary"}" />`];
+  return bare.replace(/[ \t]*<\/head>/, (end) => `${lines.map((line) => `    ${line}\n`).join("")}${end}`);
+}

@@ -4,7 +4,7 @@
 // Pure functions: no network, no environment, no logging. Every value is flattened, cut and escaped. An element that is not on the page exactly once is skipped and reported, never guessed at.
 import { normalizeCreatorLinks } from "./creator-links.mjs";
 import { normalizeReviews } from "./reviews.mjs";
-import { applyMainAddress } from "./search-files.mjs";
+import { applyMainAddress, applySharePicture } from "./search-files.mjs";
 import { applyPlaceLinks } from "./extra-pages.mjs";
 import { isServicePath } from "./service-pages.mjs";
 
@@ -83,10 +83,11 @@ export function applyPageText(html, config) {
 }
 
 const decode = (base64) => new TextDecoder().decode(Uint8Array.from(atob(String(base64).replace(/\s/g, "")), (c) => c.charCodeAt(0)));
-// The last step for a saved page: the words above, links to town and location pages (extra-pages.mjs), then the page's main address (search-files.mjs). Running it again changes nothing.
-export function finishPage(html, config, { origin, path, listed, links }) {
+// The last step for a saved page: the words above, links to town and location pages (extra-pages.mjs), then the page's main address and the picture for shared links (search-files.mjs). Running it again changes nothing.
+// pictures: settings that name the client's pictures, when config does not have them yet (the builder); the finished settings file has them itself.
+export function finishPage(html, config, { origin, path, listed, links, pictures = config }) {
   const words = applyPageText(html, config);
-  return { html: applyMainAddress(applyPlaceLinks(words.html, links), origin, path, { listed }), applied: words.applied, skipped: words.skipped };
+  return { html: applySharePicture(applyMainAddress(applyPlaceLinks(words.html, links), origin, path, { listed }), origin, pictures, { listed }), applied: words.applied, skipped: words.skipped };
 }
 // The same in the base64 form the builder moves files around in.
 export function finishPageBase64(base64, config, facts) {

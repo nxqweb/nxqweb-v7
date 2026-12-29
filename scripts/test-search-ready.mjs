@@ -3,7 +3,7 @@
 import fs from "node:fs";
 import { runSearchScenarios } from "./lib/run-search-worker.mjs";
 import { applyPageText, finishPageBase64 } from "../supabase/functions/_shared/page-text.mjs";
-import { applyMainAddress, isOwnDomain, originFromNetlifySite, robotsText, siteMap, siteOrigin, sitePaths } from "../supabase/functions/_shared/search-files.mjs";
+import { applyMainAddress, isOwnDomain, originFromNetlifySite, applySharePicture, robotsText, siteMap, siteOrigin, sharePicture, sitePaths } from "../supabase/functions/_shared/search-files.mjs";
 import { MIN_DETAIL_WORDS, chooseServicePages, isServicePath, parseServiceDetails, servicePageHtml, serviceDetailsFromText, serviceDetailsReportText, serviceDetailsToText, SERVICE_DETAILS_LABEL } from "../supabase/functions/_shared/service-pages.mjs";
 import { RESERVED_REPORT_LABELS } from "../src/lib/websiteBrief.ts";
 import { ISSUE_KEYS, MAX_PAGES, checkSearchSetup, readPage, robotsBlocks } from "../supabase/functions/_shared/search-check.mjs";
@@ -42,6 +42,14 @@ const head = "<head>\n    <title>x</title>\n  </head>";
 const own = applyMainAddress(head, "https://maple.com", "/about.html");
 check("the main address is written once, and a new domain replaces the old one", own.includes('<link rel="canonical" href="https://maple.com/about.html" />') && applyMainAddress(own, "https://maple.com", "/about.html") === own && !applyMainAddress(own, "https://oak.com", "/about.html").includes("maple.com"));
 check("no main address on the free address or on a hidden site", applyMainAddress(own, "https://maple.netlify.app", "/") === head && applyMainAddress(own, "https://maple.com", "/", { listed: false }) === head && !isOwnDomain("https://maple.netlify.app"));
+
+// The picture for shared links
+const looks = { business: { name: "Maple & <Oak>" }, gallery: { items: [{ src: "./gallery/work-01.jpg", alt: 'A "new" roof' }] }, design: { background: { type: "image", src: "./brand/background.webp" } }, brand: { logo: { src: "./brand/logo.png" } } };
+check("a photo of their work comes first, then their background, then their logo", same([looks, { ...looks, gallery: null }, { ...looks, gallery: null, design: { background: { type: "style", style: "grid" } } }, {}, null].map((item) => sharePicture(item)?.path ?? null), ["/gallery/work-01.jpg", "/brand/background.webp", "/brand/logo.png", null, null]));
+check("only the client's own checked pictures can be named", ["https://evil.example/a.jpg", "./gallery/../x.jpg", "./gallery/a.svg", "./other/a.jpg", '"><script>', 5].every((src) => sharePicture({ gallery: { items: [{ src }] } }) === null));
+const shared = applySharePicture(head, "https://maple.com", looks);
+check("it is written once with its full address and its description, and safe", shared.includes('<meta property="og:image" content="https://maple.com/gallery/work-01.jpg" />') && shared.includes('og:image:alt" content="A &quot;new&quot; roof"') && shared.includes('content="summary_large_image"') && applySharePicture(shared, "https://maple.com", looks) === shared);
+check("another picture or domain takes over, and without one nothing is left", !applySharePicture(shared, "https://oak.com", { brand: looks.brand }).includes("work-01") && applySharePicture(shared, "https://maple.com", {}) === head && applySharePicture(shared, "", looks) === head && applySharePicture(shared, "https://maple.com", looks, { listed: false }) === head);
 
 // 3. The check itself
 check("robots.txt rules are read per crawler", robotsBlocks("User-agent: *\nDisallow: /") && robotsBlocks("User-agent: GPTBot\nUser-agent: OAI-SearchBot\nDisallow: / # no") && !robotsBlocks("User-agent: GPTBot\nDisallow: /") && !robotsBlocks("User-agent: *\nDisallow: /private\nAllow: /") && !robotsBlocks(""));
@@ -105,6 +113,8 @@ const scenarios = [
     { run: "check" }, { run: "check", ignore: "headline_missing", fault: { replace: ["<h1", "<h2"] } }, { run: "check", broken: "business_seo_issues" }] },
   { name: "service pages", plan: { ...plan, services: ["Roof repair", "Gutters", "Inspections"], service_details: details }, site: domain, steps: [{ run: "build" }, { run: "check" }, { run: "build", plan: { services: ["Gutters"] } }, { run: "build", plan: { product_tier_key: "starter" } }] },
   { name: "domain later, with service pages, shop and booking", plan: { ...plan, service_details: details }, steps: [{ run: "build" }, { run: "website_project_seo_refresh", site: domain, alsoListed: ["/shop", "/book"] }] },
+  { name: "pictures", plan: { ...plan, service_details: details }, locations: [{ id: "l1", city: "Chico", seo_slug: "chico", phone: "(555) 010-3000" }, { id: "l2", city: "Paradise", seo_slug: "paradise", phone: "(555) 010-4000" }], steps: [
+    { run: "build", pictures: { photos: ["public/share.jpg"], logo: "public/app-icon.png" } }, { run: "website_project_seo_refresh", site: domain }, { run: "build", pictures: { logo: "public/app-icon.png" } }, { run: "build", pictures: {} }] },
   { name: "domain comes later", plan, steps: [{ run: "build" }, { run: "website_project_seo_refresh", site: domain }, { run: "website_project_seo_production_check" }] },
 ];
 const { results, stderr } = runSearchScenarios(scenarios);
@@ -139,6 +149,11 @@ if (results.size === scenarios.length) {
   check("when saving fails the check still counts, and says it was not saved", at("findings", 5).status === 200 && at("findings", 5).body.result.saved_for_client === false);
   const whole = at("domain later, with service pages, shop and booking", 1);
   check("an update keeps every page on the site map: service pages, shop and booking too, all on the new domain", whole.status === 200 && same(locs(whole.files).map((loc) => loc.replace("https://maple.com", "")).sort(), ["/", "/about.html", "/book", "/contact.html", "/service/gutters/", "/service/roof-repair/", "/services.html", "/shop"]) && whole.files["service/roof-repair/index.html"].includes('href="https://maple.com/service/roof-repair/"'), JSON.stringify([whole.body, locs(whole.files)]));
+  const pictureOf = (step) => { const { files, names } = at("pictures", step); return Object.entries(files).filter(([name]) => name.endsWith(".html") && !["privacy.html", "terms.html", "accessibility.html"].includes(name)).map(([name, html]) => [name, /og:image" content="([^"]+)"/.exec(html)?.[1] ?? "", names]); };
+  const everyPage = (step, wanted) => { const found = pictureOf(step); return found.length === 8 && found.every(([, address, names]) => address === wanted && (!address || names.includes(new URL(address).pathname.slice(1)))); };
+  check("every page names the client's own photo for shared links, and the photo is really there", everyPage(0, "https://maple-street.netlify.app/gallery/work-01.jpg"), JSON.stringify(pictureOf(0).map(([name, address]) => [name, address])));
+  check("the monthly update keeps the picture and moves it to the new domain", everyPage(1, "https://maple.com/gallery/work-01.jpg"), JSON.stringify(pictureOf(1).map(([name, address]) => [name, address])));
+  check("photos taken away: the logo takes over, and without any picture nothing is named", everyPage(2, "https://maple.com/brand/logo.png") && everyPage(3, ""), JSON.stringify([2, 3].map((step) => pictureOf(step).map(([name, address]) => [name, address]))));
   const later = at("domain comes later", 1);
   check("the SEO update lists every page on the new domain and moves the main address there", later.status === 200 && locs(later.files).length === 4 && locs(later.files).every((loc) => loc.startsWith("https://maple.com/")) && later.files["services.html"].includes('href="https://maple.com/services.html"'), JSON.stringify(later.body));
   check("publishing it keeps the client's address, so the contact form and visit counts keep working", at("domain comes later", 2).status === 200 && at("domain comes later", 2).config.production_url === "https://maple.com", JSON.stringify(at("domain comes later", 2).body));

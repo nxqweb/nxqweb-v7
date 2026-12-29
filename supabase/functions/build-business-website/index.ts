@@ -785,9 +785,13 @@ async function processBuild(admin: AdminClient, job: AutomationJob) {
   const listed = plainConfig.seo.enabled !== false;
   const origin = await websiteOrigin(configRes.data.netlify_site_id);
   const pageFacts = await readExtraPageFacts(admin, job.client_id);
+  // The client's pictures go in before the pages, because every page names one of them for shared links (search-files.mjs).
+  const gallery = await publishGalleryPhotos(admin, job, configRes.data.github_owner, configRes.data.github_repo, sourceBranch, token);
+  const brand = await publishBrandPictures(admin, job, configRes.data.github_owner, configRes.data.github_repo, sourceBranch, token);
+  const pictures = applyBrandConfig({ business: { name: plainConfig.business.name }, gallery: gallery.config }, brand.config);
   const extra = extraPages({
     plan: withSavedWords(projectRes.data.build_plan, pageFacts.saved), config: plainConfig, locations: pageFacts.locations, locationServices: pageFacts.locationServices,
-    look: { options: pageOptions, multiPage: templateFor(projectRes.data.build_plan as JsonRecord) === TEMPLATES.v2 }, origin, listed,
+    look: { options: pageOptions, multiPage: templateFor(projectRes.data.build_plan as JsonRecord) === TEMPLATES.v2 }, origin, listed, pictures,
   });
   const servicePages = extra.services;
   const siteConfig = withServiceLinks(plainConfig, servicePages);
@@ -812,7 +816,7 @@ async function processBuild(admin: AdminClient, job: AutomationJob) {
   const parts = await readSiteParts(admin, job, configRes.data.github_owner, configRes.data.github_repo, sourceBranch, token);
   const partLinks: JsonRecord = {};
   const finishPage = (base64: string, pageId: string) => {
-    const page = finishPageBase64(base64, siteConfig, { origin, path: pagePath(pageId), listed, links: ["home", "services"].includes(pageId) ? extra.links : undefined });
+    const page = finishPageBase64(base64, siteConfig, { origin, path: pagePath(pageId), listed, pictures, links: ["home", "services"].includes(pageId) ? extra.links : undefined });
     wordsReport[pageId] = { applied: page.applied.length, skipped: page.skipped };
     const menu = addPartLinksToBase64(page.base64, parts.show, { onePage: !multiPage });
     if (hasParts(parts.show)) partLinks[pageId] = { added: menu.added, skipped: menu.skipped };
@@ -870,8 +874,6 @@ async function processBuild(admin: AdminClient, job: AutomationJob) {
     if (old) await deleteRepoFile(configRes.data.github_owner, configRes.data.github_repo, sourceBranch, "sitemap.xml", old.sha, token, "Terium: remove site map");
   }
 
-  const gallery = await publishGalleryPhotos(admin, job, configRes.data.github_owner, configRes.data.github_repo, sourceBranch, token);
-  const brand = await publishBrandPictures(admin, job, configRes.data.github_owner, configRes.data.github_repo, sourceBranch, token);
   const withPages = <T extends JsonRecord>(config: T): T => (multiPage ? { ...config, schemaVersion: "nxq-business-v2", pages: pagesConfig(pageIds) } as T : config);
   if (parts.ours) {
     const rootFiles = hasParts(parts.show) ? [] : await listRepoDirectory(configRes.data.github_owner, configRes.data.github_repo, sourceBranch, "", token);

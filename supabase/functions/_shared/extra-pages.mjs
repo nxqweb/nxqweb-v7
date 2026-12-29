@@ -3,7 +3,7 @@
 import { chooseLocations, locationPage, locationPath } from "./location-page.mjs";
 import { chooseServicePages, cut, nameKey, normalizeServiceDetails, record, SERVICE_FOLDER, servicePageHtml, withServiceLinks, wordsPageHtml } from "./service-pages.mjs";
 import { escapeHtml as esc } from "./plain-pages.mjs";
-import { applyMainAddress } from "./search-files.mjs";
+import { applyMainAddress, applySharePicture } from "./search-files.mjs";
 import { chooseTownPages, normalizeTownDetails, TOWN_FOLDER, townPageHtml } from "./town-pages.mjs";
 
 // Only these files are ever written or removed.
@@ -27,7 +27,7 @@ export function withSavedWords(buildPlan, saved) {
 
 // config: what buildSiteConfig made (services, business, brand). locationServices: rows of client_location_services. look: lookFromPlan.
 export function extraPages({ plan, config, locations = [], locationServices = [], look, styled = true, // false: the site was last built before pages.css existed, so it gets none of these pages until its next build
-  origin = "", listed = true }) {
+  origin = "", listed = true, pictures = config }) {
   const business = { name: config.business.name, type: config.business.type, serviceArea: config.business.serviceArea, phone: config.business.phone, email: config.business.email };
   const services = styled ? chooseServicePages(plan, config.services) : [];
   const towns = styled ? chooseTownPages(plan) : [];
@@ -56,6 +56,7 @@ export function extraPages({ plan, config, locations = [], locationServices = []
       ...shared, ...(look.multiPage ? {} : { contact: "/#contact", multiPage: false }),
     });
   }
+  for (const file of Object.keys(files)) files[file] = applySharePicture(files[file], origin, pictures, { listed });
   return { config: linked, services, towns, locations: places, files, paths: [...services.map((page) => page.path), ...townLinks.map((link) => link.path), ...(many ? [ALL_LOCATIONS] : []), ...placeLinks.map((link) => link.path)],
     links: { townLinks, placeLinks: many ? [...placeLinks.slice(0, LINKS_ON_MAIN_PAGES - 1), { path: ALL_LOCATIONS, title: `All ${places.length} locations` }] : placeLinks } };
 }

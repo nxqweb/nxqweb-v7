@@ -29,12 +29,18 @@ function query(table) {
   return q;
 }
 
+// The client's pictures of this step: { photos: [file, ...], logo: file, background: file }, real picture files from this repository.
+const picture = async (file, more) => { const bytes = await Deno.readFile(file); const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)); return { file_id: file, bucket_id: "client-files", storage_path: file, file_size: bytes.length, file_type: file.endsWith(".webp") ? "image/webp" : file.endsWith(".png") ? "image/png" : "image/jpeg", content_sha256: [...hash].map((byte) => byte.toString(16).padStart(2, "0")).join(""), ...more }; };
+
 export function createClient() {
   return {
+    storage: { from: () => ({ download: async (file) => ({ data: new Blob([await Deno.readFile(file)]), error: null }) }) },
     from: query,
     rpc: async (name, args) => {
       db.calls.push({ name, args });
       if (name.startsWith("claim_next_")) return { data: db.job, error: null };
+      if (name === "get_site_photos_for_build" && db.pictures) return { data: await Promise.all((db.pictures.photos || []).map((file, index) => picture(file, { role: "work", sort_order: index, alt_text: `Roof "${index + 1}" & done` }))), error: null };
+      if (name === "get_site_brand_for_build" && db.pictures) return { data: { files: await Promise.all(["logo", "background"].filter((role) => db.pictures[role]).map((role) => picture(db.pictures[role], { role }))), settings: { background_mode: db.pictures.background ? "image" : "none" } }, error: null };
       if (name === "get_site_photos_for_build" || name === "get_site_brand_for_build") return { data: null, error: { code: "PGRST202", message: `Could not find the function public.${name}` } };
       if (name === "create_default_business_lead_form") return { data: "form-1", error: null };
       return { data: true, error: null };
@@ -141,6 +147,7 @@ export async function runScenarios(scenarios) {
     for (const step of scenario.steps) {
       fault = step.fault || {};
       db.broken = step.broken || "";
+      db.pictures = step.pictures;
       if (step.site) { Object.assign(site, step.site); db.tables.project_deployment_configs[0].production_url = `https://${site.custom_domain}`; db.tables.website_maintenance_plans[0].monitored_url = `https://${site.custom_domain}`; }
       if (step.plan) Object.assign(plan, step.plan);
       // Pages another part of the product put on the site map, such as /shop and /book.
@@ -158,7 +165,7 @@ export async function runScenarios(scenarios) {
       if (step.publish && res.ok) { const refreshed = Object.keys(branches).find((name) => name.startsWith("safe/seo-")); branches.main = { ...branches[refreshed] }; heads.main = `live-${db.commits}`; delete branches[refreshed]; delete heads[refreshed]; }
       const branch = step.publish ? "main" : step.run === "website_project_seo_refresh" ? Object.keys(branches).find((name) => name.startsWith("safe/seo-")) : siteBranch;
       const files = Object.fromEntries(Object.entries(branches[branch] || {}).filter(([name]) => /^(?:[a-z]+\.(?:html|xml|txt)|site\.config\.js|(?:service|town|locations)\/.+|seo\.schema\.json)$/.test(name)).map(([name, content]) => [name, toText(content)]));
-      runs.push(structuredClone({ status: res.status, body, files, commits: db.commits - commits, queued: db.calls.filter((call) => call.name === "enqueue_automation_job").map((call) => call.args.target_job_type), rows: db.tables.client_location_pages, issues: db.tables.business_seo_issues, artifacts: db.tables.project_seo_artifacts, config: db.tables.project_deployment_configs[0], step: db.tables.website_automation_steps[0].output }));
+      runs.push(structuredClone({ status: res.status, body, files, names: Object.keys(branches[branch] || {}), commits: db.commits - commits, queued: db.calls.filter((call) => call.name === "enqueue_automation_job").map((call) => call.args.target_job_type), rows: db.tables.client_location_pages, issues: db.tables.business_seo_issues, artifacts: db.tables.project_seo_artifacts, config: db.tables.project_deployment_configs[0], step: db.tables.website_automation_steps[0].output }));
       served = "main";
     }
     console.log(JSON.stringify({ name: scenario.name, runs }));
