@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { MapPin, RefreshCw } from "lucide-react";
-import { dayOf, jobHref, jobWords, sideWords, spanWords, tabsFor, type LinkJob, type LinkTab } from "../../lib/webLink";
+import { dayOf, jobHref, jobWords, lateChain, sideWords, spanWords, tabsFor, type LinkJob, type LinkTab } from "../../lib/webLink";
 import type { LinkApi } from "../../lib/webLinkApi";
 import { JobForm } from "./LinkJobs";
 import { LinkChanges } from "./LinkChanges";
 import { LinkCrews } from "./LinkCrews";
+import { LateNews } from "./LinkLate";
 import { LinkMaterials } from "./LinkMaterials";
 import { LinkSchedule } from "./LinkSchedule";
 import { LinkToday } from "./LinkToday";
@@ -41,17 +42,18 @@ export function LinkJobPage({ api, id, tab, onSeen }: { api: LinkApi; id: string
     return () => document.removeEventListener("visibilitychange", back);
   }, [load]);
   const open = window.location.hash.slice(1);
+  const chain = useMemo(() => (job ? lateChain(job, now) : null), [job, now]);
   const ready = Boolean(job);
   useEffect(() => { if (ready && open) document.getElementById(open)?.scrollIntoView({ block: "center" }); }, [ready, open, tab]);
   useEffect(() => { setSaid(""); }, [tab]);
 
   if (error?.gone) return <section className="portal-shell"><section className="panel panel-wide" data-testid="wl-gone"><h1>This job is not open to you</h1><p className="subtle">It may have been removed, or your company is not on it any more. Ask the company that runs it.</p><div className="client-control-row"><GoLink className="wide-btn" to="/link">Your jobs</GoLink></div></section></section>;
-  if (!job) return <section className="portal-shell">{error ? <div className="auth-error" role="alert">{error.message} <button className="icon-btn" onClick={() => void load()} type="button">Try again</button></div> : <div className="empty-state" role="status">Loading the job…</div>}</section>;
+  if (!job || !chain) return <section className="portal-shell">{error ? <div className="auth-error" role="alert">{error.message} <button className="icon-btn" onClick={() => void load()} type="button">Try again</button></div> : <div className="empty-state" role="status">Loading the job…</div>}</section>;
 
   const allowed = tabsFor(job.seat.side);
   const here = allowed.includes(tab) ? tab : allowed[0];
   const changed = async (words: string) => { setSaid(words); await load(); };
-  const parts = { api, job, now, open, onChanged: changed, onStale: load };
+  const parts = { api, chain, job, now, open, onChanged: changed, onStale: load };
   return (
     <section className="portal-shell" data-testid="wl-job">
       <header className="wl-job-head">
@@ -61,7 +63,8 @@ export function LinkJobPage({ api, id, tab, onSeen }: { api: LinkApi; id: string
       {changing ? <section className="panel panel-wide"><JobForm api={api} job={job.job} onClose={() => setChanging(false)} onSaved={async () => { setChanging(false); await changed("Saved."); }} /></section> : null}
       {error ? <div className="auth-error" role="alert">{error.message}</div> : null}
       <div aria-live="polite" className="wl-said" role="status">{said ? <div className="auth-success" data-testid="wl-said">{said}</div> : null}</div>
-      {here === "today" ? <LinkToday job={job} now={now} /> : here === "materials" ? <LinkMaterials {...parts} /> : here === "companies" ? <LinkCrews {...parts} onLeft={() => go("/link")} /> : here === "schedule" ? <LinkSchedule {...parts} /> : <LinkChanges api={api} job={job} now={now} />}
+      {here === allowed[0] ? <LateNews {...parts} /> : null}
+      {here === "today" ? <LinkToday chain={chain} job={job} now={now} /> : here === "materials" ? <LinkMaterials {...parts} /> : here === "companies" ? <LinkCrews {...parts} onLeft={() => go("/link")} /> : here === "schedule" ? <LinkSchedule {...parts} /> : <LinkChanges api={api} job={job} now={now} />}
       {here !== "changes" && allowed.includes("changes") ? <p className="wl-foot"><GoLink className="icon-btn" to={jobHref(id, "changes")}>{tabNames.changes}</GoLink></p> : null}
     </section>
   );

@@ -6,8 +6,8 @@ One shared page for every company on the same job: materials, crews, deadlines. 
 |---|---|
 | 1. The wall between companies, with the data behind the pages | draft 92, waits for the owner's yes |
 | 2. Pages for phone and computer | built 2026-12-29, switched off |
-| 3. Late warnings | next (what is late already shows; missing: what else it holds up, and a "running late" button) |
-| 4. Buying only Web Link, and the owner's page for the switch and the number of jobs | later |
+| 3. Late warnings: what a late thing holds up, "Running late", "Got it" | built 2026-12-29, switched off |
+| 4. Buying only Web Link, and the owner's page for the switch and the number of jobs | next |
 | 5. Deliveries, questions and changes, papers, daily log | later (papers only after the upload check is proven on staging) |
 | 6. Numbers, Monday summary, a page that explains it | later |
 | 7. A whole made-up job from start to end | last |
@@ -44,6 +44,14 @@ The test (`docs/drafts/migrations/92_web_link.test.sql`) puts a marker on every 
 - A form that is open while somebody else saves takes in their news and keeps what was typed.
 - An arrival worked out from the distance always says "estimate". A time somebody typed is never replaced.
 - Tests: `scripts/test-web-link.mjs` (offline), `scripts/manual/web-link-e2e.mjs` (six made-up companies in a real browser against a local database).
+
+## Running late
+
+- **Who says it:** whoever may change the line (`link_say_late`). It moves the days and tells everybody who can see that line, with a reason. Without a new day the old one stays and the message says the new one is not known yet.
+- **Who reads it:** exactly who sees the line. A supplier of another partner is "A supplier", in the message and in the record. A message goes away by itself when the thing is here or done, is on time again, gets another supplier, or is opened to more companies (it was not written for them).
+- **At the top of the job** it stands only for companies it touches, until one person there presses "Got it" (`link_got_it`). "Got it" counts for the company, not the person, and only for the message that was on the screen. We don't record who merely opened a page.
+- **What it holds up** (`lateChain` in `src/lib/webLink.ts`): material, the work that waits for it, the work that starts after that, the date it has to be ready for, the date after that. Free days in between swallow a delay. Counted in calendar days, only along lines the company sees, so two companies can see different ends of the same chain. An unknown delay warns only what comes within two weeks.
+- No email and no text message is sent. It shows inside Web Link.
 
 ## What it does not keep
 

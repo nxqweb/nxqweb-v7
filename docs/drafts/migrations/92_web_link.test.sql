@@ -59,7 +59,7 @@ begin
       perform pg_temp.role_fails(c, format('select count(*) from public.%I', t)), pg_temp.role_fails(c, format('delete from public.%I where true', t)), pg_temp.role_fails(c, format('insert into public.%I default values', t));
     end loop;
   end loop;
-  select count(*) into n from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind = 'r' and c.relname like 'link\_%'; perform pg_temp.is('number of tables', n::text, '11');
+  select count(*) into n from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind = 'r' and c.relname like 'link\_%'; perform pg_temp.is('number of tables', n::text, '12');
   for f in select p.oid, p.proname, p.prosecdef, p.proconfig from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname ~ '(^|_)link(_|$)' and p.proname ~ '^(link_|nxq_link_|owner_link|owner_save_link)' loop
     if has_function_privilege('anon', f.oid, 'execute') then raise exception 'a visitor may call %', f.proname; end if;
     if has_function_privilege('authenticated', f.oid, 'execute') <> (f.proname not like 'nxq\_%') then raise exception 'wrong rights on %', f.proname; end if;
@@ -194,6 +194,7 @@ begin
   perform pg_temp.as_user('truck'); perform pg_temp.must_fail(format('select public.link_save(''material'', %L, null, ''{"name": "x"}'')', job), 'can only look');
   item := (ids->>'mat.pour.job')::uuid;
   perform public.link_save('material', job, item, '{"status": "on_the_way", "left_from": "Yard 2", "miles": "41.5", "arrives_at": "2027-02-01T15:00:00Z", "arrives_guess": true}');
+  perform pg_temp.is('steel learns of a supplier from what it did', (pg_temp.all_of('steel', job) ~ 'Truck|Haul|City')::text, 'false'); perform pg_temp.as_user('truck');
   foreach t in array array['on_site', 'used', 'returned', 'needed'] loop perform pg_temp.must_fail(format('select public.link_save(''material'', %L, %L, ''{"status": "%s"}'')', job, item, t), 'on the site says'); end loop;
   foreach t in array array['name', 'amount', 'needed_by', 'spot', 'supplier_id', 'holds_up', 'seen_by'] loop perform pg_temp.must_fail(format('select public.link_save(''material'', %L, %L, ''{"%s": null}'')', job, item, t), 'cannot change this'); end loop;
   perform pg_temp.as_user('run'); perform pg_temp.is('run sees where it is', (select e->>'miles' from jsonb_array_elements(public.link_job(job)->'materials') e where e->>'id' = item::text), '41.5');
@@ -206,6 +207,8 @@ begin
   -- Pointing at something is no way to find out that it exists, and a link to something hidden is not shown.
   perform pg_temp.as_user('steel'); perform pg_temp.must_fail(format('select public.link_save(''work'', %L, null, ''{"name": "x", "waits_for": "%s"}'')', job, ids->>'mat.pour.own'), 'not on the job'); perform pg_temp.must_fail(format('select public.link_save(''material'', %L, null, ''{"name": "x", "supplier_id": "%s"}'')', job, s_truck), 'not on the job');
   perform pg_temp.as_user('pour'); perform public.link_save('work', job, (ids->>'work.pour.job')::uuid, jsonb_build_object('waits_for', ids->>'mat.pour.own'));
+  perform public.link_save('work', job, (ids->>'work.pour.job')::uuid, jsonb_build_object('due_id', ids->>'date.pour.own', 'after_id', ids->>'work.pour.own'));
+  foreach c in array array['run', 'steel'] loop if pg_temp.all_of(c, job) ~ ((ids->>'date.pour.own') || '|' || (ids->>'work.pour.own')) then raise exception '% gets the id of a private date or work', c; end if; end loop;
   foreach c in array array['run', 'steel'] loop if pg_temp.all_of(c, job) like '%' || (ids->>'mat.pour.own') || '%' then raise exception '% gets the id of a private line', c; end if; end loop;
 
   -- 9. The record. Hiding a line hides its past; opening one does not tell what it was called before.
@@ -222,11 +225,67 @@ begin
   perform public.link_save_seat(job, (select id from public.link_seats where job_id = job and side = 'runner'), '{"contact_phone": "+1 555 0177"}');
   perform pg_temp.is('phones for a viewer', (pg_temp.all_of('city', job) ~ '555 01')::text, 'false'); perform pg_temp.is('phone of its customer for a supplier', (pg_temp.all_of('truck', job) like '%555 0100%')::text, 'true');
 
+  -- 9b. Running late. Every message carries a marker too: whoever sees the line gets it, nobody else.
+  foreach c in array companies loop perform pg_temp.as_user(c);
+    for k in select jsonb_object_keys(kinds) loop foreach v in array array['job', 'runner', 'own'] loop
+      perform public.link_say_late(kinds->>k, job, (ids->>(k || '.' || c || '.' || v))::uuid, '{}', 'late.' || c || '.' || v || k);
+    end loop; end loop;
+  end loop;
+  foreach c in array array['run', 'pour', 'steel', 'truck', 'haul', 'city'] loop
+    select coalesce(string_agg(m, ' ' order by m), '') into want from (select 'late.' || c2 || '.' || v2 || k2 as m from unnest(array['mat', 'work', 'date']) k2, unnest(companies) c2, unnest(array['job', 'runner', 'own']) v2
+      where case c when 'truck' then c2 = 'pour' and v2 = 'job' and k2 = 'mat' when 'haul' then c2 = 'run' and v2 = 'own' and k2 = 'mat' when 'city' then v2 = 'job' and k2 = 'date' else c2 = c or v2 = 'job' or (c = 'run' and v2 = 'runner') end) x;
+    select coalesce(string_agg(distinct m[1], ' ' order by m[1]), '') into got from regexp_matches(pg_temp.all_of(c, job), '(late\.[a-z]+\.[a-z]+)', 'g') m;
+    perform pg_temp.is('late messages for ' || c, got, want);
+  end loop;
+  perform pg_temp.is('viewer learns who says it', (pg_temp.all_of('city', job) ~ 'Pour|Steel|Truck|Haul')::text, 'false');
+  -- Who may say it: the same as who may change the line. Not for something finished, not for an earlier day, only days.
+  item := (ids->>'mat.pour.job')::uuid;
+  perform pg_temp.as_user('steel'); perform pg_temp.must_fail(format('select public.link_say_late(''material'', %L, %L, ''{}'', ''x'')', job, item), 'Only the company it belongs to'); perform pg_temp.must_fail(format('select public.link_say_late(''material'', %L, %L, ''{}'', ''x'')', job, ids->>'mat.pour.own'), 'not found');
+  perform pg_temp.as_user('city'); perform pg_temp.must_fail(format('select public.link_say_late(''deadline'', %L, %L, ''{}'')', job, ids->>'date.run.job'), 'can only look'); perform pg_temp.must_fail(format('select public.link_got_it(%L, %L, now())', job, ids->>'date.run.job'), 'can only look');
+  perform pg_temp.as_user('outside'); perform pg_temp.must_fail(format('select public.link_say_late(''material'', %L, %L, ''{}'')', job, item), 'job was not found'); perform pg_temp.must_fail(format('select public.link_say_late(''material'', %L, %L, ''{}'')', other_job, item), 'not found'); perform pg_temp.must_fail(format('select public.link_got_it(%L, %L, now())', other_job, item), 'is gone');
+  perform pg_temp.as_user('truck'); perform pg_temp.must_fail(format('select public.link_say_late(''material'', %L, %L, ''{"name": "x"}'')', job, item), 'cannot change this'); perform pg_temp.must_fail(format('select public.link_say_late(''material'', %L, %L, ''{"status": "on_site"}'')', job, item), 'cannot change this');
+  perform pg_temp.must_fail(format('select public.link_say_late(''material'', %L, %L, ''{"arrives_at": "2027-02-01T14:00:00Z"}'')', job, item), 'not later'); perform pg_temp.must_fail(format('select public.link_say_late(''material'', %L, %L, ''{}'', ''<b>'')', job, item), 'The reason'); perform pg_temp.must_fail(format('select public.link_say_late(''material'', %L, %L, ''{}'', repeat(''x'', 301))', job, item), 'The reason'); perform pg_temp.must_fail(format('select public.link_say_late(''people'', %L, %L, ''{}'')', job, item), 'not something');
+  perform pg_temp.must_fail(format('select public.link_say_late(''material'', %L, %L, ''{"arrives_at": "2027-02-09T14:00:00Z", "version": 1}'')', job, item), 'a moment ago');
+  -- A supplier says it. Its customer's partner reads the news and not who the supplier is; the first day stays the one it is compared with.
+  perform public.link_say_late('material', job, item, '{"arrives_at": "2027-02-01T18:00:00Z"}', 'Flat tire'); perform public.link_say_late('material', job, item, '{"arrives_at": "2027-02-02T09:00:00Z"}', 'Two flat tires');
+  perform pg_temp.is('one message per line', (select count(*) from public.link_late_news where item_id = item)::text, '1');
+  perform pg_temp.as_user('steel'); r := (select e from jsonb_array_elements(public.link_job(job)->'late') e where e->>'item_id' = item::text);
+  perform pg_temp.is('news for a partner', concat_ws('|', r->>'why', (r->'was'->>'arrives_at')::timestamptz at time zone 'utc', r->>'day_open', coalesce(r->>'company', 'nobody'), r->>'for_us'), 'Two flat tires|2027-02-01 15:00:00|false|nobody|false');
+  perform pg_temp.is('steel learns of a supplier from a message', (pg_temp.all_of('steel', job) ~ 'Truck|Haul|City')::text, 'false'); perform pg_temp.is('the record says it', (select e->>'what' || ' ' || coalesce(e->>'company', 'nobody') || (e->>'person' is null)::text from jsonb_array_elements(public.link_history(job)) e where e->>'item_id' = item::text limit 1), 'late nobodytrue');
+  perform pg_temp.is('and why', (select e->'changes'->-1->>'to' from jsonb_array_elements(public.link_history(job)) e where e->>'item_id' = item::text limit 1), 'Two flat tires');
+  -- What waits for it makes it news for a company, step by step, but never through a line it cannot see.
+  perform pg_temp.as_user('pour'); perform public.link_save('work', job, (ids->>'work.pour.runner')::uuid, jsonb_build_object('waits_for', item)); perform pg_temp.as_user('run'); perform public.link_save('work', job, (ids->>'work.run.job')::uuid, jsonb_build_object('after_id', ids->>'work.pour.runner', 'due_id', ids->>'date.run.job'));
+  perform pg_temp.as_user('steel'); perform public.link_save('deadline', job, (ids->>'date.steel.job')::uuid, jsonb_build_object('after_id', ids->>'date.run.job')); perform pg_temp.is('through a hidden line', (select e->>'for_us' from jsonb_array_elements(public.link_job(job)->'late') e where e->>'item_id' = item::text), 'false');
+  perform pg_temp.is('hidden line named', ((select e from jsonb_array_elements(public.link_job(job)->'work') e where e->>'id' = ids->>'work.run.job')->>'after_id'), null);
+  perform pg_temp.as_user('pour'); perform public.link_save('work', job, (ids->>'work.pour.runner')::uuid, '{"seen_by": "job"}'); perform pg_temp.as_user('steel'); perform pg_temp.is('material, work, work, date, date', (select e->>'for_us' from jsonb_array_elements(public.link_job(job)->'late') e where e->>'item_id' = item::text), 'true');
+  n := (select e->>'late_news' from jsonb_array_elements(public.link_jobs()) e where e->>'id' = job::text)::integer;
+  -- "Got it" is for the message that was on the screen, counts once, and shows only names one may know.
+  perform pg_temp.must_fail(format('select public.link_got_it(%L, %L, now() - interval ''1 day'')', job, item), 'newer news'); perform pg_temp.must_fail(format('select public.link_got_it(%L, %L, null)', job, item), 'newer news'); perform pg_temp.must_fail(format('select public.link_got_it(%L, %L, now())', job, ids->>'mat.pour.own'), 'is gone');
+  perform public.link_got_it(job, item, (select said_at from public.link_late_news where item_id = item)); perform public.link_got_it(job, item, (select said_at from public.link_late_news where item_id = item));
+  perform pg_temp.is('one less to read', (select e->>'late_news' from jsonb_array_elements(public.link_jobs()) e where e->>'id' = job::text), (n - 1)::text);
+  foreach c in array array['truck', 'pour', 'run'] loop perform pg_temp.as_user(c); perform public.link_got_it(job, item, (select said_at from public.link_late_news where item_id = item)); end loop;
+  foreach c in array array['run', 'pour', 'steel', 'truck'] loop perform pg_temp.as_user(c); perform pg_temp.is(c || ' sees who knows', (select (e->'got_by')::text || (e->>'got') from jsonb_array_elements(public.link_job(job)->'late') e where e->>'item_id' = item::text), case c when 'truck' then '["Pour", "Run"]false' else '["Pour", "Run", "Steel"]true' end); end loop;
+  perform pg_temp.as_user('truck'); perform public.link_say_late('material', job, item, '{}', 'Truck is stuck'); perform pg_temp.is('newer news is unread again', (select x.got::text || x.day_open::text from public.link_late_news x where item_id = item), '{}true');
+  -- It goes by itself: a new day that is known, on time again, finished, more people, another supplier, removed.
+  perform public.link_save('material', job, item, '{"left_from": "Yard 3"}'); perform pg_temp.is('still open', (select day_open::text from public.link_late_news where item_id = item), 'true');
+  perform public.link_save('material', job, item, '{"arrives_at": "2027-02-03T09:00:00Z"}'); perform pg_temp.is('now a day is known', (select day_open::text from public.link_late_news where item_id = item), 'false');
+  perform public.link_save('material', job, item, '{"arrives_at": "2027-02-01T15:00:00Z"}'); perform pg_temp.is('on time again', (select count(*)::text from public.link_late_news where item_id = item), '0');
+  perform public.link_say_late('material', job, item, '{}'); perform public.link_save('material', job, item, '{"left_from": "Yard 4"}'); perform pg_temp.is('no new day yet, another field saved', (select day_open::text from public.link_late_news where item_id = item), 'true');
+  perform public.link_say_late('material', job, item, '{"arrives_at": "2027-02-05T15:00:00Z"}'); perform pg_temp.as_user('pour'); perform public.link_save('material', job, item, '{"supplier_id": null}'); perform pg_temp.is('another supplier', (select count(*)::text from public.link_late_news where item_id = item), '0');
+  perform public.link_say_late('material', job, item, '{"arrives_at": "2027-02-06T15:00:00Z"}'); perform public.link_save('material', job, item, '{"status": "on_site"}'); perform pg_temp.is('it is here', (select count(*)::text from public.link_late_news where item_id = item), '0'); perform pg_temp.must_fail(format('select public.link_say_late(''material'', %L, %L, ''{}'')', job, item), 'done already');
+  perform public.link_save('material', job, item, jsonb_build_object('supplier_id', s_truck, 'status', 'on_the_way'));
+  item := public.link_save('work', job, null, '{"name": "Finish", "seen_by": "own", "starts_on": "2027-03-01", "ends_on": "2027-03-03"}'); perform pg_temp.must_fail(format('select public.link_say_late(''work'', %L, %L, ''{"starts_on": "2027-03-01"}'')', job, item), 'not later'); perform pg_temp.must_fail(format('select public.link_say_late(''work'', %L, %L, ''{"ends_on": "2027-02-01"}'')', job, item), 'Please check');
+  perform public.link_say_late('work', job, item, '{"ends_on": "2027-03-05"}', 'Our own trouble'); perform public.link_save('work', job, item, '{"seen_by": "job"}'); perform pg_temp.is('a private reason after opening the line', (pg_temp.all_of('run', job) like '%Our own trouble%')::text, 'false');
+  perform pg_temp.as_user('pour'); perform public.link_say_late('work', job, item, '{"ends_on": "2027-03-08"}'); perform public.link_remove('work', job, item); perform pg_temp.is('removed', (select count(*)::text from public.link_late_news where item_id = item), '0');
+  perform pg_temp.must_fail(format('select public.link_save(''work'', %L, %L, ''{"after_id": "%s"}'')', job, ids->>'work.pour.runner', ids->>'work.run.job'), 'wait for each other'); perform pg_temp.must_fail(format('select public.link_save(''work'', %L, %L, ''{"after_id": "%s"}'')', job, ids->>'work.pour.job', ids->>'work.pour.job'), 'wait for each other');
+  foreach t in array array['after_id', 'due_id'] loop perform pg_temp.must_fail(format('select public.link_save(''work'', %L, null, ''{"name": "x", "%s": "%s"}'')', job, t, ids->>(case t when 'after_id' then 'work' else 'date' end || '.steel.own')), 'not on the job'); end loop;
+  perform pg_temp.as_user('steel'); perform public.link_save('deadline', job, (ids->>'date.steel.job')::uuid, '{"after_id": null}'); perform pg_temp.as_user('pour'); perform public.link_save('work', job, (ids->>'work.pour.runner')::uuid, '{"seen_by": "runner"}');
+
   -- 10. Going off a job closes everything at once; what was private goes, what was shared stays.
   perform pg_temp.as_user('steel'); perform pg_temp.must_fail(format('select public.link_leave_job(%L, %L)', job, s_pour), 'Only the company that runs'); perform pg_temp.must_fail(format('select public.link_leave_job(%L, %L)', job, s_truck), 'not found'); perform pg_temp.must_fail(format('select public.link_save_job(%L, ''{"name": "x"}'')', job), 'Only the company that runs');
   perform pg_temp.as_user('run'); perform pg_temp.must_fail(format('select public.link_leave_job(%L)', job), 'stays on it'); perform public.link_leave_job(job, s_pour);
   perform pg_temp.as_user('pour'); foreach t in array array['select public.link_job(%L)', 'select public.link_history(%L)', 'select public.link_save(''material'', %L, null, ''{"name": "x"}'')'] loop perform pg_temp.must_fail(format(t, job), 'This job was not found'); end loop; perform pg_temp.is('no jobs left', public.link_jobs()::text, '[]');
-  if exists (select 1 from public.link_notes where company_id = (select company_id from public.link_people where user_id = pg_temp.who('pour'))) or exists (select 1 from public.link_materials where id = (ids->>'mat.pour.own')::uuid) or exists (select 1 from public.link_events where name = 'mat.pour.own') then raise exception 'private things of a company that left stay behind'; end if;
+  if exists (select 1 from public.link_notes where company_id = (select company_id from public.link_people where user_id = pg_temp.who('pour'))) or exists (select 1 from public.link_materials where id = (ids->>'mat.pour.own')::uuid) or exists (select 1 from public.link_events where name = 'mat.pour.own') or exists (select 1 from public.link_late_news where why like 'late.pour.own%') then raise exception 'private things of a company that left stay behind'; end if;
   perform pg_temp.is('shared line stays', (pg_temp.all_of('steel', job) like '%mat.pour.job%')::text, 'true');
   perform pg_temp.joins('pour', 'run', job, 'partner', 'Pour'); perform pg_temp.is('back again', pg_temp.marks(pg_temp.all_of('pour', job)), 'date.pour.job date.pour.runner date.run.job date.steel.job mat.pour.job mat.pour.runner mat.run.job mat.steel.job work.pour.job work.pour.runner work.run.job work.steel.job');
   perform pg_temp.as_user('run'); r := public.link_invite_company(job, 'Pour again', 'link-pour@synthetic.invalid', 'viewer'); perform pg_temp.as_user('pour'); perform pg_temp.must_fail(format('select public.link_accept(%L)', r->>'code'), 'already on this job');

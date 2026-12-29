@@ -1,21 +1,22 @@
 import { useState } from "react";
 import { PackagePlus, Search, Truck } from "lucide-react";
-import { arrivalWords, dayOf, dayWords, guessArrival, isHere, lineRight, materialTone, materialWords, nextStep, type LinkJob, type LinkMaterial } from "../../lib/webLink";
+import { arrivalWords, dayOf, dayWords, guessArrival, isHere, lateNews, lineRight, materialTone, materialWords, nextStep, type LateChain, type LinkJob, type LinkMaterial } from "../../lib/webLink";
 import type { LinkApi } from "../../lib/webLinkApi";
 import { LineForm } from "./LineForm";
+import { HoldsUp, LateNote, RunningLate } from "./LinkLate";
 import { ToneChip } from "./linkParts";
 
 type Show = "open" | "late" | "road" | "here" | "all";
 const shows: { key: Show; label: string }[] = [{ key: "open", label: "Not here yet" }, { key: "late", label: "Late or at risk" }, { key: "road", label: "On the way" }, { key: "here", label: "On site" }, { key: "all", label: "All" }];
 
-export function LinkMaterials({ api, job, now, open, onChanged, onStale }: { api: LinkApi; job: LinkJob; now: Date; open: string; onChanged: (said: string) => Promise<void>; onStale: () => Promise<void> }) {
+export function LinkMaterials({ api, chain, job, now, open, onChanged, onStale }: { api: LinkApi; chain: LateChain; job: LinkJob; now: Date; open: string; onChanged: (said: string) => Promise<void>; onStale: () => Promise<void> }) {
   const [show, setShow] = useState<Show>(open ? "all" : "open");
   const [find, setFind] = useState("");
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState(open);
   const [count, setCount] = useState(60);
   const side = job.seat.side;
-  const fits = (m: LinkMaterial, which: Show) => which === "all" || (which === "open" ? !isHere(m) : which === "here" ? m.status === "on_site" : which === "road" ? m.status === "on_the_way" : ["late", "risk"].includes(materialTone(m, now).tone));
+  const fits = (m: LinkMaterial, which: Show) => which === "all" || (which === "open" ? !isHere(m) : which === "here" ? m.status === "on_site" : which === "road" ? m.status === "on_the_way" : ["late", "risk"].includes(materialTone(m, now, lateNews(job, m.id)).tone));
   const many = job.materials.length > 4;
   const words = find.trim().toLowerCase();
   const list = job.materials.filter((m) => (!many || fits(m, show)) && (!words || [m.name, m.company, m.amount, m.spot].some((text) => text?.toLowerCase().includes(words))));
@@ -35,19 +36,19 @@ export function LinkMaterials({ api, job, now, open, onChanged, onStale }: { api
       {!job.materials.length ? <div className="empty-state" data-testid="wl-no-materials">{side === "supplier" ? "Nothing is waiting for you on this job right now." : "No materials yet. Add what the job needs, when it is needed, and who brings it."}</div> : null}
       {job.materials.length && !list.length ? <div className="empty-state" role="status">Nothing here. Pick another group above.</div> : null}
       <ul className="wl-cards" data-testid="wl-materials">
-        {list.slice(0, count).map((m) => <Material onStale={onStale} api={api} editing={editing === m.id} job={job} key={m.id} m={m} now={now} onEdit={(on) => { setAdding(false); setEditing(on ? m.id : ""); }} onDone={finish} />)}
+        {list.slice(0, count).map((m) => <Material onStale={onStale} api={api} chain={chain} editing={editing === m.id} job={job} key={m.id} m={m} now={now} onEdit={(on) => { setAdding(false); setEditing(on ? m.id : ""); }} onDone={finish} />)}
       </ul>
       {list.length > count ? <button className="icon-btn" onClick={() => setCount(count + 60)} type="button">Show {Math.min(60, list.length - count)} more</button> : null}
     </>
   );
 }
 
-function Material({ api, editing, job, m, now, onDone, onEdit, onStale }: { api: LinkApi; onStale: () => Promise<void>; editing: boolean; job: LinkJob; m: LinkMaterial; now: Date; onDone: (said: string) => Promise<void>; onEdit: (on: boolean) => void }) {
+function Material({ api, chain, editing, job, m, now, onDone, onEdit, onStale }: { api: LinkApi; chain: LateChain; onStale: () => Promise<void>; editing: boolean; job: LinkJob; m: LinkMaterial; now: Date; onDone: (said: string) => Promise<void>; onEdit: (on: boolean) => void }) {
   const [busy, setBusy] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [error, setError] = useState("");
   const today = dayOf(now);
-  const { tone, why } = materialTone(m, now);
+  const { tone, why, told } = materialTone(m, now, lateNews(job, m.id));
   const right = lineRight(job.seat.side, m);
   const step = nextStep(m, right);
   const brings = job.companies.find((company) => company.id === m.supplier_id);
@@ -60,7 +61,7 @@ function Material({ api, editing, job, m, now, onDone, onEdit, onStale }: { api:
   }
   const facts = [
     m.needed_by ? ["Needed", dayWords(m.needed_by, today)] : null,
-    m.status === "on_the_way" && m.arrives_at ? ["Arrives", arrivalWords(m, today)] : m.promised_for && !isHere(m) ? ["Promised", dayWords(m.promised_for, today)] : null,
+    lateNews(job, m.id)?.day_open ? null : m.status === "on_the_way" && m.arrives_at ? ["Arrives", arrivalWords(m, today)] : m.promised_for && !isHere(m) ? ["Promised", dayWords(m.promised_for, today)] : null,
     m.status === "on_the_way" && (m.miles !== null || m.left_from) ? ["On the road", [m.miles !== null ? `${m.miles} miles` : "", m.left_from ? `from ${m.left_from}` : ""].filter(Boolean).join(" ")] : null,
     m.spot ? ["Where on site", m.spot] : null,
     brings ? ["Brought by", brings.mine ? "you" : brings.name] : null,
@@ -69,13 +70,16 @@ function Material({ api, editing, job, m, now, onDone, onEdit, onStale }: { api:
   return (
     <li className={`panel wl-card is-${tone}`} data-testid="wl-material" id={m.id}>
       <div className="wl-card-top"><div><h3>{m.name}</h3><p className="subtle">{[m.amount, m.mine ? "your company" : m.company, m.seen_by === "own" ? "only your company sees this" : m.seen_by === "runner" ? "not shared with everybody" : ""].filter(Boolean).join(" · ")}</p></div><span className="wl-chip">{materialWords[m.status]}</span></div>
-      {why ? <p className={`wl-why is-${tone}`}><ToneChip tone={tone} /> {why}.</p> : null}
+      {why && !told ? <p className={`wl-why is-${tone}`}><ToneChip tone={tone} /> {why}.</p> : null}
+      <LateNote id={m.id} job={job} now={now} />
+      <HoldsUp held={chain.held("material", m.id)} />
       {facts.length ? <dl className="wl-facts">{facts.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl> : null}
       {m.note && !editing ? <p className="wl-own"><strong>Your note:</strong> {m.note}</p> : null}
       {error ? <div className="auth-error" role="alert">{error}</div> : null}
       {editing ? <LineForm api={api} job={job} kind="material" line={m} onClose={() => onEdit(false)} onDone={onDone} onStale={onStale} /> : leaving ? <Leaving busy={busy} m={m} onClose={() => setLeaving(false)} onSend={(details) => void go(details, `${m.name} is on the way.`)} /> : (
         <div className="client-control-row">
           {step ? <button aria-label={`${step.label}: ${m.name}`} className="icon-btn" disabled={busy} onClick={() => (step.to === "on_the_way" ? setLeaving(true) : void go({ status: step.to }, `${m.name}: ${materialWords[step.to].toLowerCase()}.`))} type="button">{step.to === "on_the_way" ? <Truck size={16} /> : null} {step.label}</button> : null}
+          <RunningLate api={api} job={job} kind="material" line={m} now={now} onDone={onDone} onStale={onStale} />
           <button aria-label={`${right === "none" ? "Your own note at" : "Change"} ${m.name}`} className="icon-btn" disabled={busy} onClick={() => onEdit(true)} type="button">{right === "none" ? "Your own note" : "Change"}</button>
         </div>
       )}

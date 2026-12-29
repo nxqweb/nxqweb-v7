@@ -11,7 +11,7 @@ const reads = new Set(["link_me", "link_jobs", "link_job", "link_history", "link
 const isObject = (value: unknown): value is Record<string, unknown> => Boolean(value) && typeof value === "object" && !Array.isArray(value);
 /** null when the answer is not a job, so a broken answer never looks like an empty job. */
 export function readJob(value: unknown): LinkJob | null {
-  return isObject(value) && isObject(value.job) && isObject(value.seat) && ["companies", "materials", "work", "deadlines"].every((key) => Array.isArray(value[key])) ? value as unknown as LinkJob : null;
+  return isObject(value) && isObject(value.job) && isObject(value.seat) && ["companies", "materials", "work", "deadlines", "late"].every((key) => Array.isArray(value[key])) ? value as unknown as LinkJob : null;
 }
 const list = <T>(value: unknown) => (Array.isArray(value) ? value as T[] : null);
 const readMe = (value: unknown) => (isObject(value) && typeof value.on === "boolean" ? value as unknown as LinkMe : null);
@@ -52,6 +52,8 @@ export function createLinkApi(client: Db) {
     save: (kind: LinkKind, job: string, item: string | null, details: Record<string, unknown>) => ask("link_save", { kind, target_job: job, target_item: item, details }, id),
     remove: (kind: LinkKind, job: string, item: string) => ask("link_remove", { kind, target_job: job, target_item: item }, done),
     saveNote: (kind: LinkKind, job: string, item: string, note: string, cost: string) => ask("link_save_note", { kind, target_job: job, target_item: item, my_note: note || null, my_cost: cost === "" ? null : Number(cost) }, done),
+    sayLate: (kind: LinkKind, job: string, item: string, details: Record<string, unknown>, why: string) => ask("link_say_late", { kind, target_job: job, target_item: item, details, why: why || null }, done),
+    gotIt: (job: string, item: string, saidAt: string) => ask("link_got_it", { target_job: job, target_item: item, said_at: saidAt }, done),
     saveSeat: (job: string, seat: string, details: Record<string, unknown>) => ask("link_save_seat", { target_job: job, target_seat: seat, details }, done),
     leave: (job: string, seat: string | null) => ask("link_leave_job", { target_job: job, target_seat: seat }, done),
     history: (job: string, before: number | null) => ask("link_history", { target_job: job, before_id: before }, list<LinkEvent>),

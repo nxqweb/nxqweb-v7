@@ -1,14 +1,15 @@
 import { useState } from "react";
 import { HardHat, Phone, UserPlus } from "lucide-react";
-import { dayOf, dayWords, isHere, lineRight, sideWords, spanWords, upper, workWords, type LinkCompany, type LinkJob, type LinkSide, type LinkWork } from "../../lib/webLink";
+import { dayOf, daysWords, dayWords, isHere, lateNews, lineRight, sideWords, spanWords, upper, workTone, workWords, type LateChain, type LinkCompany, type LinkJob, type LinkSide, type LinkWork } from "../../lib/webLink";
 import type { LinkApi } from "../../lib/webLinkApi";
 import { LineForm } from "./LineForm";
-import { InviteLink } from "./linkParts";
+import { HoldsUp, LateNote, RunningLate } from "./LinkLate";
+import { InviteLink, ToneChip } from "./linkParts";
 
 type Fresh = { name: string; email: string; code: string };
 
 /** Who is on the job, what they do, when they are on site and what they wait for. */
-export function LinkCrews({ api, job, now, open, onChanged, onLeft, onStale }: { api: LinkApi; job: LinkJob; now: Date; open: string; onChanged: (said: string) => Promise<void>; onStale: () => Promise<void>; onLeft: () => void }) {
+export function LinkCrews({ api, chain, job, now, open, onChanged, onLeft, onStale }: { api: LinkApi; chain: LateChain; job: LinkJob; now: Date; open: string; onChanged: (said: string) => Promise<void>; onStale: () => Promise<void>; onLeft: () => void }) {
   const [adding, setAdding] = useState(false);
   const [inviting, setInviting] = useState(false);
   const [editing, setEditing] = useState(open);
@@ -19,7 +20,7 @@ export function LinkCrews({ api, job, now, open, onChanged, onLeft, onStale }: {
   const work = (company: LinkCompany) => job.work.filter((item) => (company.mine ? item.mine : !item.mine && item.company === company.name));
   const shown = new Set(job.companies.flatMap((company) => work(company).map((item) => item.id)));
   const rest = job.work.filter((item) => !shown.has(item.id));
-  const line = (item: LinkWork) => <Work onStale={onStale} api={api} editing={editing === item.id} job={job} key={item.id} onDone={finish} onEdit={(on) => { setAdding(false); setEditing(on ? item.id : ""); }} today={dayOf(now)} w={item} />;
+  const line = (item: LinkWork) => <Work onStale={onStale} api={api} chain={chain} now={now} editing={editing === item.id} job={job} key={item.id} onDone={finish} onEdit={(on) => { setAdding(false); setEditing(on ? item.id : ""); }} today={dayOf(now)} w={item} />;
   return (
     <>
       <div className="panel wl-head"><h2>{side === "supplier" ? "Who you work with" : "Companies and crews"}</h2>
@@ -94,17 +95,25 @@ function Company({ api, children, company, job, onChanged, onFresh, onLeft }: { 
   );
 }
 
-function Work({ api, editing, job, onDone, onEdit, today, w, onStale }: { api: LinkApi; onStale: () => Promise<void>; editing: boolean; job: LinkJob; onDone: (said: string) => Promise<void>; onEdit: (on: boolean) => void; today: string; w: LinkWork }) {
+function Work({ api, chain, editing, job, now, onDone, onEdit, today, w, onStale }: { api: LinkApi; chain: LateChain; now: Date; onStale: () => Promise<void>; editing: boolean; job: LinkJob; onDone: (said: string) => Promise<void>; onEdit: (on: boolean) => void; today: string; w: LinkWork }) {
   const right = lineRight(job.seat.side, w);
   const waits = job.materials.find((m) => m.id === w.waits_for);
+  const after = job.work.find((other) => other.id === w.after_id), due = job.deadlines.find((d) => d.id === w.due_id);
+  const { tone, why, told } = workTone(w, today, lateNews(job, w.id));
+  const pushed = w.status === "done" ? null : chain.because(w.id);
   return (
     <li id={w.id} data-testid="wl-work">
       <div className="wl-work-top"><span><strong>{w.name}</strong><small>{[w.people ? `${w.people} ${w.people === 1 ? "person" : "people"}` : "", upper(spanWords(w.starts_on, w.ends_on, today)), w.seen_by === "own" ? "only your company sees this" : w.seen_by === "runner" ? "not shared with everybody" : ""].filter(Boolean).join(" · ")}</small></span>
         <span className={`wl-chip${w.status === "waiting" ? " is-risk" : w.status === "done" ? " is-done" : ""}`}>{workWords[w.status]}</span>
         {!editing ? <button aria-label={`${right === "none" ? "Your own note at" : "Change"} ${w.name}`} className="icon-btn" onClick={() => onEdit(true)} type="button">{right === "none" ? "Note" : "Change"}</button> : null}</div>
       {waits && !isHere(waits) ? <p className="subtle">Waits for {waits.name}{waits.promised_for ? `, promised for ${dayWords(waits.promised_for, today)}` : ""}.</p> : null}
+      {after || due ? <p className="subtle">{[after ? `Starts after ${after.name}${after.status === "done" ? ", which is done" : ""}.` : "", due ? `Has to be ready for ${due.name}, ${dayWords(due.due_on, today)}.` : ""].filter(Boolean).join(" ")}</p> : null}
+      {why && !told ? <p className={`wl-why is-${tone}`}><ToneChip tone={tone} /> {why}.</p> : null}
+      {pushed ? <p className="wl-why is-risk"><ToneChip tone="risk" /> {pushed.days === null ? "It may have to wait" : `It could start ${daysWords(pushed.days)} later`} because of {pushed.cause}.</p> : null}
+      <LateNote id={w.id} job={job} now={now} />
+      <HoldsUp held={chain.held("work", w.id)} />
       {w.note && !editing ? <p className="wl-own"><strong>Your note:</strong> {w.note}</p> : null}
-      {editing ? <LineForm api={api} job={job} kind="work" line={w} onClose={() => onEdit(false)} onDone={onDone} onStale={onStale} /> : null}
+      {editing ? <LineForm api={api} job={job} kind="work" line={w} onClose={() => onEdit(false)} onDone={onDone} onStale={onStale} /> : <div className="client-control-row"><RunningLate api={api} job={job} kind="work" line={w} now={now} onDone={onDone} onStale={onStale} /></div>}
     </li>
   );
 }
