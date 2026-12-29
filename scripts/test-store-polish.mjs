@@ -22,7 +22,7 @@ check("an open store shows its address and a Copy store link button", /data\.sta
 check("copying works through the clipboard and falls back to a plain message", /navigator\.clipboard\.writeText\(liveUrl\)/.test(live) && /Store link copied\./.test(live) && /Could not copy automatically/.test(live));
 
 // ---- tab titles
-check("the store page sets the tab title to the store name and restores the old title", /const name = data\?\.store\.name;[\s\S]{0,200}document\.title = name;[\s\S]{0,120}return \(\) => \{ document\.title = previous; \}/.test(store));
+check("the store page sets the tab title to the store name and restores the old title", /const name = data\?\.store\.name;[\s\S]{0,200}document\.title = view === "checkout" ? `Checkout | \$\{name\}` : name;[\s\S]{0,120}return \(\) => \{ document\.title = previous; \}/.test(store));
 check("the shopper account page sets a store-named title and restores it", /document\.title = `\$\{storeName\} · Your account`/.test(account) && /return \(\) => \{ document\.title = previous; \}/.test(account) && /if \(storeName === "this store"\) return;/.test(account));
 check("title effects sit before the early returns (hooks stay in a stable order)", store.indexOf("document.title = name") < store.indexOf("if (loading) return") && account.indexOf("document.title =") < account.indexOf("if (accountsEnabled === null) return"));
 

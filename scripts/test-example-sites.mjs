@@ -18,7 +18,7 @@ const files = buildExampleFiles();
 const pagesOf = (slug) => [...files.keys()].filter((f) => f.startsWith(`public/examples/${slug}/`) && f.endsWith(".html")).map((f) => f.split("/").pop());
 const perSite = (slug, page = "index.html") => ({ html: files.get(`public/examples/${slug}/${page}`), config: files.get(`public/examples/${slug}/site.config.js`), css: files.get(`public/examples/${slug}/demo.css`) });
 const rules = (html, config) => ({
-  labelled: /class="demo-banner" role="note"><strong>Example site\.<\/strong> A fictional business/.test(html) && /demo: \{ fictional: true, salesUseOnly: true, liveLeadCapture: false, liveAnalytics: false \}/.test(config),
+  labelled: /class="demo-banner" aria-label="About this example"><strong>Example site\.<\/strong> A fictional business/.test(html) && /demo: \{ fictional: true, salesUseOnly: true, liveLeadCapture: false, liveAnalytics: false \}/.test(config),
   hiddenFromSearch: /<meta name="robots" content="noindex, nofollow" \/>/.test(html),
   sendsNothing: !/lead-form\.js|analytics\.js/.test(html) && /leads: \{ enabled: false, endpoint: "", formKey: "" \}/.test(config) && /analytics: \{ enabled: false, endpoint: "", ingestKey: ""/.test(config) && !/https?:\/\//.test(html.replace(/<meta[^>]*>/g, "")),
   noContactDetails: /phone: ""/.test(config) && /email: ""/.test(config),
@@ -34,7 +34,7 @@ for (const site of exampleSites) for (const page of pagesOf(site.slug)) {
   check(`${site.slug}/${page}: labelled as a fictional example, hidden from search, sends no data, no contact details, no invented claims, own scripts only, links back to Terium, theme applied`, Object.values(r).every(Boolean), Object.entries(r).filter(([, v]) => !v).map(([k]) => k).join(","));
 }
 const probe = perSite("harbor-pine-cafe");
-check("PLANTED BUG caught: the banner is removed", rules(probe.html.replace(/<div class="demo-banner"[\s\S]*?<\/div>/, ""), probe.config).labelled === false);
+check("PLANTED BUG caught: the banner is removed", rules(probe.html.replace(/<aside class="demo-banner"[\s\S]*?<\/aside>/, ""), probe.config).labelled === false);
 check("PLANTED BUG caught: search engines may index the example", rules(probe.html.replace('<meta name="robots" content="noindex, nofollow" />', ""), probe.config).hiddenFromSearch === false);
 check("PLANTED BUG caught: the lead form script comes back", rules(probe.html.replace("</body>", '<script type="module" src="./lead-form.js"></script></body>'), probe.config).sendsNothing === false);
 check("PLANTED BUG caught: an invented claim sneaks into a demo config", rules(probe.html, probe.config.replace("A simple list of hot and iced drinks", "Award-winning coffee, guaranteed fresh, from $3")).noInventedClaims === false);
@@ -43,7 +43,7 @@ check("PLANTED BUG caught: an inline script appears", rules(probe.html.replace("
 const fern = exampleSites.find((s) => s.template === "v2");
 check("the multi-page example has all four pages, uses the elegant style and the gentle reveal, and shows links", Boolean(fern) && pagesOf(fern.slug).sort().join() === "about.html,contact.html,index.html,services.html" && fern.styleKey === "signature" && fern.scrollEffects === "gentle" && /creatorLinks: \{/.test(perSite(fern.slug).config) && /styleKey: "signature", scrollEffects: "gentle"/.test(perSite(fern.slug).config));
 check("PLANTED BUG caught: the contact page of the multi-page example keeps the lead form script", rules(perSite(fern.slug, "contact.html").html.replace("</body>", '<script type="module" src="./lead-form.js"></script></body>'), perSite(fern.slug).config).sendsNothing === false);
-check("PLANTED BUG caught: a services page loses its banner", rules(perSite(fern.slug, "services.html").html.replace(/<div class="demo-banner"[\s\S]*?<\/div>/, ""), perSite(fern.slug).config).labelled === false);
+check("PLANTED BUG caught: a services page loses its banner", rules(perSite(fern.slug, "services.html").html.replace(/<aside class="demo-banner"[\s\S]*?<\/aside>/, ""), perSite(fern.slug).config).labelled === false);
 check("PLANTED BUG caught: a hand-edit makes a file drift from the template output", (() => { const expected = buildExampleFiles(); const f = "public/examples/harbor-pine-cafe/index.html"; return expected.get(f) !== expected.get(f).replace("Example site.", "Our site."); })());
 
 const page = read("src/pages/PublicExamples.tsx");

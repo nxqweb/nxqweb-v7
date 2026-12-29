@@ -127,7 +127,7 @@ export function ClientCommercePreview() {
         }}
       >
         <button
-          aria-label={`Preview ${product.name}`}
+          aria-label={product.signed_url ? `Preview ${product.name}` : `Preview ${product.name}. No product image available in this preview`}
           onClick={() => setSelectedProduct(product)}
           style={{ background: "transparent", border: 0, cursor: "pointer", padding: 0, textAlign: "left" }}
           type="button"

@@ -4230,7 +4230,7 @@ body[data-nxq-theme="light"] .owner-message-ping small {
 }
 
 :where(a, button, input, select, textarea, [tabindex]):focus-visible {
-  outline: 3px solid #fde68a !important;
+  outline: 3px solid var(--focus-ring, #fde68a) !important;
   outline-offset: 3px !important;
 }
 

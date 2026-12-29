@@ -24,6 +24,8 @@ body:not([data-nxq-theme="light"]) .nxq-page {
   padding-bottom: 64px;
 }
 
+/* The glow behind the page reaches past its sides; it must never make the page slide sideways. */
+.nxq-page:has(> .portal-shell) { overflow-x: clip; }
 .portal-shell::before {
   content: "";
   position: absolute;

@@ -1373,7 +1373,7 @@ export function ClientPortal() {
           {notifications.length > 0 && !setupIsOpen ? (
             <section className="panel panel-wide">
               <div className="panel-title panel-title-row"><div className="panel-title"><Bell size={20} /><h2>Latest news</h2></div><a className="home-quiet-link" href="/client/notifications">See all</a></div>
-              <div className="owner-message-list">
+              <div className="owner-message-list open-list">
                 {notifications.map((notification) => (
                   <article className="owner-message-card" key={notification.id}>
                     <strong>{notification.subject || "Notification"}</strong>

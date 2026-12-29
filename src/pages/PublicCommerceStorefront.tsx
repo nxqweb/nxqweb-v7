@@ -413,9 +413,9 @@ export function PublicCommerceStorefront() {
     const name = data?.store.name;
     if (!name) return;
     const previous = document.title;
-    document.title = name;
+    document.title = view === "checkout" ? `Checkout | ${name}` : name;
     return () => { document.title = previous; };
-  }, [data?.store.name]);
+  }, [data?.store.name, view]);
 
   // Link previews and search results show a short summary of the shop when the owner wrote an About.
   useEffect(() => {

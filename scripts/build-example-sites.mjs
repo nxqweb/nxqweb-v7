@@ -34,7 +34,7 @@ export function buildExampleFiles() {
     must('<link rel="stylesheet" href="./a11y.css" />', "the accessibility stylesheet link");
     html = html.replace('<link rel="stylesheet" href="./a11y.css" />', '<link rel="stylesheet" href="./a11y.css" />\n    <link rel="stylesheet" href="./demo.css" />');
     must('<a class="sr-only" href="#main-content">Skip to content</a>', "the skip link");
-    html = html.replace('<a class="sr-only" href="#main-content">Skip to content</a>', '<a class="sr-only" href="#main-content">Skip to content</a>\n    <div class="demo-banner" role="note"><strong>Example site.</strong> A fictional business, built with the Terium Web template.<a href="/examples">More examples</a><a href="/plans">Plans</a></div>');
+    html = html.replace('<a class="sr-only" href="#main-content">Skip to content</a>', '<a class="sr-only" href="#main-content">Skip to content</a>\n    <aside class="demo-banner" aria-label="About this example"><strong>Example site.</strong> A fictional business, built with the Terium Web template.<a href="/examples">More examples</a><a href="/plans">Plans</a></aside>');
     must('<script type="module" src="./lead-form.js"></script>', "the lead form script");
     html = html.replace('    <script type="module" src="./lead-form.js"></script>\n', "").replace('    <script type="module" src="./analytics.js"></script>\n', "").replace('    <script type="module" src="./assistant.js"></script>\n', "");
     must('<a href="/privacy.html">Privacy</a>', "the footer privacy link");

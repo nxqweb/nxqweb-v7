@@ -4,6 +4,7 @@ import { glassKind } from "./lib/theme";
 import { PremiumBackdrop } from "./components/PremiumBackdrop";
 import { normalizePath } from "./lib/pageMeta";
 import { named } from "./lib/namedPage";
+import { keepPlace } from "./lib/keepPlace";
 import { innerPath, sitePlace } from "./lib/sitePlace";
 import { staffMark } from "./lib/staffConfig";
 
@@ -232,6 +233,8 @@ function PageRoutes() {
   if (path === "/" || path === "/index.html") return <PublicHome />;
   return <NotFound />;
 }
+
+keepPlace();
 
 // Pages for someone who is signed in. Whoever set up two-step login is asked for the code before any of them opens.
 const signedInPage = /^\/((client|owner)(\/|$)|portal\/reset-password\/?$)/;

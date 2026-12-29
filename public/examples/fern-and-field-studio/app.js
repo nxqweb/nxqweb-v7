@@ -619,6 +619,7 @@ function render() {
       const number = document.createElement('span');
       number.textContent = String(index + 1).padStart(2, '0');
       const heading = document.createElement('h3');
+      if (pageId === 'services') heading.setAttribute('aria-level', '2'); // on its own page a service comes right under the page's name
       // From Growth up a service can have its own page. Only an address of that one shape is ever used.
       if (typeof service.page === 'string' && /^\/service\/[a-z0-9]+(?:-[a-z0-9]+)*\/$/.test(service.page)) {
         const link = document.createElement('a');
