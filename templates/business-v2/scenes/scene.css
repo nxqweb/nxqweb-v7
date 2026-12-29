@@ -102,7 +102,7 @@
 :root:is(#scene, [data-scene]) .section-heading > p:last-child { margin-bottom: 0; }
 :root:is(#scene, [data-scene]) :is(.service-grid, .links-grid, .reviews-grid, .work-grid) { margin-top: 18px; gap: 18px; }
 :root:is(#scene, [data-scene]) .service-card { min-height: 0; }
-:root:is(#scene, [data-scene]) .service-card h3 { margin: 22px 0 10px; }
+:root:is(#scene, [data-scene]) .service-card h3 { margin-block: 22px 10px; }
 :root:is(#scene, [data-scene]) .page-hero { margin-top: clamp(28px, 7vh, 84px); padding: clamp(26px, 4vw, 52px); }
 :root:is(#scene, [data-scene]) .page-hero + .services-section { padding-top: 0; }
 :root:is(#scene, [data-scene]) body[data-page] section + .trust-strip { margin-block: 44px; }

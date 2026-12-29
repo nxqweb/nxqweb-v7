@@ -54,6 +54,8 @@ check("legal pages wear the scene's colors without the moving picture", names.ev
 const flatCss = css.replace(/\/\*[\s\S]*?\*\//g, "").replace(/@keyframes [^{]+\{[^}]*\{[^}]*\}\s*\}/g, "");
 const selectors = [...flatCss.matchAll(/(?:^|[{}])\s*([^{}@]+)\{/g)].map((m) => m[1].trim());
 check(`every style rule needs a scene (${selectors.length} rules)`, selectors.length > 40 && selectors.every((s) => /^:root:is\(#scene, \[data-scene/.test(s) || /^\.scene-/.test(s)), selectors.find((s) => !/^:root:is\(#scene, \[data-scene/.test(s) && !/^\.scene-/.test(s)));
+const tileEdges = (sheet) => !/data-scene\]\) \.service-card h3 \{[^}]*\bmargin(?:-inline(?:-start)?|-left)?:/.test(sheet);
+check("picture tiles keep the space beside their heading on a moving background", tileEdges(css) && !tileEdges(css.replace(".service-card h3 { margin-block: 22px 10px;", ".service-card h3 { margin: 22px 0 10px;")));
 const light = (hex) => { const [r, g, b] = [1, 3, 5].map((i) => { const x = parseInt(hex.slice(i, i + 2), 16) / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
 const contrast = (a, b) => (Math.max(light(a), light(b)) + 0.05) / (Math.min(light(a), light(b)) + 0.05);
 const colors = (n) => Object.fromEntries([...new RegExp(`data-scene="${n}"\\]\\) \\{([^}]*)\\}`).exec(css)[1].matchAll(/(--[a-z0-9-]+): (#[0-9a-f]{6});/g)].map((m) => [m[1], m[2]]));

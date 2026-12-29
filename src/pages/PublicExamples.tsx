@@ -6,6 +6,7 @@ import { usePageWipe } from "../lib/usePageWipe";
 import { PublicFooterLinks } from "../components/PublicFooterLinks";
 
 const groups = [
+  { audience: "bigger", title: "For bigger companies", note: "Several offices, many services, and different people looking for different things." },
   { audience: "creator", title: "For creators", note: "Video, podcast, music, photo and streaming sites with links to where people watch, shop, book and follow." },
   { audience: "local", title: "For shops, services and trades", note: "Services, areas, hours and quote or appointment requests." },
 ] as const;
