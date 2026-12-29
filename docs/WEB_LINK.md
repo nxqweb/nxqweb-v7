@@ -1,0 +1,52 @@
+# Terium Web Link
+
+One shared page for every company on the same job: materials, crews, deadlines. Its own product: a company can use it without a website. Started 2026-12-29. **Nothing is applied, there are no pages yet.**
+
+| Part | State |
+|---|---|
+| 1. The wall between companies, with the data behind the pages | draft 92, waits for the owner's yes |
+| 2. Pages for phone and computer | next |
+| 3. Late warnings | later |
+| 4. Buying only Web Link | later |
+| 5. Deliveries, questions and changes, papers, daily log | later (papers only after the upload check is proven on staging) |
+| 6. Numbers, Monday summary, a page that explains it | later |
+| 7. A whole made-up job from start to end | last |
+
+## Who sees what
+
+| On the job as | Sees | Changes |
+|---|---|---|
+| The company running it | everything except what another company keeps to itself | everything it sees, who gets in |
+| Partner | what is shared with the job, everything of its own | its own lines, its own suppliers |
+| Supplier | the materials it was named for, the companies it brings them to | status, promised date, where it left, distance, arrival. Never "it has arrived" |
+| Viewer (client, inspector) | the job, shared deadlines | nothing |
+
+Every line says who may see it: the whole job, only the company running it, or only its own company. Only the company it belongs to can change that. A private note and a cost at a line go to nobody else, ever.
+
+## How the wall works
+
+- No browser can read or write a table directly. Everything goes through the `link_` functions.
+- Each one first finds the company's seat on that job (`nxq_link_seat`). No seat gives the same answer as a job that does not exist.
+- `nxq_link_sees` is the one place that decides what a seat sees. A new kind of line has to use it, in the page and in the record.
+- The record of changes follows the line: hiding a line hides its past, opening one does not tell what it was called while it was private. Costs and notes are never in it.
+- A supplier is only known to the company running the job and to the company that brought it. A viewer is only known to the company running the job.
+- An invitation is for one email address and one use, runs out after 14 days, and its code is shown once. No email is sent: the link is copied by hand.
+- Going off a job closes it at once and removes what that company kept to itself. What it shared stays.
+
+The test (`docs/drafts/migrations/92_web_link.test.sql`) puts a marker on every line and note of seven made-up companies and compares exactly which markers each login can get. **Adding a field, a list or a function: add it to that test first.**
+
+## What it does not keep
+
+No tracking of a truck, a phone or a person, and nobody's email is read. Distance and arrival are typed or worked out from the distance, and marked as a guess. Once an invitation is used, its email address is gone.
+
+## Opening it, each step its own yes
+
+1. Draft 92. Afterwards it is off and every company may run 0 jobs.
+2. The pages, with a site publish.
+3. The owner turns it on (`owner_save_link`) and says how many jobs a company may run. Joining somebody else's job is always free.
+
+## Not done or not proven
+
+- `delete_my_data` (draft 64) does not close a company here yet.
+- Only tried on a local database. Files, two-step sign-in for companies and billing are not part of it yet.
+- No word on any page may say or hint that it is approved for government work.
