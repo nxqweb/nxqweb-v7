@@ -1,6 +1,8 @@
 // Public Privacy, Terms, About and Contact content. Written in plain words from what the system really does (see docs/PRIVACY_DATA_INVENTORY.md and
 // docs/LEGAL_AND_DATA_CHECKLIST.md). THIS IS NOT LEGAL ADVICE and must be reviewed by a qualified person before launch: while legalReviewComplete is false
 // every page shows a visible "Draft, pending legal review" notice. Flip it to true only after a lawyer has approved the final wording.
+import { websiteCheckOn } from "./websiteCheckConfig.ts";
+
 export const legalReviewComplete = false;
 export const legalLastUpdated = "October 17, 2026";
 
@@ -50,6 +52,7 @@ export const privacyPage: InfoPage = {
     { heading: "Who helps us handle it", paragraphs: ["We use these service providers. They receive personal information only when the related feature is switched on, and only to do their job for us:"], bullets: serviceProviders },
     { heading: "Your customers' and visitors' data", paragraphs: ["If your website or online store collects information from your own customers or visitors (for example orders or contact forms), that information belongs to your business. We handle it for you so the site works. You are responsible for telling your own customers how you use it."] },
     { heading: "The Ask a question button on client websites", paragraphs: ["Some client websites have an Ask a question button that shows answers the business wrote. When a visitor types a question, it is checked against those answers. If the business has switched AI answers on, the button says so, and a question no answer fits is sent to an AI service (Claude, by Anthropic), which writes a short reply from the business's public information. Email addresses and long numbers are taken out first. If no answer fits, the question may be saved for the business so it can add one. We do not save a question that looks like it holds personal details, such as an email address, a long number or a web link, and we do not save the visitor's IP address or identity. Please do not type personal or private information into it."] },
+    ...(websiteCheckOn ? [{ heading: "The free website check", paragraphs: ["On the free website check you type the address of a website. We open its front page once and show you what we found. We do not save the address or the report. To stop misuse we count checks with a one-way scrambled version of your internet address, which is deleted after a few days."] }] : []),
     { heading: "Appointment requests and member lists", paragraphs: ["Some client websites let visitors ask for an appointment time. When you send a request, the name, email or phone number and note you type go to that business so it can reply. Terium Web does not confirm the appointment. The business decides, and the request stays until the business deletes it. Some online stores also keep a member list for their own customers (name, email, phone and renewal date). That list belongs to the store. Please do not type card numbers, passwords or private health details into a request or a note."] },
     { heading: "Your choices", bullets: [
       "Ask for a copy of your account data, or withdraw a consent, from the Security and privacy page in your client portal.",

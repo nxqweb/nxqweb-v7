@@ -13,6 +13,7 @@ const firstPages: [RegExp, (() => Promise<Pages>)[]][] = [
   [/^\/$/, [() => import("../pages/PublicHome")]],
   [/^\/plans$/, [() => import("../pages/PublicPlans")]],
   [/^\/examples$/, [() => import("../pages/PublicExamples")]],
+  [/^\/website-check$/, [() => import("../pages/WebsiteCheck")]],
   [/^\/(about|contact|privacy|terms)$/, [infoPage]],
   [/^\/portal$/, [() => import("../pages/PortalLanding")]],
   [/^\/portal\/login$/, [() => import("../pages/PortalLogin")]],

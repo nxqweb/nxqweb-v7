@@ -2,6 +2,7 @@
 // description, all the words of the page (taken from the page itself, see src/lib/pageWords.ts) and links to the other pages. Visitors with scripts never see it.
 // The titles and headlines must be the ones the pages show themselves; scripts/test-public-pages.mjs checks that.
 import { putWords, safe } from "./pageWords.ts";
+import { websiteCheckOn } from "./websiteCheckConfig.ts";
 
 export type PublicPage = { path: string; title: string; heading: string; description: string };
 
@@ -9,6 +10,7 @@ export const publicPages: PublicPage[] = [
   { path: "/", title: "Terium Web by Terium | Premium Managed Websites", heading: "Your website should work as hard as your business.", description: "Terium Web by Terium builds premium managed websites for businesses of every size, with client portals, hosting, updates, SEO foundations, and ongoing improvement support." },
   { path: "/plans", title: "Plans and pricing | Terium Web", heading: "Terium Web service levels and plans", description: "Four clear service levels, from a polished managed site to a custom growth system." },
   { path: "/examples", title: "Example websites | Terium Web", heading: "Example websites", description: "See what a website built and managed by Terium Web could look like." },
+  ...(websiteCheckOn ? [{ path: "/website-check", title: "Check your website for free | Terium Web", heading: "Check your website", description: "Type your web address and get a short list in plain words: what is fine, what to fix, and how." }] : []),
   { path: "/about", title: "About Terium Web | Terium Web", heading: "About Terium Web", description: "Terium Web builds and looks after premium websites for businesses, and keeps them part of an active system after launch." },
   { path: "/contact", title: "Contact | Terium Web", heading: "Contact", description: "Questions, privacy requests, or want to talk about your website? Email us." },
   { path: "/privacy", title: "Privacy Policy | Terium Web", heading: "Privacy Policy", description: "This page explains, in plain words, what Terium Web collects, why, who helps us handle it, and the choices you have." },
@@ -19,8 +21,11 @@ export function pageHtml(shell: string, page: PublicPage, words: string, address
   const links = publicPages.filter((other) => other.path !== page.path).map((other) => `<li><a href="${other.path}">${safe(other.path === "/" ? "Home" : other.heading)}</a></li>`).join("");
   // The home page's file also answers every address without a file of its own, so it never claims a main address here; the app sets that itself.
   const main = address && page.path !== "/" ? `<link rel="canonical" href="${address}${page.path}" />` : "";
+  // The picture for shared links and who is behind the site need a full address, so they are there on the real domain only.
+  const picture = address ? `<meta property="og:image" content="${address}/share.jpg" /><meta property="og:image:width" content="1200" /><meta property="og:image:height" content="630" /><meta name="twitter:card" content="summary_large_image" />` : "";
+  const about = address ? `<script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", "@type": "Organization", name: "Terium", url: `${address}/`, logo: `${address}/app-icon.png` }).replace(/</g, "\\u003c")}</script>` : "";
   const share = [["og:type", "website"], ["og:title", page.title], ["og:description", page.description]].map(([name, value]) => `<meta property="${name}" content="${safe(value)}" />`).join("");
-  return putWords(shell, { title: page.title, description: page.description, words: `${words}<h2>More pages</h2><ul>${links}</ul><noscript><p>Buttons and forms on this site need JavaScript.</p></noscript>`, head: `${share}${main}` });
+  return putWords(shell, { title: page.title, description: page.description, words: `${words}<h2>More pages</h2><ul>${links}</ul><noscript><p>Buttons and forms on this site need JavaScript.</p></noscript>`, head: `${share}${picture}${main}${about}` });
 }
 
 // A test address on the hosting company's own domain is not something to hand to search engines, so the page list is only offered on a real domain.

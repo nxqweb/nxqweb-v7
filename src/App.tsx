@@ -7,6 +7,7 @@ import { named } from "./lib/namedPage";
 import { keepPlace } from "./lib/keepPlace";
 import { innerPath, sitePlace } from "./lib/sitePlace";
 import { staffMark } from "./lib/staffConfig";
+import { websiteCheckOn } from "./lib/websiteCheckConfig";
 
 // The parts around the portal and owner pages come in their own files: the public site needs none of them.
 const portalParts = () => import("./components/portalParts");
@@ -116,6 +117,7 @@ const PublicShopperAccount = named(() => import("./pages/PublicShopperAccount"),
 const PublicHome = named(() => import("./pages/PublicHome"), "PublicHome");
 const PublicPlans = named(() => import("./pages/PublicPlans"), "PublicPlans");
 const PublicExamples = named(() => import("./pages/PublicExamples"), "PublicExamples");
+const WebsiteCheck = named(() => import("./pages/WebsiteCheck"), "WebsiteCheck");
 const ResetPassword = named(() => import("./pages/ResetPassword"), "ResetPassword");
 const WebsiteAround = named(() => import("./components/WebsiteAround"), "WebsiteAround"); // a client's own menu around their store and booking page
 const PortalJoin = named(() => import("./pages/PortalJoin"), "PortalJoin");
@@ -220,6 +222,7 @@ function PageRoutes() {
   if (/^\/book\/[^/]+\/?$/.test(path)) return <PublicBookingRoute />;
   if (path === "/plans") return <PublicPlans />;
   if (path === "/examples") return <PublicExamples />;
+  if (websiteCheckOn && path === "/website-check") return <WebsiteCheck />;
   if (path === "/about") return <PublicInfoPage slug="about" />;
   if (path === "/contact") return <PublicInfoPage slug="contact" />;
   if (path === "/privacy") return <PublicInfoPage slug="privacy" />;

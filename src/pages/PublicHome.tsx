@@ -14,6 +14,7 @@ import {
   usePointerSpotlight,
 } from "../lib/premiumMotion";
 import { usePageWipe } from "../lib/usePageWipe";
+import { websiteCheckOn } from "../lib/websiteCheckConfig";
 import { HelpTerm } from "../components/HelpTerm";
 import { PublicFooterLinks } from "../components/PublicFooterLinks";
 
@@ -101,6 +102,7 @@ export function PublicHome() {
             ))}
           </div>
           <p className="px-more" data-px-reveal><a href="/examples">See example websites <ArrowRight aria-hidden size={16} /></a></p>
+          {websiteCheckOn ? <p className="px-more" data-px-reveal><a href="/website-check">Have a website already? Check it for free <ArrowRight aria-hidden size={16} /></a></p> : null}
         </div>
       </section>
 

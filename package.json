@@ -168,6 +168,7 @@
     "test:app-resilience": "node scripts/test-app-resilience.mjs",
     "test:a11y-basics": "node scripts/test-a11y-basics.mjs",
     "test:help-page": "node scripts/test-help-page.mjs",
+    "test:website-check": "node scripts/test-website-check.mjs",
     "test:store-catalog": "node scripts/test-store-catalog.mjs",
     "test:store-card-payments": "node scripts/test-store-card-payments.mjs",
     "test:store-shelf": "node scripts/test-store-shelf.mjs",

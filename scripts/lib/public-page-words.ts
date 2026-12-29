@@ -10,6 +10,7 @@ const pages: Record<string, { file: string; name: string; props?: Record<string,
   "/": { file: "PublicHome", name: "PublicHome" },
   "/plans": { file: "PublicPlans", name: "PublicPlans" },
   "/examples": { file: "PublicExamples", name: "PublicExamples" },
+  "/website-check": { file: "WebsiteCheck", name: "WebsiteCheck" },
   ...Object.fromEntries(["about", "contact", "privacy", "terms"].map((slug) => [`/${slug}`, { file: "PublicInfoPage", name: "PublicInfoPage", props: { slug } }])),
 };
 

@@ -38,7 +38,7 @@ export function readPage(html) {
 
 // True when robots.txt tells every crawler, or one that search and AI answers depend on, to stay away from the whole site.
 const SEARCH_BOTS = ["*", "googlebot", "bingbot", "oai-searchbot", "chatgpt-user", "claude-searchbot", "claude-user"];
-export function robotsBlocks(text) {
+export function robotsBlocks(text, bots = SEARCH_BOTS) {
   let agents = [];
   let inRules = false;
   const rules = new Map();
@@ -51,7 +51,7 @@ export function robotsBlocks(text) {
     inRules = true;
     if (value === "/") for (const agent of agents) rules.set(agent, key === "disallow" && rules.get(agent) !== "allow" ? "disallow" : "allow");
   }
-  return SEARCH_BOTS.some((bot) => rules.get(bot) === "disallow");
+  return bots.some((bot) => rules.get(bot) === "disallow");
 }
 
 // key: [area, how serious, title, what it means, does the next website update write this again by itself]

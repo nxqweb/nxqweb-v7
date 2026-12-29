@@ -1,0 +1,34 @@
+/* The free website check (/website-check). Sits on the public look of premium-v2.css. */
+.wc{max-width:820px}
+.px .wc h1{margin:14px 0 12px}
+.px .wc .px-kicker,.px .wc .px-sub,.px .wc .px-note{display:block;margin-inline:0;text-align:left}
+.wc-form{margin:30px 0 0}
+.wc-form label{display:block;margin-bottom:8px;color:var(--px-ink-2);font-size:.9rem}
+.wc-form div{display:flex;gap:12px}
+.wc-form input{flex:1;min-width:0;padding:14px 18px;border-radius:14px;border:1px solid rgba(255,255,255,.4);background:rgba(7,8,11,.6);color:var(--px-ink);font:inherit;font-size:1.05rem}
+.wc-form input::placeholder{color:var(--px-ink-3)}
+.wc-form button{cursor:pointer;font:inherit;white-space:nowrap}
+.wc-form button[aria-disabled="true"]{opacity:.75;cursor:progress}
+.wc-status p{margin:22px 0 0;color:var(--px-ink-2)}
+.wc-status .wc-problem{padding:16px 18px;border-radius:14px;border:1px solid var(--px-line-gold);background:rgba(38,32,18,.92);color:var(--px-ink)}
+.px .wc .wc-report{margin-top:40px;padding:0}
+.px .wc .wc-report h2{margin:0;text-align:left;scroll-margin-top:110px;overflow-wrap:anywhere;font-size:clamp(1.6rem,4.5vw,2.4rem)}
+.wc-report h2:focus{outline:none}
+.wc-sum{margin:8px 0 0;color:var(--px-ink-2);font-size:1.1rem}
+.wc-search{margin:24px 0 0;padding:18px 20px;border-radius:16px;border:1px solid rgba(255,255,255,.16);background:rgba(18,19,24,.86);overflow-wrap:anywhere}
+.wc-search span{display:block;color:var(--px-ink-3);font-size:.82rem}
+.wc-search .wc-label{margin-bottom:12px}
+.wc-search strong{display:block;margin:2px 0 4px;color:#a9c4ff;font-size:1.12rem;font-weight:500}
+.wc-search p{margin:0;color:var(--px-ink-2);font-size:.94rem}
+.wc-report .wc-group{margin:32px 0 12px;font-size:1.25rem}
+.wc-list,.wc-fine{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.wc-item{display:flex;gap:14px;padding:18px 20px;border-radius:16px;border:1px solid rgba(255,255,255,.16);background:rgba(18,19,24,.86)}
+.wc-item>svg{flex:none;margin-top:4px;color:var(--px-gold)}
+.wc-item h3{font-family:var(--px-sans);font-size:1.02rem;font-weight:600}
+.wc-item p{margin:6px 0 0;color:var(--px-ink-2);font-size:.95rem}
+.wc-item .wc-how strong{color:var(--px-ink)}
+.wc-unsure{margin-top:28px}
+.wc-fine{grid-template-columns:repeat(2,1fr);gap:8px 20px}
+.wc-fine li{display:flex;gap:10px;align-items:flex-start;color:var(--px-ink-2);font-size:.95rem}
+.wc-fine svg{flex:none;margin-top:4px;color:var(--px-green)}
+@media (max-width:620px){.wc-form div{flex-direction:column}.wc-form button{justify-content:center}.wc-fine{grid-template-columns:1fr}}

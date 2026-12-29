@@ -3,6 +3,7 @@ import fs from "node:fs";
 import { infoPages } from "../src/lib/legalContent.ts";
 import { pageTitleFor } from "../src/lib/pageMeta.ts";
 import { pageHtml, publicPages, realAddress, robotsTxt, sitemapXml, versionJson } from "../src/lib/publicPages.ts";
+import { readFindings } from "../supabase/functions/_shared/website-check.mjs";
 import { publicPageWords } from "./lib/public-page-words.ts";
 
 let failed = 0;
@@ -25,6 +26,9 @@ const body = (path) => plain(words[path].replace(/></g, "> <")).replace(/&#x27;/
 check("every file has one title, one description, one headline and links to all other pages", files.every((html, index) => (html.match(/<title>/g) || []).length === 1 && (html.match(/<h1>/g) || []).length === 1 && (html.match(/name="description"/g) || []).length === 1
   && publicPages.every((other, at) => at === index || html.includes(`<a href="${other.path}">`))));
 check("the main address is on every page with a file of its own, and never on the home file, which also answers other addresses", files.every((html, index) => html.includes(`<link rel="canonical" href="https://www.example.com${publicPages[index].path}" />`) === (publicPages[index].path !== "/")) && !pageHtml(shell, page("/plans"), words["/plans"]).includes("canonical"));
+check("shared links get a picture and search engines learn who is behind the site, on the real domain only", files.every((html) => html.includes('<meta property="og:image" content="https://www.example.com/share.jpg" />') && html.includes('"@type":"Organization"')) && !/og:image|ld\+json/.test(pageHtml(shell, page("/plans"), "<h1>x</h1>")) && fs.statSync("public/share.jpg").size < 300_000);
+const own = files.map((html) => readFindings({ html, headers: new Headers(), ms: 100, robots: robotsTxt("https://www.example.com"), siteMap: true, year: new Date().getUTCFullYear() }).findings.filter((item) => item.state !== "fine").map((item) => item.key));
+check("our own public pages pass our own website check", own[0].length === 0 && own.every((keys) => keys.every((key) => key === "contact")), JSON.stringify(own));
 check("each page's own headline is in its words", publicPages.every((item) => words[item.path].includes(`<h1>${item.heading}</h1>`)));
 check("the information pages are there word for word", Object.entries(infoPages).every(([slug, info]) => info.sections.every((part) => [part.heading, ...(part.paragraphs || []), ...(part.bullets || [])].every((line) => body(`/${slug}`).includes(line.replace(/\s+/g, " "))))));
 check("the plans page names every plan with its price and its list", ["Starter", "Growth", "Intelligence", "Enterprise"].every((name) => words["/plans"].includes(`<h3>${name}</h3>`)) && (words["/plans"].match(/<p>\$\d+\+?\/mo<\/p>/g) || []).length === 4 && (words["/plans"].match(/<li>/g) || []).length > 15);

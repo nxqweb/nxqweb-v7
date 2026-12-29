@@ -14,6 +14,7 @@ const exactTitles: Record<string, (b: BrandNames) => string> = {
   "/": (b) => `${b.product} by ${b.company} | Premium Managed Websites`,
   "/plans": (b) => `Plans and pricing | ${b.product}`,
   "/examples": (b) => `Example websites | ${b.product}`,
+  "/website-check": (b) => `Check your website for free | ${b.product}`,
   "/portal": (b) => `Portal | ${b.product}`,
   "/portal/login": (b) => `Log in | ${b.product}`,
   "/portal/signup": (b) => `Create your account | ${b.product}`,
