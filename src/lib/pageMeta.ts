@@ -37,7 +37,7 @@ const exactTitles: Record<string, (b: BrandNames) => string> = {
 const pageNames: Record<string, string> = {
   "/client/attention": "Attention map", "/client/business": "Your website", "/client/business/analytics": "Website analytics", "/client/business/changes": "Website changes",
   "/client/business/funnel": "Lead funnel", "/client/business/leads": "Leads", "/client/business/locations": "Locations", "/client/business/reports": "Website reports",
-  "/client/business/seo": "SEO", "/client/design": "Design", "/client/domain": "Domain", "/client/files": "Files", "/client/health": "Website health", "/client/history": "What we did",
+  "/client/business/seo": "SEO", "/client/design": "Design", "/client/domain": "Domain", "/client/files": "Files", "/client/health": "Website health", "/client/help": "Help", "/client/history": "What we did",
   "/client/journey": "Your journey", "/client/notifications": "Notifications", "/client/rewards": "Rewards", "/client/security-privacy": "Security and privacy",
   "/client/commerce": "Your store", "/client/commerce/catalog": "Catalog", "/client/commerce/categories": "Categories", "/client/commerce/content": "Store website content",
   "/client/commerce/images": "Product photos", "/client/commerce/import": "Bring in a spreadsheet", "/client/commerce/inventory": "Inventory", "/client/commerce/live": "Live store",

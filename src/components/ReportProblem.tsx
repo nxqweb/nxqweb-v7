@@ -1,8 +1,9 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { CircleHelp, Flag, Send, X } from "lucide-react";
+import { BookOpen, CircleHelp, Flag, Send, X } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
 import { questionsForPage } from "../lib/assistantAnswers";
+import { onHelpWish, type HelpWish } from "../lib/helpWindow";
 import { buildProblemReport, problemCategories, problemLimits } from "../lib/problemReport";
 
 const AssistantChat = lazy(() => import("./AssistantChat").then((part) => ({ default: part.AssistantChat })));
@@ -12,6 +13,7 @@ const AssistantChat = lazy(() => import("./AssistantChat").then((part) => ({ def
 export function ReportProblem() {
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const openerRef = useRef<HTMLButtonElement | null>(null);
+  const cameFrom = useRef<HTMLElement | null>(null); // the button on the page that opened this window, if it was not the one in the bar
   const [bar, setBar] = useState<HTMLElement | null>(null); // the top bar holds the button, so it never covers the page
   const [open, setOpen] = useState(false);
   const [category, setCategory] = useState("broken");
@@ -20,6 +22,7 @@ export function ReportProblem() {
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [view, setView] = useState<"help" | "report">("help");
+  const [wish, setWish] = useState<HelpWish>({}); // what another page asked for when it opened this window
   const path = window.location.pathname;
 
   useEffect(() => { setBar(document.getElementById("portal-bar-actions")); }, []);
@@ -29,13 +32,16 @@ export function ReportProblem() {
     if (open && !dialog.open) dialog.showModal();
   }, [open]);
 
+  useEffect(() => onHelpWish((next) => { cameFrom.current = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null; setSent(false); setError(""); setView("help"); setWish(next); setOpen(true); }), []);
+
+  function giveBackFocus() { (cameFrom.current?.isConnected ? cameFrom.current : openerRef.current)?.focus(); }
   function close() {
     dialogRef.current?.close();
     setOpen(false);
-    openerRef.current?.focus();
+    giveBackFocus();
   }
 
-  function begin() { setSent(false); setError(""); setView("help"); setOpen(true); }
+  function begin() { cameFrom.current = null; setWish({}); setSent(false); setError(""); setView("help"); setOpen(true); }
   async function sendToTeam(message: string) {
     if (!isSupabaseConfigured || !supabase) return false;
     try { return !(await supabase.rpc("send_client_portal_message", { message_text: message })).error; } catch { return false; }
@@ -58,10 +64,11 @@ export function ReportProblem() {
   return (
     <>
       {bar ? createPortal(<button ref={openerRef} className="report-problem-btn icon-btn" type="button" aria-label="Help, or report a problem" onClick={begin} data-testid="report-problem-open"><CircleHelp size={17} aria-hidden="true" /> <span className="report-problem-label">Help</span></button>, bar) : null}
-      {open ? <dialog ref={dialogRef} className="report-problem-dialog" aria-labelledby={view === "help" ? "portal-help-title" : "report-problem-title"} onClose={() => { setOpen(false); openerRef.current?.focus(); }}>
+      {open ? <dialog ref={dialogRef} className="report-problem-dialog" aria-labelledby={view === "help" ? "portal-help-title" : "report-problem-title"} onClose={() => { setOpen(false); giveBackFocus(); }}>
         {view === "help" ? <div className="portal-help" data-testid="portal-help">
           <div className="portal-help-head"><h2 id="portal-help-title">Help</h2><button aria-label="Close help" className="icon-btn" onClick={close} type="button"><X size={18} aria-hidden="true" /></button></div>
-          <Suspense fallback={<p className="subtle" role="status">Loading…</p>}><AssistantChat canSend page={path} plain sendToTeam={sendToTeam} suggestions={questionsForPage(path)} /></Suspense>
+          <Suspense fallback={<p className="subtle" role="status">Loading…</p>}><AssistantChat canSend firstMode={wish.person ? "person" : "assistant"} firstText={wish.text} page={path} plain sendToTeam={sendToTeam} suggestions={questionsForPage(path)} /></Suspense>
+          {path === "/client/help" ? null : <a className="icon-btn" href="/client/help"><BookOpen size={16} aria-hidden="true" /> All answers, step by step</a>}
           <button className="icon-btn" data-testid="report-problem-form" onClick={() => setView("report")} type="button"><Flag size={16} aria-hidden="true" /> Something is broken? Report a problem</button>
         </div> : <form method="dialog" onSubmit={(event) => { event.preventDefault(); void submit(); }}>
           <h2 id="report-problem-title">Report a problem</h2>

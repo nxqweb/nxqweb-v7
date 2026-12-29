@@ -7,7 +7,7 @@ export { faq, type AssistantLink, type FaqEntry };
 export type AssistantChoice = { id: string; title: string };
 /** `sure`: the client's own words fit the prepared answer well. Only then the AI helper (when it is on) is not asked. */
 /** `choices`: the assistant is not sure and asks which one is meant, instead of guessing. */
-export type AssistantReply = { text: string; link?: AssistantLink; offerTeam: boolean; matched: string | null; choices?: AssistantChoice[]; sure?: boolean };
+export type AssistantReply = { text: string; link?: AssistantLink; steps?: AssistantLink; offerTeam: boolean; matched: string | null; choices?: AssistantChoice[]; sure?: boolean };
 
 const normalize = (text: string) => ` ${text.toLowerCase().replace(/[^a-z0-9.\s]/g, " ").replace(/\s+/g, " ").trim()} `;
 
@@ -22,7 +22,7 @@ function score(question: string, entry: FaqEntry): number {
 
 export const noAnswerText = "I do not have an answer for that yet. I can send your question to the Terium team, and they will reply right here in your messages.";
 
-const answered = (entry: FaqEntry): AssistantReply => ({ text: entry.answer, link: entry.link, offerTeam: Boolean(entry.needsTeam), matched: entry.id });
+const answered = (entry: FaqEntry): AssistantReply => ({ text: entry.answer, link: entry.link, ...(entry.steps ? { steps: { href: `/client/help#${entry.id}`, label: "Step by step" } } : {}), offerTeam: Boolean(entry.needsTeam), matched: entry.id });
 
 function bestPhrase(asked: string): FaqEntry | null {
   let top: FaqEntry | null = null;

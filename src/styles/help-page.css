@@ -1,0 +1,23 @@
+/* The Help page: a search box, topics, and questions that fold open. Colors come from the agency look. */
+.help-search { position: relative; display: block; }
+.help-search > svg { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); color: var(--ink-2); pointer-events: none; }
+.help-page .help-search > .auth-input { margin: 0; padding-left: 46px; }
+.help-page form + .subtle:not(:empty) { margin-top: 12px; }
+.help-topics { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.help-list { margin-top: 8px; }
+.help-answer { border-top: 1px solid var(--line); scroll-margin-top: 130px; }
+.help-page h2[id] { scroll-margin-top: 130px; }
+.help-page h2[tabindex="-1"]:focus { outline: none; }
+.help-answer:first-child { border-top: 0; }
+.help-answer > summary { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 10px 2px; list-style: none; }
+.help-answer > summary::-webkit-details-marker { display: none; }
+.help-answer > summary::after { content: ""; flex: none; width: 8px; height: 8px; margin: 0 6px 0 auto; border: solid var(--ink-2); border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform .2s; }
+.help-answer[open] > summary::after { transform: rotate(-135deg); }
+.help-answer-body { max-width: 68ch; padding: 0 2px 18px; line-height: 1.55; }
+.help-answer-body p { margin: 0; }
+.help-answer-body ol { display: grid; gap: 10px; margin: 14px 0 0; padding-left: 1.5em; }
+.help-answer-body li::marker { font-weight: 650; color: var(--ink-2); }
+.help-answer-body li a { text-decoration: underline; text-underline-offset: 3px; }
+.help-answer-body .client-control-row { justify-content: flex-start; margin-top: 16px; }
+@media (prefers-reduced-motion: reduce) { .help-answer > summary::after { transition: none; } }
+@media print { .help-answer > summary::after, .help-topics, .help-search { display: none; } }

@@ -58,6 +58,7 @@ const ClientNotificationPreferences = named(() => import("./pages/ClientNotifica
 const ClientShield = named(() => import("./pages/ClientShield"), "ClientShield");
 const ClientPortal = named(() => import("./pages/ClientPortal"), "ClientPortal");
 const PublicInfoPage = named(() => import("./pages/PublicInfoPage"), "PublicInfoPage");
+const ClientHelp = named(() => import("./pages/ClientHelp"), "ClientHelp");
 const ClientRewards = named(() => import("./pages/ClientRewards"), "ClientRewards");
 const ClientReviewsRoute = named(() => import("./pages/ClientReviewsRoute"), "ClientReviewsRoute");
 const ClientGoogleRoute = named(() => import("./pages/ClientGoogleRoute"), "ClientGoogleRoute");
@@ -170,6 +171,7 @@ function PageRoutes() {
   if (path === "/client/files") return <ClientFiles />;
   if (path === "/client/notifications") return <ClientNotificationPreferences />;
   if (path === "/client/security-privacy") return <ClientSecurityPrivacy />;
+  if (path === "/client/help") return <ClientHelp />;
   if (path === "/client/rewards") return <ClientRewards />;
   if (path === "/client/reviews") return <ClientReviewsRoute />;
   if (path === "/client/google") return <ClientGoogleRoute />;

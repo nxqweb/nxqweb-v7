@@ -30,6 +30,7 @@ export const portalQuickLinks: QuickLinkItem[] = [
   { href: "/client/notifications", label: "Notifications", hint: "Choose what you hear about", icon: "notifications" },
   { href: "/client/security-privacy", label: "Security and privacy", hint: "Your data and your rights", icon: "privacy" },
   { href: "/client/settings", label: "Settings", hint: "Your account and plan", icon: "settings" },
+  { href: "/client/help", label: "Help", hint: "Answers, and how to do things step by step", icon: "tutorial" },
 ];
 
 // Shown only when the "My assistant" switch (src/lib/siteAssistantConfig.ts) is on, so no client is sent to a page that says it is not switched on.

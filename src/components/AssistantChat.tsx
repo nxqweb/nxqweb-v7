@@ -5,19 +5,19 @@ import { portalHelpAiOn } from "../lib/portalHelpConfig";
 import { supabase } from "../lib/supabaseClient";
 import { answerById, answerQuestion, maxTeamQuestionLength, personMessage, teamMessage, type AssistantChoice, type AssistantLink, type AssistantReply } from "../lib/assistantAnswers";
 
-type Turn = { id: number; from: "you" | "assistant"; text: string; link?: AssistantLink; offerTeam?: string; offerPerson?: string; told?: string | null; ai?: boolean; thinking?: boolean; choices?: AssistantChoice[] };
+type Turn = { id: number; from: "you" | "assistant"; text: string; link?: AssistantLink; steps?: AssistantLink; offerTeam?: string; offerPerson?: string; told?: string | null; ai?: boolean; thinking?: boolean; choices?: AssistantChoice[] };
 
 // Ask-the-assistant chat for the client portal. Instant answers come from a prepared list (see assistantAnswers.ts). Only when the client presses
 // "Send to the Terium team" does anything leave the screen, and it goes through the normal portal message, so the team reply shows in Message history.
 // `plain`: inside the Help window, which already has its own heading and frame. `page`: told to the team when a question is sent on.
-export function AssistantChat({ canSend, suggestions, sendToTeam, plain = false, page }: { canSend: boolean; suggestions: string[]; sendToTeam: (text: string) => Promise<boolean>; plain?: boolean; page?: string }) {
+export function AssistantChat({ canSend, suggestions, sendToTeam, plain = false, page, firstMode = "assistant", firstText = "" }: { canSend: boolean; suggestions: string[]; sendToTeam: (text: string) => Promise<boolean>; plain?: boolean; page?: string; firstMode?: "assistant" | "person"; firstText?: string }) {
   const boxId = useId();
   const [turns, setTurns] = useState<Turn[]>([{ id: 0, from: "assistant", text: "Hi! What do you want to know? If I cannot help, I can send it to the team." }]);
-  const [draft, setDraft] = useState("");
+  const [draft, setDraft] = useState(firstText);
   const [sendingId, setSendingId] = useState<number | null>(null);
   const [sentIds, setSentIds] = useState<number[]>([]);
   // "assistant": questions get instant prepared answers. "person": what is typed goes straight to the team when the client presses Send.
-  const [mode, setMode] = useState<"assistant" | "person">("assistant");
+  const [mode, setMode] = useState<"assistant" | "person">(firstMode);
   const [personBusy, setPersonBusy] = useState(false);
   const nextId = useRef(1);
   const logRef = useRef<HTMLDivElement | null>(null);
@@ -27,7 +27,7 @@ export function AssistantChat({ canSend, suggestions, sendToTeam, plain = false,
     const log = logRef.current, newest = log?.lastElementChild;
     if (log && newest) log.scrollTop += newest.getBoundingClientRect().top - log.getBoundingClientRect().top;
   }, [turns]);
-  const asTurn = (id: number, question: string, reply: AssistantReply): Turn => ({ id, from: "assistant", text: reply.text, link: reply.link, offerTeam: reply.offerTeam ? question : undefined, offerPerson: !reply.offerTeam && reply.matched ? question : undefined, told: reply.matched, choices: reply.choices });
+  const asTurn = (id: number, question: string, reply: AssistantReply): Turn => ({ id, from: "assistant", text: reply.text, link: reply.link, steps: reply.steps, offerTeam: reply.offerTeam ? question : undefined, offerPerson: !reply.offerTeam && reply.matched ? question : undefined, told: reply.matched, choices: reply.choices });
 
   function ask(question: string, known?: AssistantReply) {
     const clean = question.trim();
@@ -43,7 +43,7 @@ export function AssistantChat({ canSend, suggestions, sendToTeam, plain = false,
     const earlier = turns.filter((turn) => turn.from === "you").map((turn) => turn.text);
     void askHelpAi(supabase!, clean, earlier).then((found) => {
       const next: Turn = found.kind === "answer"
-        ? { id: botId, from: "assistant", text: found.text, ai: true, link: found.topic ? answerById(found.topic).link : undefined, offerPerson: clean, told: found.topic }
+        ? { id: botId, from: "assistant", text: found.text, ai: true, link: found.topic ? answerById(found.topic).link : undefined, steps: found.topic ? answerById(found.topic).steps : undefined, offerPerson: clean, told: found.topic }
         : found.kind === "person" ? { id: botId, from: "assistant", text: "This one is for a person. I can send it to the Terium team, and they reply in your messages on the start page.", offerTeam: clean } : asTurn(botId, clean, reply);
       setTurns((current) => current.map((turn) => (turn.id === botId ? next : turn)));
       });
@@ -89,6 +89,7 @@ export function AssistantChat({ canSend, suggestions, sendToTeam, plain = false,
             <p>{turn.text}</p>
             {turn.ai ? <small className="subtle">Written by AI. It can be wrong.</small> : null}
             {turn.link ? <a className="icon-btn" href={turn.link.href}>{turn.link.label}</a> : null}
+            {turn.steps && page !== "/client/help" ? <a className="icon-btn" href={turn.steps.href}>{turn.steps.label}</a> : null}
             {turn.choices ? <div className="assistant-choices">{turn.choices.map((choice) => <button className="icon-btn" key={choice.id} onClick={() => ask(choice.title, answerById(choice.id))} type="button">{choice.title}</button>)}</div> : null}
             {turn.offerTeam ? <button className="wide-btn" type="button" disabled={!canSend || sendingId !== null || sentIds.includes(turn.id)} onClick={() => void send(turn)}>{sentIds.includes(turn.id) ? "Sent to the team" : sendingId === turn.id ? "Sending..." : "Send this to the Terium team"}</button> : null}
             {turn.offerPerson ? <button className="icon-btn" type="button" disabled={!canSend || sendingId !== null || sentIds.includes(turn.id)} onClick={() => void send(turn)}>{sentIds.includes(turn.id) ? "Sent to the team" : sendingId === turn.id ? "Sending..." : "Not what I needed: send my question to a person"}</button> : null}

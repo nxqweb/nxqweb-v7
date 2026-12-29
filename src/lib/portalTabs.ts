@@ -49,6 +49,7 @@ export const portalTabs: PortalTab[] = [
     { href: "/client/notifications", label: "Notifications" },
     { href: "/client/security-privacy", label: "Security and privacy" },
     { href: "/client/rewards", label: "Rewards" },
+    { href: "/client/help", label: "Help" },
   ] },
 ];
 
