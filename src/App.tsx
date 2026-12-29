@@ -8,6 +8,7 @@ import { keepPlace } from "./lib/keepPlace";
 import { innerPath, sitePlace } from "./lib/sitePlace";
 import { staffMark } from "./lib/staffConfig";
 import { websiteCheckOn } from "./lib/websiteCheckConfig";
+import { isLinkPath } from "./lib/webLinkConfig";
 
 // The parts around the portal and owner pages come in their own files: the public site needs none of them.
 const portalParts = () => import("./components/portalParts");
@@ -119,6 +120,7 @@ const PublicPlans = named(() => import("./pages/PublicPlans"), "PublicPlans");
 const PublicWhy = named(() => import("./pages/PublicWhy"), "PublicWhy");
 const PublicExamples = named(() => import("./pages/PublicExamples"), "PublicExamples");
 const WebsiteCheck = named(() => import("./pages/WebsiteCheck"), "WebsiteCheck");
+const WebLink = named(() => import("./pages/WebLink"), "WebLink"); // companies on the same job (lib/webLinkConfig.ts)
 const ResetPassword = named(() => import("./pages/ResetPassword"), "ResetPassword");
 const WebsiteAround = named(() => import("./components/WebsiteAround"), "WebsiteAround"); // a client's own menu around their store and booking page
 const PortalJoin = named(() => import("./pages/PortalJoin"), "PortalJoin");
@@ -225,6 +227,7 @@ function PageRoutes() {
   if (path === "/examples") return <PublicExamples />;
   if (path === "/why") return <PublicWhy />;
   if (websiteCheckOn && path === "/website-check") return <WebsiteCheck />;
+  if (isLinkPath(path)) return <WebLink />;
   if (path === "/about") return <PublicInfoPage slug="about" />;
   if (path === "/contact") return <PublicInfoPage slug="contact" />;
   if (path === "/privacy") return <PublicInfoPage slug="privacy" />;
@@ -244,7 +247,7 @@ function PageRoutes() {
 keepPlace();
 
 // Pages for someone who is signed in. Whoever set up two-step login is asked for the code before any of them opens.
-const signedInPage = /^\/((client|owner)(\/|$)|portal\/reset-password\/?$)/;
+const signedInPage = /^\/((client|owner|link)(\/|$)|portal\/reset-password\/?$)/;
 
 // The circuit backdrop stands behind every agency page. Stores and booking pages show the client's own look instead.
 function hasBackdrop(path: string): boolean {

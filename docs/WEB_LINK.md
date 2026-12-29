@@ -1,13 +1,13 @@
 # Terium Web Link
 
-One shared page for every company on the same job: materials, crews, deadlines. Its own product: a company can use it without a website. Started 2026-12-29. **Nothing is applied, there are no pages yet.**
+One shared page for every company on the same job: materials, crews, deadlines. Its own product: a company can use it without a website. Started 2026-12-29. **Nothing is applied or published, and the pages are switched off (`webLinkOn` in `src/lib/webLinkConfig.ts`).**
 
 | Part | State |
 |---|---|
 | 1. The wall between companies, with the data behind the pages | draft 92, waits for the owner's yes |
-| 2. Pages for phone and computer | next |
-| 3. Late warnings | later |
-| 4. Buying only Web Link | later |
+| 2. Pages for phone and computer | built 2026-12-29, switched off |
+| 3. Late warnings | next (what is late already shows; missing: what else it holds up, and a "running late" button) |
+| 4. Buying only Web Link, and the owner's page for the switch and the number of jobs | later |
 | 5. Deliveries, questions and changes, papers, daily log | later (papers only after the upload check is proven on staging) |
 | 6. Numbers, Monday summary, a page that explains it | later |
 | 7. A whole made-up job from start to end | last |
@@ -35,6 +35,16 @@ Every line says who may see it: the whole job, only the company running it, or o
 
 The test (`docs/drafts/migrations/92_web_link.test.sql`) puts a marker on every line and note of seven made-up companies and compares exactly which markers each login can get. **Adding a field, a list or a function: add it to that test first.**
 
+## The pages
+
+`/link` (jobs), `/link/company`, `/link/join`, and per job `/link/job/<id>` with today, materials, companies, schedule and changes. Shell and addresses: `src/pages/WebLink.tsx`. Screens: `src/components/weblink/`. Everything that thinks (what is late, arrival, three weeks ahead, which button a company gets): `src/lib/webLink.ts`. The way to the database: `src/lib/webLinkApi.ts`.
+
+- With the switch off, `/link` is a page that does not exist, and nothing links to it.
+- The pages only leave out buttons that would be refused. The database decides.
+- A form that is open while somebody else saves takes in their news and keeps what was typed.
+- An arrival worked out from the distance always says "estimate". A time somebody typed is never replaced.
+- Tests: `scripts/test-web-link.mjs` (offline), `scripts/manual/web-link-e2e.mjs` (six made-up companies in a real browser against a local database).
+
 ## What it does not keep
 
 No tracking of a truck, a phone or a person, and nobody's email is read. Distance and arrival are typed or worked out from the distance, and marked as a guess. Once an invitation is used, its email address is gone.
@@ -42,11 +52,12 @@ No tracking of a truck, a phone or a person, and nobody's email is read. Distanc
 ## Opening it, each step its own yes
 
 1. Draft 92. Afterwards it is off and every company may run 0 jobs.
-2. The pages, with a site publish.
-3. The owner turns it on (`owner_save_link`) and says how many jobs a company may run. Joining somebody else's job is always free.
+2. `webLinkOn` to true, with a site publish.
+3. The owner turns it on (`owner_save_link`, no page for it before part 4) and says how many jobs a company may run. Joining somebody else's job is always free.
 
 ## Not done or not proven
 
 - `delete_my_data` (draft 64) does not close a company here yet.
-- Only tried on a local database. Files, two-step sign-in for companies and billing are not part of it yet.
+- The step "check your email" after signing up was not tried: the local copy confirms by itself.
+- Never tried on a real phone. Only tried on a local database. Files, two-step sign-in for companies and billing are not part of it yet.
 - No word on any page may say or hint that it is approved for government work.

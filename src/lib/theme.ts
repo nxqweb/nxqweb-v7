@@ -8,7 +8,7 @@ export type Theme = "light" | "dark";
 const agencyLook = "glass" as "glass" | "plain";
 export function glassKind(path: string): "door" | "work" | null {
   if (agencyLook === "plain" || /^\/(store|book)(\/|$)/.test(path)) return null;
-  return /^\/(client|owner)(\/|$)/.test(path) ? "work" : "door";
+  return /^\/(client|owner|link)(\/|$)/.test(path) ? "work" : "door";
 }
 
 // A new name on purpose: the older "nxq-theme" value was written just by opening Settings, so it does not say what a person chose.

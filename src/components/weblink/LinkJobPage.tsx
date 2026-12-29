@@ -1,0 +1,68 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { MapPin, RefreshCw } from "lucide-react";
+import { dayOf, jobHref, jobWords, sideWords, spanWords, tabsFor, type LinkJob, type LinkTab } from "../../lib/webLink";
+import type { LinkApi } from "../../lib/webLinkApi";
+import { JobForm } from "./LinkJobs";
+import { LinkChanges } from "./LinkChanges";
+import { LinkCrews } from "./LinkCrews";
+import { LinkMaterials } from "./LinkMaterials";
+import { LinkSchedule } from "./LinkSchedule";
+import { LinkToday } from "./LinkToday";
+import { useGo } from "./linkGo";
+import { GoLink } from "./linkParts";
+
+const tabNames: Record<LinkTab, string> = { today: "Today", materials: "Materials", companies: "Companies and crews", schedule: "Schedule", changes: "What changed" };
+
+/** One job. The answer of the database holds exactly what this company may see; every part below draws from it. */
+export function LinkJobPage({ api, id, tab, onSeen }: { api: LinkApi; id: string; tab: LinkTab; onSeen: (job: LinkJob | null) => void }) {
+  const go = useGo();
+  const [job, setJob] = useState<LinkJob | null>(null);
+  const [now, setNow] = useState(() => new Date());
+  const [error, setError] = useState<{ message: string; gone: boolean } | null>(null);
+  const [said, setSaid] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [changing, setChanging] = useState(false);
+  const asked = useRef(0);
+
+  const load = useCallback(async () => {
+    const mine = ++asked.current; // a slow older answer never replaces a newer one
+    setBusy(true);
+    const found = await api.job(id);
+    if (mine !== asked.current) return;
+    setBusy(false); setNow(new Date());
+    if (found.ok) { setJob(found.value); onSeen(found.value); setError(null); }
+    else { const gone = found.hint === "link_not_found"; if (gone) { setJob(null); onSeen(null); } setError({ message: found.message, gone }); }
+  }, [api, id, onSeen]);
+  useEffect(() => { void load(); }, [load]);
+  // On a phone the page stays open all day: coming back to it shows how things are now.
+  useEffect(() => {
+    const back = () => { if (document.visibilityState === "visible") void load(); };
+    document.addEventListener("visibilitychange", back);
+    return () => document.removeEventListener("visibilitychange", back);
+  }, [load]);
+  const open = window.location.hash.slice(1);
+  const ready = Boolean(job);
+  useEffect(() => { if (ready && open) document.getElementById(open)?.scrollIntoView({ block: "center" }); }, [ready, open, tab]);
+  useEffect(() => { setSaid(""); }, [tab]);
+
+  if (error?.gone) return <section className="portal-shell"><section className="panel panel-wide" data-testid="wl-gone"><h1>This job is not open to you</h1><p className="subtle">It may have been removed, or your company is not on it any more. Ask the company that runs it.</p><div className="client-control-row"><GoLink className="wide-btn" to="/link">Your jobs</GoLink></div></section></section>;
+  if (!job) return <section className="portal-shell">{error ? <div className="auth-error" role="alert">{error.message} <button className="icon-btn" onClick={() => void load()} type="button">Try again</button></div> : <div className="empty-state" role="status">Loading the job…</div>}</section>;
+
+  const allowed = tabsFor(job.seat.side);
+  const here = allowed.includes(tab) ? tab : allowed[0];
+  const changed = async (words: string) => { setSaid(words); await load(); };
+  const parts = { api, job, now, open, onChanged: changed, onStale: load };
+  return (
+    <section className="portal-shell" data-testid="wl-job">
+      <header className="wl-job-head">
+        <div><h1>{job.job.name}</h1><p className="subtle">{job.job.place ? <><MapPin aria-hidden="true" size={16} /> {job.job.place} · </> : null}{jobWords[job.job.status]}{job.job.starts_on || job.job.ends_on ? `, ${spanWords(job.job.starts_on, job.job.ends_on, dayOf(now))}` : ""} · {sideWords[job.seat.side].you}</p></div>
+        <div className="client-control-row">{job.seat.side === "runner" && job.seat.lead && !changing ? <button className="icon-btn" onClick={() => setChanging(true)} type="button">Change the job</button> : null}<button className="icon-btn" disabled={busy} onClick={() => void load()} type="button"><RefreshCw aria-hidden="true" size={16} /> Refresh</button></div>
+      </header>
+      {changing ? <section className="panel panel-wide"><JobForm api={api} job={job.job} onClose={() => setChanging(false)} onSaved={async () => { setChanging(false); await changed("Saved."); }} /></section> : null}
+      {error ? <div className="auth-error" role="alert">{error.message}</div> : null}
+      <div aria-live="polite" className="wl-said" role="status">{said ? <div className="auth-success" data-testid="wl-said">{said}</div> : null}</div>
+      {here === "today" ? <LinkToday job={job} now={now} /> : here === "materials" ? <LinkMaterials {...parts} /> : here === "companies" ? <LinkCrews {...parts} onLeft={() => go("/link")} /> : here === "schedule" ? <LinkSchedule {...parts} /> : <LinkChanges api={api} job={job} now={now} />}
+      {here !== "changes" && allowed.includes("changes") ? <p className="wl-foot"><GoLink className="icon-btn" to={jobHref(id, "changes")}>{tabNames.changes}</GoLink></p> : null}
+    </section>
+  );
+}

@@ -10,6 +10,8 @@ import { TwoStepCode } from "../components/TwoStepCode";
 import { owesCode } from "../lib/twoStep";
 import { staffLoginsOn, unmarkStaff } from "../lib/staffConfig";
 import { openAsStaff } from "../lib/staffDoor";
+import { webLinkOn } from "../lib/webLinkConfig";
+import { belongsToLink } from "../lib/webLinkApi";
 import { ResendConfirmation } from "../components/ResendConfirmation";
 
 export function PortalLogin() {
@@ -113,6 +115,8 @@ export function PortalLogin() {
       window.location.href = takeReturnPage("client");
       return;
     }
+
+    if (webLinkOn && !staff?.message && await belongsToLink(supabase)) { window.location.href = "/link"; return; }
 
     await supabase.auth.signOut();
     setErrorMessage(

@@ -73,6 +73,7 @@ const prefixTitles: Array<[string, (b: BrandNames) => string]> = [
   ["/client/commerce", (b) => `Your store | ${b.product}`],
   ["/client/business", (b) => `Your website | ${b.product}`],
   ["/client/", (b) => `Your portal | ${b.product}`],
+  ["/link", (b) => `Web Link | ${b.product}`],
   ["/owner/", (b) => `Owner portal | ${b.product}`],
   ["/book/", () => "Book an appointment"],
   ["/store/", () => "Store"],
@@ -90,7 +91,7 @@ export function pageTitleFor(pathname: string, brand: BrandNames): string {
 // Signed-in areas and one-off account pages are not for search engines.
 export function isPrivatePath(pathname: string): boolean {
   const path = normalizePath(pathname);
-  return path.startsWith("/client") || path.startsWith("/owner") || (path.startsWith("/portal/") && path !== "/portal/login" && path !== "/portal/signup") || path === "/store/checkout" || path === "/shop/checkout" || /^\/store\/[^/]+\/checkout$/.test(path);
+  return path.startsWith("/client") || path.startsWith("/owner") || /^\/link(\/|$)/.test(path) || (path.startsWith("/portal/") && path !== "/portal/login" && path !== "/portal/signup") || path === "/store/checkout" || path === "/shop/checkout" || /^\/store\/[^/]+\/checkout$/.test(path);
 }
 
 function setMeta(name: string, content: string | null) {

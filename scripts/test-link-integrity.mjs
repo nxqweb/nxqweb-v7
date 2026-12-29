@@ -10,6 +10,8 @@ const app = fs.readFileSync("src/App.tsx", "utf8");
 const exact = new Set([...app.matchAll(/path === "([^"]+)"/g)].map((m) => m[1]));
 const regexes = [...app.matchAll(/if \((\/\^[^\n]*?\$\/)\.test\(path\)\)/g)].map((m) => { try { return new Function(`return ${m[1]}`)(); } catch { return null; } }).filter(Boolean);
 exact.add("/");
+// Terium Web Link has its own small router behind a switch (src/lib/webLinkConfig.ts). A page outside it may only lead there when it asks the switch first, checked below.
+if (app.includes("if (isLinkPath(path)) return <WebLink />;")) regexes.push(/^\/link(\/(company|join))?$/);
 
 function exists(href) {
   const clean = href.split("#")[0].split("?")[0].replace(/\/+$/, "") || "/";
@@ -43,6 +45,8 @@ check("the menu around a client's store and booking page leads only to pages of 
 const broken = internal.filter(({ file, href }) => file !== websiteMenu && !exists(href));
 const uniq = [...new Set(broken.map((b) => `${b.href}  (${b.file})`))];
 
+const toWebLink = internal.filter(({ file, href }) => /^\/link(\/|$|#|\?)/.test(href) && !file.includes(path.join("components", "weblink")) && !file.endsWith("WebLink.tsx"));
+check("a page that leads to Web Link asks its switch first", toWebLink.every(({ file, href }) => fs.readFileSync(file, "utf8").split("\n").filter((line) => line.includes(`"${href}"`)).every((line) => line.includes("if (webLinkOn && "))), toWebLink.map(({ file }) => file).join(", "));
 check("the route table was read (sanity: dozens of exact routes and the store matchers)", exact.size > 50 && regexes.length >= 2, `exact=${exact.size} regex=${regexes.length}`);
 check("links were found (sanity: the scan is not empty)", internal.length > 150, String(internal.length));
 check("every internal link points at a page that exists", uniq.length === 0, uniq.slice(0, 8).join(" | "));
