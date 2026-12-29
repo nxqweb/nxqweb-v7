@@ -44,11 +44,12 @@ check("Outlook's own names for time zones use the rules written in the file", ((
   const text = file(["DTSTART;TZID=Pacific Standard Time:20270312T090000", "DTEND;TZID=Pacific Standard Time:20270312T100000"], ["DTSTART;TZID=Pacific Standard Time:20270315T090000", "DTEND;TZID=Pacific Standard Time:20270315T100000"]).replace("BEGIN:VEVENT", `${zone}\r\nBEGIN:VEVENT`).replace("X-WR-TIMEZONE:America/Los_Angeles\r\n", "");
   return at(busyFromFile(ICAL, text, range, "UTC")) === "03-12T17:00>03-12T18:00 03-15T16:00>03-15T17:00";
 })());
+check("a long event that has repeated for years still blocks the first days we look at", at(busy(["DTSTART:20200104T120000Z", "DTEND:20200107T120000Z", "RRULE:FREQ=WEEKLY"])).startsWith("03-01T00:00>03-02T12:00 03-06T12:00>03-09T12:00"));
 check("overlapping times become one, and everything is cut to the days we look at", at(merge([{ from: range.from - 9e9, to: range.from + 3_600_000 }, { from: range.from + 1_800_000, to: range.from + 7_200_000 }, { from: range.to + 1, to: range.to + 2 }], range)) === "03-01T00:00>03-01T02:00");
 const reasonOf = (work) => { try { work(); return "none"; } catch (error) { return error.reason ?? `other ${error.message}`; } };
 check("a web page, junk or an empty file is not a calendar", ["<html>sign in</html>", "", "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nEND:VCALENDAR"].every((text) => reasonOf(() => busyFromFile(ICAL, text, range, "UTC")) === "not_a_calendar"));
 check("one broken event does not hide the others", at(busy(["DTSTART:soon"], ["DTSTART:20270302T170000Z", "DTEND:20270302T180000Z"])) === "03-02T17:00>03-02T18:00");
-check("a file made to keep a computer busy is stopped quickly", (() => { const t = Date.now(); const reason = reasonOf(() => busy(...Array.from({ length: 20 }, () => ["DTSTART:20000101T000000Z", "DTEND:20000101T000001Z", "RRULE:FREQ=SECONDLY"]))); return reason === "too_big" && Date.now() - t < 5000; })());
+check("a file made to keep a computer busy is stopped quickly", (() => { const before = process.cpuUsage(); const reason = reasonOf(() => busy(...Array.from({ length: 20 }, () => ["DTSTART:20000101T000000Z", "DTEND:20000101T000001Z", "RRULE:FREQ=SECONDLY"]))); const used = process.cpuUsage(before); return reason === "too_big" && used.user + used.system < 3_000_000; })()); // the time of this work alone, in millionths of a second: the clock on the wall also counts what else the computer does
 
 // ======== the whole thing against a pretend Google and a pretend database ========
 const settings = { clientId: "pretend-client", clientSecret: "pretend-secret", returnUrl: "https://portal.example.test/client/receptionist" };

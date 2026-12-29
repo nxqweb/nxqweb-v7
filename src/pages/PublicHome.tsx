@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { ArrowRight } from "lucide-react";
 import { BrandLogo } from "../components/BrandLogo";
 import { FoundingClientProgram } from "../components/FoundingClientProgram";
@@ -35,7 +36,16 @@ const lifecycle = [
   { title: "Improve", body: "Understand what visitors do, and keep the site fresh with updates, checks and care after launch." },
 ];
 
+// A link such as /#process from another page: the browser looks for that spot before the page is drawn, so it is found here once it is.
+function useSpotFromAddress() {
+  useEffect(() => {
+    const spot = /^#([a-z-]{2,30})$/.exec(window.location.hash)?.[1];
+    if (spot) document.getElementById(spot)?.scrollIntoView();
+  }, []);
+}
+
 export function PublicHome() {
+  useSpotFromAddress();
   usePremiumRoot();
   useScrollReveal();
   useProcessLine();
@@ -102,6 +112,7 @@ export function PublicHome() {
             ))}
           </div>
           <p className="px-more" data-px-reveal><a href="/examples">See example websites <ArrowRight aria-hidden size={16} /></a></p>
+          <p className="px-more" data-px-reveal><a href="/why">Why Terium, and when we are not the right choice <ArrowRight aria-hidden size={16} /></a></p>
           {websiteCheckOn ? <p className="px-more" data-px-reveal><a href="/website-check">Have a website already? Check it for free <ArrowRight aria-hidden size={16} /></a></p> : null}
         </div>
       </section>

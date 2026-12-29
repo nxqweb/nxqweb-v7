@@ -22,6 +22,7 @@ export function NotFound() {
           <li><a href="/">Home</a></li>
           <li><a href="/plans">Plans and pricing</a></li>
           <li><a href="/examples">Example websites</a></li>
+          <li><a href="/why">Why Terium</a></li>
           <li><a href="/portal/login">Log in to your portal</a></li>
           <li><a href="/contact">Contact us</a></li>
         </ul>

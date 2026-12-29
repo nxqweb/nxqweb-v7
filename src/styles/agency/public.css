@@ -51,6 +51,18 @@
 .px-cue { display: none; }
 
 /* ---------- cards ---------- */
+.px-why { display: flex; flex-direction: column; }
+.px-why a svg { flex: none; }
+.px-why a { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin-top: auto; padding-top: 14px; color: var(--link); font-weight: 600; }
+.px-shares { max-width: 920px; margin: 48px auto 0; }
+.px-shares > div { display: grid; grid-template-columns: 1fr 1.4fr 1.2fr; gap: 6px 28px; padding: 22px 4px; border-top: 1px solid var(--line); }
+.px-shares > div:first-child { border-top: 0; }
+.px-shares :is(h3, p) { margin: 0; font-size: 1rem; line-height: 1.5; }
+.px-shares p { color: var(--ink-2); }
+.px-shares strong { color: var(--ink); }
+.px-plain { display: grid; gap: 14px; max-width: 760px; margin: 40px auto 0; padding: 0; list-style: none; }
+.px-plain li { padding: 20px 24px; border-radius: 18px; background: var(--card); box-shadow: var(--shadow); color: var(--ink-2); }
+@media (max-width: 760px) { .px-shares > div { grid-template-columns: minmax(0, 1fr); } }
 .px-card, .px-tier { position: relative; min-width: 0; padding: 28px; border-radius: 24px; background: var(--bg); color: var(--ink); }
 .px-sec-glass :is(.px-card, .px-tier) { background: var(--card); box-shadow: var(--shadow); }
 :root[data-ui="agency"] body[data-nxq-theme="dark"] .px :is(.px-card:not(.px-live-fam), .px-tier) { background: var(--card); }

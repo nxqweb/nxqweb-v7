@@ -116,6 +116,7 @@ const PublicCommerceStorefront = named(() => import("./pages/PublicCommerceStore
 const PublicShopperAccount = named(() => import("./pages/PublicShopperAccount"), "PublicShopperAccount");
 const PublicHome = named(() => import("./pages/PublicHome"), "PublicHome");
 const PublicPlans = named(() => import("./pages/PublicPlans"), "PublicPlans");
+const PublicWhy = named(() => import("./pages/PublicWhy"), "PublicWhy");
 const PublicExamples = named(() => import("./pages/PublicExamples"), "PublicExamples");
 const WebsiteCheck = named(() => import("./pages/WebsiteCheck"), "WebsiteCheck");
 const ResetPassword = named(() => import("./pages/ResetPassword"), "ResetPassword");
@@ -222,6 +223,7 @@ function PageRoutes() {
   if (/^\/book\/[^/]+\/?$/.test(path)) return <PublicBookingRoute />;
   if (path === "/plans") return <PublicPlans />;
   if (path === "/examples") return <PublicExamples />;
+  if (path === "/why") return <PublicWhy />;
   if (websiteCheckOn && path === "/website-check") return <WebsiteCheck />;
   if (path === "/about") return <PublicInfoPage slug="about" />;
   if (path === "/contact") return <PublicInfoPage slug="contact" />;

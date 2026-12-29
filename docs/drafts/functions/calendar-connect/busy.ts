@@ -5,7 +5,7 @@ import type ICAL from "ical.js";
 export type Busy = { s: string; e: string };
 export type Range = { from: number; to: number };
 export const MAX_BUSY = 2000;
-const MAX_STEPS = 200_000; // repeats walked through in one file, over all events together
+const MAX_STEPS = 100_000; // repeats walked through in one file, over all events together: about a second of work, and the server stops a call at two
 const DAY = 86_400_000;
 export class CalendarProblem extends Error { reason: "not_a_calendar" | "too_big"; constructor(reason: "not_a_calendar" | "too_big") { super(reason); this.reason = reason; } }
 
@@ -83,11 +83,15 @@ export function busyFromFile(lib: Lib, text: string, range: Range, homeZone: str
         if (!event.startDate) continue;
         if (!event.isRecurring()) { add(item, event.startDate, event.endDate); continue; }
         const walk = event.iterator();
+        // Repeats that were over long before the days we look at are only counted, not worked out: an old daily meeting has thousands. (One that was moved into these days is read further down.)
+        const old = range.from - Math.min(Math.max(event.duration.toSeconds() * 1000, 0), 366 * DAY) - 2 * DAY;
         for (let next = walk.next(); next; next = walk.next()) {
           steps += 1;
           if (steps > MAX_STEPS) throw new CalendarProblem("too_big");
           // Two days of slack: "next" is on the event's own clock.
-          if (Date.UTC(next.year, next.month - 1, next.day) > range.to + 2 * DAY) break;
+          const day = Date.UTC(next.year, next.month - 1, next.day);
+          if (day > range.to + 2 * DAY) break;
+          if (day < old) continue;
           const one = event.getOccurrenceDetails(next);
           add(one.item.component, one.startDate, one.endDate);
         }
