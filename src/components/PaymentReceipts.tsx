@@ -40,7 +40,7 @@ export function PaymentReceipts({ businessName }: { businessName: string }) {
     <section className="panel panel-wide" data-testid="payment-receipts">
       <div className="panel-title"><ReceiptText size={20} aria-hidden="true" /><div><h2>Payments and receipts</h2><p className="subtle">Every payment we received from you.</p></div></div>
       {failed ? <p className="auth-error" role="alert">Your payments could not be loaded right now. Refresh the page to try again.</p> : receipts.length === 0 ? <p className="subtle">No payments yet.</p> : (
-        <div className="owner-message-list">
+        <div aria-label="Payments and receipts" className="owner-message-list" role="region" tabIndex={0}>
           {receipts.map((item) => (
             <article className="owner-message-card" key={item.id}>
               <div className="owner-message-top"><strong>{money(item.amount, item.currency)}</strong><span>{day(item.paidAt)}</span></div>

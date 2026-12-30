@@ -29,6 +29,7 @@ await Promise.all([["computer", 1200, "dark"], ["phone", 360, "dark"], ["light",
     if (url.includes("/rpc/owner_set_client_domain_stopped")) { stopCall = r.request().postDataJSON(); return json(r, { ok: true, message: "maplestreetbakery.com comes off the website in a few minutes." }); }
     if (url.includes("/rpc/")) return json(r, url.includes("lifecycle") ? { needs_take_down: [], first_month: [], paused: [] } : {});
     if (url.includes("client_domains")) return json(r, [{ ...row, automation_state: "connected", status: "connected", clients: { business_name: "Maple Street Bakery" } }]);
+    if (url.includes("owner_users") && !page.url().includes("/owner/")) return json(r, /pgrst\.object/.test(r.request().headers().accept || "") ? null : []);
     if (url.includes("owner_users")) return json(r, /pgrst\.object/.test(r.request().headers().accept || "") ? { id: "o1", auth_user_id: user.id } : [{ id: "o1", auth_user_id: user.id }]);
     return json(r, []);
   });

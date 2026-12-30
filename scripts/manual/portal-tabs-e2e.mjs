@@ -52,7 +52,7 @@ await Promise.all(Object.keys(people).map(async (who) => {
     const names = await tabNames(page); const want = people[who].tabs;
     if (size !== "phone") ok(`${who}, ${size}: exactly the tabs this client has`, names.join() === want.join(), names.join());
     else ok(`${who}, phone: at most four tabs, Account among them`, names.length <= 4 && names.includes("Account"), names.join());
-    ok(`${who}, ${size}: Account is the open tab, with its own pages under it`, (await page.locator('.portal-tabs [aria-current="page"]').innerText()).trim() === "Account" && (await page.getByTestId("portal-pages").locator("a").count()) === 6);
+    ok(`${who}, ${size}: Account is the open tab, with its own pages under it`, (await page.locator('.portal-tabs [aria-current="page"]').innerText()).trim() === "Account" && (await page.getByTestId("portal-pages").locator("a").count()) === 7);
     ok(`${who}, ${size}: nothing runs off the side`, (await sideways(page)) <= 0, String(await sideways(page)));
     const inBar = await page.evaluate(() => { const tabs = document.querySelector(".portal-tabs"); const actions = document.querySelector("#portal-bar-actions"); if (getComputedStyle(tabs).position === "fixed") return true; const a = tabs.getBoundingClientRect(); const b = actions.getBoundingClientRect(); return b.width === 0 || (a.right <= b.left + 1 && b.right <= innerWidth && tabs.scrollWidth <= tabs.clientWidth + 1); });
     ok(`${who}, ${size}: the tabs and the helper buttons do not touch`, inBar);

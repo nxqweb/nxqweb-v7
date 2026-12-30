@@ -35,8 +35,8 @@ function plainSentence(text: string): string {
 }
 
 // Only for text the system wrote. The company was called NXQ and NXQX before; both read as the name of today. Web and email addresses are left alone.
-export function plainAutomaticText(text: string, companyName: string): string {
-  return plainSentence(text.trim()).replace(/(?<![\w@./-])NXQX?(?:[- ]Web)?(?![\w@/-]|\.\w)/g, companyName);
+export function plainAutomaticText(text: string | null, companyName: string): string {
+  return plainSentence((text ?? "").trim()).replace(/(?<![\w@./-])NXQX?(?:[- ]Web)?(?![\w@/-]|\.\w)/g, companyName);
 }
 
 type Message = { sender_type: string; message: string; created_at: string };

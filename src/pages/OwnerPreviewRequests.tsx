@@ -568,7 +568,7 @@ export function OwnerPreviewRequests() {
             <div className="empty-state">No preview requests yet.</div>
           ) : null}
 
-          <div className="owner-message-list">
+          <div aria-label="Preview approval queue" className="owner-message-list" role="region" tabIndex={0}>
             {visibleRequests.map((request) => {
               const checks = safetyByRequestId[request.id]?.checks || request.safety_details || null;
               const safetyFresh = isFreshSafetyCheck(request.safety_checked_at);

@@ -24,7 +24,7 @@ const axeScan = async (page) => { if (!process.env.AXE) return []; await page.ev
 let { page, ctx } = await open("/examples");
 ok("the examples page lists one card per example site, each with a description and a link to its own folder", (await page.getByTestId("example-card").count()) === exampleSites.length && (await page.locator('[data-testid="example-card"] a[href^="/examples/"]').count()) === exampleSites.length);
 ok("the page says the examples are fictional and not client work", /fictional businesses/i.test(await page.textContent("body")) && /not client work/i.test(await page.textContent("body")));
-ok("every screenshot loads", (await page.evaluate(async () => { await Promise.all([...document.images].map((i) => i.decode().catch(() => {}))); return [...document.images].filter((i) => i.naturalWidth > 0).length; })) >= 5);
+ok("every screenshot loads", (await page.evaluate(async () => { for (const i of document.images) i.loading = "eager"; await Promise.all([...document.images].map((i) => i.decode().catch(() => {}))); return [...document.images].filter((i) => i.naturalWidth > 0).length; })) >= 5);
 if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/examples-page.png`, fullPage: true });
 let bad = await axeScan(page); ok(`axe on /examples: no serious or critical issues${bad.length ? ` (${bad.join(", ")})` : ""}`, bad.length === 0);
 await page.locator('[data-testid="example-card"] a[href="/examples/harbor-pine-cafe/"]').click();

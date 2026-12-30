@@ -205,11 +205,11 @@ await page.getByTestId("design-brand-color").getByLabel("Color code").fill("#7a1
 const scenes = page.getByTestId("design-scene");
 const alive = () => page.waitForFunction(() => { const doc = document.querySelector(".site-preview-stage iframe").contentDocument; return doc.documentElement.dataset.sceneOn === "yes" && doc.querySelectorAll(".scene-canvas").length === 1; }, null, { timeout: 30000 }).then(() => true, () => false);
 ok("no moving background until someone picks one", await scenes.getByRole("radio", { name: /^No moving background/ }).isChecked() && (await root("data-scene")) === null && (await frame.locator(".scene-canvas").count()) === 0);
+await page.evaluate(() => { window.drawn = 0; for (const own of [WebGL2RenderingContext.prototype]) { const real = own.drawArrays; own.drawArrays = function (...how) { window.drawn += 1; return real.apply(this, how); }; } });
 await scenes.getByRole("radio", { name: /^Morning forest/ }).check();
 ok("a moving background runs in the preview, under the portal's own security rules", await alive() && (await root("data-scene")) === "trees" && (await root("data-mode")) === "dark");
-const picture = () => page.locator(".site-preview-stage").screenshot();
-const first = await picture(); let moved = false;
-for (let i = 0; i < 10 && !moved; i += 1) { await page.waitForTimeout(500); moved = !first.equals(await picture()); }
+// Counted in drawn pictures, not in screenshots: without a graphics chip the scene stops by itself after a while, on purpose (engine.js), and two screenshots then look the same.
+const moved = await page.waitForFunction(() => window.drawn > 20, null, { timeout: 15000 }).then(() => true, () => false);
 ok("it really moves", moved);
 if (shot) { await page.waitForTimeout(6000); await page.screenshot({ path: `${shot}/wizard-scene.png` }); }
 await page.fill("#style-direction", "Elegant!"); await settle(page); await page.fill("#style-direction", "Elegant"); await settle(page);

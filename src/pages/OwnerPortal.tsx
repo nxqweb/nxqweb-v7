@@ -1337,7 +1337,7 @@ const selectedReplyClientId = useMemo(() => {
               </button>
             </div>
 
-            <div className="build-plan-feed">
+            <div aria-label="Project build plans" className="build-plan-feed" role="region" tabIndex={0}>
               {latestProjectBuildPlans.length === 0 ? (
                 <div className="empty-state">
                   No project build plans yet. Accept a website setup approval to generate one.
@@ -1480,7 +1480,7 @@ const selectedReplyClientId = useMemo(() => {
                 ))}
               </select>
             </div>
-  <div className="owner-message-list">
+  <div aria-label="Client chat" className="owner-message-list" role="region" tabIndex={0}>
     {filteredClientMessages.length === 0 && !isLoading ? (
       <div className="empty-state">Pick a client to open their private message thread.</div>
     ) : null}

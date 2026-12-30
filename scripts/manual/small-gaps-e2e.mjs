@@ -48,7 +48,7 @@ async function open(path, { tables = {}, rpc = {}, width = 390, mount = "" } = {
 const noSideScroll = (page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
 // The same copies of React the app itself uses, read from what the dev server sends for main.tsx.
 const main = await (await fetch(`${base}/src/main.tsx`)).text();
-const dep = (name) => main.match(new RegExp(`"(/node_modules/\\.vite/deps/${name}\\.js[^"]*)"`))?.[1];
+const dep = (name) => main.match(new RegExp(`"(/[^"]*/deps/${name}\\.js[^"]*)"`))?.[1];
 const stage = (file, name, props = "{}") => `
 import "/src/index.css"; import "/src/styles/agencyStyles.ts"; import React from "${dep("react")}"; import dom from "${dep("react-dom_client")}"; const { createRoot } = dom; import { ${name} } from "/src/components/${file}.tsx";
 const Stage = () => { const [agreed, setAgreed] = React.useState(false); return React.createElement("main", { className: "nxq-page" }, React.createElement("section", { className: "portal-shell" }, React.createElement("div", { className: "client-grid" }, React.createElement(${name}, { ...${props}, agreed, onChange: setAgreed })))); };

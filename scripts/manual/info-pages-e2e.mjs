@@ -26,12 +26,12 @@ for (const width of [390, 1280]) {
   ok(`${width} the contact page has a mail link`, ((await page.getByTestId("contact-email").getAttribute("href")) || "").startsWith("mailto:"));
   await page.goto(base + "/", { waitUntil: "networkidle" });
   const links = await page.locator("footer nav[aria-label='Company and legal'] a").evaluateAll((els) => els.map((e) => e.getAttribute("href")));
-  ok(`${width} the home footer links to all four pages`, links.sort().join() === "/about,/contact,/privacy,/terms", links.join());
+  ok(`${width} the home footer links to all of them`, links.sort().join() === "/about,/contact,/privacy,/terms,/why", links.join());
   await page.locator("footer nav a[href='/privacy']").click();
   await page.waitForLoadState("networkidle");
   ok(`${width} clicking Privacy in the footer opens the privacy page`, new URL(page.url()).pathname === "/privacy");
   await page.goto(base + "/plans", { waitUntil: "networkidle" });
-  ok(`${width} the plans footer has the links too`, (await page.locator("footer nav[aria-label='Company and legal'] a").count()) === 4);
+  ok(`${width} the plans footer has the links too`, (await page.locator("footer nav[aria-label='Company and legal'] a").count()) === 5);
   ok(`${width} no page errors happened`, errors.length === 0, errors.join(" | "));
   await ctx.close();
 }

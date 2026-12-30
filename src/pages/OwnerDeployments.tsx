@@ -384,8 +384,8 @@ export function OwnerDeployments() {
             <label htmlFor="production-url">Production URL</label>
             <input id="production-url" type="url" value={productionUrl} onChange={(event) => setProductionUrl(event.target.value)} placeholder="https://clientwebsite.com" disabled={!selectedProjectId} />
 
-            <label>
-              <input type="checkbox" checked={autoPublishLocked} onChange={(event) => setAutoPublishLocked(event.target.checked)} disabled={!selectedProjectId} />{" "}
+            <label style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 44 }}>
+              <input type="checkbox" checked={autoPublishLocked} onChange={(event) => setAutoPublishLocked(event.target.checked)} disabled={!selectedProjectId} />
               Auto publishing is locked
             </label>
 
@@ -412,7 +412,7 @@ export function OwnerDeployments() {
           {!isLoading && visibleConfigs.length === 0 ? <div className="empty-state">No deployment configuration records yet. This is expected until a project is connected.</div> : null}
 
           <ListFinder label="Find a client, project or address" list={configList} />
-          <div className="owner-message-list">
+          <div aria-label="Connected projects" className="owner-message-list" role="region" tabIndex={0}>
             {configList.shown.map((config) => {
               const project = projectById.get(config.project_id);
               const repository = config.github_owner && config.github_repo ? `${config.github_owner}/${config.github_repo}` : "Not connected";
@@ -487,7 +487,7 @@ export function OwnerDeployments() {
 
           {!isLoading && visibleDeployments.length === 0 ? <div className="empty-state">No preview or production deployment history yet.</div> : null}
 
-          <div className="owner-message-list">
+          <div aria-label="Recent deployment history" className="owner-message-list" role="region" tabIndex={0}>
             {visibleDeployments.map((deployment) => (
               <article className="owner-message-card" key={deployment.id}>
                 <div className="owner-message-top">

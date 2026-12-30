@@ -27,7 +27,7 @@ page = await open("?seed=1&reset=1&slug=wrong-slug");
 ok("an unknown address shows the closed message and reveals nothing", (await page.getByTestId("booking-closed").count()) === 1 && !/Salon/.test((await page.textContent("body")) || ""));
 
 page = await open("?seed=1&reset=1");
-ok("the page shows the business name, intro, time zone and cancellation note", /Book Salon One/.test((await page.textContent("h1")) || "") && /America\/Los Angeles/.test((await page.textContent("body")) || "") && (await page.getByTestId("booking-policy").count()) === 1);
+ok("the page shows the business name, intro, time zone and cancellation note", /Book Salon One/.test((await page.textContent("h1")) || "") && /Pacific Time/.test((await page.textContent("body")) || "") && (await page.getByTestId("booking-policy").count()) === 1);
 ok("no day or time choices until a service is picked", (await page.locator("#book-day").count()) === 0);
 await page.getByRole("button", { name: "Send request" }).click();
 ok("sending an empty form is refused with a plain message on each field and the cursor moves to the first problem", (await page.getByRole("alert").count()) >= 4 && (await page.evaluate(() => document.activeElement && document.activeElement.id)) === "book-service");
@@ -151,7 +151,7 @@ ok("the link can be copied", (await page.evaluate(() => navigator.clipboard.read
 const publicFromOwner = await page.context().newPage();
 await publicFromOwner.goto(url("?slug=chicago-studio"), { waitUntil: "networkidle" });
 await publicFromOwner.waitForTimeout(250);
-ok("the public page for the new business is live, in its own time zone", /Chicago Studio/.test((await publicFromOwner.textContent("h1")) || "") && /America\/Chicago/.test((await publicFromOwner.textContent("body")) || ""));
+ok("the public page for the new business is live, in its own time zone", /Chicago Studio/.test((await publicFromOwner.textContent("h1")) || "") && /Central Time/.test((await publicFromOwner.textContent("body")) || ""));
 await page.getByRole("button", { name: "Turn page off" }).click();
 await page.getByRole("status").filter({ hasText: "Your page is off" }).waitFor();
 await publicFromOwner.reload({ waitUntil: "networkidle" });

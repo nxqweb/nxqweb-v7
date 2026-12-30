@@ -20,7 +20,7 @@ const db = {
 };
 const avail = (v) => v.stock - v.reserved;
 const storeJson = () => ({ store: { name: "Journey Shop", slug: "jr", currency: "USD", venmo_url: "https://venmo.com/u/journey" }, products: db.products.map((p) => ({ id: p.id, name: p.name, slug: p.slug, short_description: "Hand poured.", description: "Hand poured.", base_price: p.base_price, image_url: null, image_urls: [], requires_shipping: p.requires_shipping, variants: p.variants.map((v) => ({ id: v.id, title: v.title, price: v.price, available_quantity: avail(v), inventory_policy: "deny" })) })) });
-const ordersJson = () => ({ summary: { orders: db.orders.length, new_orders: db.orders.filter((o) => o.fulfillment_status === "unfulfilled").length, open_orders: db.orders.filter((o) => o.fulfillment_status !== "delivered").length, completed_orders: 0 }, orders: db.orders.map((o) => ({ ...o })) });
+const ordersJson = () => ({ summary: { orders: db.orders.length, new_orders: db.orders.filter((o) => o.fulfillment_status === "new").length, open_orders: db.orders.filter((o) => o.fulfillment_status !== "delivered").length, completed_orders: 0 }, orders: db.orders.map((o) => ({ ...o })) });
 function placeOrder(args) {
   const items = args.items_payload || []; let total = 0; const lines = [];
   // like the real order function, duplicates are refused up front, before any stock is looked at
@@ -33,7 +33,7 @@ function placeOrder(args) {
   }
   for (const l of lines) l.v.x.reserved += l.qty;
   db.counter += 1;
-  const order = { id: `o${db.counter}`, order_number: `NXQ-JRN0000${db.counter}`, customer_name: args.customer_payload.name, customer_email: args.customer_payload.email, currency: "USD", total, grand_total: total, status: "pending", payment_status: "pending", fulfillment_status: "unfulfilled", tracking_number: "", fulfillment_note: "", placed_at: new Date().toISOString(), is_test: false,
+  const order = { id: `o${db.counter}`, order_number: `NXQ-JRN0000${db.counter}`, customer_name: args.customer_payload.name, customer_email: args.customer_payload.email, currency: "USD", total, grand_total: total, status: "pending", payment_status: "pending", fulfillment_status: "new", tracking_number: "", fulfillment_note: "", placed_at: new Date().toISOString(), is_test: false,
     items: lines.map((l, i) => ({ id: `i${db.counter}${i}`, product_name: l.v.p.name, variant_title: l.v.x.title, sku: "", quantity: l.qty, unit_price: l.v.x.price, line_total: l.v.x.price * l.qty })), events: [] };
   db.orders.unshift(order);
   return { order_number: order.order_number, total, currency: "USD", venmo_url: "https://venmo.com/u/journey", payment_note: "Include your order number in the payment note." };
@@ -46,7 +46,7 @@ const rpcHandlers = {
   create_public_stripe_ready_direct_payment_order: (args) => placeOrder(args),
   get_my_commerce_orders: () => ordersJson(),
   confirm_my_direct_payment_order: (args) => { const o = db.orders.find((x) => x.id === args.order_uuid); o.payment_status = "paid"; o.status = "confirmed"; o.events.push({ id: `e${o.id}1`, event_type: "payment_confirmed", from_status: "pending", to_status: "confirmed", created_at: new Date().toISOString() }); return { ok: true }; },
-  update_my_commerce_order: (args) => { const o = db.orders.find((x) => x.id === args.order_uuid); o.fulfillment_status = args.next_fulfillment_status; o.tracking_number = args.tracking_value || ""; o.fulfillment_note = args.fulfillment_note_value || ""; o.events.push({ id: `e${o.id}2`, event_type: "fulfillment_updated", from_status: "unfulfilled", to_status: args.next_fulfillment_status, created_at: new Date().toISOString() }); return { ok: true }; },
+  update_my_commerce_order: (args) => { const o = db.orders.find((x) => x.id === args.order_uuid); o.fulfillment_status = args.next_fulfillment_status; o.tracking_number = args.tracking_value || ""; o.fulfillment_note = args.fulfillment_note_value || ""; o.events.push({ id: `e${o.id}2`, event_type: "fulfillment_updated", from_status: "new", to_status: args.next_fulfillment_status, created_at: new Date().toISOString() }); return { ok: true }; },
 };
 const user = { id: "00000000-0000-0000-0000-000000000001", aud: "authenticated", role: "authenticated", email: "owner@example.com", app_metadata: {}, user_metadata: { business_name: "Journey Shop" }, created_at: "2026-10-15T00:00:00Z" };
 const session = { access_token: "mock.jwt.token", refresh_token: "mock-refresh", token_type: "bearer", expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 86400 * 30, user };
@@ -63,6 +63,7 @@ async function newPage(signedIn, width = 1100) {
   await page.route("**/rest/v1/rpc/**", async (route) => {
     const fn = route.request().url().split("/rpc/")[1].split("?")[0];
     const args = JSON.parse(route.request().postData() || "{}");
+    if (/^get_my_commerce_(orders_page|order_numbers|store_numbers)$/.test(fn)) return route.fulfill({ status: 404, contentType: "application/json", headers: cors, body: JSON.stringify({ code: "PGRST202", message: "Could not find the function" }) }); // only a draft has them: the page then asks the older way
     try { const body = fn in rpcHandlers ? rpcHandlers[fn](args) : {}; await route.fulfill({ status: 200, contentType: "application/json", headers: cors, body: JSON.stringify(body) }); }
     catch (e) { await route.fulfill({ status: 400, contentType: "application/json", headers: cors, body: JSON.stringify({ message: e.message }) }); }
   });
@@ -96,14 +97,16 @@ await owner.waitForTimeout(400);
 ok("the owner's Orders page shows the new order with the customer and total", /NXQ-JRN00001/.test(await owner.textContent("body")) && /Alex Shopper/.test(await owner.textContent("body")) && /\$36\.00/.test(await owner.textContent("body")));
 ok("the dashboard counts show 1 total, 1 new", /Total orders\s*1/.test((await owner.textContent("body")).replace(/\s+/g, " ")) && /New\s*1/.test((await owner.textContent("body")).replace(/\s+/g, " ")));
 await owner.getByRole("button", { name: "Confirm payment received" }).first().click();
-await owner.getByText(/marked paid after your confirmation/).waitFor();
+await owner.getByText(/marked paid after your confirmation/).waitFor(); await owner.waitForTimeout(500);
 ok("confirming payment marks it paid", db.orders[0].payment_status === "paid" && /Paid/.test(await owner.textContent("body")));
 await owner.getByRole("button", { name: "Open order details" }).first().click();
+const step = async (to) => { await owner.getByLabel("Fulfillment status").first().selectOption(to); await owner.getByRole("button", { name: "Save order update" }).click(); await owner.getByText(/updated and recorded in order history/).waitFor(); await owner.waitForTimeout(500); };
+await step("processing"); // the list only offers the next step, like the database
 await owner.getByPlaceholder("Optional tracking number").fill("1Z-JOURNEY-001");
-await owner.locator("select").filter({ hasText: /Shipped|shipped/ }).first().selectOption({ label: await owner.locator("select option", { hasText: /^Shipped$/ }).first().innerText() }).catch(() => {});
+await owner.getByLabel("Fulfillment status").first().selectOption("shipped");
 await owner.getByRole("button", { name: "Save order update" }).click();
 await owner.getByText(/updated and recorded in order history/).waitFor();
-ok("saving the update records the tracking number and the history entry", db.orders[0].tracking_number === "1Z-JOURNEY-001" && db.orders[0].events.length === 2);
+ok("saving the update records the tracking number and the history entry", db.orders[0].tracking_number === "1Z-JOURNEY-001" && db.orders[0].events.length === 3);
 await owner.getByRole("button", { name: /Refresh/ }).first().click();
 await owner.waitForTimeout(400);
 await owner.getByRole("button", { name: "Open order details" }).first().click().catch(() => {});

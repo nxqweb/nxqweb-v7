@@ -342,7 +342,7 @@ export function OwnerBillingLifecycle() {
           ) : null}
 
           <ListFinder label="Find a client" list={attentionList} />
-          <div className="owner-message-list">
+          <div aria-label="Needs billing attention" className="owner-message-list" role="region" tabIndex={0}>
             {attentionList.shown.map((client) => (
               <article className="owner-message-card" key={client.id}>
                 <div className="owner-message-top">
@@ -389,7 +389,7 @@ export function OwnerBillingLifecycle() {
                 <p className="subtle">These accounts have more active locations than their plan allows (e.g. a downgrade left them over cap). Terium never closes a location automatically -- this is visibility only.</p>
               </div>
             </div>
-            <div className="owner-message-list">
+            <div aria-label="Over entitlement" className="owner-message-list" role="region" tabIndex={0}>
               {overEntitlement.map((row) => (
                 <article className="owner-message-card" key={row.client_id}>
                   <div className="owner-message-top">
@@ -412,7 +412,7 @@ export function OwnerBillingLifecycle() {
                 <p className="subtle">Self-serve location add-ons, base plan, and internal total per client. These are not charges -- while billing is off, nothing here is billed.</p>
               </div>
             </div>
-            <div className="owner-message-list">
+            <div aria-label="Location add-ons" className="owner-message-list" role="region" tabIndex={0}>
               {addonClients.map((row) => (
                 <article className="owner-message-card" key={row.client_id}>
                   <div className="owner-message-top">
@@ -438,7 +438,7 @@ export function OwnerBillingLifecycle() {
                 <p className="subtle">Last {addonEvents.length} self-serve enable/cancel events, most recent first.</p>
               </div>
             </div>
-            <div className="owner-message-list">
+            <div aria-label="Recent location add-on activity" className="owner-message-list" role="region" tabIndex={0}>
               {addonEvents.map((event, index) => (
                 <article className="owner-message-card" key={`${event.client_id}-${event.occurred_at}-${index}`}>
                   <div className="owner-message-top">
@@ -463,7 +463,7 @@ export function OwnerBillingLifecycle() {
                 <p className="subtle">Processor-connection and freeze-review events Terium recorded for you, most recent first. These never charge or freeze anything by themselves.</p>
               </div>
             </div>
-            <div className="owner-message-list">
+            <div aria-label="Billing notifications needing your attention" className="owner-message-list" role="region" tabIndex={0}>
               {billingNotifications.map((notification) => (
                 <article className="owner-message-card" key={notification.id}>
                   <div className="owner-message-top">
@@ -488,7 +488,7 @@ export function OwnerBillingLifecycle() {
           </div>
 
           <ListFinder label="Find a client" list={accountList} />
-          <div className="owner-message-list">
+          <div aria-label="All billing accounts" className="owner-message-list" role="region" tabIndex={0}>
             {accountList.shown.map((client) => (
               <article className="owner-message-card" key={client.id}>
                 <div className="owner-message-top">

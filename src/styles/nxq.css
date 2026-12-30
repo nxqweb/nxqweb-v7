@@ -2996,7 +2996,6 @@ body[data-nxq-theme="light"] .message-list::-webkit-scrollbar-thumb {
 }
 
 .build-plan-card pre {
-  max-height: 360px;
   overflow: auto;
   white-space: pre-wrap;
   word-break: break-word;
@@ -3024,7 +3023,6 @@ body[data-nxq-theme="light"] .build-plan-card pre {
 }
 
 .build-plan-card pre {
-  max-height: 360px;
   overflow: auto;
   white-space: pre-wrap;
   word-break: break-word;
@@ -3246,7 +3244,6 @@ body[data-nxq-theme="light"] .build-plan-card pre {
 }
 
 .build-plan-card pre {
-  max-height: 360px;
   overflow: auto;
   white-space: pre-wrap;
   word-break: break-word;
@@ -3704,7 +3701,6 @@ body[data-nxq-theme="light"] .setup-report-section-title small {
 
 .build-plan-section pre {
   margin: 0;
-  max-height: 240px;
   overflow: auto;
   white-space: pre-wrap;
   word-break: break-word;

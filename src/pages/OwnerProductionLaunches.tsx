@@ -454,7 +454,7 @@ export function OwnerProductionLaunches() {
           {isLoading ? <div className="empty-state">Loading production launch requests...</div> : null}
           {!isLoading && launches.length === 0 ? <div className="empty-state">No production launch requests yet.</div> : null}
 
-          <div className="owner-message-list">
+          <div aria-label="Launch approval queue" className="owner-message-list" role="region" tabIndex={0}>
             {launches.map((launch) => {
               const preview = previews.find((item) => item.id === launch.preview_request_id);
               const preparationFresh = freshPreparationIds.has(launch.id);

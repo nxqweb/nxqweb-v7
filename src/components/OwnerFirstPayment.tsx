@@ -81,7 +81,7 @@ export function OwnerFirstPayment({ clients, saidPaid, onDone }: { clients: Wait
           <p className="subtle">When a new client has paid you by hand, record how the money came and switch their billing on. Nothing is charged here.</p>
         </div>
       </div>
-      <div className="owner-message-list">
+      <div aria-label="Clients who have not paid yet" className="owner-message-list" role="region" tabIndex={0}>
         {waiting.map((client) => {
           const form = formFor(client);
           const busy = busyId === client.id;

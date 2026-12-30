@@ -171,7 +171,7 @@ export function OwnerFiles() {
       <section className="panel"><div className="message-filter-row"><select aria-label="Show one client" className="message-filter-select" value={selectedClientId} onChange={(event) => { setSelectedClientId(event.target.value); setErrorMessage(""); setActionMessage(""); }}><option value="">All clients</option>{clients.map((client) => <option key={client.id} value={client.id}>{client.business_name}</option>)}</select></div>
         {isLoading ? <div className="empty-state">Loading client files...</div> : null}
         {!isLoading && visibleFiles.length === 0 ? <div className="empty-state">No uploaded client files found.</div> : null}
-        <div className="owner-message-list">{visibleFiles.map((file) => {
+        <div aria-label="Files" className="owner-message-list" role="region" tabIndex={0}>{visibleFiles.map((file) => {
           const scan = scanByFileId.get(file.id); const released = isReleased(scan);
           const isBusy = openingFileId === file.id || downloadingFileId === file.id || deletingFileId === file.id;
           return <article className="owner-message-card" key={file.id}><div className="owner-message-top"><strong>{file.file_name}</strong><span>{formatDateTime(file.uploaded_at)}</span></div>

@@ -62,7 +62,7 @@ async function openForm(tier, draft = {}) {
     return json(route, row ? (single ? row : [row]) : single ? {} : []);
   });
   await page.goto(`${app.base}/client`);
-  if (!Object.keys(draft).length) await page.getByTestId("request-website-button").click(); // with saved answers the form opens by itself
+  await page.getByTestId("request-website-button").click(); // it says "Continue my form" when there are saved answers
   await page.getByTestId("setup-wizard").waitFor();
   return { page, context, saves };
 }

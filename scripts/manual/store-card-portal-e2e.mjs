@@ -26,6 +26,7 @@ async function open(path, rpc, fn, options = {}) {
     const url = route.request().url();
     if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers });
     const name = /\/rpc\/([a-z_]+)/.exec(url)?.[1];
+    if (name && !(name in rpc) && /^get_my_commerce_(orders_page|order_numbers|store_numbers)$/.test(name)) return json(route, { code: "PGRST202", message: "Could not find the function" }, 404); // only a draft has them: the page then asks the older way
     if (name) return json(route, name in rpc ? rpc[name]() : {});
     const row = url.includes("/clients") ? client : {};
     return json(route, (route.request().headers().accept || "").includes("pgrst.object") ? row : [row]);

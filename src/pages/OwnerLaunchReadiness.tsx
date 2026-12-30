@@ -350,7 +350,7 @@ export function OwnerLaunchReadiness() {
           </div>
 
           {qaRuns.length === 0 ? <div className="empty-state">No monitored disposable QA runs yet.</div> : null}
-          <div className="owner-message-list">
+          <div aria-label="Disposable Business lifecycle QA" className="owner-message-list" role="region" tabIndex={0}>
             {qaRuns.map((run) => (
               <article className="owner-message-card" key={run.id}>
                 <div className="panel-title panel-title-row">

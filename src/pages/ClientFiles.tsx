@@ -211,7 +211,7 @@ export function ClientFiles() {
 
         {!loading && verified && files.length > 0 ? (
           <section className="panel panel-wide">
-            <div className="owner-message-list">
+            <div aria-label="Your files" className="owner-message-list" role="region" tabIndex={0}>
               {files.map((file) => {
                 const released = file.scan_status === "clean" && file.quarantine_status === "released";
                 const blocked = file.quarantine_status === "quarantined";

@@ -10,7 +10,7 @@ let failures = 0;
 const ok = (name, cond, detail = "") => { if (cond) console.log(`PASS  ${name}`); else { failures += 1; console.log(`FAIL  ${name} ${detail}`); } };
 const browser = await chromium.launch(); const errors = [];
 async function open(q, width = 1100) {
-  const page = await (await browser.newContext({ viewport: { width, height: 900 }, deviceScaleFactor: 2 })).newPage();
+  const page = await (await browser.newContext({ viewport: { width, height: 900 }, deviceScaleFactor: 2 })).newPage(); page.on("dialog", (d) => d.accept()); // making the drafts again asks first when one was changed
   page.on("pageerror", (e) => errors.push(e.message)); page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
   await page.goto(`${base}/scripts/manual/harness/product-talk.html${q}`, { waitUntil: "networkidle" });
   return page;
