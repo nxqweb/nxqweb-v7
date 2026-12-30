@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { BriefcaseBusiness, Building2, CalendarDays, CreditCard, HardHat, House, Package, type LucideIcon } from "lucide-react";
+import { BriefcaseBusiness, Building2, CalendarDays, CreditCard, HardHat, House, MessageCircleQuestion, Package, type LucideIcon } from "lucide-react";
 import { appConfig } from "../lib/appConfig";
 import { jobHref, linkPlace, tabsFor, type LinkJob, type LinkMe, type LinkSide, type LinkTab } from "../lib/webLink";
 import { createLinkApi, takeLinkInvite } from "../lib/webLinkApi";
+import { waitingForUs } from "../lib/webLinkAsks";
 import { supabase } from "../lib/supabaseClient";
 import { signOutToLogin } from "../lib/signOut";
 import { LinkCompanyPage } from "../components/weblink/LinkCompanyPage";
@@ -56,7 +57,7 @@ export function WebLink() {
   const starting = Boolean(code) || !state.company;
   return (
     <LinkGoProvider value={go}>
-      <LinkBar company={state.company?.name ?? ""} lead={state.me?.role === "lead"} news={state.plan_news === true} job={place.page === "job" && !starting ? { id: place.id, side: job?.seat.side ?? null, tab: place.tab } : null} page={starting ? "" : place.page} />
+      <LinkBar company={state.company?.name ?? ""} lead={state.me?.role === "lead"} news={state.plan_news === true} job={place.page === "job" && !starting ? { id: place.id, side: job?.seat.side ?? null, tab: place.tab, asks: job ? waitingForUs(job).length : 0 } : null} page={starting ? "" : place.page} />
       <main className="nxq-page">
         {starting ? <LinkStart api={api} code={code} key={code} me={state} onDone={async (to) => { setCode(""); await load(); go(to); }} onNoCode={() => { setCode(""); go("/link"); }} />
           : place.page === "job" ? <LinkJobPage api={api} id={place.id} key={place.id} onSeen={setSeen} tab={place.tab} />
@@ -70,9 +71,9 @@ export function WebLink() {
 
 function Plain({ children }: { children: React.ReactNode }) { return <main className="nxq-page"><section className="portal-shell">{children}</section></main>; }
 
-const tabs: Record<Exclude<LinkTab, "changes">, { label: string; icon: LucideIcon }> = { today: { label: "Today", icon: House }, materials: { label: "Materials", icon: Package }, companies: { label: "Companies", icon: HardHat }, schedule: { label: "Schedule", icon: CalendarDays } };
+const tabs: Record<Exclude<LinkTab, "changes">, { label: string; icon: LucideIcon }> = { today: { label: "Today", icon: House }, materials: { label: "Materials", icon: Package }, companies: { label: "Companies", icon: HardHat }, schedule: { label: "Schedule", icon: CalendarDays }, questions: { label: "Questions", icon: MessageCircleQuestion } };
 
-function LinkBar({ company, lead, news, job, page }: { company: string; lead: boolean; news: boolean; job: { id: string; side: LinkSide | null; tab: LinkTab } | null; page: string }) {
+function LinkBar({ company, lead, news, job, page }: { company: string; lead: boolean; news: boolean; job: { id: string; side: LinkSide | null; tab: LinkTab; asks: number } | null; page: string }) {
   const shown = job?.side ? tabsFor(job.side).filter((tab) => tab !== "changes") : [];
   const here = job && job.side ? (tabsFor(job.side).includes(job.tab) ? job.tab : tabsFor(job.side)[0]) : null;
   return (
@@ -81,7 +82,7 @@ function LinkBar({ company, lead, news, job, page }: { company: string; lead: bo
         <GoLink className="portal-bar-brand" to="/link"><span aria-hidden="true" className="wl-initial">{(company || appConfig.companyName).trim().charAt(0).toUpperCase()}</span><span className="wl-bar-name">{company || appConfig.companyName}</span><span className="wl-mark">Web Link</span></GoLink>
         {company ? <nav aria-label="Your tabs" className="portal-tabs">
           <GoLink className="portal-tab" current={page === "jobs"} to="/link"><BriefcaseBusiness aria-hidden="true" />Jobs</GoLink>
-          {job ? shown.map((tab) => { const { label, icon: Icon } = tabs[tab as Exclude<LinkTab, "changes">]; return <GoLink className="portal-tab" current={here === tab} key={tab} to={jobHref(job.id, tab)}><Icon aria-hidden="true" />{label}</GoLink>; })
+          {job ? shown.map((tab) => { const { label, icon: Icon } = tabs[tab as Exclude<LinkTab, "changes">], waits = tab === "questions" && job.asks > 0; return <GoLink className="portal-tab" current={here === tab} key={tab} label={waits ? `${label}, ${job.asks} waiting for you` : undefined} to={jobHref(job.id, tab)}><Icon aria-hidden="true" />{label}{waits ? <span aria-hidden="true" className="wl-dot" /> : null}</GoLink>; })
             : <><GoLink className="portal-tab" current={page === "company"} to="/link/company"><Building2 aria-hidden="true" />Your company</GoLink>
               {lead ? <GoLink className="portal-tab" current={page === "plan"} label={news ? "Your plan, there is an offer" : undefined} to="/link/plan"><CreditCard aria-hidden="true" />Your plan{news ? <span aria-hidden="true" className="wl-dot" /> : null}</GoLink> : null}</>}
         </nav> : null}

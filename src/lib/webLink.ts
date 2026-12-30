@@ -6,25 +6,29 @@ export type SeenBy = "job" | "runner" | "own";
 export type MaterialStatus = "needed" | "ordered" | "making" | "on_the_way" | "on_site" | "used" | "returned";
 export type WorkStatus = "planned" | "here" | "waiting" | "done";
 type Mine = { note?: string | null; cost?: number | null };
-export type LinkMaterial = Mine & { id: string; company: string; mine: boolean; bring: boolean; name: string; amount: string | null; needed_by: string | null; promised_for: string | null; status: MaterialStatus; left_from: string | null; left_at: string | null; miles: number | null; arrives_at: string | null; arrives_guess: boolean; spot: string | null; version: number; seen_by?: SeenBy; supplier_id?: string | null; holds_up?: string | null };
+export type LinkMaterial = Mine & { id: string; company: string; mine: boolean; bring: boolean; name: string; amount: string | null; needed_by: string | null; promised_for: string | null; status: MaterialStatus; left_from: string | null; left_at: string | null; miles: number | null; arrives_at: string | null; arrives_guess: boolean; spot: string | null; version: number; seen_by?: SeenBy; supplier_id?: string | null; holds_up?: string | null; came?: LinkDelivery[] };
 export type LinkWork = Mine & { id: string; company: string; mine: boolean; seen_by: SeenBy; name: string; people: number | null; starts_on: string | null; ends_on: string | null; status: WorkStatus; waits_for: string | null; after_id: string | null; due_id: string | null; version: number };
 export type LinkDeadline = Mine & { id: string; company: string | null; mine: boolean; seen_by: SeenBy; name: string; due_on: string; done_on: string | null; after_id: string | null; version: number };
 /** "Running late", said on purpose by a company. was: the days as they were before. company is null when the name is not for us. */
 export type LinkLate = { kind: LinkKind; item_id: string; mine: boolean; was: Record<string, string | null>; day_open: boolean; why: string | null; said_at: string; company: string | null; for_us: boolean; got: boolean; got_by: string[] };
-export type LinkCompany = { id: string; name: string; side: LinkSide; mine: boolean; does?: string | null; status?: "invited" | "active"; contact_name?: string | null; contact_phone?: string | null; ours?: boolean; invite?: { id: string; email: string; expires_at: string } | null };
+/** Something came and somebody signed for it. Everything from company on is only there for the companies it is about and the one running the job. */
+export type LinkDelivery = { id: string; came_at: string; got: string | null; more_comes: boolean; rest_on: string | null; company?: string | null; mine?: boolean; signed_name?: string; signed_at?: string; ticket?: string | null; short?: boolean; damaged?: boolean; wrong?: boolean; words?: string | null; answer?: string | null; answer_agrees?: boolean | null; answered_name?: string | null; answered_at?: string | null; settled_name?: string | null; settled_at?: string | null };
+/** A question, or a change to what was agreed. mine: we sent it. for_us: we are asked. */
+export type LinkAsk = { id: string; kind: "question" | "change"; number: number; mine: boolean; for_us: boolean; from: string | null; to: string | null; shared: boolean; title: string; words: string | null; answer_by: string | null; cost: number | null; days: number | null; asked_name: string; asked_at: string; status: "open" | "answered" | "yes" | "no" | "back" | "dropped"; answer: string | null; answered_name: string | null; answered_at: string | null; about: { kind: LinkKind; id: string; name: string } | null };
+export type LinkCompany = { id: string; name: string; side: LinkSide; mine: boolean; ask?: boolean; does?: string | null; status?: "invited" | "active"; contact_name?: string | null; contact_phone?: string | null; ours?: boolean; invite?: { id: string; email: string; expires_at: string } | null };
 export type LinkJobHead = { id: string; name: string; place: string | null; starts_on: string | null; ends_on: string | null; status: "planned" | "running" | "done" };
-export type LinkJob = { job: LinkJobHead & { version: number }; seat: { id: string; side: LinkSide; company_id: string; lead: boolean }; companies: LinkCompany[]; materials: LinkMaterial[]; work: LinkWork[]; deadlines: LinkDeadline[]; late: LinkLate[] };
-export type LinkJobRow = LinkJobHead & { side: LinkSide; runner: string | null; late_news: number };
+export type LinkJob = { job: LinkJobHead & { version: number }; seat: { id: string; side: LinkSide; company_id: string; lead: boolean }; companies: LinkCompany[]; materials: LinkMaterial[]; work: LinkWork[]; deadlines: LinkDeadline[]; late: LinkLate[]; asks: LinkAsk[] };
+export type LinkJobRow = LinkJobHead & { side: LinkSide; runner: string | null; late_news: number; asks: number };
 export type LinkPerson = { id: string; name: string; role: "lead" | "member" };
 export type LinkMe = { on: boolean; plan_news?: boolean; me?: LinkPerson; company?: { id: string; name: string; trade: string | null; jobs_allowed: number; jobs_running: number } | null; people?: LinkPerson[]; invited?: { id: string; name: string; email: string; role: "lead" | "member"; expires_at: string }[] };
-export type LinkEvent = { id: number; at: string; company: string | null; person: string | null; mine: boolean; kind: "job" | "company" | LinkKind; item_id: string | null; what: "added" | "changed" | "removed" | "invited" | "joined" | "left" | "late"; name: string; changes: { field: string; from?: unknown; to?: unknown }[] };
+export type LinkEvent = { id: number; at: string; company: string | null; person: string | null; mine: boolean; kind: "job" | "company" | LinkKind; item_id: string | null; what: "added" | "changed" | "removed" | "invited" | "joined" | "left" | "late" | "came" | "unsigned"; name: string; changes: { field: string; from?: unknown; to?: unknown }[] };
 
 // ---- Words ----
 export const sideWords: Record<LinkSide, { label: string; you: string; can: string }> = {
   runner: { label: "Runs the job", you: "You run this job", can: "Sees everything that is shared and decides who is on the job." },
   partner: { label: "Partner", you: "You are a partner", can: "Sees what is shared with the job. Adds its own materials, crews and dates." },
-  supplier: { label: "Supplier", you: "You are a supplier", can: "Sees only the materials it brings, and says when they arrive." },
-  viewer: { label: "Looks only", you: "You can look at it", can: "Sees the job and the shared dates. Changes nothing. For a client or an inspector." },
+  supplier: { label: "Supplier", you: "You are a supplier", can: "Sees only the materials it brings, and says when they arrive. Can ask and answer questions." },
+  viewer: { label: "Looks only", you: "You can look at it", can: "Sees the job and the shared dates. Can answer questions and say yes to a change. For a client or an inspector." },
 };
 export const materialWords: Record<MaterialStatus, string> = { needed: "Needed", ordered: "Ordered", making: "Being made or packed", on_the_way: "On the way", on_site: "On site", used: "Used", returned: "Sent back" };
 export const workWords: Record<WorkStatus, string> = { planned: "Planned", here: "Working now", waiting: "Waiting", done: "Done" };
@@ -252,6 +256,11 @@ export function lateWords(job: LinkJob, news: LinkLate, now: Date): { title: str
 /** The messages at the top of a job: the ones that touch this company and that it has not confirmed. Who only looks gets every one it may see, there is nothing to press. */
 export const unreadLate = (job: LinkJob) => job.late.filter((n) => (job.seat.side === "viewer" ? true : n.for_us && !n.mine && !n.got));
 
+// ---- What came ----
+export const hasProblem = (d: LinkDelivery) => Boolean(d.short || d.damaged || d.wrong);
+export const openProblem = (m: Pick<LinkMaterial, "came">) => m.came?.find((d) => hasProblem(d) && !d.settled_at) ?? null;
+export const problemWords = (d: LinkDelivery) => upper([d.short ? "something is missing" : "", d.damaged ? "something is broken" : "", d.wrong ? "not what was ordered" : ""].filter(Boolean).join(", "));
+
 // ---- The start of a job ----
 export type LinkWorry = { key: string; kind: LinkKind; id: string; title: string; why: string; tone: Tone; holds: Held[] };
 export function jobToday(job: LinkJob, now: Date, chain = lateChain(job, now)) {
@@ -260,6 +269,8 @@ export function jobToday(job: LinkJob, now: Date, chain = lateChain(job, now)) {
   const worries: LinkWorry[] = [];
   // Something that comes in time for its own day and still holds up a crew is a worry too.
   for (const m of job.materials) { const { tone, why } = materialTone(m, now, news.get(m.id)), holds = chain.held("material", m.id); if (tone === "late" || tone === "risk" || holds.length) worries.push({ key: `m${m.id}`, kind: "material", id: m.id, title: m.name, why: why || `Comes ${dayWords(comesOn(m) ?? today, today)}`, tone: tone === "late" ? "late" : "risk", holds }); }
+  // What came short or broken stays a worry until the side that took it says it is settled.
+  for (const m of job.materials) { const bad = openProblem(m); if (bad && !worries.some((w) => w.id === m.id)) worries.push({ key: `p${m.id}`, kind: "material", id: m.id, title: m.name, why: problemWords(bad), tone: "risk", holds: [] }); }
   for (const d of job.deadlines) { const tone = deadlineTone(d, today); if (tone === "late") worries.push({ key: `d${d.id}`, kind: "deadline", id: d.id, title: d.name, why: `Was due ${dayWords(d.due_on, today)}`, tone, holds: chain.held("deadline", d.id) }); }
   for (const w of job.work) {
     const { tone, why } = workTone(w, today, news.get(w.id)), what = w.status === "waiting" ? job.materials.find((m) => m.id === w.waits_for) : null;
@@ -391,7 +402,7 @@ export function formProblem(fields: LinkField[], form: Record<string, string>): 
 const fieldWords: Record<string, string> = {
   name: "the name", place: "the place", starts_on: "the first day", ends_on: "the last day", status: "where it stands", amount: "how much", supplier_id: "who brings it", needed_by: "when it is needed", promised_for: "the promised day",
   left_from: "where it left", left_at: "when it left", miles: "the miles", arrives_at: "the arrival", arrives_guess: "", spot: "where on site", holds_up: "what waits for it", people: "how many people", waits_for: "what it waits for",
-  due_on: "the due day", done_on: "the day it was done", after_id: "what comes before it", due_id: "the date it has to be ready for", why: "why", seen_by: "who may see it",
+  due_on: "the due day", done_on: "the day it was done", after_id: "what comes before it", due_id: "the date it has to be ready for", why: "why", seen_by: "who may see it", got: "what came", rest_on: "the rest comes",
 };
 const states: Record<string, string> = { ...workWords, ...jobWords, ...materialWords };
 function said(field: string, value: unknown, today: string): string {
@@ -402,10 +413,11 @@ function said(field: string, value: unknown, today: string): string {
   return field === "left_at" || field === "arrives_at" ? `${timeWords(text)}, ${dayWords(dayOf(new Date(text)), today)}` : text;
 }
 export function eventWords(e: LinkEvent, today: string): { title: string; lines: string[] } {
-  const verb = { added: "added", changed: "changed", removed: "removed", invited: "invited", joined: "joined the job", left: "is off the job", late: "says that" }[e.what];
+  const verb = { added: "added", changed: "changed", removed: "removed", invited: "invited", joined: "joined the job", left: "is off the job", late: "says that", came: "signed for", unsigned: "took back the signature for" }[e.what];
   const who = e.company ?? (e.person ? "Somebody" : "A supplier"); // a supplier of another partner is not named
   const title = e.what === "joined" || e.what === "left" ? `${e.name} ${verb}` : e.what === "late" ? `${who} ${verb} ${e.name} is running late` : `${who} ${verb} ${e.name}`;
   const lines = e.changes.filter((c) => fieldWords[c.field] !== "").map((c) => {
+    if (c.field === "more_comes") return c.to === true ? "More is still to come" : "That was all of it";
     if (c.field === "day_open") return "The new day is not known yet";
     const what = upper(fieldWords[c.field] ?? c.field.replaceAll("_", " "));
     if (!("to" in c) || c.field === "seen_by") return `${what} changed`;
@@ -415,7 +427,7 @@ export function eventWords(e: LinkEvent, today: string): { title: string; lines:
 }
 
 // ---- Addresses inside Web Link ----
-export const linkTabs = ["today", "materials", "companies", "schedule", "changes"] as const;
+export const linkTabs = ["today", "materials", "companies", "schedule", "questions", "changes"] as const;
 export type LinkTab = (typeof linkTabs)[number];
 export type LinkPlace = { page: "jobs" | "company" | "plan" | "join" } | { page: "job"; id: string; tab: LinkTab };
 export function linkPlace(pathname: string): LinkPlace {
@@ -424,4 +436,4 @@ export function linkPlace(pathname: string): LinkPlace {
   return { page: parts[0] === "company" || parts[0] === "plan" || parts[0] === "join" ? parts[0] : "jobs" };
 }
 export const jobHref = (id: string, tab: LinkTab = "today") => `/link/job/${id}${tab === "today" ? "" : `/${tab}`}`;
-export const tabsFor = (side: LinkSide): LinkTab[] => (side === "viewer" ? ["today", "schedule"] : side === "supplier" ? ["materials", "companies"] : [...linkTabs]);
+export const tabsFor = (side: LinkSide): LinkTab[] => (side === "viewer" ? ["today", "schedule", "questions"] : side === "supplier" ? ["materials", "companies", "questions"] : [...linkTabs]);

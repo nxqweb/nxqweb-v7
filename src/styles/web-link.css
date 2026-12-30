@@ -144,7 +144,7 @@ body[data-nxq-theme="light"] { --wl: #14538f; --wl-soft: rgba(20, 83, 143, .12);
 .wl-size { display: flex; align-items: flex-start; gap: 12px; min-height: 64px; padding: 14px 16px; border: 1px solid var(--line-strong, var(--line)); border-radius: var(--radius-m); cursor: pointer; }
 .wl-size:has(input:checked) { border-color: var(--wl); background: var(--wl-soft); box-shadow: inset 0 0 0 1px var(--wl); }
 .wl-size:has(input:focus-visible) { outline: 3px solid var(--tint); outline-offset: 2px; }
-.wl-size input { flex: none; width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--wl); }
+.wl-size input { flex: none; width: 24px; height: 24px; margin: 2px 0 0; accent-color: var(--wl); }
 .wl-size :is(strong, small) { display: block; }
 .wl-size small { color: var(--ink-2); font-size: .9rem; }
 .portal-shell .wl-owner-head { margin: 28px 0 14px; }
@@ -163,3 +163,30 @@ body[data-nxq-theme="light"] { --wl: #14538f; --wl-soft: rgba(20, 83, 143, .12);
 .wl-owner-mail a { display: inline-flex; align-items: center; min-height: 44px; }
 .portal-shell .wl-owner-jobs { display: flex; flex-wrap: nowrap; align-items: center; }
 .portal-shell .wl-owner-jobs .auth-input { width: 84px; margin: 0; text-align: right; }
+/* Signing for what came, questions and changes. */
+.wl-ticks { display: grid; gap: 2px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.wl-ticks legend { padding: 0; font-weight: 600; }
+.wl-tick { display: flex; align-items: center; gap: 12px; min-height: 44px; cursor: pointer; }
+.wl-tick input { flex: none; width: 24px; height: 24px; margin: 0; accent-color: var(--wl); }
+.wl-came { display: grid; gap: 10px; margin: 14px 0 0; padding: 0; list-style: none; }
+.wl-came > li { padding: 10px 14px; border-radius: var(--radius-m); background: var(--fill); overflow-wrap: anywhere; }
+.wl-came > li.is-open { box-shadow: inset 3px 0 0 var(--orange-ink); }
+.wl-came p { margin: 0; }
+.wl-came :is(.wl-why, .wl-answer) { margin-top: 8px; }
+.wl-came p > small { display: block; }
+:is(.wl-came, .wl-answer, .wl-signed) small { color: var(--ink-2); font-size: .9rem; }
+.portal-shell .wl-came .client-control-row { margin: 10px 0 0; }
+.wl-answer { margin: 12px 0 0; overflow-wrap: anywhere; white-space: pre-line; }
+.wl-card > .wl-answer { padding: 10px 14px; border-radius: var(--radius-m); background: var(--fill); }
+.wl-answer small { display: block; }
+.wl-signed { margin: 10px 0 0; }
+.portal-shell .wl-group { margin: 24px 0 12px; font-size: 1.1rem; }
+.wl-agreed { display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 12px 0; overflow-wrap: anywhere; }
+.wl-agreed > strong { flex: 0 1 220px; }
+.wl-agreed > span { flex: 1 1 260px; }
+@media (max-width: 760px) {
+  .wl-card-top { flex-wrap: wrap; }
+  .wl-card-top > div { flex: 1 1 200px; }
+  .wl-bar .portal-tab { position: relative; }
+  .wl-bar .portal-tab > .wl-dot { position: absolute; top: 6px; left: calc(50% + 10px); margin: 0; }
+}

@@ -1,10 +1,11 @@
 import { useState } from "react";
-import { PackagePlus, Search, Truck } from "lucide-react";
-import { arrivalWords, dayOf, dayWords, guessArrival, isHere, lateNews, lineRight, materialTone, materialWords, nextStep, type LateChain, type LinkJob, type LinkMaterial } from "../../lib/webLink";
+import { MessageCircleQuestion, PackagePlus, Search, Truck } from "lucide-react";
+import { arrivalWords, dayOf, dayWords, guessArrival, isHere, jobHref, lateNews, lineRight, materialTone, materialWords, nextStep, type LateChain, type LinkJob, type LinkMaterial } from "../../lib/webLink";
 import type { LinkApi } from "../../lib/webLinkApi";
 import { LineForm } from "./LineForm";
 import { HoldsUp, LateNote, RunningLate } from "./LinkLate";
-import { ToneChip } from "./linkParts";
+import { Came, SignFor } from "./LinkSign";
+import { GoLink, ToneChip } from "./linkParts";
 
 type Show = "open" | "late" | "road" | "here" | "all";
 const shows: { key: Show; label: string }[] = [{ key: "open", label: "Not here yet" }, { key: "late", label: "Late or at risk" }, { key: "road", label: "On the way" }, { key: "here", label: "On site" }, { key: "all", label: "All" }];
@@ -46,6 +47,7 @@ export function LinkMaterials({ api, chain, job, now, open, onChanged, onStale }
 function Material({ api, chain, editing, job, m, now, onDone, onEdit, onStale }: { api: LinkApi; chain: LateChain; onStale: () => Promise<void>; editing: boolean; job: LinkJob; m: LinkMaterial; now: Date; onDone: (said: string) => Promise<void>; onEdit: (on: boolean) => void }) {
   const [busy, setBusy] = useState(false);
   const [leaving, setLeaving] = useState(false);
+  const [signing, setSigning] = useState(false);
   const [error, setError] = useState("");
   const today = dayOf(now);
   const { tone, why, told } = materialTone(m, now, lateNews(job, m.id));
@@ -74,13 +76,16 @@ function Material({ api, chain, editing, job, m, now, onDone, onEdit, onStale }:
       <LateNote id={m.id} job={job} now={now} />
       <HoldsUp held={chain.held("material", m.id)} />
       {facts.length ? <dl className="wl-facts">{facts.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl> : null}
+      <Came api={api} job={job} m={m} now={now} onDone={async (said) => { setError(""); await onDone(said); }} onRefused={async (message) => { setError(message); await onStale(); }} takes={right === "all"} />
       {m.note && !editing ? <p className="wl-own"><strong>Your note:</strong> {m.note}</p> : null}
       {error ? <div className="auth-error" role="alert">{error}</div> : null}
-      {editing ? <LineForm api={api} job={job} kind="material" line={m} onClose={() => onEdit(false)} onDone={onDone} onStale={onStale} /> : leaving ? <Leaving busy={busy} m={m} onClose={() => setLeaving(false)} onSend={(details) => void go(details, `${m.name} is on the way.`)} /> : (
+      {editing ? <LineForm api={api} job={job} kind="material" line={m} onClose={() => onEdit(false)} onDone={onDone} onStale={onStale} /> : leaving ? <Leaving busy={busy} m={m} onClose={() => setLeaving(false)} onSend={(details) => void go(details, `${m.name} is on the way.`)} /> : signing ? <SignFor api={api} job={job} m={m} onClose={() => setSigning(false)} onDone={async (said) => { setSigning(false); await onDone(said); }} onStale={onStale} /> : (
         <div className="client-control-row">
-          {step ? <button aria-label={`${step.label}: ${m.name}`} className="icon-btn" disabled={busy} onClick={() => (step.to === "on_the_way" ? setLeaving(true) : void go({ status: step.to }, `${m.name}: ${materialWords[step.to].toLowerCase()}.`))} type="button">{step.to === "on_the_way" ? <Truck size={16} /> : null} {step.label}</button> : null}
+          {step ? <button aria-label={`${step.label}: ${m.name}`} className="icon-btn" disabled={busy} onClick={() => (step.to === "on_the_way" ? setLeaving(true) : step.to === "on_site" ? setSigning(true) : void go({ status: step.to }, `${m.name}: ${materialWords[step.to].toLowerCase()}.`))} type="button">{step.to === "on_the_way" ? <Truck size={16} /> : null} {step.label}</button> : null}
+          {!isHere(m) && right === "all" && m.status !== "on_the_way" ? <button aria-label={`It is here: ${m.name}`} className="icon-btn" disabled={busy} onClick={() => setSigning(true)} type="button">It is here</button> : null}
           <RunningLate api={api} job={job} kind="material" line={m} now={now} onDone={onDone} onStale={onStale} />
           <button aria-label={`${right === "none" ? "Your own note at" : "Change"} ${m.name}`} className="icon-btn" disabled={busy} onClick={() => onEdit(true)} type="button">{right === "none" ? "Your own note" : "Change"}</button>
+          {job.companies.some((company) => company.ask) && m.seen_by !== "own" ? <GoLink className="icon-btn" label={`Ask about ${m.name}`} to={`${jobHref(job.job.id, "questions")}#about-material:${m.id}`}><MessageCircleQuestion aria-hidden="true" size={16} /> Ask</GoLink> : null}
         </div>
       )}
     </li>

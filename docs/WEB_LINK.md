@@ -8,7 +8,8 @@ One shared page for every company on the same job: materials, crews, deadlines. 
 | 2. Pages for phone and computer | built 2026-12-29, switched off |
 | 3. Late warnings: what a late thing holds up, "Running late", "Got it" | built 2026-12-29, switched off |
 | 4. Buying only Web Link, and the owner's page for the switch and the number of jobs | built 2026-12-30, switched off |
-| 5. Deliveries, questions and changes, papers, daily log | next (papers only after the upload check is proven on staging) |
+| 5a. Signing for deliveries, questions, changes both sides agree to | built 2026-12-30, switched off |
+| 5b. Daily log and fix list, then papers | next (papers only after the upload check is proven on staging) |
 | 6. Numbers, Monday summary, a page that explains it | later |
 | 7. A whole made-up job from start to end | last |
 
@@ -18,8 +19,8 @@ One shared page for every company on the same job: materials, crews, deadlines. 
 |---|---|---|
 | The company running it | everything except what another company keeps to itself | everything it sees, who gets in |
 | Partner | what is shared with the job, everything of its own | its own lines, its own suppliers |
-| Supplier | the materials it was named for, the companies it brings them to | status, promised date, where it left, distance, arrival. Never "it has arrived" |
-| Viewer (client, inspector) | the job, shared deadlines | nothing |
+| Supplier | the materials it was named for, the companies it brings them to, questions with them | status, promised date, where it left, distance, arrival, its answers. Never "it has arrived" |
+| Viewer (client, inspector) | the job, shared deadlines, questions with the company running it | only its own questions and answers, and a yes or no to a change sent to it |
 
 Every line says who may see it: the whole job, only the company running it, or only its own company. Only the company it belongs to can change that. A private note and a cost at a line go to nobody else, ever.
 
@@ -53,6 +54,24 @@ The test (`docs/drafts/migrations/92_web_link.test.sql`) puts a marker on every 
 - **What it holds up** (`lateChain` in `src/lib/webLink.ts`): material, the work that waits for it, the work that starts after that, the date it has to be ready for, the date after that. Free days in between swallow a delay. Counted in calendar days, only along lines the company sees, so two companies can see different ends of the same chain. An unknown delay warns only what comes within two weeks.
 - No email and no text message is sent. It shows inside Web Link.
 
+## Signing for what came
+
+- **Who signs** (`link_sign`): the company the material belongs to, or the one running the job. Never the one that brought it. It keeps how much came, when, the ticket number, what is missing, broken or wrong, and the name of who signed.
+- **More still to come:** the line is open again, with the day of the rest, and goes on warning whoever waits for it.
+- **What was wrong** is read by those two and by the company that brought it. The other partners read only that it came and how much.
+- The one that brought it answers "we take care of it" or "we see it differently"; the side that took it says when it is settled. Until then it stays under "Look at this first".
+- A signature is never changed. The company that signed can take the newest one back as long as nobody has answered. A line with a signature can't be removed, can't get another supplier and can't be hidden from those who see it.
+
+## Questions and changes
+
+- Always between two companies (`link_asks`), and only between those that may know each other. **The company running the job does not read what two others ask each other.** A question between partners can be opened to all partners on purpose; a change never.
+- A **change** has words, money and days, more or less or not known. A lead sends it, a lead of the other company says yes or no. With the yes it counts for both and can't be taken back; only another change changes it again. It moves no date and no plan by itself.
+- A question or change can name a line on the job, only one that both companies see. If the line is hidden later, its name disappears there too.
+- When a company goes off the job, what was open with it is closed. What was answered stays, for both.
+- Numbers count per pair of companies, so nobody can tell how many changes others have.
+- What waits for an answer stands at the top of the job, on the list of jobs and as a dot at the tab. No email is sent.
+- The agreed total is our record of what both typed. It is not a contract, an invoice or a payment.
+
 ## Buying it
 
 A company needs no website and is no client in our lists: `public.clients` never hears of it. The company running a job needs a plan, everyone it invites is free. A plan is only a number: how many jobs it may run at the same time.
@@ -72,7 +91,7 @@ A company needs no website and is no client in our lists: `public.clients` never
 
 ## What it does not keep
 
-No tracking of a truck, a phone or a person, and nobody's email is read. Distance and arrival are typed or worked out from the distance, and marked as a guess. Once an invitation is used, its email address is gone.
+No tracking of a truck, a phone or a person, and nobody's email is read. Distance and arrival are typed or worked out from the distance, and marked as a guess. Once an invitation is used, its email address is gone. A person's name stays at what they signed or answered, also after their login is gone, because the other company relies on it.
 
 ## Opening it, each step its own yes
 

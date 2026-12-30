@@ -1,5 +1,6 @@
 import { ChevronRight } from "lucide-react";
 import { arrivalWords, dayWords, daysWords, jobHref, jobToday, upper, type LateChain, type LinkJob, type LinkTab } from "../../lib/webLink";
+import { waitingForUs } from "../../lib/webLinkAsks";
 import { HoldsUp } from "./LinkLate";
 import { GoLink, ToneChip } from "./linkParts";
 
@@ -8,14 +9,15 @@ const tabOf: Record<string, LinkTab> = { material: "materials", work: "companies
 /** The start of a job: what comes today, what is late, what waits. */
 export function LinkToday({ chain, job, now }: { chain: LateChain; job: LinkJob; now: Date }) {
   const { today, worries, next, arriving, moving, late, people, unanswered } = jobToday(job, now, chain);
+  const asks = waitingForUs(job).length;
   const pushed = next ? chain.because(next.id) : null;
   const looksOnly = job.seat.side === "viewer";
   const href = (tab: LinkTab) => jobHref(job.job.id, tab);
   const tiles = looksOnly ? [] : [
     { key: "arriving", tab: "materials" as const, label: "Arriving today", value: String(arriving.length), note: moving ? `${moving} on the way right now` : "Nothing on the way", waits: false },
     { key: "late", tab: "materials" as const, label: "Late", value: String(late), note: late ? "Look at these first" : "Nothing is late", waits: late > 0 },
-    { key: "people", tab: "companies" as const, label: "People on site today", value: String(people), note: "From the planned days", waits: false },
-    { key: "answers", tab: "companies" as const, label: "Waiting for an answer", value: String(unanswered), note: unanswered ? "Invited, not joined yet" : "Everybody has joined", waits: unanswered > 0 },
+    { key: "people", tab: "companies" as const, label: "People on site today", value: String(people), note: unanswered ? `${unanswered} invited, not joined yet` : "From the planned days", waits: false },
+    { key: "answers", tab: "questions" as const, label: "Questions for you", value: String(asks), note: asks ? "Somebody waits for you" : "Nobody waits for you", waits: asks > 0 },
   ];
   return (
     <>
