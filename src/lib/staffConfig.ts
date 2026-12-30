@@ -9,3 +9,7 @@ const KEY = "nxq-staff-login";
 export const staffMark = (): string => { try { return staffLoginsOn ? window.localStorage.getItem(KEY) ?? "" : ""; } catch { return ""; } };
 export function markStaff(userId: string) { try { window.localStorage.setItem(KEY, userId); } catch { /* private mode: they log in again next time */ } }
 export function unmarkStaff() { try { window.localStorage.removeItem(KEY); } catch { /* nothing was kept */ } }
+// Is this connection a staff login's? Functions outside the database are closed to staff, so a page can skip a call that would only be refused.
+const staffSide = new WeakSet<object>();
+export const markStaffSide = (client: object) => { staffSide.add(client); };
+export const isStaffSide = (client: object) => staffSide.has(client);

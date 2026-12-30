@@ -1,5 +1,7 @@
 // Sends a store picture (product, logo, background, custom page) the safe way: into the client's private folder, through the virus check, and only then into the store.
 // The browser never puts anything in a public folder and never decides that a picture is fine; the server does both. Guide: docs/PHOTO_SAFETY_GATE.md.
+import { isStaffSide } from "./staffConfig.ts";
+import { whyNot } from "./whyNot.ts";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { cleanPhoto } from "./photoPrivacy.ts";
 import { authorizeStorageUpload, cancelStorageUpload, completeStorageUpload } from "./storageUploadAuthorization.ts";
@@ -48,6 +50,7 @@ export async function sendStorePhoto(client: SupabaseClient, clientId: string, o
 
 /** Asks for the check of any upload of this client right away. "checking" means: not done yet, it goes on by itself within a few minutes. */
 export async function checkUpload(client: SupabaseClient, fileId: string): Promise<StorePhotoState> {
+  if (isStaffSide(client)) return "checking"; // a staff photo is checked by the next round, a few minutes later at most
   try {
     const result = await client.functions.invoke("check-my-upload", { body: { client_file_id: fileId } });
     const state = (result.data as { state?: unknown } | null)?.state;
@@ -94,5 +97,5 @@ function registerMessage(reason: string | undefined) {
   if (/up to 8 images/i.test(text)) return "A product can have up to 8 pictures, counting the ones still being checked.";
   if (/Create your store first/i.test(text)) return "Create your store first, then add your logo and background.";
   if (/Product was not found/i.test(text)) return "This product is not there any more. Refresh the page and try again.";
-  return "The picture was uploaded but could not be added to your store. Please try again.";
+  return whyNot({ message: text }, "The picture was uploaded but could not be added to your store. Please try again.");
 }

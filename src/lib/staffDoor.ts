@@ -1,7 +1,7 @@
 // The staff side's way to the database. A staff login is not the client, so the normal functions refuse it. Every call goes through staff_do() of draft 76 instead, which checks the person, the role and the action
 // before it runs exactly that one function for the business. The pages themselves do not have to know: they call supabase.rpc() as always.
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { markStaff } from "./staffConfig.ts";
+import { isStaffSide, markStaff, markStaffSide } from "./staffConfig.ts";
 import { readStaffAccess, type StaffAccess } from "./staffAccess.ts";
 
 type Rpc = SupabaseClient["rpc"];
@@ -10,11 +10,10 @@ export const STAFF_REFUSED = "nxq-staff-refused";
 const own = new Set(["staff_do", "my_staff_access", "staff_leave"]);
 // Newer functions that may not be on the staff list yet. Their page then asks the older way, so nobody is told their role is not enough.
 const mayBeMissing = new Set(["get_my_commerce_orders_page", "get_my_commerce_order_numbers", "get_my_commerce_store_numbers"]);
-const opened = new WeakSet<SupabaseClient>();
 
 export function openStaffDoor(client: SupabaseClient, onRefused: (hint: string) => void) {
-  if (opened.has(client)) return;
-  opened.add(client);
+  if (isStaffSide(client)) return;
+  markStaffSide(client);
   const direct = client.rpc.bind(client) as Rpc;
   client.rpc = ((name: string, args?: Record<string, unknown>) => {
     if (own.has(name)) return direct(name, args);

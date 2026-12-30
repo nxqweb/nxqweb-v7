@@ -16,9 +16,17 @@ export async function person(name, width = 1280) {
   const context = await browser.newContext({ viewport: { width, height: 900 }, deviceScaleFactor: 2, permissions: ["clipboard-read", "clipboard-write"] }); context.setDefaultTimeout(10000);
   await context.route("**/src/lib/webLinkConfig.ts*", async (r) => { const real = await r.fetch(); const text = await real.text(); if (!/webLinkOn\s*=\s*false/.test(text)) throw new Error("The switch was not found"); await r.fulfill({ response: real, body: text.replace(/webLinkOn\s*=\s*false/, "webLinkOn = true") }); });
   const page = await context.newPage(); page.on("pageerror", (e) => errors.push(`${name}: ${e.message}`)); page.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource/.test(m.text())) errors.push(`${name}: ${m.text().slice(0, 200)}`); });
+  page.open = 0; page.again = 0; const api = (r) => /\/(rest|auth|functions)\/v1\//.test(r.url());
+  page.on("request", (r) => { if (api(r)) page.open += 1; }); page.on("requestfailed", (r) => { if (api(r)) page.open -= 1; });
+  page.on("requestfinished", async (r) => { if (!api(r)) return; if ((await r.response())?.status() === 401) page.again = Date.now() + 2500; page.open -= 1; }); // a login that is "too new" is asked again by the page a moment later
   return Object.assign(page, { who: name, email: `${name}-${stamp}@synthetic.invalid` });
 }
-export const settle = (page) => page.waitForLoadState("networkidle").then(() => page.waitForTimeout(250));
+// "networkidle" is only told once per page load, so what a button sets off is counted here.
+export async function settle(page) {
+  await page.waitForLoadState("networkidle"); await page.waitForTimeout(250);
+  for (let n = 0; n < 60 && (page.open > 0 || page.again > Date.now()); n += 1) await page.waitForTimeout(200);
+  await page.waitForTimeout(100);
+}
 export async function look(page, name) {
   await settle(page);
   const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth); ok(`${name}: nothing sticks out sideways`, wide <= 0, `${wide}px`);

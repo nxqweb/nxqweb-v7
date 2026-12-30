@@ -15,6 +15,7 @@ import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
 import { OwnerOverviewGraph } from "../components/OwnerOverviewGraph";
 import { OwnerLinkWaiting } from "../components/OwnerLinkWaiting";
 import { OwnerProblemReports } from "../components/OwnerProblemReports";
+import { readablePlan } from "../lib/readablePlan";
 import { formatDateTimeShort as formatDateTime, formatStatus, formatUsdWhole as formatMoney } from "../lib/format";
 import { setupFieldsFromNotes } from "../lib/aiDesk";
 import { OwnerAiDesk } from "../components/OwnerAiDesk";
@@ -403,13 +404,6 @@ const selectedReplyClientId = useMemo(() => {
   function getClientForMessage(message: ClientMessageRow) {
     return findClient(message.client_id);
   }
-
-function parseBuildPlanSections(buildPlan: Record<string, unknown>) {
-  return Object.entries(buildPlan).map(([key, value]) => ({
-    title: formatStatus(key),
-    body: typeof value === "string" ? value : JSON.stringify(value, null, 2),
-  }));
-}
 
   function confirmHighRiskAction(action: "accept" | "deny", clientName: string) {
     return window.confirm(action === "accept"
@@ -1378,7 +1372,7 @@ function parseBuildPlanSections(buildPlan: Record<string, unknown>) {
                     </div>
 
                     <div className="build-plan-sections">
-                      {parseBuildPlanSections(project.build_plan || {}).map((section) => (
+                      {readablePlan(project.build_plan || {}).map((section) => (
                         <section className="build-plan-section" key={`${project.id}-${section.title}`}>
                           <div className="build-plan-section-title">
                             <span>{section.title}</span>

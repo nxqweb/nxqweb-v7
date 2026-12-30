@@ -36,7 +36,7 @@ export const roles = (guard, password) => `
   create role postgres login createdb createrole bypassrls; alter role postgres set search_path = "$user", public, extensions;
   create role anon nologin noinherit; create role authenticated nologin noinherit; create role service_role nologin noinherit bypassrls; create role authenticator login noinherit password '${password}';
   create role supabase_storage_admin nologin noinherit; create role supabase_auth_admin nologin noinherit createrole;
-  grant anon, authenticated, service_role to authenticator; grant anon, authenticated, service_role to postgres with admin option;
+  grant anon, authenticated, service_role to authenticator; grant anon, authenticated, service_role, authenticator to postgres with admin option; grant set on parameter "pgrst.db_pre_request" to postgres;
   alter role anon set statement_timeout = '3s'; alter role authenticated set statement_timeout = '8s'; alter role authenticator set statement_timeout = '8s'; alter role authenticator set lock_timeout = '8s';
   ${guard ? `alter role authenticator set session_preload_libraries = '${guard}';` : ""} alter system set statement_timeout = '120s'; select pg_reload_conf();
   alter database postgres owner to postgres; alter schema public owner to pg_database_owner; grant usage, create on schema public to postgres;`;

@@ -26,7 +26,7 @@ const reasons: [RegExp, string | ((found: RegExpMatchArray) => string)][] = [
   [/archived leads cannot be changed/i, "This lead is archived, so it can't be changed any more."],
   [/enter a valid domain like/i, "Type the domain like example.com, without https:// and without anything behind it."],
   [/confirm that you own or control this domain/i, "Tick the box that says the domain is yours first."],
-  [/lifecycle does not allow/i, "Your account is paused or closed right now, so this can't be changed. Message us and we will sort it out."],
+  [/lifecycle does not allow/i, "This opens once your account is approved and your plan is paid. If it was open before, or you already paid, message us and we will sort it out."],
 ];
 
 export function whyNot(problem: { message?: string } | null | undefined, otherwise: string): string {

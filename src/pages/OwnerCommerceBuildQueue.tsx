@@ -1,4 +1,5 @@
 import { plainError } from "../lib/plainError";
+import { readableText } from "../lib/readablePlan";
 import { useEffect, useMemo, useState } from "react";
 import { Boxes, ExternalLink, LockKeyhole, RefreshCcw, Save, Send } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
@@ -231,8 +232,8 @@ export function OwnerCommerceBuildQueue() {
               <button className="wide-btn" disabled={busyId === job.id} onClick={() => void saveMetadata(job)} type="button"><Save size={16} /> {busyId === job.id ? "Saving..." : "Save metadata only"}</button>
 
               <details className="settings-card">
-                <summary><strong>Inspect frozen build snapshot</strong></summary>
-                <pre style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere", fontSize: "0.8rem" }}>{JSON.stringify(snapshot, null, 2)}</pre>
+                <summary><strong>Look at the saved build plan</strong></summary>
+                <pre style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere", fontSize: "0.8rem" }}>{readableText(snapshot) || "Nothing is saved in it."}</pre>
               </details>
 
               {job.repository_url ? <a className="icon-btn" href={job.repository_url} rel="noreferrer" target="_blank"><ExternalLink size={16} /> Open repository</a> : null}

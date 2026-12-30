@@ -3,7 +3,7 @@
 //
 //   start harness/local-stack.mjs and the site against it (see README.md), make some clients, then:
 //   WHO=visitor|client|owner|staff EMAIL=... PASSWORD=... node scripts/manual/press-everything.mjs [only pages with this in the address]      OUT=<folder> keeps a picture per finding
-//   PAGES="/store/x,/book/y" adds or replaces pages (replaces with ONLY=1). WIDTH=390 for a phone.
+//   PAGES="/store/x,/book/y" adds or replaces pages (replaces with ONLY=1). WIDTH=390 for a phone. DRAFTS=1 when the drafts are on.
 // It reports, a person judges: a refusal in plain words can be exactly right.
 import fs from "node:fs";
 import { createRequire } from "node:module";
@@ -20,8 +20,13 @@ const TECH = /violates|constraint|PGRST|null value|undefined|\[object|\bNaN\b|sy
 
 const browser = await pw.chromium.launch(); const context = await browser.newContext({ viewport: { width: Number(process.env.WIDTH || 1280), height: 900 }, acceptDownloads: true, permissions: ["clipboard-read", "clipboard-write"] });
 context.setDefaultTimeout(6000); await context.addInitScript(() => { localStorage.setItem("nxq-client-portal-tutorial-v2-complete", "true"); });
-if (who === "staff") await context.route("**/src/lib/staffConfig.ts*", async (r) => { const real = await r.fetch(); const text = await real.text(); if (!/staffLoginsOn\s*=\s*false/.test(text)) throw new Error("The switch was not found"); await r.fulfill({ response: real, body: text.replace(/staffLoginsOn\s*=\s*false/, "staffLoginsOn = true") }); });
-const drafts = fs.readdirSync("docs/drafts/migrations").filter((f) => f.endsWith(".sql")).map((f) => fs.readFileSync(`docs/drafts/migrations/${f}`, "utf8")).join("\n"); // a function that only a draft has is missing on purpose
+// Switched-off features can be opened for the walk: SWITCHES="webLinkOn,contactEditOn". The files on disk stay as they are.
+const switches = [...new Set([...(process.env.SWITCHES || "").split(",").filter(Boolean), ...(who === "staff" ? ["staffLoginsOn"] : [])])];
+for (const name of switches) {
+  const file = fs.readdirSync("src/lib").find((f) => new RegExp(`export const ${name}\\b[^=]*= false`).test(fs.readFileSync(`src/lib/${f}`, "utf8"))); if (!file) throw new Error(`No switch called ${name}.`);
+  await context.route(`**/src/lib/${file}*`, async (r) => { const real = await r.fetch(); let text = await real.text(); for (const one of switches) text = text.replace(new RegExp(`(export const ${one}\\s*=\\s*)false`), "$1true"); await r.fulfill({ response: real, body: text }); });
+}
+const drafts = process.env.DRAFTS === "1" ? "" : fs.readdirSync("docs/drafts/migrations").filter((f) => f.endsWith(".sql")).map((f) => fs.readFileSync(`docs/drafts/migrations/${f}`, "utf8")).join("\n"); // a function that only a draft has is missing on purpose
 const expected = (url, text) => (/"PGRST202"/.test(text) && drafts.includes(url.split("?")[0].split("/").at(-1))) || /^https:\/\/rdap\./.test(url);
 let page, log = [], pressed = 0; const found = new Map(), links = new Map(), common = new Set(), shots = [];
 const note = (kind, where, what) => { const key = `${kind} ${where.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, "#")} :: ${what}`.slice(0, 700); if (!found.has(key)) { found.set(key, 1); console.log(key); if (out) shots.push(page.screenshot({ path: `${out}/${String(found.size).padStart(3, "0")}.png` }).catch(() => {})); } };
