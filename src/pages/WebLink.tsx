@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { BriefcaseBusiness, Building2, CalendarDays, CreditCard, Ellipsis, HardHat, House, ListChecks, MessageCircleQuestion, NotebookPen, Package, type LucideIcon } from "lucide-react";
+import { BriefcaseBusiness, Building2, CalendarDays, ChartNoAxesColumn, CreditCard, Ellipsis, HardHat, House, ListChecks, MessageCircleQuestion, NotebookPen, Package, type LucideIcon } from "lucide-react";
 import { appConfig } from "../lib/appConfig";
 import { jobHref, linkPlace, tabsFor, type LinkJob, type LinkMe, type LinkSide, type LinkTab } from "../lib/webLink";
 import { createLinkApi, takeLinkInvite } from "../lib/webLinkApi";
@@ -74,11 +74,11 @@ function Plain({ children }: { children: React.ReactNode }) { return <main class
 
 // On a phone a row of five fits. With more pages than that these stay in it, and the rest is behind More.
 const onPhone: LinkTab[] = ["today", "materials", "fixes", "log"];
-type BarTab = Exclude<LinkTab, "changes" | "more">;
-const tabs: Record<BarTab, { label: string; icon: LucideIcon }> = { today: { label: "Today", icon: House }, materials: { label: "Materials", icon: Package }, companies: { label: "Companies", icon: HardHat }, schedule: { label: "Schedule", icon: CalendarDays }, questions: { label: "Questions", icon: MessageCircleQuestion }, fixes: { label: "Fix list", icon: ListChecks }, log: { label: "Daily log", icon: NotebookPen } };
+type BarTab = Exclude<LinkTab, "week" | "changes" | "more">;
+const tabs: Record<BarTab, { label: string; icon: LucideIcon }> = { today: { label: "Today", icon: House }, materials: { label: "Materials", icon: Package }, companies: { label: "Companies", icon: HardHat }, schedule: { label: "Schedule", icon: CalendarDays }, questions: { label: "Questions", icon: MessageCircleQuestion }, fixes: { label: "Fix list", icon: ListChecks }, log: { label: "Daily log", icon: NotebookPen }, numbers: { label: "Numbers", icon: ChartNoAxesColumn } };
 
 function LinkBar({ company, lead, news, job, page }: { company: string; lead: boolean; news: boolean; job: { id: string; side: LinkSide | null; tab: LinkTab; waits: Partial<Record<LinkTab, number>> } | null; page: string }) {
-  const shown = job?.side ? tabsFor(job.side).filter((tab): tab is BarTab => tab !== "changes" && tab !== "more") : [], long = shown.length > 4;
+  const shown = job?.side ? tabsFor(job.side).filter((tab): tab is BarTab => tab !== "week" && tab !== "changes" && tab !== "more") : [], long = shown.length > 4;
   const behind = (tab: LinkTab) => long && !onPhone.includes(tab), waitsBehind = shown.reduce((sum, tab) => sum + (behind(tab) ? job?.waits[tab] ?? 0 : 0), 0);
   const here = job && job.side ? (tabsFor(job.side).includes(job.tab) ? job.tab : tabsFor(job.side)[0]) : null;
   // On a small tablet the row slides sideways: the open page is always in it.

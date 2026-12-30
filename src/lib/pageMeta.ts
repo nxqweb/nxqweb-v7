@@ -16,6 +16,7 @@ const exactTitles: Record<string, (b: BrandNames) => string> = {
   "/examples": (b) => `Example websites | ${b.product}`,
   "/why": (b) => `Why Terium | ${b.product}`,
   "/website-check": (b) => `Check your website for free | ${b.product}`,
+  "/web-link": (b) => `Web Link: one page for every company on the job | ${b.company}`,
   "/portal": (b) => `Portal | ${b.product}`,
   "/portal/login": (b) => `Log in | ${b.product}`,
   "/portal/signup": (b) => `Create your account | ${b.product}`,

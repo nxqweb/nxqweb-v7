@@ -8,7 +8,8 @@ export function LinkMore({ job }: { job: LinkJob }) {
   const asks = waitingForUs(job).length;
   const rows: { tab: LinkTab; name: string; note: string; waits?: boolean }[] = [
     { tab: "companies", name: "Companies", note: "Who is on the job, their crews and whom to call" }, { tab: "schedule", name: "Schedule", note: "Three weeks ahead and the dates that count" },
-    { tab: "questions", name: "Questions", note: asks ? `${asks} waiting for you` : "Questions, and changes to what was agreed", waits: asks > 0 }, { tab: "changes", name: "What changed", note: "Who changed what, and when" },
+    { tab: "questions", name: "Questions", note: asks ? `${asks} waiting for you` : "Questions, and changes to what was agreed", waits: asks > 0 }, { tab: "numbers", name: "Numbers", note: "Who delivers as promised, what moved, how long answers take" }, { tab: "week", name: "One week on one page", note: "To read, to print or to hand out" },
+    { tab: "changes", name: "What changed", note: "Who changed what, and when" },
   ];
   return (
     <section aria-labelledby="wl-more" className="panel panel-wide" data-testid="wl-more"><h2 id="wl-more">More of this job</h2>

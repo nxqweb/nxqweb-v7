@@ -13,7 +13,7 @@ const tests = [
   "test-store-shelf", "test-product-import", "test-product-form", "test-order-steps", "test-search-ready", "test-site-parts", "test-site-ticket",
   "test-public-words", "test-calendar-connect", "test-changes-name-their-rows", "test-owner-exceptions", "test-portal-help-ai", "test-plan-checkout", "test-database-keys",
   "test-town-and-location-pages",
-  "test-seo-advice", "test-help-page", "test-website-check", "test-web-link",
+  "test-seo-advice", "test-help-page", "test-website-check", "test-web-link", "test-web-link-page",
 ];
 
 // Tests that arrive with a parked screens patch (docs/drafts/patches) run as soon as their file exists, so the patch never has to edit this list.

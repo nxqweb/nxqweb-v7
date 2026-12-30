@@ -38,7 +38,7 @@ for (const page of ["PublicHome", "PublicPlans", "PublicExamples", "PublicInfoPa
 check("email links that land on a public page are still read by the sign-in library", /access_token\|refresh_token\|code\|token_hash\|error/.test(main) && main.includes("import('./lib/supabaseClient')"));
 
 // The list of first pages against the real routes.
-const samples = { "/": "PublicHome", "/plans": "PublicPlans", "/examples": "PublicExamples", "/why": "PublicWhy", "/about": "PublicInfoPage", "/contact": "PublicInfoPage", "/privacy": "PublicInfoPage", "/terms": "PublicInfoPage", "/portal": "PortalLanding",
+const samples = { "/": "PublicHome", "/plans": "PublicPlans", "/examples": "PublicExamples", "/why": "PublicWhy", "/web-link": "PublicWebLink", "/about": "PublicInfoPage", "/contact": "PublicInfoPage", "/privacy": "PublicInfoPage", "/terms": "PublicInfoPage", "/portal": "PortalLanding",
   "/portal/login": "PortalLogin", "/portal/signup": "PortalSignup", "/store/demo": "PublicCommerceStorefront", "/store/demo/checkout": "PublicCommerceStorefront", "/book/demo": "PublicBookingRoute", "/shop": "PublicCommerceStorefront", "/shop/checkout": "PublicCommerceStorefront", "/book": "PublicBookingRoute",
   "/client": "ClientPortal", "/client/business": "ClientBusinessDashboard", "/client/commerce": "ClientCommerceDashboard", "/owner": "OwnerPortal" };
 const loaders = Object.fromEntries([...first.matchAll(/^const (\w+) = \(\) => import\("([^"]+)"\)/gm)].map((m) => [m[1], m[2]]));

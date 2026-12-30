@@ -8,7 +8,7 @@ import { keepPlace } from "./lib/keepPlace";
 import { innerPath, sitePlace } from "./lib/sitePlace";
 import { staffMark } from "./lib/staffConfig";
 import { websiteCheckOn } from "./lib/websiteCheckConfig";
-import { isLinkPath } from "./lib/webLinkConfig";
+import { isLinkPath, webLinkOn } from "./lib/webLinkConfig";
 
 // The parts around the portal and owner pages come in their own files: the public site needs none of them.
 const portalParts = () => import("./components/portalParts");
@@ -119,6 +119,7 @@ const PublicShopperAccount = named(() => import("./pages/PublicShopperAccount"),
 const PublicHome = named(() => import("./pages/PublicHome"), "PublicHome");
 const PublicPlans = named(() => import("./pages/PublicPlans"), "PublicPlans");
 const PublicWhy = named(() => import("./pages/PublicWhy"), "PublicWhy");
+const PublicWebLink = named(() => import("./pages/PublicWebLink"), "PublicWebLink");
 const PublicExamples = named(() => import("./pages/PublicExamples"), "PublicExamples");
 const WebsiteCheck = named(() => import("./pages/WebsiteCheck"), "WebsiteCheck");
 const WebLink = named(() => import("./pages/WebLink"), "WebLink"); // companies on the same job (lib/webLinkConfig.ts)
@@ -229,6 +230,7 @@ function PageRoutes() {
   if (path === "/examples") return <PublicExamples />;
   if (path === "/why") return <PublicWhy />;
   if (websiteCheckOn && path === "/website-check") return <WebsiteCheck />;
+  if (webLinkOn && path === "/web-link") return <PublicWebLink />;
   if (isLinkPath(path)) return <WebLink />;
   if (path === "/about") return <PublicInfoPage slug="about" />;
   if (path === "/contact") return <PublicInfoPage slug="contact" />;

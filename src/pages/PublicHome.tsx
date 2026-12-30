@@ -15,6 +15,7 @@ import {
   usePointerSpotlight,
 } from "../lib/premiumMotion";
 import { usePageWipe } from "../lib/usePageWipe";
+import { webLinkOn } from "../lib/webLinkConfig";
 import { websiteCheckOn } from "../lib/websiteCheckConfig";
 import { HelpTerm } from "../components/HelpTerm";
 import { PublicFooterLinks } from "../components/PublicFooterLinks";
@@ -114,6 +115,7 @@ export function PublicHome() {
           <p className="px-more" data-px-reveal><a href="/examples">See example websites <ArrowRight aria-hidden size={16} /></a></p>
           <p className="px-more" data-px-reveal><a href="/why">Why Terium, and when we are not the right choice <ArrowRight aria-hidden size={16} /></a></p>
           {websiteCheckOn ? <p className="px-more" data-px-reveal><a href="/website-check">Have a website already? Check it for free <ArrowRight aria-hidden size={16} /></a></p> : null}
+          {webLinkOn ? <p className="px-more" data-px-reveal><a href="/web-link">Several companies on one job? See Web Link <ArrowRight aria-hidden size={16} /></a></p> : null}
         </div>
       </section>
 

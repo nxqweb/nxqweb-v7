@@ -2,6 +2,7 @@
 // description, all the words of the page (taken from the page itself, see src/lib/pageWords.ts) and links to the other pages. Visitors with scripts never see it.
 // The titles and headlines must be the ones the pages show themselves; scripts/test-public-pages.mjs checks that.
 import { putWords, safe } from "./pageWords.ts";
+import { webLinkOn } from "./webLinkConfig.ts";
 import { websiteCheckOn } from "./websiteCheckConfig.ts";
 
 export type PublicPage = { path: string; title: string; heading: string; description: string };
@@ -12,6 +13,7 @@ export const publicPages: PublicPage[] = [
   { path: "/examples", title: "Example websites | Terium Web", heading: "Example websites", description: "See what a website built and managed by Terium Web could look like." },
   { path: "/why", title: "Why Terium | Terium Web", heading: "Why Terium", description: "Six reasons to let Terium build and look after your website, what we never promise, and when we are not the right choice." },
   ...(websiteCheckOn ? [{ path: "/website-check", title: "Check your website for free | Terium Web", heading: "Check your website", description: "Type your web address and get a short list in plain words: what is fine, what to fix, and how." }] : []),
+  ...(webLinkOn ? [{ path: "/web-link", title: "Web Link: one page for every company on the job | Terium", heading: "Terium Web Link", description: "One shared page for every company on the same job: what has to arrive, who has to show up, what is late and what that holds up." }] : []),
   { path: "/about", title: "About Terium Web | Terium Web", heading: "About Terium Web", description: "Terium Web builds and looks after premium websites for businesses, and keeps them part of an active system after launch." },
   { path: "/contact", title: "Contact | Terium Web", heading: "Contact", description: "Questions, privacy requests, or want to talk about your website? Email us." },
   { path: "/privacy", title: "Privacy Policy | Terium Web", heading: "Privacy Policy", description: "This page explains, in plain words, what Terium Web collects, why, who helps us handle it, and the choices you have." },

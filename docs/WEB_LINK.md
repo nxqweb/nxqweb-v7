@@ -11,8 +11,8 @@ One shared page for every company on the same job: materials, crews, deadlines. 
 | 5a. Signing for deliveries, questions, changes both sides agree to | built 2026-12-30, switched off |
 | 5b. Daily log and fix list | built 2026-12-30, switched off |
 | 5c. Papers and photos | later, only after the upload check is proven on staging |
-| 6. Numbers, Monday summary, a page that explains it | next |
-| 7. A whole made-up job from start to end | last |
+| 6. Numbers, one week on one page, a page that explains it | built 2026-12-30, switched off |
+| 7. A whole made-up job from start to end | next, the last one |
 
 ## Who sees what
 
@@ -39,9 +39,9 @@ The test (`docs/drafts/migrations/92_web_link.test.sql`) puts a marker on every 
 
 ## The pages
 
-`/link` (jobs), `/link/company`, `/link/plan`, `/link/join`, and per job `/link/job/<id>` with today, materials, companies, schedule, questions, fixes, log and changes. On a phone the row at the bottom holds five; what does not fit is behind More. Shell and addresses: `src/pages/WebLink.tsx`. Screens: `src/components/weblink/`. Everything that thinks (what is late, arrival, three weeks ahead, which button a company gets): `src/lib/webLink.ts`. The way to the database: `src/lib/webLinkApi.ts`.
+`/link` (jobs), `/link/company`, `/link/plan`, `/link/join`, and per job `/link/job/<id>` with today, materials, companies, schedule, questions, fixes, log, numbers, week and changes. `/web-link` explains it to everybody. On a phone the row at the bottom holds five; what does not fit is behind More. Shell and addresses: `src/pages/WebLink.tsx`. Screens: `src/components/weblink/`. Everything that thinks (what is late, arrival, three weeks ahead, which button a company gets): `src/lib/webLink.ts`. The way to the database: `src/lib/webLinkApi.ts`.
 
-- With the switch off, `/link` is a page that does not exist, and nothing links to it.
+- With the switch off, `/link` and `/web-link` are pages that do not exist, and nothing links to them.
 - The pages only leave out buttons that would be refused. The database decides.
 - A form that is open while somebody else saves takes in their news and keeps what was typed.
 - An arrival worked out from the distance always says "estimate". A time somebody typed is never replaced.
@@ -92,6 +92,26 @@ The test (`docs/drafts/migrations/92_web_link.test.sql`) puts a marker on every 
 - The company running the job reads who had work planned on a day and handed nothing in.
 - It does not replace an accident report or anything else the law asks for.
 
+## Numbers
+
+`/link/job/<id>/numbers`, for the company running the job and for partners. Suppliers and viewers have no such page and get nothing for it from the database. Everything is counted from what that company sees on the job anyway (`src/lib/webLinkNumbers.ts`), so two companies can read different numbers. No number is about a person.
+
+- **Came as promised** counts from the day that was promised first, or the day it was needed if nobody promised one. A supplier can't get on time by moving the promise. What is still out after that day counts as late. Under three deliveries the page says that it is too few to judge.
+- **The first day** (`nxq_link_first`) is free to change while the job is only planned and for one day after somebody typed it. Then it stands. Saying "running late" is never planning. When a line is opened to more companies it starts new, so nobody reads a day from the time it was private. Who gets it: for a delivery only those who may talk about that delivery, for a promised day the company the material belongs to and the one running the job, for a date the one running the job and the partners.
+- **Hours lost** come from handed-in log pages the company may read (`link_weeks`, the last 26 weeks). The hours of all companies are added up.
+- Changes in money are only the ones that company agreed to itself.
+
+## One week on one page
+
+`/link/job/<id>/week`: a week to read, print or save as PDF. On Monday and Tuesday the start of the job points to the last one. **Nothing is sent and nothing is kept**, the words on top included.
+
+- **For our own company:** everything that company reads, also what is late.
+- **For somebody else:** only what is shared with the whole job. Company names, lateness, money, questions, the fix list and safety are left out, and the page says so, so the company tells its client about a delay itself.
+
+## The page that explains it
+
+`/web-link` (`src/pages/PublicWebLink.tsx`, words in `src/lib/aboutWebLink.ts`). Two examples to press: a late load worked out by the same code as on a real job, and five lines seen through four pairs of eyes. No price, nothing about government work. `scripts/test-web-link-page.mjs` ties every claim to the code behind it: whoever takes a feature away has to change the page too.
+
 ## Buying it
 
 A company needs no website and is no client in our lists: `public.clients` never hears of it. The company running a job needs a plan, everyone it invites is free. A plan is only a number: how many jobs it may run at the same time.
@@ -116,7 +136,7 @@ No tracking of a truck, a phone or a person, and nobody's email is read. Distanc
 ## Opening it, each step its own yes
 
 1. Draft 92. Afterwards it is off and every company may run 0 jobs.
-2. `webLinkOn` to true, with a site publish.
+2. `webLinkOn` to true, with a site publish. This opens `/link` and `/web-link` and the links to them on the home page and at the bottom of the public pages.
 3. The owner turns it on at `/owner/web-link` and answers the companies that ask. Joining somebody else's job is always free.
 4. For the emails about it: the next functions deploy (`_shared/notification-email.ts`).
 
@@ -124,6 +144,6 @@ No tracking of a truck, a phone or a person, and nobody's email is read. Distanc
 
 - `delete_my_data` (draft 64) does not close a company here yet.
 - The step "check your email" after signing up was not tried: the local copy confirms by itself.
-- Never tried on a real phone. Only tried on a local database. Never tried with a real Stripe payment. Files and photos are not part of it yet, also not at the fix list and the daily log.
+- Never tried on a real phone. Only tried on a local database. Never tried with a real Stripe payment. The week was printed to a PDF by the test browser, never on a real printer. Files and photos are not part of it yet, also not at the fix list and the daily log.
 - A company can't delete itself yet. The terms and privacy texts about Web Link show once it is on, and still wait for a lawyer like the rest of those pages.
 - No word on any page may say or hint that it is approved for government work.

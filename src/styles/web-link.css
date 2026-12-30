@@ -209,3 +209,57 @@ body[data-nxq-theme="light"] { --wl: #14538f; --wl-soft: rgba(20, 83, 143, .12);
 .wl-head > .wl-pick-day { display: flex; flex: 1 1 100%; flex-wrap: wrap; align-items: end; margin: 0; }
 .wl-pick-day > .wl-field { flex: 0 1 220px; }
 @media (min-width: 761px) { .wl-bar .portal-tab.wl-tab-more { display: none; } }
+/* Ten tabs: on a tablet the row needs the room of the mark, on a small one the room of the company name too. */
+@media (min-width: 761px) and (max-width: 1180px) {
+  .wl-bar:has(.wl-tab-more) .wl-mark { display: none; }
+  .wl-bar:has(.wl-tab-more) .portal-bar-brand { max-width: 220px; }
+}
+@media (min-width: 761px) and (max-width: 980px) {
+  .wl-bar:has(.wl-tab-more) .wl-bar-name { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
+  .wl-bar.portal-bar-client:has(.portal-tab.wl-tab-more) .portal-tab { padding-inline: 8px; }
+}
+@media (min-width: 761px) and (max-width: 860px) { .wl-bar.portal-bar-client:has(.portal-tab.wl-tab-more) .portal-tab { padding-inline: 5px; font-size: .92rem; } }
+/* Numbers, and one week on one page. */
+.wl-tile strong.is-words { font-size: 1.35rem; line-height: 1.25; }
+.wl-number-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; padding: 12px 0; overflow-wrap: anywhere; }
+.wl-number-row > span:first-child { flex: 1 1 240px; min-width: 0; }
+.wl-number-row :is(strong, small) { display: block; }
+.wl-number-row small, .wl-week-row small { color: var(--ink-2); font-size: .9rem; }
+.wl-number-row > b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.wl-week-row { display: grid; grid-template-columns: 150px minmax(60px, 1fr) 110px 110px; align-items: center; gap: 4px 16px; min-height: 44px; }
+.wl-week-row :is(strong, small) { font-variant-numeric: tabular-nums; text-align: right; }
+.wl-week-bar { height: 12px; }
+.wl-week-bar > span { display: block; height: 100%; border-radius: 0 4px 4px 0; background: var(--wl); }
+.wl-report :is(h2, h3, h4, p) { margin: 0; }
+.wl-report > * + * { margin-top: 18px; }
+.wl-report h2 { font-size: 1.5rem; }
+.wl-report h3 { padding-bottom: 6px; border-bottom: 1px solid var(--line); font-size: 1.05rem; }
+.wl-report h4 { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: .95rem; }
+.wl-report h4 span, .wl-report small, .wl-report header p { color: var(--ink-2); font-size: .9rem; font-weight: 400; }
+.wl-report ul { margin: 0; padding: 0; list-style: none; }
+.wl-report li, .wl-report-day { padding: 8px 0; overflow-wrap: anywhere; }
+.wl-report li strong { font-weight: 600; }
+.wl-report :is(li, .wl-report-day p) small { display: block; }
+.wl-report-words { padding: 12px 16px; border-radius: var(--radius-m); background: var(--wl-soft); white-space: pre-line; overflow-wrap: anywhere; }
+@media (max-width: 760px) {
+  .wl-week-row { grid-template-columns: minmax(0, 1fr) auto; padding: 10px 0; }
+  .wl-week-row > .wl-week-bar { grid-column: 1 / -1; grid-row: 2; }
+  .wl-week-row > small { grid-column: 1 / -1; text-align: left; }
+  .wl-week-row > small:empty { display: none; }
+  .wl-week-bar:has(> span[style*="width: 0%"]) { display: none; }
+}
+@media print {
+  .portal-shell .wl-report.panel { margin: 0; padding: 0; border: 0; background: none; box-shadow: none; color: #000; font-size: 10.5pt; }
+  .wl-report > * + * { margin-top: 10pt; }
+  .wl-report :is(li, .wl-report-day) { padding: 3pt 0; break-inside: avoid; }
+  .wl-report h3 { break-after: avoid; }
+  .wl-report .wl-chip { padding: 0 4pt; border: 1px solid #000; background: none; color: #000; }
+  /* A normal week fits on one sheet: paper sizes instead of screen sizes, what belongs to a line stays beside it. */
+  .wl-report h2 { font-size: 15pt; }
+  .wl-report h3 { padding-bottom: 2pt; font-size: 11pt; }
+  .wl-report :is(h4, li, p) { font-size: 9.5pt; line-height: 1.35; }
+  .wl-report :is(h4 span, small, header p) { font-size: 9pt; color: #333; }
+  .wl-report :is(li, .wl-report-day p) small { display: inline; margin-left: 6pt; }
+  .wl-report-words { padding: 6pt 8pt; }
+  .nxq-page, .portal-shell { padding: 0 !important; }
+}

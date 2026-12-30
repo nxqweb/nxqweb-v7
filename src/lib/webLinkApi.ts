@@ -1,5 +1,5 @@
 // Web Link's way to the database: the link_ functions of draft 92. Their refusals are written for people, so they are shown as they are.
-import type { LinkDays, LinkEvent, LinkFixTalk, LinkJob, LinkJobRow, LinkKind, LinkMe } from "./webLink.ts";
+import type { LinkDays, LinkEvent, LinkFixTalk, LinkJob, LinkJobRow, LinkKind, LinkMe, LinkWeek } from "./webLink.ts";
 import type { LinkPlan, OwnerLinkView } from "./webLinkPlan.ts";
 
 export type LinkAnswer<T> = { ok: true; value: T } | { ok: false; message: string; hint: string };
@@ -7,7 +7,7 @@ type Failure = { code?: string; message: string; hint?: string | null };
 type Db = { rpc: (name: string, args?: Record<string, unknown>) => PromiseLike<{ data: unknown; error: Failure | null }> };
 const failed = "That did not work right now. Nothing was changed. Please try again.";
 const notLoaded = "This could not be loaded right now. Check your connection and try again.";
-const reads = new Set(["link_me", "link_jobs", "link_job", "link_history", "link_days", "link_read_invite", "link_plan", "owner_link", "owner_link_waiting"]);
+const reads = new Set(["link_me", "link_jobs", "link_job", "link_history", "link_days", "link_weeks", "link_read_invite", "link_plan", "owner_link", "owner_link_waiting"]);
 
 const isObject = (value: unknown): value is Record<string, unknown> => Boolean(value) && typeof value === "object" && !Array.isArray(value);
 /** null when the answer is not a job, so a broken answer never looks like an empty job. */
@@ -67,6 +67,7 @@ export function createLinkApi(client: Db) {
     fix: (job: string, seat: string, details: Record<string, unknown>) => ask("link_fix", { target_job: job, to_seat: seat, details }, id),
     fixSay: (job: string, target: string, seen: number, says: LinkFixTalk["says"], words: string, day: string | null = null) => ask("link_fix_say", { target_job: job, target_fix: target, seen, says, words: words || null, new_day: day }, done),
     days: (job: string, until: string | null) => ask("link_days", { target_job: job, until }, readDays),
+    weeks: (job: string) => ask("link_weeks", { target_job: job }, list<LinkWeek>),
     saveDay: (job: string, day: string, details: Record<string, unknown>, handIn: boolean) => ask("link_save_day", { target_job: job, target_day: day, details, hand_in: handIn }, id),
     dayBack: (job: string, page: string) => ask("link_day_back", { target_job: job, target_page: page }, done),
     addToDay: (job: string, page: string, words: string) => ask("link_add_to_day", { target_job: job, target_page: page, words }, done),

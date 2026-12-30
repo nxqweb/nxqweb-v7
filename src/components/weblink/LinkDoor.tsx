@@ -56,6 +56,7 @@ export function LinkDoor({ invited, onIn }: { invited: boolean; onIn: () => void
           {mode === "new" ? <p className="auth-note">A login costs nothing, and no website is needed.{termsVersion() ? null : <> How we work and handle your data: <a href="/terms">Terms</a> and <a href="/privacy">Privacy</a>.</>}</p> : null}
           <p className="auth-note">{mode === "new" ? "Already have a login?" : "New here?"} <button className="icon-btn" onClick={() => { setMode(mode === "new" ? "in" : "new"); setError(""); }} type="button">{mode === "new" ? "Log in" : "Make a login"}</button></p>
           {mode === "in" ? <p className="auth-note"><a href="/portal/forgot-password">Forgot your password?</a></p> : null}
+          {invited ? null : <p className="auth-note"><a href="/web-link">What is Web Link?</a></p>}
         </form>
       )}
     </section></main>

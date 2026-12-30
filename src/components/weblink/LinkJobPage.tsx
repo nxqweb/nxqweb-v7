@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { MapPin, RefreshCw } from "lucide-react";
 import { dayOf, jobHref, jobWords, lateChain, sideWords, spanWords, tabsFor, type LinkJob, type LinkTab } from "../../lib/webLink";
 import type { LinkApi } from "../../lib/webLinkApi";
+import { summaryDue } from "../../lib/webLinkNumbers";
 import { JobForm } from "./LinkJobs";
 import { AsksWaiting, LinkAsks } from "./LinkAsks";
 import { LinkChanges } from "./LinkChanges";
@@ -11,12 +12,14 @@ import { LateNews } from "./LinkLate";
 import { LinkLog } from "./LinkLog";
 import { LinkMaterials } from "./LinkMaterials";
 import { LinkMore } from "./LinkMore";
+import { LinkNumbers } from "./LinkNumbers";
 import { LinkSchedule } from "./LinkSchedule";
 import { LinkToday } from "./LinkToday";
+import { LinkWeekPage } from "./LinkWeekPage";
 import { useGo } from "./linkGo";
 import { GoLink } from "./linkParts";
 
-const tabNames: Record<LinkTab, string> = { today: "Today", materials: "Materials", companies: "Companies and crews", schedule: "Schedule", questions: "Questions and changes", fixes: "Fix list", log: "Daily log", changes: "What changed", more: "More" };
+const tabNames: Record<LinkTab, string> = { today: "Today", materials: "Materials", companies: "Companies and crews", schedule: "Schedule", questions: "Questions and changes", fixes: "Fix list", log: "Daily log", numbers: "Numbers", week: "One week on one page", changes: "What changed", more: "More" };
 
 /** One job. The answer of the database holds exactly what this company may see; every part below draws from it. */
 export function LinkJobPage({ api, id, tab, onSeen }: { api: LinkApi; id: string; tab: LinkTab; onSeen: (job: LinkJob | null) => void }) {
@@ -60,7 +63,7 @@ export function LinkJobPage({ api, id, tab, onSeen }: { api: LinkApi; id: string
   const parts = { api, chain, job, now, open, onChanged: changed, onStale: load };
   return (
     <section className="portal-shell" data-testid="wl-job">
-      <header className="wl-job-head">
+      <header className={`wl-job-head${here === "week" ? " no-print" : ""}`}>
         <div><h1>{job.job.name}</h1><p className="subtle">{job.job.place ? <><MapPin aria-hidden="true" size={16} /> {job.job.place} · </> : null}{jobWords[job.job.status]}{job.job.starts_on || job.job.ends_on ? `, ${spanWords(job.job.starts_on, job.job.ends_on, dayOf(now))}` : ""} · {sideWords[job.seat.side].you}</p></div>
         <div className="client-control-row">{job.seat.side === "runner" && job.seat.lead && !changing ? <button className="icon-btn" onClick={() => setChanging(true)} type="button">Change the job</button> : null}<button className="icon-btn" disabled={busy} onClick={() => void load()} type="button"><RefreshCw aria-hidden="true" size={16} /> Refresh</button></div>
       </header>
@@ -68,8 +71,9 @@ export function LinkJobPage({ api, id, tab, onSeen }: { api: LinkApi; id: string
       {error ? <div className="auth-error" role="alert">{error.message}</div> : null}
       <div aria-live="polite" className="wl-said" role="status">{said ? <div className="auth-success" data-testid="wl-said">{said}</div> : null}</div>
       {here === allowed[0] ? <><AsksWaiting job={job} now={now} /><FixesWaiting job={job} now={now} /><LateNews {...parts} /></> : null}
-      {here === "today" ? <LinkToday chain={chain} job={job} now={now} /> : here === "materials" ? <LinkMaterials {...parts} /> : here === "companies" ? <LinkCrews {...parts} onLeft={() => go("/link")} /> : here === "schedule" ? <LinkSchedule {...parts} /> : here === "questions" ? <LinkAsks {...parts} /> : here === "fixes" ? <LinkFixes {...parts} /> : here === "log" ? <LinkLog api={api} job={job} now={now} onChanged={changed} /> : here === "more" ? <LinkMore job={job} /> : <LinkChanges api={api} job={job} now={now} />}
-      {here !== "changes" && here !== "more" && allowed.includes("changes") ? <p className="wl-foot"><GoLink className="icon-btn" to={jobHref(id, "changes")}>{tabNames.changes}</GoLink></p> : null}
+      {here === "today" && allowed.includes("week") && summaryDue(job, now) ? <p className="notice-card wl-week-ready" data-testid="wl-week-ready">Last week is on one page: <GoLink to={jobHref(id, "week")}>read it, print it or hand it out</GoLink>.</p> : null}
+      {here === "today" ? <LinkToday chain={chain} job={job} now={now} /> : here === "materials" ? <LinkMaterials {...parts} /> : here === "companies" ? <LinkCrews {...parts} onLeft={() => go("/link")} /> : here === "schedule" ? <LinkSchedule {...parts} /> : here === "questions" ? <LinkAsks {...parts} /> : here === "fixes" ? <LinkFixes {...parts} /> : here === "log" ? <LinkLog api={api} job={job} now={now} onChanged={changed} /> : here === "numbers" ? <LinkNumbers api={api} job={job} now={now} /> : here === "week" ? <LinkWeekPage api={api} job={job} now={now} /> : here === "more" ? <LinkMore job={job} /> : <LinkChanges api={api} job={job} now={now} />}
+      {here !== "changes" && here !== "more" && here !== "week" && allowed.includes("changes") ? <p className="wl-foot"><GoLink className="icon-btn" to={jobHref(id, "changes")}>{tabNames.changes}</GoLink></p> : null}
     </section>
   );
 }

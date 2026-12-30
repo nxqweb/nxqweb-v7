@@ -10,6 +10,7 @@
 --     supplier only the materials it was named for, and only the lines it needs to bring them
 --     viewer   the job itself and shared deadlines, nothing to change
 --   Each item says who may see it: 'job' (everybody but suppliers and viewers), 'runner' (own company and the one that runs the job) or 'own' (own company only).
+--   The first planned day of a delivery or a date (for the numbers) goes only to those named in docs/WEB_LINK.md, never to a viewer, and starts new when a line is opened to more companies.
 --   Private notes and costs are in a table of their own and only ever go to the company that wrote them, also when the item is shared.
 --   Something to fix is read by the two companies it is between and by the one that runs the job, never by the other partners. A page of the daily log is the company's own until it is handed in; what it says about safety goes no further than the one that runs the job.
 --   Another company's supplier is not named to the other partners, also not in the record or in a late message.
@@ -100,7 +101,7 @@ create table if not exists public.link_materials (
   name text not null check (length(btrim(name)) between 1 and 160 and name !~ '[<>]'),
   amount text check (length(amount) <= 80 and amount !~ '[<>]'),
   supplier_id uuid references public.link_seats(id) on delete set null,
-  needed_by date, promised_for date,
+  needed_by date, promised_for date, first_promised date, first_set_at timestamptz, -- first_*: the day as first planned, for the numbers. What counts as planning is decided in nxq_link_first
   status text not null default 'needed' check (status in ('needed', 'ordered', 'making', 'on_the_way', 'on_site', 'used', 'returned')),
   left_from text check (length(left_from) <= 160 and left_from !~ '[<>]'), left_at timestamptz, miles numeric(7, 1) check (miles between 0 and 20000),
   arrives_at timestamptz, arrives_guess boolean not null default false, -- true = worked out from the distance, false = somebody typed it
@@ -120,6 +121,7 @@ create table if not exists public.link_work (
   status text not null default 'planned' check (status in ('planned', 'here', 'waiting', 'done')),
   waits_for uuid references public.link_materials(id) on delete set null,
   after_id uuid references public.link_work(id) on delete set null, due_id uuid, -- starts after this work; has to be ready for this date
+  done_at timestamptz,
   version integer not null default 1, created_at timestamptz not null default now(), updated_at timestamptz not null default now(),
   check (ends_on >= starts_on), check (after_id <> id)
 );
@@ -135,7 +137,7 @@ create table if not exists public.link_deadlines (
   company_id uuid not null references public.link_companies(id) on delete cascade,
   seen_by text not null default 'job' check (seen_by in ('job', 'runner', 'own')),
   name text not null check (length(btrim(name)) between 1 and 160 and name !~ '[<>]'),
-  due_on date not null, done_on date, after_id uuid references public.link_deadlines(id) on delete set null,
+  due_on date not null, done_on date, first_due date, first_set_at timestamptz, after_id uuid references public.link_deadlines(id) on delete set null,
   version integer not null default 1, created_at timestamptz not null default now(), updated_at timestamptz not null default now(),
   check (after_id <> id)
 );
@@ -168,6 +170,7 @@ create table if not exists public.link_deliveries (
   more_comes boolean not null default false, rest_on date, -- the rest is still to come, and when
   short boolean not null default false, damaged boolean not null default false, wrong boolean not null default false, words text check (length(words) <= 1000),
   answer text check (length(answer) <= 1000), answer_agrees boolean, answered_name text, answered_at timestamptz, settled_name text, settled_at timestamptz,
+  promised_on date, needed_on date, -- the two days as they stood when it came: moving them later does not make a delivery better or worse
   was jsonb not null, -- the line before, for taking it back
   check (not (short or damaged or wrong) or length(btrim(words)) > 0), check (rest_on is null or more_comes)
 );
@@ -587,14 +590,14 @@ begin
     'materials', (select coalesce(jsonb_agg(public.nxq_link_show_material(seat, m) order by m.needed_by nulls last, m.created_at, m.id), '[]'::jsonb)
       from (select * from public.link_materials x where x.job_id = target_job and public.nxq_link_sees(seat, 'material', x.company_id, x.seen_by, x.supplier_id) order by x.needed_by nulls last, x.created_at, x.id limit 3000) m),
     'work', (select coalesce(jsonb_agg(jsonb_build_object('id', w.id, 'company', public.nxq_link_company_name(w.job_id, w.company_id), 'mine', w.company_id = seat.company_id, 'seen_by', w.seen_by, 'name', w.name, 'people', w.people,
-          'starts_on', w.starts_on, 'ends_on', w.ends_on, 'status', w.status, 'version', w.version,
+          'starts_on', w.starts_on, 'ends_on', w.ends_on, 'status', w.status, 'done_at', w.done_at, 'version', w.version,
           'waits_for', (select m.id from public.link_materials m where m.id = w.waits_for and public.nxq_link_sees(seat, 'material', m.company_id, m.seen_by, m.supplier_id)),
           'after_id', (select a.id from public.link_work a where a.id = w.after_id and public.nxq_link_sees(seat, 'work', a.company_id, a.seen_by)),
           'due_id', (select d.id from public.link_deadlines d where d.id = w.due_id and public.nxq_link_sees(seat, 'deadline', d.company_id, d.seen_by))) || public.nxq_link_my_note(seat.company_id, w.id)
         order by w.starts_on nulls last, w.created_at, w.id), '[]'::jsonb)
       from (select * from public.link_work x where x.job_id = target_job and public.nxq_link_sees(seat, 'work', x.company_id, x.seen_by) order by x.starts_on nulls last, x.created_at, x.id limit 1000) w),
     'deadlines', (select coalesce(jsonb_agg(jsonb_build_object('id', d.id, 'company', case when seat.side = 'viewer' then null else public.nxq_link_company_name(d.job_id, d.company_id) end, 'mine', d.company_id = seat.company_id, 'seen_by', d.seen_by, 'name', d.name,
-          'due_on', d.due_on, 'done_on', d.done_on, 'version', d.version,
+          'due_on', d.due_on, 'done_on', d.done_on, 'first_due', case when seat.side in ('runner', 'partner') then d.first_due end, 'version', d.version,
           'after_id', (select a.id from public.link_deadlines a where a.id = d.after_id and public.nxq_link_sees(seat, 'deadline', a.company_id, a.seen_by))) || public.nxq_link_my_note(seat.company_id, d.id)
         order by d.due_on, d.created_at, d.id), '[]'::jsonb)
       from (select * from public.link_deadlines x where x.job_id = target_job and public.nxq_link_sees(seat, 'deadline', x.company_id, x.seen_by) order by x.due_on, x.created_at, x.id limit 1000) d),
@@ -661,7 +664,7 @@ $$;
 create or replace function public.nxq_link_came(seat public.link_seats, m public.link_materials)
 returns jsonb language sql stable security definer set search_path = public as $$
   select coalesce((select jsonb_build_object('came', jsonb_agg(jsonb_build_object('id', d.id, 'came_at', d.came_at, 'got', d.got, 'more_comes', d.more_comes, 'rest_on', d.rest_on)
-      || case when seat.side = 'runner' or m.company_id = seat.company_id or m.supplier_id = seat.id then jsonb_build_object('company', public.nxq_link_company_name(d.job_id, d.company_id), 'mine', d.company_id is not distinct from seat.company_id, 'signed_name', d.signed_name, 'signed_at', d.signed_at, 'ticket', d.ticket,
+      || case when seat.side = 'runner' or m.company_id = seat.company_id or m.supplier_id = seat.id then jsonb_build_object('company', public.nxq_link_company_name(d.job_id, d.company_id), 'mine', d.company_id is not distinct from seat.company_id, 'signed_name', d.signed_name, 'signed_at', d.signed_at, 'ticket', d.ticket, 'promised_on', d.promised_on, 'needed_on', d.needed_on,
         'short', d.short, 'damaged', d.damaged, 'wrong', d.wrong, 'words', d.words, 'answer', d.answer, 'answer_agrees', d.answer_agrees, 'answered_name', d.answered_name, 'answered_at', d.answered_at, 'settled_name', d.settled_name, 'settled_at', d.settled_at) else '{}'::jsonb end
     order by d.signed_at desc, d.id)) from public.link_deliveries d where d.material_id = m.id having count(*) > 0), '{}'::jsonb);
 $$;
@@ -705,8 +708,17 @@ returns jsonb language sql stable security definer set search_path = public as $
       'promised_for', m.promised_for, 'status', m.status, 'left_from', m.left_from, 'left_at', m.left_at, 'miles', m.miles, 'arrives_at', m.arrives_at, 'arrives_guess', m.arrives_guess, 'spot', m.spot, 'version', m.version)
     || case when seat.side = 'supplier' then '{}'::jsonb else jsonb_build_object('seen_by', m.seen_by,
       'supplier_id', case when seat.side = 'runner' or m.company_id = seat.company_id or m.supplier_id = seat.id then m.supplier_id end,
+      'first_promised', case when seat.side = 'runner' or m.company_id = seat.company_id then m.first_promised end,
       'holds_up', (select w.id from public.link_work w where w.id = m.holds_up and public.nxq_link_sees(seat, 'work', w.company_id, w.seen_by))) end
     || public.nxq_link_my_note(seat.company_id, m.id) || public.nxq_link_came(seat, m);
+$$;
+
+-- The day as first planned. Changing it is still planning before the job starts, for one day after it was typed, and when the line is opened to more companies (they never learn what it was before). After that it stands, and the numbers count from it.
+-- "Running late" is never planning: link_say_late puts the first day back.
+create or replace function public.nxq_link_first(target_job uuid, first_day date, set_at timestamptz, new_day date, anew boolean, out day date, out set_at_now timestamptz)
+language sql stable security definer set search_path = public as $$
+  select case when p.planning then new_day else first_day end, case when p.planning then case when new_day is null then null when anew or set_at is null then now() else set_at end else set_at end
+  from (select anew or first_day is null or set_at > now() - interval '1 day' or exists (select 1 from public.link_jobs j where j.id = target_job and (j.status = 'planned' or j.starts_on > current_date)) as planning) p;
 $$;
 
 -- ---- Saving a line: materials, work and deadlines ----
@@ -716,7 +728,7 @@ returns uuid language plpgsql security definer set search_path = public as $$
 #variable_conflict use_column
 declare
   seat public.link_seats%rowtype := public.nxq_link_seat(target_job); k text := link_save.kind; given jsonb; keys text[]; old_row jsonb; new_row jsonb; item uuid := coalesce(target_item, gen_random_uuid());
-  om public.link_materials%rowtype; ow public.link_work%rowtype; od public.link_deadlines%rowtype; owner uuid; old_seen text; now_seen text; ref uuid; bringer boolean := false; order_of text[] := array['own', 'runner', 'job'];
+  om public.link_materials%rowtype; ow public.link_work%rowtype; od public.link_deadlines%rowtype; owner uuid; old_seen text; now_seen text; ref uuid; bringer boolean := false; order_of text[] := array['own', 'runner', 'job']; wider boolean;
 begin
   if k is null or k not in ('material', 'work', 'deadline') then raise exception 'This is not something to save here.'; end if;
   if seat.side = 'viewer' or (seat.side = 'supplier' and (k <> 'material' or target_item is null)) then raise insufficient_privilege using message = 'Your company can only look at this.', hint = 'link_not_allowed'; end if;
@@ -766,20 +778,24 @@ begin
 
     if k = 'material' then
       if target_item is null then om.id := item; om.job_id := target_job; om.company_id := owner; om.seen_by := 'job'; om.status := 'needed'; om.arrives_guess := false; om.version := 0; om.created_at := now(); end if;
-      om := jsonb_populate_record(om, given); om.version := om.version + 1; om.updated_at := now(); new_row := to_jsonb(om); now_seen := om.seen_by;
+      om := jsonb_populate_record(om, given); om.version := om.version + 1; om.updated_at := now(); now_seen := om.seen_by; wider := array_position(order_of, now_seen) > array_position(order_of, old_seen);
+      if wider or om.promised_for is distinct from (old_row->>'promised_for')::date then select f.day, f.set_at_now into om.first_promised, om.first_set_at from public.nxq_link_first(target_job, om.first_promised, om.first_set_at, om.promised_for, wider) f; end if;
+      new_row := to_jsonb(om);
       if target_item is null then insert into public.link_materials select om.*;
-      else update public.link_materials x set (name, amount, supplier_id, needed_by, promised_for, status, left_from, left_at, miles, arrives_at, arrives_guess, spot, holds_up, seen_by, version, updated_at)
-        = (om.name, om.amount, om.supplier_id, om.needed_by, om.promised_for, om.status, om.left_from, om.left_at, om.miles, om.arrives_at, om.arrives_guess, om.spot, om.holds_up, om.seen_by, om.version, om.updated_at) where x.id = item; end if;
+      else update public.link_materials x set (name, amount, supplier_id, needed_by, promised_for, status, left_from, left_at, miles, arrives_at, arrives_guess, spot, holds_up, seen_by, first_promised, first_set_at, version, updated_at)
+        = (om.name, om.amount, om.supplier_id, om.needed_by, om.promised_for, om.status, om.left_from, om.left_at, om.miles, om.arrives_at, om.arrives_guess, om.spot, om.holds_up, om.seen_by, om.first_promised, om.first_set_at, om.version, om.updated_at) where x.id = item; end if;
     elsif k = 'work' then
       if target_item is null then ow.id := item; ow.job_id := target_job; ow.company_id := owner; ow.seen_by := 'job'; ow.status := 'planned'; ow.version := 0; ow.created_at := now(); end if;
-      ow := jsonb_populate_record(ow, given); ow.version := ow.version + 1; ow.updated_at := now(); new_row := to_jsonb(ow); now_seen := ow.seen_by;
+      ow := jsonb_populate_record(ow, given); ow.version := ow.version + 1; ow.updated_at := now(); ow.done_at := case when ow.status = 'done' then coalesce(ow.done_at, now()) end; new_row := to_jsonb(ow); now_seen := ow.seen_by;
       if target_item is null then insert into public.link_work select ow.*;
-      else update public.link_work x set (name, people, starts_on, ends_on, status, waits_for, after_id, due_id, seen_by, version, updated_at) = (ow.name, ow.people, ow.starts_on, ow.ends_on, ow.status, ow.waits_for, ow.after_id, ow.due_id, ow.seen_by, ow.version, ow.updated_at) where x.id = item; end if;
+      else update public.link_work x set (name, people, starts_on, ends_on, status, waits_for, after_id, due_id, seen_by, done_at, version, updated_at) = (ow.name, ow.people, ow.starts_on, ow.ends_on, ow.status, ow.waits_for, ow.after_id, ow.due_id, ow.seen_by, ow.done_at, ow.version, ow.updated_at) where x.id = item; end if;
     else
       if target_item is null then od.id := item; od.job_id := target_job; od.company_id := owner; od.seen_by := 'job'; od.version := 0; od.created_at := now(); end if;
-      od := jsonb_populate_record(od, given); od.version := od.version + 1; od.updated_at := now(); new_row := to_jsonb(od); now_seen := od.seen_by;
+      od := jsonb_populate_record(od, given); od.version := od.version + 1; od.updated_at := now(); now_seen := od.seen_by; wider := array_position(order_of, now_seen) > array_position(order_of, old_seen);
+      if wider or od.due_on is distinct from (old_row->>'due_on')::date then select f.day, f.set_at_now into od.first_due, od.first_set_at from public.nxq_link_first(target_job, od.first_due, od.first_set_at, od.due_on, wider) f; end if;
+      new_row := to_jsonb(od);
       if target_item is null then insert into public.link_deadlines select od.*;
-      else update public.link_deadlines x set (name, due_on, done_on, after_id, seen_by, version, updated_at) = (od.name, od.due_on, od.done_on, od.after_id, od.seen_by, od.version, od.updated_at) where x.id = item; end if;
+      else update public.link_deadlines x set (name, due_on, done_on, after_id, seen_by, first_due, first_set_at, version, updated_at) = (od.name, od.due_on, od.done_on, od.after_id, od.seen_by, od.first_due, od.first_set_at, od.version, od.updated_at) where x.id = item; end if;
     end if;
   exception when check_violation or not_null_violation or invalid_text_representation or invalid_datetime_format or datetime_field_overflow or numeric_value_out_of_range or string_data_right_truncation then
     raise exception 'Please check the name, the dates and the numbers.';
@@ -843,6 +859,8 @@ begin
   perform public.link_save(k, target_job, target_item, case when is_open then details - days - 'arrives_guess' else details end);
   select case k when 'material' then (select to_jsonb(m) from public.link_materials m where m.id = target_item) when 'work' then (select to_jsonb(w) from public.link_work w where w.id = target_item) else (select to_jsonb(d) from public.link_deadlines d where d.id = target_item) end into after_row;
   if not is_open and not public.nxq_link_later((select jsonb_object_agg(d, before_row->d) from unnest(days) d), after_row) then raise exception 'This is not later than before. Use "Change" for an earlier day.'; end if;
+  if k = 'material' then update public.link_materials m set first_promised = (before_row->>'first_promised')::date, first_set_at = (before_row->>'first_set_at')::timestamptz where m.id = target_item and before_row->>'first_promised' is not null;
+  elsif k = 'deadline' then update public.link_deadlines d set first_due = (before_row->>'first_due')::date, first_set_at = (before_row->>'first_set_at')::timestamptz where d.id = target_item and before_row->>'first_due' is not null; end if;
   insert into public.link_late_news(item_id, job_id, kind, company_id, was, day_open, why) values (target_item, target_job, k, seat.company_id, coalesce(first_was, (select jsonb_object_agg(d, before_row->d) from unnest(days) d)), is_open, words)
     on conflict (item_id) do update set company_id = excluded.company_id, was = excluded.was, day_open = excluded.day_open, why = excluded.why, got = '{}', said_at = clock_timestamp();
   said := case when words is null then '[]'::jsonb else jsonb_build_array(jsonb_build_object('field', 'why', 'to', words)) end || case when is_open then '[{"field": "day_open", "to": true}]'::jsonb else '[]'::jsonb end;
@@ -905,13 +923,14 @@ begin
     d.id := gen_random_uuid(); d.material_id := m.id; d.job_id := target_job; d.company_id := seat.company_id; d.signed_at := clock_timestamp(); d.signed_name := (select p.name from public.link_people p where p.user_id = auth.uid());
     d.brought_by := (select s.company_id from public.link_seats s where s.id = m.supplier_id); d.came_at := coalesce(d.came_at, now());
     d.more_comes := coalesce(d.more_comes, false); d.short := coalesce(d.short, false); d.damaged := coalesce(d.damaged, false); d.wrong := coalesce(d.wrong, false);
-    d.was := (select jsonb_object_agg(k, before_row->k) from unnest(array['status', 'promised_for', 'left_from', 'left_at', 'miles', 'arrives_at', 'arrives_guess', 'spot']) k);
+    d.was := (select jsonb_object_agg(k, before_row->k) from unnest(array['status', 'promised_for', 'first_promised', 'first_set_at', 'left_from', 'left_at', 'miles', 'arrives_at', 'arrives_guess', 'spot']) k);
+    d.promised_on := m.first_promised; d.needed_on := m.needed_by;
     if d.came_at > now() + interval '1 hour' then raise exception using errcode = 'P0001', message = 'This time is still to come. Sign when it is here.'; end if;
     if (d.short or d.damaged or d.wrong) and nullif(btrim(d.words), '') is null then raise exception using errcode = 'P0001', message = 'Say in a few words what is wrong.'; end if;
     if d.rest_on < d.came_at::date - 1 then raise exception using errcode = 'P0001', message = 'The rest cannot come before this delivery.'; end if;
     insert into public.link_deliveries select d.*;
     -- With more to come the line is open again, waiting for the rest.
-    if d.more_comes then update public.link_materials x set status = 'ordered', promised_for = d.rest_on, left_from = null, left_at = null, miles = null, arrives_at = null, arrives_guess = false, spot = place, version = x.version + 1, updated_at = now() where x.id = m.id;
+    if d.more_comes then update public.link_materials x set status = 'ordered', promised_for = d.rest_on, first_promised = d.rest_on, first_set_at = case when d.rest_on is not null then now() end, left_from = null, left_at = null, miles = null, arrives_at = null, arrives_guess = false, spot = place, version = x.version + 1, updated_at = now() where x.id = m.id;
     else update public.link_materials x set status = 'on_site', spot = place, version = x.version + 1, updated_at = now() where x.id = m.id; end if;
   exception when check_violation or not_null_violation or invalid_text_representation or invalid_datetime_format or datetime_field_overflow or string_data_right_truncation then raise exception 'Please check what you typed, without < or >.'; end;
   delete from public.link_late_news n where n.item_id = m.id;
@@ -945,7 +964,7 @@ begin
   delete from public.link_deliveries where id = d.id;
   if m.status = (case when d.more_comes then 'ordered' else 'on_site' end) then
     o := jsonb_populate_record(m, d.was);
-    update public.link_materials x set status = o.status, promised_for = o.promised_for, left_from = o.left_from, left_at = o.left_at, miles = o.miles, arrives_at = o.arrives_at, arrives_guess = o.arrives_guess, spot = o.spot where x.id = m.id;
+    update public.link_materials x set status = o.status, promised_for = o.promised_for, first_promised = o.first_promised, first_set_at = o.first_set_at, left_from = o.left_from, left_at = o.left_at, miles = o.miles, arrives_at = o.arrives_at, arrives_guess = o.arrives_guess, spot = o.spot where x.id = m.id;
   end if;
   update public.link_materials x set version = x.version + 1, updated_at = now() where x.id = m.id;
   perform public.nxq_link_log(seat, m.company_id, m.seen_by, 'material', m.id, 'unsigned', m.name);
@@ -1159,12 +1178,26 @@ begin
   select jsonb_build_object('older', (select count(*) from last) > 14, 'pages', coalesce((select jsonb_agg(jsonb_build_object('id', d.id, 'day', d.day, 'company', public.nxq_link_company_name(target_job, d.company_id), 'mine', d.company_id is not distinct from seat.company_id, 'sky', d.sky, 'temperature', d.temperature, 'people', d.people,
       'done', d.done, 'held_up', d.held_up, 'hours_lost', d.hours_lost, 'visitors', d.visitors, 'written_name', d.written_name, 'signed_name', d.signed_name, 'signed_at', d.signed_at, 'added', d.added)
       || case when seat.side = 'runner' or d.company_id = seat.company_id then jsonb_build_object('hurt', d.hurt, 'safety', d.safety) else '{}'::jsonb end
-      || case when d.company_id = seat.company_id then jsonb_build_object('seen_by', d.seen_by, 'version', d.version) else '{}'::jsonb end
+      || case when seat.side = 'runner' or d.company_id = seat.company_id then jsonb_build_object('seen_by', d.seen_by) else '{}'::jsonb end
+      || case when d.company_id = seat.company_id then jsonb_build_object('version', d.version) else '{}'::jsonb end
     order by d.day desc, d.company_id is distinct from seat.company_id, public.nxq_link_company_name(target_job, d.company_id), d.id) from seen d join picked p on p.day = d.day), '[]'::jsonb)));
 end;
 $$;
 
 -- What a company does on the job and whom to call. A company fills in its own line; the one that runs the job may say what each one does.
+-- The daily log in numbers, one row a week, for the last half year: only from pages that were handed in and that this seat may read. hours_lost and people are added up over the companies.
+create or replace function public.link_weeks(target_job uuid)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare seat public.link_seats%rowtype := public.nxq_link_seat(target_job);
+begin
+  if seat.side not in ('runner', 'partner') then return '[]'::jsonb; end if;
+  return (select coalesce(jsonb_agg(jsonb_build_object('monday', w.monday, 'days', w.days, 'pages', w.pages, 'people', w.people, 'hours_lost', w.hours_lost) order by w.monday), '[]'::jsonb)
+    from (select date_trunc('week', x.day::timestamp)::date as monday, count(distinct x.day) as days, count(*) as pages, coalesce(sum(x.people), 0) as people, coalesce(sum(x.hours_lost), 0) as hours_lost
+      from public.link_days x where x.job_id = target_job and x.signed_at is not null and x.day >= date_trunc('week', current_date::timestamp)::date - 175
+        and (x.company_id = seat.company_id or x.seen_by = 'job' or (seat.side = 'runner' and x.seen_by = 'runner')) group by 1) w);
+end;
+$$;
+
 create or replace function public.link_save_seat(target_job uuid, target_seat uuid, details jsonb)
 returns boolean language plpgsql security definer set search_path = public as $$
 declare seat public.link_seats%rowtype := public.nxq_link_seat(target_job); s public.link_seats%rowtype; given jsonb;
