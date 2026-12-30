@@ -42,6 +42,8 @@ html.px-has-bg body:has(.store-theme:not([data-preview])) {
 
 /* header */
 .store-theme .store-header { align-items: center; gap: 16px; padding: 8px 0 22px; margin-bottom: 22px; border-bottom: 1px solid var(--store-line); flex-wrap: wrap; }
+.store-theme .store-header > .panel-title, .store-theme .store-header > .panel-title > div { min-width: 0; }
+.store-theme .store-header h1 { overflow-wrap: break-word; } /* a shop name that is one long word stays on the phone screen */
 .store-theme .store-header > div:last-child { display: flex; align-items: center; gap: 12px; margin-left: auto; }
 
 /* cards and panels */

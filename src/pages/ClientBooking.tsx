@@ -23,7 +23,7 @@ export function ClientBooking({ gateway }: { gateway: OwnerBookingGateway | null
   const [filter, setFilter] = useState<BookingRequestStatus | "">("");
   const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState("");
-  const [error, setError] = useState("");
+  const [error, setError] = useState(""); const [unread, setUnread] = useState(false); // the settings could not be read: never offer "Set up booking" then, it may be set up already
   const [noBusiness, setNoBusiness] = useState(false);
   const [notice, setNotice] = useState("");
   const [copied, setCopied] = useState(false);
@@ -86,7 +86,7 @@ export function ClientBooking({ gateway }: { gateway: OwnerBookingGateway | null
       catch (e) {
         // An account with no business behind it (for example the owner's own login) cannot have a booking page: say so instead of "try again".
         if (/Client workspace not found/i.test(String((e as Error)?.message ?? e))) setNoBusiness(true);
-        else setError("Your booking settings could not be loaded right now. Please try again shortly.");
+        else { setUnread(true); setError("Your booking settings could not be loaded right now. Please try again shortly."); }
       }
       setLoaded(true);
     })();
@@ -215,7 +215,7 @@ export function ClientBooking({ gateway }: { gateway: OwnerBookingGateway | null
   const ready = setup.hasWorkspace;
   const main = isMainLogin(), may = mayChange("bookings"); // staff see requests and appointments; the page, services and hours stay with the main account
   // Booking is its own product (decision G1). Without it the screen says so instead of offering a setup button the database would refuse.
-  const notInPlan = loaded && !noBusiness && !setup.available;
+  const notInPlan = loaded && !unread && !noBusiness && !setup.available;
   return (
     <main className="nxq-page"><section className="portal-shell">
       <div className="panel-title panel-title-row">
@@ -237,8 +237,8 @@ export function ClientBooking({ gateway }: { gateway: OwnerBookingGateway | null
         </section>
       ) : null}
 
-      {gateway && loaded && !ready && !noBusiness && !notInPlan && !main ? <div className="empty-state">Booking is not set up yet. The main account of the business does that.</div> : null}
-      {gateway && loaded && !ready && !noBusiness && !notInPlan && main ? (
+      {gateway && loaded && !unread && !ready && !noBusiness && !notInPlan && !main ? <div className="empty-state">Booking is not set up yet. The main account of the business does that.</div> : null}
+      {gateway && loaded && !unread && !ready && !noBusiness && !notInPlan && main ? (
         <section className="panel panel-wide" data-testid="booking-start">
           <h2>Start taking appointment requests</h2>
           <p className="subtle">Choose your time zone. You can change everything later.</p>

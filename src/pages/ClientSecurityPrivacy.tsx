@@ -51,15 +51,18 @@ export function ClientSecurityPrivacy() {
 
   useEffect(() => { void load(); }, []);
 
+  const [asking, setAsking] = useState(false); // pressed twice, the second ask was refused and hid that the first one worked
   async function askToRestrict() {
-    if (!supabase) return;
+    if (!supabase || asking) return;
 
+    setAsking(true);
     setError("");
     setMessage("");
     const result = await supabase.rpc("submit_current_account_data_request", {
       target_request_type: "restrict",
       target_scope: { source: "client_security_privacy_center" },
     });
+    setAsking(false);
 
     if (result.error) {
       setError(whyNot(result.error, "Terium could not submit this data request right now. Please try again."));
@@ -120,7 +123,7 @@ export function ClientSecurityPrivacy() {
             <h2>Your data</h2>
             <MyDataCopy />
             <p className="subtle">You can also ask us to limit how we use your data.</p>
-            <button className="icon-btn" type="button" onClick={() => void askToRestrict()}><ShieldCheck size={16} /> Ask to restrict my data</button>
+            <button className="icon-btn" type="button" disabled={asking} onClick={() => void askToRestrict()}><ShieldCheck size={16} /> Ask to restrict my data</button>
 
             {requests.map((requestRow) => (
               <div className="owner-message-card" key={requestRow.id}>

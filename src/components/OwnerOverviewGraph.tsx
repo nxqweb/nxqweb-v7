@@ -14,6 +14,7 @@ type Props = {
   summary: OwnerOverviewSummary | null; // null until the server summary has loaded: never show invented zeros
   title: string;
   subtitle: string;
+  failed?: boolean;
 };
 
 function Bar({ label, value, max, display, tone }: { label: string; value: number; max: number; display: string; tone: "gold" | "green" | "blue" }) {
@@ -28,7 +29,7 @@ function Bar({ label, value, max, display, tone }: { label: string; value: numbe
 }
 
 // Owner header graph built only from the owner summary RPC the portal already loads.
-export function OwnerOverviewGraph({ summary, title, subtitle }: Props) {
+export function OwnerOverviewGraph({ summary, title, subtitle, failed = false }: Props) {
   const total = summary ? Number(summary.total_clients || 0) : 0;
   const active = summary ? Number(summary.active_clients || 0) : 0;
   const pipeline = summary ? Number(summary.pipeline_clients || 0) : 0;
@@ -62,7 +63,7 @@ export function OwnerOverviewGraph({ summary, title, subtitle }: Props) {
           </div>
         </div>
       ) : (
-        <p className="px-ob-sub">Loading your numbers…</p>
+        <p className="px-ob-sub">{failed ? "Your numbers could not be loaded." : "Loading your numbers…"}</p>
       )}
     </div>
   );

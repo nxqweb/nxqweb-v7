@@ -70,5 +70,18 @@ console.warn = warn;
 const rawOwnerPages = fs.readdirSync("src/pages").filter((file) => /^Owner.*\.tsx$/.test(file) && fs.readFileSync(`src/pages/${file}`, "utf8").split("\n").some((line) => /set(?:Error|ErrorMessage)\(/.test(line) && /(?<!plainError\()\b(?:\w+Result|result|r)\.error\??\.message/.test(line)));
 check("no owner page shows a raw database message", rawOwnerPages.length === 0, rawOwnerPages.join(", "));
 
+// ---- when reading fails: say so, never pretend, and never offer a save that would write over what could not be read
+const { caughtWords, publicError } = await import("../src/lib/plainError.ts"); console.warn = () => {};
+check("what the database client hands over is a plain object, and its reason is still read", /too long/.test(caughtWords({ code: "57014", message: "canceling statement due to statement timeout" })) && caughtWords(new Error("Choose a client first.")) === "Choose a client first." && [null, undefined, {}, "x"].every((odd) => /went wrong/.test(caughtWords(odd))));
+check("a shopper reads our own sentence or a plain one, never a database message", publicError({ code: "P0001", message: "This store is closed." }, "Later.") === "This store is closed." && publicError({ code: "57014", message: "canceling statement" }, "Later.") === "Later." && publicError({ message: "TypeError: Failed to fetch" }, "Later.") === "Later.");
+console.warn = warn;
+for (const page of ["PublicCommerceCheckout", "PublicCommerceRequest"]) check(`${page} shows no raw message`, !/setError\(result\.error\.message\)/.test(read(`src/pages/${page}.tsx`)));
+check("saving the sender waits until the saved one was read", /disabled=\{busy \|\| !read\}/.test(sales) && /setData\(next\); setRead\(true\)/.test(sales));
+const booking = read("src/pages/ClientBooking.tsx");
+check("'Set up booking' is not offered when the settings could not be read", (booking.match(/loaded && !unread && !ready/g) || []).length === 2 && /setUnread\(true\)/.test(booking));
+check("notification choices are not shown, and not saved, when they could not be read", /!pref\.client_id \? <button/.test(read("src/pages/ClientNotificationPreferences.tsx")));
+check("a store that could not be read is not called a store without accounts", /if \(status\.error\) \{ setUnread\(true\); return; \}/.test(read("src/pages/PublicShopperAccount.tsx")));
+check("asking to restrict my data can not be sent twice by a double click", /if \(!supabase \|\| asking\) return;/.test(read("src/pages/ClientSecurityPrivacy.tsx")));
+
 console.log(failures ? `\n${failures} check(s) failed.` : "\nAll login and owner help checks passed.");
 process.exit(failures ? 1 : 0);

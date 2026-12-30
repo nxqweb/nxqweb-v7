@@ -1,3 +1,4 @@
+import { publicError } from "../lib/plainError";
 import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
 import { ArrowLeft, CheckCircle2, Minus, Plus, ShieldCheck, ShoppingCart, Trash2 } from "lucide-react";
@@ -95,7 +96,7 @@ export function PublicCommerceCheckout() {
       return;
     }
     const result = await supabase.rpc("get_public_protected_commerce_checkout", { store_slug_input: storeSlug });
-    if (result.error) setError(result.error.message);
+    if (result.error) setError(publicError(result.error, "The checkout could not be loaded right now. Please try again in a moment."));
     else setData(result.data as CheckoutData);
     setLoading(false);
   }
@@ -169,7 +170,7 @@ export function PublicCommerceCheckout() {
 
     setSubmitting(false);
     if (result.error) {
-      setError(result.error.message);
+      setError(publicError(result.error, "Your order could not be placed right now, and nothing was charged. Please try again in a moment."));
       return;
     }
 

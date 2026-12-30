@@ -66,7 +66,7 @@ export function OwnerReceptionist() {
         <div><p className="eyebrow">Owner</p><h1>AI receptionist</h1><p className="subtle">Health, who may use it, and the minute limits. Every layer fails closed; nothing here places a call.</p></div>
         <div className="stat-card"><a className="wide-btn" href="/owner"><ArrowLeft size={16} /> Back to owner</a></div>
       </div>
-      {failed ? <div className="auth-error" role="alert" data-testid="owner-receptionist-failed">The receptionist tables are not available. This is expected until migration 306 is applied.</div> : null}
+      {failed ? <div className="auth-error" role="alert" data-testid="owner-receptionist-failed">This could not be loaded right now. Please refresh the page in a moment.</div> : null}
       <div aria-live="polite">{message ? <div className="auth-success" role="status">{message}</div> : null}</div>
       {error ? <div className="auth-error" role="alert">{error}</div> : null}
       {loaded && !failed ? (

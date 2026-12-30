@@ -1,4 +1,4 @@
-import { plainError } from "../lib/plainError";
+import { caughtWords, plainError } from "../lib/plainError";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Bot,
@@ -486,7 +486,7 @@ const selectedReplyClientId = useMemo(() => {
       setClients((current) => [...current, ...page]);
       setClientHasMore(page.length === OWNER_PAGE_SIZE);
     } catch (error) {
-      setErrorMessage(`Client page load failed: ${error instanceof Error ? plainError(error.message) : "Unknown error"}`);
+      setErrorMessage(`Client page load failed: ${caughtWords(error)}`);
     } finally {
       setIsLoadingMore(false);
     }
@@ -508,7 +508,7 @@ const selectedReplyClientId = useMemo(() => {
       setClients(page);
       setClientHasMore(page.length === OWNER_PAGE_SIZE);
     } catch (error) {
-      setErrorMessage(`Client search failed: ${error instanceof Error ? plainError(error.message) : "Unknown error"}`);
+      setErrorMessage(`Client search failed: ${caughtWords(error)}`);
     } finally {
       setIsLoadingMore(false);
     }
@@ -520,7 +520,7 @@ const selectedReplyClientId = useMemo(() => {
     try {
       await loadClientMessagePage(selectedMessageClientId, true);
     } catch (error) {
-      setErrorMessage(`Message page load failed: ${error instanceof Error ? plainError(error.message) : "Unknown error"}`);
+      setErrorMessage(`Message page load failed: ${caughtWords(error)}`);
     } finally {
       setIsLoadingMore(false);
     }
@@ -571,7 +571,7 @@ const selectedReplyClientId = useMemo(() => {
       setOwnerUnreadMessages(unreadRows);
       setStuckClients(await loadStuckClients(supabase));
     } catch (error) {
-      const message = error instanceof Error ? plainError(error.message) : "Unknown load error";
+      const message = caughtWords(error);
       setErrorMessage(`Owner portal load failed: ${message}`);
     } finally {
       setIsLoading(false);
@@ -626,7 +626,7 @@ const selectedReplyClientId = useMemo(() => {
 
       await loadOwnerData(clientSearch);
     } catch (error) {
-      const message = error instanceof Error ? plainError(error.message) : "Unknown update error";
+      const message = caughtWords(error);
       setErrorMessage(`Action failed: ${message}`);
     }
   }
@@ -687,7 +687,7 @@ const selectedReplyClientId = useMemo(() => {
 
       await loadOwnerData(clientSearch);
     } catch (error) {
-      const message = error instanceof Error ? plainError(error.message) : "Unknown pipeline error";
+      const message = caughtWords(error);
       setErrorMessage(`Pipeline start failed: ${message}`);
     }
   }
@@ -859,7 +859,7 @@ const selectedReplyClientId = useMemo(() => {
 
       await loadOwnerData(clientSearch);
     } catch (error) {
-      const message = error instanceof Error ? plainError(error.message) : "Unknown more info error";
+      const message = caughtWords(error);
       setErrorMessage(`Targeted more info request failed: ${message}`);
     }
   }
@@ -910,6 +910,7 @@ const selectedReplyClientId = useMemo(() => {
         <div className="portal-header">
           <OwnerOverviewGraph
             subtitle={ownerView === "aps" ? "One decision starts the normal autonomous workflow." : "Pick one client and text them directly."}
+            failed={!isLoading && Boolean(errorMessage)}
             summary={ownerSummaryLoaded ? ownerSummary : null}
             title={ownerView === "aps" ? "Terium approvals" : "Terium client chat"}
           />

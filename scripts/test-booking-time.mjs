@@ -80,7 +80,7 @@ check("Booking as its own product (migration 312): 'available: false' closes the
 })());
 check("the booking screen says 'not part of your plan' instead of offering a setup the database would refuse", (() => {
   const screen = fs.readFileSync("src/pages/ClientBooking.tsx", "utf8");
-  return screen.includes('data-testid="booking-not-in-plan"') && /!ready && !noBusiness && !notInPlan/.test(screen) && /notInPlan = loaded && !noBusiness && !setup\.available/.test(screen) && /appConfig\.supportEmail/.test(screen);
+  return screen.includes('data-testid="booking-not-in-plan"') && /!ready && !noBusiness && !notInPlan/.test(screen) && /notInPlan = loaded && !unread && !noBusiness && !setup\.available/.test(screen) && /appConfig\.supportEmail/.test(screen);
 })());
 
 // ---- planted-bug controls: broken copies of the time maker must fail the checks above

@@ -14,6 +14,7 @@ export function PublicShopperAccount() {
   const storePath = `/store/${encodeURIComponent(slug)}`;
   const [storeName, setStoreName] = useState("this store");
   const [accountsEnabled, setAccountsEnabled] = useState<boolean | null>(null);
+  const [unread, setUnread] = useState(false);
   const [signedInEmail, setSignedInEmail] = useState("");
   const [mode, setMode] = useState<"signin" | "signup" | "forgot">("signin");
   // Read the URL on first render, before the auth library clears the recovery hash.
@@ -60,6 +61,7 @@ export function PublicShopperAccount() {
       const storeData = store.data as { store?: { name?: string } } | null;
       if (storeData?.store?.name) setStoreName(storeData.store.name);
       const enabled = Boolean((status.data as { accounts_enabled?: boolean } | null)?.accounts_enabled);
+      if (status.error) { setUnread(true); return; } // not the same as "this store has no accounts"
       setAccountsEnabled(enabled);
       const user = session.data.session?.user;
       if (enabled && recovering) {
@@ -179,6 +181,7 @@ export function PublicShopperAccount() {
 
   const backLink = <a className="icon-btn" href={storePath}><ArrowLeft size={16} /> Back to {storeName}</a>;
 
+  if (unread) return <main className="nxq-page store-theme"><section className="portal-shell"><div className="auth-error" role="alert">Your account could not be loaded right now. Please try again in a moment.</div><button className="wide-btn" onClick={() => window.location.reload()} type="button">Try again</button>{backLink}</section></main>;
   if (accountsEnabled === null) return <main className="nxq-page store-theme"><div className="empty-state">Loading...</div></main>;
 
   if (!accountsEnabled) {

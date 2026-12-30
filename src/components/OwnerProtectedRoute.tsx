@@ -1,3 +1,4 @@
+import { plainError } from "../lib/plainError";
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 import { LogOut, ShieldCheck } from "lucide-react";
@@ -47,7 +48,7 @@ export function OwnerProtectedRoute({ children }: OwnerProtectedRouteProps) {
         .maybeSingle();
 
       if (ownerResult.error) {
-        setErrorMessage(`Owner access check failed: ${ownerResult.error.message}`);
+        setErrorMessage(`We could not check that you are the owner. ${plainError(ownerResult.error.message)}`);
         setIsOwner(false);
         setIsChecking(false);
         return;

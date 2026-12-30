@@ -16,7 +16,7 @@ export async function loadApprovals<T extends Approval>(client: SupabaseClient):
     return (result.data || []) as T[];
   };
   const waiting: T[] = [];
-  const recentPromise = page(null, null);
+  const recentPromise = page(null, null); recentPromise.catch(() => undefined); // awaited below; a refusal before that is not a separate crash
   for (let index = 0; index < MAX_WAITING_PAGES; index += 1) {
     const next = await page("pending", waiting[waiting.length - 1] ?? null);
     waiting.push(...next);

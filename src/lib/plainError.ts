@@ -12,6 +12,19 @@ const rules: [RegExp, string][] = [
   [/violates .*constraint|invalid input (?:syntax|value)|syntax error at|cannot coerce|null value in column/i, "The database did not accept this. Check what you typed and try again."],
 ];
 
+// The same for something caught: the database client hands over a plain object, not an Error, so asking "is it an Error?" would hide the reason.
+export function caughtWords(caught: unknown): string {
+  const message = (caught as { message?: unknown } | null)?.message;
+  return plainError(typeof message === "string" ? message : "") || "Something went wrong. Please try again in a minute.";
+}
+
+// For people outside the business (shoppers): a sentence our own function wrote for them passes, anything else becomes the given sentence.
+export function publicError(error: { code?: string; message: string }, otherwise: string): string {
+  if (error.code === "P0001" && error.message) return error.message;
+  console.warn("Shown in plain words:", error.message);
+  return otherwise;
+}
+
 export function plainError(message: string | null | undefined): string {
   if (!message) return "";
   const plain = rules.find(([pattern]) => pattern.test(message))?.[1];

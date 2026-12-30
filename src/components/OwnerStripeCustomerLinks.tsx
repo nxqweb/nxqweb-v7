@@ -1,3 +1,4 @@
+import { plainError } from "../lib/plainError";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link2 } from "lucide-react";
 import { supabase } from "../lib/supabaseClient";
@@ -36,7 +37,7 @@ export function OwnerStripeCustomerLinks({ clients }: { clients: LinkableClient[
     }
     setLoading(true);
     const result = await supabase.rpc("owner_list_stripe_customer_links");
-    if (result.error) setError(`Stripe customer links could not be loaded: ${result.error.message}`);
+    if (result.error) setError(`Stripe customer links could not be loaded: ${plainError(result.error.message)}`);
     else setLinks((result.data || []) as LinkRow[]);
     setLoading(false);
   }, []);

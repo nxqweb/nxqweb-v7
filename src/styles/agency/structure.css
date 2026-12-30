@@ -72,6 +72,7 @@ textarea { width: 100%; min-height: 140px; margin-top: 18px; resize: vertical; p
 .owner-message-list { display: grid; gap: 10px; }
 .owner-message-card { padding: 13px; }
 .owner-message-top { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+.owner-message-top > span { max-width: 60%; overflow-wrap: break-word; } /* a long name beside it no longer breaks "$50.00/month" in the middle of a word */
 .owner-message-card small { display: inline-flex; margin-top: 10px; }
 .message-filter-row { margin-bottom: 12px; }
 .message-filter-select { width: 100%; padding: 10px 12px; }
@@ -451,7 +452,7 @@ canvas { max-width: 100%; }
 .portal-shell > .panel-title-row:first-child { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 0.8fr); align-items: start; gap: 28px; margin-bottom: 24px; }
 .portal-shell > .panel-title-row:first-child > .panel-title { align-items: flex-start; min-width: 0; }
 .portal-shell > .panel-title-row:first-child > .panel-title > svg { flex: 0 0 auto; margin-top: 10px; }
-.portal-shell > .panel-title-row:first-child h1 { max-width: 620px; margin: 0 0 14px; overflow-wrap: normal; }
+.portal-shell > .panel-title-row:first-child h1 { max-width: 620px; margin: 0 0 14px; overflow-wrap: break-word; }
 .portal-shell > .panel-title-row:first-child .subtle { max-width: 620px; margin: 0; }
 .portal-shell > .panel-title-row:first-child > .client-control-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; gap: 10px; }
 .portal-shell > .panel-title-row:first-child > .client-control-row > :last-child:nth-child(odd) { grid-column: 1 / -1; }

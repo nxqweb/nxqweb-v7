@@ -4,6 +4,8 @@
 //   start harness/local-stack.mjs and the site against it (see README.md), make some clients, then:
 //   WHO=visitor|client|owner|staff EMAIL=... PASSWORD=... node scripts/manual/press-everything.mjs [only pages with this in the address]      OUT=<folder> keeps a picture per finding
 //   PAGES="/store/x,/book/y" adds or replaces pages (replaces with ONLY=1). WIDTH=390 for a phone. DRAFTS=1 when the drafts are on.
+// What clicking alone does not find:  TROUBLE=offline (the connection is gone at the moment of the press) or TROUBLE=error (the server answers 500): does the page say so, and does the button come back? (OPENING=1: only open the pages)
+//   TWICE=1 presses twice in the same moment: is anything sent twice?   ODD=1 types very long names, emoji, quotes, code and other alphabets.
 // It reports, a person judges: a refusal in plain words can be exactly right.
 import fs from "node:fs";
 import { createRequire } from "node:module";
@@ -35,10 +37,13 @@ async function fresh() {
   page.on("pageerror", (e) => log.push(["SCRIPT ERROR", e.message.slice(0, 300)]));
   page.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource/.test(m.text())) log.push(["CONSOLE", m.text().slice(0, 300)]); });
   page.on("dialog", (d) => { log.push(["dialog", d.message().slice(0, 160)]); void (d.type() === "prompt" ? d.accept("Because it is a test") : d.accept()).catch(() => {}); });
-  page.on("request", (r) => { if (r.url().startsWith(api)) log.push(["asked", r.url().slice(api.length, api.length + 90)]); });
+  page.on("request", (r) => { if (r.url().startsWith(api) && r.method() === "POST" && !/\/rpc\/(get_|list_|current_client_[a-z_]*(page|map|status|journey|look|overview)$)/.test(r.url().split("?")[0])) log.push(["write", `${r.url().slice(api.length).split("?")[0]} ${(r.postData() || "").slice(0, 160)}`]); if (r.url().startsWith(api)) log.push(["asked", r.url().slice(api.length, api.length + 90)]); });
   page.on("response", async (r) => { if (r.status() >= 400 && !r.url().includes("/@vite")) { const text = await r.text().catch(() => ""); if (/"PGRST303"/.test(text) || expected(r.url(), text)) return; log.push([`HTTP ${r.status()}`, `${r.request().method()} ${r.url().replace(api, "").replace(app, "").split("?")[0]} ${text.slice(0, 260)}`]); } });
   page.on("popup", (p) => { log.push(["popup", p.url()]); void p.close().catch(() => {}); }); page.on("download", (d) => { log.push(["download", d.suggestedFilename()]); });
 }
+const trouble = process.env.TROUBLE || "", twice = process.env.TWICE === "1", odd = process.env.ODD === "1"; let broken = false;
+if (trouble) await context.route(`${api}/**`, (r) => { if (!broken || r.request().method() === "OPTIONS" || r.request().url().includes("/owner_users?")) return r.fallback(); return trouble === "offline" ? r.abort("internetdisconnected") : r.fulfill({ status: 500, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" }, contentType: "application/json", body: JSON.stringify({ code: "57014", message: "canceling statement due to statement timeout", details: null, hint: null }) }); });
+const nasty = ["O'Brien & Söhne \"Best\" <b>Shop</b> 🛠️🧁", "株式会社テスト שלום مرحبا Ünïcödé", "x".repeat(300), "'); drop table clients; -- {{name}} ${1+1} %s \\", "Averyveryverylongwordwithoutanyspaceatall".repeat(6)]; let turn = 0;
 const settle = async (ms = 350) => { await page.waitForLoadState("networkidle", { timeout: 6000 }).catch(() => {}); await page.waitForTimeout(ms); };
 const visit = async (to) => { await Promise.all(shots.splice(0)); await page.goto(app + to, { waitUntil: "domcontentloaded" }).catch((e) => log.push(["CONSOLE", `could not open: ${e.message.slice(0, 120)}`])); await settle(); };
 // Every pressable thing gets a number and a name that stays the same when the page is opened again.
@@ -72,6 +77,7 @@ async function fill(key) { // the form around the button, or the box it sits in
       if (box.type === "email" || /e-?mail/.test(n)) value = `press${pressed}@synthetic.invalid`; else if (box.type === "tel" || /phone/.test(n)) value = "(512) 555-0142"; else if (box.type === "url" || /https?:|website address|\blink\b|\burl\b/.test(n)) value = "https://example.com/page";
       else if (box.type === "number" || /price|amount|quantity|how many|cost/.test(n)) value = String(Math.max(Number(box.min) || 1, Math.min(Number(box.max) || 12, 12))); else if (box.type === "date") value = box.min && box.min > day(3) ? box.min : day(3); else if (box.type === "time") value = "10:00"; else if (box.type === "datetime-local") value = `${day(3)}T10:00`; else if (box.type === "month") value = day(3).slice(0, 7);
       else if (box.type === "password") value = process.env.PASSWORD || "walk-password-1"; else if (/zip|postal/.test(n)) value = "78701"; else if (/state/.test(n)) value = "TX"; else if (/domain/.test(n)) value = "press-test-shop.com"; else if (box.type === "search" || /search|find/.test(n)) value = "mug"; else if (/name/.test(n)) value = "Test Name"; else if (/code/.test(n)) value = "ABC123"; else if (/color/.test(n)) value = "#336699";
+      if (odd && !["email", "tel", "url", "number", "date", "time", "datetime-local", "month", "password"].includes(box.type) && !/e-?mail|phone|https?:|website address|\blink\b|\burl\b|price|amount|quantity|how many|cost|zip|postal|domain|color/.test(n)) value = nasty[(turn += 1) % nasty.length];
       if (box.minLength > value.length) value = value.padEnd(box.minLength + 4, " and more words"); if (box.maxLength > 0) value = value.slice(0, box.maxLength); await at.fill(value, { timeout: 1500 });
     } catch { /* it went away while typing */ }
   }
@@ -81,13 +87,23 @@ function read(where, plain) { // what came out of the last step
   const odd = plain.split("\n").find((line) => TECH.test(line) && line.length < 400); if (odd) note("ODD WORDS", where, odd.trim().slice(0, 220));
   if (/something went wrong|this page could not|unexpected error/i.test(plain)) note("WENT WRONG", where, plain.split("\n").find((line) => /something went wrong|this page could not|unexpected error/i.test(line)).slice(0, 200));
 }
+// The press could not reach the server. Good: a sentence that says so, and a button that can be pressed again.
+async function afterTrouble(where, before) {
+  await page.waitForTimeout(trouble === "offline" ? 1500 : 500); const asked = log.filter(([kind]) => kind === "asked").map(([, what]) => what.split("?")[0]); for (const [kind, what] of log) if (kind === "SCRIPT ERROR") note(kind, where, what); if (!asked.length) return;
+  const old = new Set(before.split("\n")); const fresh = (await words()).split("\n").map((line) => line.trim()).filter((line) => line && !old.has(line));
+  if (fresh.some((line) => /\w+ing(\.\.\.|…)/.test(line))) note("STILL BUSY", where, `${asked[0]} :: ${fresh.find((line) => /\w+ing(\.\.\.|…)/.test(line)).slice(0, 120)}`);
+  if (!fresh.some((line) => /could ?n[o']t|can ?n[o']t|unable|failed|try again|unavailable|no connection|connection|offline|did not|didn't|not saved|problem|is down/i.test(line))) note("SAYS NOTHING", where, `${asked.slice(0, 2).join(" ")} :: ${fresh.slice(0, 3).join(" / ").slice(0, 200)}`);
+  const tech = fresh.find((line) => TECH.test(line) || /canceling statement|failed to fetch|XX000|FunctionsHttp|non-2xx/i.test(line)); if (tech) note("ODD WORDS", where, tech.slice(0, 200));
+}
 async function press(path, trail) { // opens the page, repeats the way there, presses the last one; returns what is new afterwards
   await visit(path); log = []; let before = [];
   for (const [n, key] of trail.entries()) {
-    before = await controls(); if (!before.some((one) => one.key === key)) return null; const last = n === trail.length - 1; if (!key.startsWith("Choose a file: ")) await fill(key); await controls(); const was = await state(); if (last) log = [];
+    before = await controls(); if (!before.some((one) => one.key === key)) return null; const last = n === trail.length - 1; if (!key.startsWith("Choose a file: ")) await fill(key); await controls(); const was = await state(); const wasWords = last && trouble ? await words() : ""; if (last) log = [];
     const button = page.locator(`[data-press="${key.replace(/(["\\])/g, "\\$1")}"]`).first();
-    try { if (key.startsWith("Choose a file: ")) await button.setInputFiles(testFile(await button.getAttribute("accept") || "")); else await button.click({ timeout: 4000 }); } catch (error) { if (last) note("CAN'T PRESS", `${path} > ${trail.map((k) => k.split("|")[0]).join(" > ")}`, error.message.split("\n").filter((line) => /intercepts|not visible|outside|Timeout/.test(line)).slice(0, 2).join(" ").trim().slice(0, 260)); return null; }
+    try { if (key.startsWith("Choose a file: ")) await button.setInputFiles(testFile(await button.getAttribute("accept") || "")); else if (last && twice) await button.evaluate(async (el) => { el.click(); await new Promise((r) => setTimeout(r, 0)); el.click(); }); else { if (last) broken = Boolean(trouble); await button.click({ timeout: 4000 }); } } catch (error) { if (last) note("CAN'T PRESS", `${path} > ${trail.map((k) => k.split("|")[0]).join(" > ")}`, error.message.split("\n").filter((line) => /intercepts|not visible|outside|Timeout/.test(line)).slice(0, 2).join(" ").trim().slice(0, 260)); return null; }
     await settle(last ? 450 : 250);
+    if (last && trouble) { await afterTrouble(`${path} > ${trail.map((k) => k.split("|")[0]).join(" > ")}`, wasWords); pressed += 1; broken = false; log = []; if (trail.length > 1) return []; await visit(path); for (const step of trail) { await controls(); await page.locator(`[data-press="${step.replace(/(["\\])/g, "\\$1")}"]`).first().click({ timeout: 4000 }).catch(() => {}); await settle(250); } const names = new Set(before.map((one) => one.key)); return new URL(page.url()).pathname === path.split("?")[0] ? (await controls()).filter((one) => !names.has(one.key)) : []; }
+    if (last && twice) { const sent = log.filter(([kind, what]) => kind === "write").map(([, what]) => what); for (const what of new Set(sent)) if (sent.filter((one) => one === what).length > 1) note("SENT TWICE", `${path} > ${trail.map((k) => k.split("|")[0]).join(" > ")}`, what); }
     if (last) { pressed += 1; const where = `${path} > ${trail.map((k) => k.split("|")[0]).join(" > ")}`; const did = log.some(([kind]) => /asked|dialog|popup|download|HTTP/.test(kind)) || (await state()) !== was; const plain = await words(); if (!did && !(await page.evaluate(() => navigator.clipboard.readText()).catch(() => ""))) note("DOES NOTHING", where, ""); read(where, plain); await page.evaluate(() => navigator.clipboard.writeText("")).catch(() => {}); }
   }
   if (new URL(page.url()).pathname !== path.split("?")[0]) return []; const names = new Set(before.map((one) => one.key)); return (await controls()).filter((one) => !names.has(one.key));
@@ -95,6 +111,19 @@ async function press(path, trail) { // opens the page, repeats the way there, pr
 
 await fresh();
 if (process.env.EMAIL) { await visit("/portal/login"); await page.locator("input[type=email]").fill(process.env.EMAIL); await page.locator("input[type=password]").first().fill(process.env.PASSWORD); await page.keyboard.press("Enter"); await page.waitForURL((url) => !url.pathname.startsWith("/portal"), { timeout: 15000 }); await settle(); }
+// The pages themselves, opened while nothing answers. Reading is tried again by itself for about ten seconds, so each page gets its time, eight at once.
+async function openInTrouble(path) {
+  const tab = await context.newPage(); let asked = 0; tab.on("request", (r) => { if (r.url().startsWith(api)) asked += 1; }); tab.on("pageerror", (e) => note("SCRIPT ERROR", `${path} (opening)`, e.message.slice(0, 300)));
+  const text = () => tab.evaluate(() => (document.querySelector("main") || document.body).innerText).catch(() => ""); const busy = (all) => all.split("\n").find((line) => /\b(loading|checking|looking|opening|verifying)\b.*(\.\.\.|…)/i.test(line));
+  await tab.goto(app + path, { waitUntil: "domcontentloaded" }).catch(() => {}); await tab.waitForTimeout(2500); let plain = await text(); for (let n = 0; n < 50 && busy(plain); n += 1) { await tab.waitForTimeout(500); plain = await text(); }
+  if (asked && new URL(tab.url()).pathname === path.split("?")[0]) {
+    if (busy(plain)) note("STILL BUSY", `${path} (opening)`, busy(plain).slice(0, 120)); const tech = plain.split("\n").find((line) => TECH.test(line) || /canceling statement|failed to fetch|XX000|FunctionsHttp|non-2xx/i.test(line)); if (tech) note("ODD WORDS", `${path} (opening)`, tech.slice(0, 200));
+    if (!/could ?n[o']t|can ?n[o']t|unable|failed|try again|unavailable|no connection|offline|not be verified|problem/i.test(plain)) note("SAYS NOTHING", `${path} (opening)`, plain.replace(/\s+/g, " ").slice(-260));
+    const saves = await tab.evaluate(() => [...document.querySelectorAll("main button")].filter((b) => !b.disabled && b.checkVisibility() && /save|send|create|set up|publish|submit/i.test(b.innerText)).map((b) => b.innerText.trim().slice(0, 40))).catch(() => []); if (saves.length) note("FORM WITHOUT ITS DATA", `${path} (opening)`, saves.join(" / ")); // a save would write over what could not be read
+  }
+  await tab.close();
+}
+if (trouble) { broken = true; const left = [...pages]; await Promise.all(Array.from({ length: 8 }, async () => { while (left.length) await openInTrouble(left.shift()); })); broken = false; console.log("     opening done"); if (process.env.OPENING) { process.exit(0); } }
 const later = [];
 for (const path of pages) {
   await visit(path); const plain = await words();

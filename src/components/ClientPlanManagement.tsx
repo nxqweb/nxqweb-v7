@@ -188,9 +188,7 @@ export function ClientPlanManagement() {
 
     if (historyFamiliesResult.error || historyTiersResult.error) {
       setError(
-        `Plan history details failed to load: ${
-          historyFamiliesResult.error?.message || historyTiersResult.error?.message
-        }`
+        "Your plan history could not be loaded right now. Please try again in a moment."
       );
       setLoading(false);
       return;

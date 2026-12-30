@@ -1,3 +1,4 @@
+import { publicError } from "../lib/plainError";
 import { useEffect, useMemo, useState } from "react";
 import type { ChangeEvent, FormEvent } from "react";
 import { cleanPhoto } from "../lib/photoPrivacy";
@@ -74,7 +75,7 @@ export function PublicCommerceRequest() {
 
     const result = await supabase.rpc("get_public_commerce_request_form", { store_slug_input: storeSlug });
     if (result.error) {
-      setError(result.error.message);
+      setError(publicError(result.error, "The request form could not be loaded right now. Please try again in a moment."));
       setLoading(false);
       return;
     }
@@ -129,7 +130,7 @@ export function PublicCommerceRequest() {
 
     if (result.error) {
       setSubmitting(false);
-      setError(result.error.message);
+      setError(publicError(result.error, "Your request could not be sent right now. What you typed is still here, please try again in a moment."));
       return;
     }
 
