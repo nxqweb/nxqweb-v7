@@ -1,7 +1,7 @@
 // receptionist-call-webhook: receives call events from the voice provider and runs the Terium receptionist rules (core.ts). Also runs the stuck-call sweep (worker token).
 // Switched OFF by default: it answers 503 unless NXQ_RECEPTIONIST_ENABLED is "true". Nothing is parsed or trusted before the provider's signature is verified.
 // Draft, NOT in supabase/functions yet: see README.md in this folder ("Adopting"), every step is gated.
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient } from "../_shared/database-client.ts";
 import { constantTimeEqual } from "../_shared/constant-time-equal.ts";
 import { handleCallCost, handleCallEnded, handleCallStarted, sweepStuckCalls, type Alert, type EndDeps, type StartDeps } from "./core.ts";
 import { buildBusinessKnowledge, type KnowledgeBooking } from "./knowledge.ts";

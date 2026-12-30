@@ -1,6 +1,6 @@
 // answer-portal-help: a signed-in CLIENT asks something in the Help window that the prepared answers do not cover. One AI call, checked by plain code, or "none" and the page offers a person.
 // Nothing is saved, changed or logged here. OFF unless PORTAL_HELP_AI_ENABLED is "true". Settings and the order to switch it on: README.md next to this file.
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient } from "../_shared/database-client.ts";
 import { aiAnswer, aiCall, resolveFeatureAi } from "../_shared/ai-provider.ts";
 import { anthropicOutput } from "../_shared/anthropic-messages.ts";
 import { withTwoStep } from "../_shared/two-step.ts";

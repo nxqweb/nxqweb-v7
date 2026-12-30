@@ -1,7 +1,7 @@
 // generate-store-background: the automatic store-background maker. Called by the scheduler with the worker token (same as the other worker functions).
 // ONE request per run. Switched OFF by default: with no picture-service settings it takes nothing and changes nothing. A picture it makes ends "waiting for the owner's approval".
 // Draft, NOT in supabase/functions yet: see docs/BACKGROUND_GENERATION_PLAN.md ("Adopting the function") for the exact steps, all gated.
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient } from "../_shared/database-client.ts";
 import { constantTimeEqual } from "../_shared/constant-time-equal.ts";
 import { requirePublicHttpsUrl } from "../_shared/outbound-security.ts";
 import { processNextRequest, type Deps, type Taken } from "./core.ts";

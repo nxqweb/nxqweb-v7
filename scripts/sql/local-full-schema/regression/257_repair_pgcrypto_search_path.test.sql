@@ -14,10 +14,8 @@ do $$ declare missing text; begin
   if missing is not null then raise exception 'not repaired: %', missing; end if;
 end $$;
 
--- 2. Move pgcrypto to the extensions schema only (harness stand-ins first removed) like Supabase.
-drop function if exists extensions.digest(text, text);
-drop function if exists extensions.digest(bytea, text);
-alter extension pgcrypto set schema extensions;
+-- 2. pgcrypto is in the extensions schema only, like on Supabase (stubs.sql puts it there).
+do $$ begin if to_regprocedure('public.digest(text,text)') is not null or to_regprocedure('extensions.digest(text,text)') is null then raise exception 'pgcrypto is not where the hosted database has it'; end if; end $$;
 
 -- 3. Fixture: a prospect, an approved draft and a delivery job.
 insert into public.nxq_sales_prospects(business_name, contact_email, state_region, email_validation_status)

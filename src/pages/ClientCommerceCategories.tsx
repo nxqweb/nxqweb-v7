@@ -3,6 +3,7 @@ import { Save, Tags, Trash2 } from "lucide-react";
 import { CommerceNav } from "../components/CommerceNav";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
 import { isMainLogin, mayChange } from "../lib/staffAccess";
+import { whyNot } from "../lib/whyNot";
 
 type Category = {
   id: string;
@@ -64,7 +65,7 @@ export function ClientCommerceCategories() {
       },
     });
     setSaving(false);
-    if (result.error) { setError("Category could not be saved. Your previous category settings were left unchanged."); return; }
+    if (result.error) { setError(whyNot(result.error, "Category could not be saved. Your previous category settings were left unchanged.")); return; }
     setMessage("Category saved."); setDraft(emptyDraft); await loadCategories();
   }
 
@@ -73,7 +74,7 @@ export function ClientCommerceCategories() {
     setError(""); setMessage("");
     const result = await supabase.rpc("delete_my_commerce_category", { category_uuid: category.id });
     if (result.error) setError("Category could not be deleted. No category changes were made.");
-    else { setMessage("Category deleted."); await loadCategories(); }
+    else { setMessage(whyNot(result.error, "Category deleted.")); await loadCategories(); }
   }
 
   return (

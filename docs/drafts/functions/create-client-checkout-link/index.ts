@@ -1,7 +1,7 @@
 // create-client-checkout-link: the OWNER asks for a hosted Stripe checkout link for one client (billing model A1). Sign-in required, owner only.
 // Switched OFF by default: it answers 503 unless NXQ_BILLING_ENABLED and NXQ_STRIPE_CHECKOUT_ENABLED are both "true". Test keys only until the owner turns live mode on.
 // Draft, NOT in supabase/functions yet: see README.md in this folder ("Adopting"), every step is gated.
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient } from "../_shared/database-client.ts";
 import { createClientCheckoutLink, type Deps } from "./core.ts";
 import { serverKey } from "../_shared/database-keys.ts";
 

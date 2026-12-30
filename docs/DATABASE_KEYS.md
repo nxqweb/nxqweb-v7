@@ -23,3 +23,9 @@ Going back: before step 6, put the old value back in Netlify and publish. For th
 One small effect: the store checkout uses the server key to scramble visitor addresses for its limits, so those counters start at zero once after step 2.
 
 A separate live copy (step 20 of the launch list) starts with the new keys only: skip steps 5 and 6 there, and use the publishable key from the first day.
+
+## One client for all server functions
+
+Every server function makes its database client with `createClient` from `supabase/functions/_shared/database-client.ts`, never straight from the library. It asks again, up to twice, when the database says a login is "not valid yet": the hosted service hands out a fresh login that its own database is a second too early for (about 4 of 100 worker calls on staging, 2026-12-30). Anything else is never sent twice. The website does the same (`src/lib/supabaseClient.ts`).
+
+A client that carries the caller's login may read, but not save: the tables of a launch take writes from the server only. Save with a second client that has just the server key, after checking who is asking. `scripts/test-database-keys.mjs` fails when a function forgets that.

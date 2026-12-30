@@ -1,4 +1,4 @@
-import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
+import type { SupabaseClient } from "../_shared/database-client.ts";
 import { AI_DATA_RULE } from "./hidden-instructions.mjs";
 
 type JsonRecord = Record<string, unknown>;

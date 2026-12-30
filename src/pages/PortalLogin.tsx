@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import { ArrowRight, LockKeyhole } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
 import { authBotCheck } from "../lib/botCheck";
@@ -23,6 +23,14 @@ export function PortalLogin() {
   const [needsConfirming, setNeedsConfirming] = useState(authLinkNote === "expired" || authLinkNote === "failed");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [codeFor, setCodeFor] = useState("");
+
+  // The link in the confirmation email signs the person in already, so asking for the password again would be one step for nothing.
+  const openAfterConfirming = useEffectEvent(async () => {
+    const userId = (await supabase?.auth.getSession())?.data.session?.user.id;
+    if (!userId) return;
+    if (await owesCode()) setCodeFor(userId); else await openPortal(userId);
+  });
+  useEffect(() => { if (authLinkNote === "confirmed") void openAfterConfirming(); }, []);
 
   async function handleLogin(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -146,6 +154,8 @@ export function PortalLogin() {
           </p>
 
           {linkNote === "confirmed" ? <div className="auth-success" role="status" data-testid="email-confirmed">Your email is confirmed. Log in to open your portal.</div> : null}
+          {linkNote === "halfway" ? <div className="auth-success" role="status" data-testid="email-halfway">That is one of two. We also sent a link to your other inbox: open that one too, then your new email address is in place. Until then you log in with the old one.</div> : null}
+          {linkNote === "changed" ? <div className="auth-success" role="status" data-testid="email-changed">Your new email address is in place. Use it to log in from now on.</div> : null}
           {linkNote === "expired" ? <div className="auth-error" role="alert" data-testid="link-expired">That email link has run out or was already used. If you confirmed your email before, just log in. If not, ask for a new link below.</div> : null}
           {linkNote === "failed" ? <div className="auth-error" role="alert" data-testid="link-failed">That email link did not work. Try to log in, or ask for a new link below.</div> : null}
           {errorMessage ? <div className="auth-error" role="alert">{errorMessage}</div> : null}

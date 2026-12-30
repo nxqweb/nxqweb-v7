@@ -12,7 +12,7 @@
 //    checked before the per-form total, so a flood cannot use up the form's total for real visitors.
 //  * Every "no" for an outside caller is the same 404, so the function does not reveal whether a form key exists, is paused, has the assistant off, or what origin it expects.
 // Without AI, visitors only ever get text the business wrote. With AI, a reply has to pass checkReply() or the visitor gets the business's "not sure" message. Questions nobody could answer are kept (counts only, never personal details: see site_assistant_record_unanswered).
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient } from "../_shared/database-client.ts";
 import { ASSISTANT_LIMITS, matchQuestion } from "../_shared/assistant-match.mjs";
 import { visitorFingerprintSource } from "../_shared/visitor-address.mjs";
 import { aiSwitchedOn, askAi, chatPass } from "./ai.ts";

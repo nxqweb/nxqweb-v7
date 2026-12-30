@@ -65,6 +65,7 @@ import { appConfig } from "../lib/appConfig";
 import { tellPortalChanged } from "../lib/portalChanged";
 import "../styles/setup-wizard.css";
 import "../styles/client-home.css";
+import { whyNot } from "../lib/whyNot";
 
 // Loaded only when a client opens the setup wizard: it carries the website template's text.
 const SitePreview = lazy(() => import("../components/SitePreview"));
@@ -861,7 +862,7 @@ export function ClientPortal() {
       });
 
       if (setupResult.error) {
-        setErrorMessage("Website setup could not be submitted. Nothing was approved, published, or activated.");
+        setErrorMessage(whyNot(setupResult.error, "Website setup could not be submitted. Nothing was approved, published, or activated."));
         return;
       }
 
@@ -1042,7 +1043,7 @@ export function ClientPortal() {
       });
 
       if (setupResult.error) {
-        setErrorMessage("The requested update could not be submitted. The previous setup remains unchanged.");
+        setErrorMessage(whyNot(setupResult.error, "The requested update could not be submitted. The previous setup remains unchanged."));
         return;
       }
 

@@ -1,6 +1,6 @@
 // The owner's "Go back to this version" button on /owner/production-status. Owner only, with the second login step when one is set up.
 // { project_id } lists the versions of that website. { project_id, deploy_id, confirmation: "GO_BACK" } puts one of them back online. It never builds anything.
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient } from "../_shared/database-client.ts";
 import { withTwoStep } from "../_shared/two-step.ts";
 import { goBack, readVersions, WENT_BACK } from "../_shared/website-versions.mjs";
 import { serverKeyIfSet } from "../_shared/database-keys.ts";

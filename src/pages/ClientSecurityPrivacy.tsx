@@ -3,6 +3,7 @@ import { ArrowLeft, Download, KeyRound, ShieldCheck } from "lucide-react";
 import { DeleteMyData } from "../components/DeleteMyData";
 import { MyDataCopy } from "../components/MyDataCopy";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
+import { whyNot } from "../lib/whyNot";
 
 type EventRow = { id: string; event_type: string; severity: string; trusted: boolean; device_reference: string | null; created_at: string };
 type Credential = { id: string; credential_type: string; display_name: string | null; assurance_level: number; status: string; last_used_at: string | null; created_at: string };
@@ -61,7 +62,7 @@ export function ClientSecurityPrivacy() {
     });
 
     if (result.error) {
-      setError("Terium could not submit this data request right now. Please try again.");
+      setError(whyNot(result.error, "Terium could not submit this data request right now. Please try again."));
       return;
     }
 

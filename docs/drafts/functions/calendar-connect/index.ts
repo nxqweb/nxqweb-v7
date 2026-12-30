@@ -1,7 +1,7 @@
 // calendar-connect: a signed-in CLIENT connects the calendar they already use (by private link, or by signing in at Google), and a timer looks at connected calendars again.
 // The client is worked out from the sign-in, never from the request. Switched OFF by default (503).
 // Draft, NOT in supabase/functions: see README.md in this folder ("Adopting"), every step is gated.
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient } from "../_shared/database-client.ts";
 import ICAL from "npm:ical.js@2.2.1";
 import { constantTimeEqual } from "../_shared/constant-time-equal.ts";
 import { handle, lookAgain, type Claimed, type Deps, type Fetched } from "./core.ts";

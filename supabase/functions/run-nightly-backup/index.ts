@@ -2,7 +2,7 @@
 // It sleeps (answers "not set up") until the five backup settings below exist. It only reads from the database and the file storage.
 // The timer calls it a few times a night: the first call saves the database, that call and the next ones save files until none are left.
 // How it is locked and what is left out: ../_shared/backup-core.mjs. Bringing a backup back: scripts/backup/restore-backup.mjs and docs/BACKUP_AND_RESTORE.md.
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient } from "../_shared/database-client.ts";
 import postgres from "npm:postgres@4.3.0";
 import { constantTimeEqual } from "../_shared/constant-time-equal.ts";
 import {

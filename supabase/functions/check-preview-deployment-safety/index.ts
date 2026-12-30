@@ -1,4 +1,4 @@
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient } from "../_shared/database-client.ts";
 import { withTwoStep } from "../_shared/two-step.ts";
 import { serverKeyIfSet } from "../_shared/database-keys.ts";
 
@@ -302,7 +302,7 @@ Deno.serve(async (request) => {
   const checkedAt = new Date().toISOString();
   const safetyStatus = passed ? "passed" : "needs_attention";
 
-  const persistenceResult = await supabase
+  const persistenceResult = await guardAdmin
     .from("preview_deployment_requests")
     .update({
       safety_checked_at: checkedAt,

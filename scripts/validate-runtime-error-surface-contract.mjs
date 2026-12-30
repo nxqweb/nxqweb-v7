@@ -59,6 +59,7 @@ for (const dirent of fs.readdirSync(functionsDir, { withFileTypes: true })) {
       source.includes("async function timedFetch(") ||
       source.includes("async function boundedProviderFetch(") ||
       source.includes("async function fetchWithTimeout(") ||
+      [...source.matchAll(/signal\s*:\s*AbortSignal\.timeout\(/g)].length >= rawAwaitFetches ||
       (source.includes("AbortController") && source.includes(".abort()") && signalledFetches >= rawAwaitFetches);
     check(hasBoundedHelper, `${dirent.name} defines a bounded network helper for raw fetch`);
     check(signalledFetches >= rawAwaitFetches, `${dirent.name} has no raw awaited fetch without an abort signal`);

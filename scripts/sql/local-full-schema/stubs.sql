@@ -2,9 +2,14 @@
 -- Applied ONLY by scripts/test-local-full-schema.mjs into a throwaway database.
 -- These are NOT Supabase's real implementations (see docs/LOCAL_FULL_SCHEMA_TEST.md).
 
-create extension if not exists pgcrypto;
-create extension if not exists "uuid-ossp";
+-- The same places as on the hosted database (read there 2026-12-30): these three live in "extensions", pg_trgm in public. A function that pins its search_path to public and then
+-- calls digest() without the prefix fails here too, not only on staging.
+create schema if not exists extensions;
+create extension if not exists pgcrypto schema extensions;
+create extension if not exists "uuid-ossp" schema extensions;
+create extension if not exists btree_gist schema extensions;
 create extension if not exists pg_trgm;
+do $$ begin execute format('alter database %I set search_path = "$user", public, extensions', current_database()); end $$;
 
 -- Minimal auth schema: enough for the signup trigger, auth.uid()/role()/jwt() and fixtures.
 create schema if not exists auth;
@@ -32,13 +37,6 @@ create table if not exists storage.objects(id uuid primary key default gen_rando
 create or replace function storage.foldername(name text) returns text[] language sql immutable as
   $$ select string_to_array(name, '/') $$;
 
--- Supabase installs pgcrypto's digest() in the "extensions" schema.
-create schema if not exists extensions;
-create or replace function extensions.digest(data text, algorithm text) returns bytea language sql immutable as
-  $$ select public.digest(data, algorithm) $$;
-create or replace function extensions.digest(data bytea, algorithm text) returns bytea language sql immutable as
-  $$ select public.digest(data, algorithm) $$;
-
 -- pg_cron stand-in: schedule/unschedule are no-ops (no jobs ever run here).
 create schema if not exists cron;
 create table if not exists cron.job(jobid bigserial primary key, schedule text, command text, nodename text,
@@ -63,6 +61,7 @@ create or replace function vault.update_secret(secret_id uuid, new_secret text d
 
 -- pg_net stand-in: http_post never leaves the machine.
 create schema if not exists net;
+create table if not exists net._http_response(id bigint, status_code integer, content_type text, headers jsonb, content text, timed_out boolean, error_msg text, created timestamptz default now()); -- the answers pg_net keeps
 create or replace function net.http_post(url text, body jsonb default '{}'::jsonb, params jsonb default '{}'::jsonb,
   headers jsonb default '{}'::jsonb, timeout_milliseconds int default 5000) returns bigint language sql as $$ select 1::bigint $$;
 

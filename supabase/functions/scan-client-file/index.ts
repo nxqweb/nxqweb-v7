@@ -1,4 +1,4 @@
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient } from "../_shared/database-client.ts";
 import { constantTimeEqual } from "../_shared/constant-time-equal.ts";
 import { type CheckClient, type CheckOutcome, checkOneFile, readClaim, removeLeftovers, virusCheckConfigured } from "../_shared/file-check.ts";
 import { serverKey } from "../_shared/database-keys.ts";

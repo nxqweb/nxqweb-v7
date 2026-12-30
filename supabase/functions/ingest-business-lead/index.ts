@@ -1,4 +1,4 @@
-import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
+import { createClient, type SupabaseClient } from "../_shared/database-client.ts";
 import { requirePublicHttpsUrl } from "../_shared/outbound-security.ts";
 import { visitorAddress, visitorFingerprintSource } from "../_shared/visitor-address.mjs";
 import { serverKey } from "../_shared/database-keys.ts";

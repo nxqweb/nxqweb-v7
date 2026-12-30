@@ -68,3 +68,7 @@ declare module "*/design-parts.mjs" {
   export function planSections(design: { sections: import("*/site-sections.mjs").SiteSection[]; copy: Record<string, unknown> }, pages?: string[] | null): import("*/site-sections.mjs").SiteSection[];
   export function siteOptionsFrom(design: { look: Record<string, unknown> }): { color_mode: string; logo_spot: string; site_style: string; design: import("*/design-mixer.mjs").SiteDesign };
 }
+// The second try for a login that is a moment too new, shared with the server functions (src/lib/supabaseClient.ts).
+declare module "*/patient-fetch.mjs" {
+  export function patientFetch(send?: typeof fetch, wait?: (ms: number) => Promise<unknown>): typeof fetch;
+}

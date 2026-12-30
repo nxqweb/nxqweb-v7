@@ -1,4 +1,4 @@
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient } from "../_shared/database-client.ts";
 import { constantTimeEqual } from "../_shared/constant-time-equal.ts";
 import { domainInstructions, domainRecords, mainAddress, netlifyHost } from "../_shared/domain-records.mjs";
 import { requirePublicHttpsUrl } from "../_shared/outbound-security.ts";

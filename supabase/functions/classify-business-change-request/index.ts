@@ -1,4 +1,4 @@
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient } from "../_shared/database-client.ts";
 import { classifyCapabilityRequest } from "../_shared/capability-rules.ts";
 import { constantTimeEqual } from "../_shared/constant-time-equal.ts";
 import { anthropicOutput, anthropicPayload } from "../_shared/anthropic-messages.ts";

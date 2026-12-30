@@ -9,6 +9,7 @@ import { sitePhotosGateway } from "../lib/sitePhotosConfig";
 import { createPhotoUploader } from "../lib/sitePhotoUpload";
 import { answersFrom, clientChangeState } from "../lib/changeRequests";
 import { colourModeOptions, defaultBriefOptions, redesignDescription, redesignProblem, type ColourMode } from "../lib/websiteBrief";
+import { whyNot } from "../lib/whyNot";
 
 type RequestRow = {
   id: string;
@@ -136,7 +137,7 @@ export function ClientBusinessChanges() {
     setSending(false);
 
     if (result.error) {
-      setError("Your change request could not be submitted. Nothing was queued or published; please try again.");
+      setError(whyNot(result.error, "Your change request could not be submitted. Nothing was queued or published; please try again."));
       return;
     }
 
@@ -177,7 +178,7 @@ export function ClientBusinessChanges() {
       target_payload: { patch: {} },
     });
     setSending(false);
-    if (result.error) { setError("Your redesign request could not be submitted. Nothing was queued or published; please try again."); return; }
+    if (result.error) { setError(whyNot(result.error, "Your redesign request could not be submitted. Nothing was queued or published; please try again.")); return; }
     setMessage("Redesign request submitted. Terium will route it through the protected review, build, and preview path before anything is published.");
     setRdChange(""); setRdStyle(""); setRdPages(""); setRdExtra("");
     setRedesignOpen(false);

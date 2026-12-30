@@ -10,6 +10,7 @@ const blankTier: TierInput = { id: null, name: "", perks: "", active: true };
 export function ClientMembership({ gateway }: { gateway: OwnerMembershipGateway | null }) {
   const [data, setData] = useState<MembershipData>(emptyMembership);
   const [loaded, setLoaded] = useState(false);
+  const [closed, setClosed] = useState(false); // not part of this plan: say so, and show no form that can't save
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -25,7 +26,7 @@ export function ClientMembership({ gateway }: { gateway: OwnerMembershipGateway 
   useEffect(() => {
     (async () => {
       if (!gateway) { setLoaded(true); return; }
-      try { await reload(); } catch (failure) { setError(friendlyMembershipError(failure instanceof Error ? failure.message : "")); }
+      try { await reload(); } catch (failure) { const why = failure instanceof Error ? failure.message : ""; if (/not available for your account/i.test(why)) setClosed(true); else setError(friendlyMembershipError(why)); }
       setLoaded(true);
     })();
   }, [gateway, reload]);
@@ -87,7 +88,9 @@ export function ClientMembership({ gateway }: { gateway: OwnerMembershipGateway 
       </div>
       {gateway && !loaded ? <div className="empty-state" role="status">Loading...</div> : null}
 
-      {gateway && loaded ? <>
+      {closed ? <div className="empty-state" role="status" data-testid="membership-not-in-plan">Membership is not part of your plan yet. <a href="/client">Message us</a> and we will add it.</div> : null}
+
+      {gateway && loaded && !closed ? <>
         <section className="panel panel-wide" data-testid="membership-summary">
           <h2>At a glance</h2>
           <p><strong>{countedMembers.length}</strong> active members · <strong>{data.tiers.filter((t) => t.active).length}</strong> tiers</p>

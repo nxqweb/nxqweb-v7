@@ -5,6 +5,7 @@ import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
 import { chooseTheme, currentTheme, type Theme } from "../lib/theme";
 import { TwoStepCard } from "../components/TwoStepCard";
 import { passwordIsRight } from "../lib/twoStep";
+import { authReason } from "../lib/authMessages";
 
 export function ClientSettings() {
   const [email, setEmail] = useState(""); const [newEmail, setNewEmail] = useState(""); const [newPassword, setNewPassword] = useState(""); const [confirmPassword, setConfirmPassword] = useState(""); const [currentPassword, setCurrentPassword] = useState(""); const [emailCurrentPassword, setEmailCurrentPassword] = useState("");
@@ -39,9 +40,9 @@ export function ClientSettings() {
     if (!cleanEmail || cleanEmail === email.toLowerCase()) { setError("Enter a different valid email address."); return; }
     setSavingEmail(true); setMessage(""); setError("");
     if (!(await confirmCurrentPassword(emailCurrentPassword))) { setSavingEmail(false); return; }
-    const result = await supabase.auth.updateUser({ email: cleanEmail }); setSavingEmail(false); setEmailCurrentPassword("");
-    if (result.error) { setError("Email could not be updated right now. Please try again."); return; }
-    setMessage("Email change requested. Follow any confirmation instructions sent to your inboxes.");
+    const result = await supabase.auth.updateUser({ email: cleanEmail }, { emailRedirectTo: `${window.location.origin}/portal/login` }); setSavingEmail(false); setEmailCurrentPassword("");
+    if (result.error) { setError(result.error.code === "email_exists" ? "We can't use that address. Check it, or try another one." : authReason(result.error, "Email could not be updated right now. Please try again.")); return; }
+    setMessage(`Almost done. We sent a link to ${cleanEmail} and one to ${email}. Open both, then the new address is in place.`);
   }
 
   async function updatePassword() {
@@ -52,7 +53,7 @@ export function ClientSettings() {
     setSavingPassword(true); setMessage(""); setError("");
     if (!(await confirmCurrentPassword(currentPassword))) { setSavingPassword(false); return; }
     const result = await supabase.auth.updateUser({ password: newPassword }); setSavingPassword(false); setCurrentPassword("");
-    if (result.error) { setError("Password could not be updated right now. Please try again."); return; }
+    if (result.error) { setError(authReason(result.error, "Password could not be updated right now. Please try again.")); return; }
     setNewPassword(""); setConfirmPassword(""); setMessage("Password updated successfully.");
   }
 

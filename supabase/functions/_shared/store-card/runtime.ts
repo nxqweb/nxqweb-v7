@@ -1,5 +1,5 @@
 // The real outside world for core.ts: settings, database calls and the call to Stripe. Shared by the three functions in this folder.
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient } from "../database-client.ts";
 import { websitesOnFile } from "./core.ts";
 import type { AccountRow, CardOrder, Config, Deps, RefundRow } from "./core.ts";
 import { serverKey } from "../database-keys.ts";

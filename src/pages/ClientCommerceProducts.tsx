@@ -10,6 +10,7 @@ import { useShortList } from "../lib/shortList";
 import { savedWords, shownVariants, variantsToSave } from "../lib/productForm";
 import { createSmartSorter } from "../lib/talkSorter";
 import { createTalkGateway, smartSortOn, talkToAddOn } from "../lib/talkToAdd";
+import { whyNot } from "../lib/whyNot";
 
 const talkGateway = talkToAddOn && supabase ? createTalkGateway(supabase) : null;
 const smartSorter = talkToAddOn && smartSortOn && supabase ? createSmartSorter(supabase.functions) : null;
@@ -201,6 +202,8 @@ export function ClientCommerceProducts() {
         ? variants.map((variant) => ({
             ...emptyVariant,
             ...variant,
+            sku: variant.sku || "",
+            inventory_location: variant.inventory_location || "",
             price: Number(variant.price || 0),
             inventory_quantity: Number(variant.inventory_quantity || 0),
             reserved_quantity: Number(variant.reserved_quantity || 0),
@@ -270,7 +273,7 @@ export function ClientCommerceProducts() {
     setSaving(false);
 
     if (result.error) {
-      setError("The product could not be saved. Nothing was changed. Is its product code (SKU) already used by another product?");
+      setError(/_sku_/.test(result.error.message) ? "Another product already uses that product code (SKU). Nothing was changed. Pick another code, or leave it empty." : whyNot(result.error, "The product could not be saved. Nothing was changed. Please try again."));
       return;
     }
 

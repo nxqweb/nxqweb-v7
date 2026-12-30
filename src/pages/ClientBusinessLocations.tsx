@@ -5,6 +5,7 @@ import { LocationPageForm } from "../components/LocationPageForm";
 import type { LocationPage } from "../lib/ownPageWords";
 import { loadLocationPages } from "../lib/ownPageWordsCalls";
 import { locationVerdicts } from "../../supabase/functions/_shared/location-page.mjs";
+import { whyNot } from "../lib/whyNot";
 
 type Location = { id:string;location_code:string;display_name:string;is_primary:boolean;status:string;city:string|null;state_region:string|null;postal_code:string|null;phone:string|null;email:string|null;service_area:string|null;seo_slug:string;services?:{name:string;slug:string;summary?:string|null}[] };
 type Entitlement = { tier_key:string|null;active_location_count:number;effective_cap:number;over_entitlement:boolean;enabled_addon_units:number;can_enable_addon:boolean;can_cancel_addon:boolean;unit_price_cents:number;base_price_cents:number;addon_amount_cents:number;internal_total_cents:number };
@@ -80,7 +81,7 @@ export function ClientBusinessLocations() {
     const result = await supabase.rpc("current_client_enable_location_addon");
     setAddonBusy(false);
     if (result.error) {
-      setError("The location add-on could not be enabled right now. Nothing was changed. Please try again or contact us.");
+      setError(whyNot(result.error, "The location add-on could not be enabled right now. Nothing was changed. Please try again or contact us."));
       return;
     }
     const data = result.data as { message?: string } | null;
@@ -97,7 +98,7 @@ export function ClientBusinessLocations() {
     const result = await supabase.rpc("current_client_cancel_location_addon");
     setAddonBusy(false);
     if (result.error) {
-      setError("The location add-on could not be cancelled right now. Nothing was changed. Please try again or contact us.");
+      setError(whyNot(result.error, "The location add-on could not be cancelled right now. Nothing was changed. Please try again or contact us."));
       return;
     }
     const data = result.data as { message?: string } | null;
@@ -114,7 +115,7 @@ export function ClientBusinessLocations() {
     const result = await supabase.rpc("current_client_close_location", { target_location_id: locationId });
     setClosingId(null);
     if (result.error) {
-      setError("This location could not be closed right now. Nothing was changed. Please try again.");
+      setError(whyNot(result.error, "This location could not be closed right now. Nothing was changed. Please try again."));
       return;
     }
     setMessage("Location closed. Its data was not deleted.");
@@ -141,7 +142,7 @@ export function ClientBusinessLocations() {
     });
     setSaving(false);
     if (result.error) {
-      setError("The location could not be saved. No new location or SEO refresh was queued.");
+      setError(whyNot(result.error, "The location could not be saved. No new location or SEO refresh was queued."));
       return;
     }
     setMessage("Location saved.");

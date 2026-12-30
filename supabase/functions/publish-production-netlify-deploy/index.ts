@@ -1,6 +1,7 @@
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient } from "../_shared/database-client.ts";
 import { withTwoStep } from "../_shared/two-step.ts";
 import { serverKeyIfSet } from "../_shared/database-keys.ts";
+import { noted } from "../_shared/noted.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -224,7 +225,7 @@ Deno.serve(async (request) => {
   }
 
   const transitionAt = new Date().toISOString();
-  const transitionResult = await supabase
+  const transitionResult = await guardAdmin
     .from("production_launch_requests")
     .update({ error_message: null })
     .eq("id", launch.id)
@@ -282,7 +283,7 @@ Deno.serve(async (request) => {
   }
 
   const completedAt = publishedAt || transitionAt;
-  await supabase
+  const kept = await noted("production launch requests", guardAdmin
     .from("production_launch_requests")
     .update({
       status: "published",
@@ -291,9 +292,10 @@ Deno.serve(async (request) => {
       published_url: productionPage.finalUrl || productionUrl,
     })
     .eq("id", launch.id)
-    .eq("status", "launching");
+    .eq("status", "launching"));
+  if (!kept) return jsonResponse({ error: "The website is live, but that could not be saved here. Press the status check to try again." }, 500);
 
-  await supabase
+  await noted("project deployments", guardAdmin
     .from("project_deployments")
     .update({
       status: "published",
@@ -302,7 +304,7 @@ Deno.serve(async (request) => {
       deploy_url: productionPage.finalUrl || productionUrl,
     })
     .eq("id", deployment.id)
-    .eq("status", "building");
+    .eq("status", "building"));
 
   return jsonResponse({
     ok: true,

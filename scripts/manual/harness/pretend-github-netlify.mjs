@@ -56,15 +56,18 @@ export function pretendCompany({ sourceRepo, sourceFolder }) {
     if (rest === "/sites" && method === "POST") { const site = { id: crypto.randomUUID(), name: body.name, build: { ...body.repo }, env: new Map(), deploys: [], domain: "" }; sites.set(site.id, site); return [201, siteOut(site)]; }
     const env = rest.match(/^\/accounts\/[^/]+\/env(?:\/(.+))?$/);
     if (env) { const site = sites.get(query.get("site_id")); if (!site) return no(404); if (method === "GET") return [200, [...site.env].map(([key]) => ({ key }))]; for (const item of Array.isArray(body) ? body : [body]) site.env.set(item.key, item.values[0].value); return [200, {}]; }
+    if (rest.startsWith("/builds/")) { const deploy = [...sites.values()].flatMap((site) => site.deploys).find((one) => one.build_id === rest.slice(8)); return deploy ? [200, { id: deploy.build_id, deploy_id: deploy.id, sha: deploy.commit_ref, done: true, error: "" }] : no(404); }
     const match = rest.match(/^\/sites\/([^/]+)(\/.*)?$/); const site = match && [...sites.values()].find((item) => item.id === decodeURIComponent(match[1])); if (!site) return no(404); const part = match[2] || "";
     if (!part && method === "GET") return [200, siteOut(site)];
     if (!part) { if (body.build_settings) Object.assign(site.build, body.build_settings); if ("custom_domain" in body) site.domain = body.custom_domain; if (body.domain_aliases) site.aliases = body.domain_aliases; return [200, siteOut(site)]; }
     if (part === "/builds") {
       const branch = query.get("branch") || "main"; const repo = repos.get(site.build.repo_path); const sha = repo?.branches.get(branch); if (!sha) return no(422, "no such branch"); if (site.build.stop_builds) return no(422, "Builds are stopped");
       const deploy = { id: id().slice(0, 24), state: "ready", branch, context: branch === "main" ? "production" : "branch-deploy", commit_ref: sha, created_at: new Date().toISOString(), updated_at: new Date().toISOString(), files: repo.commits.get(sha).files, site_id: site.id };
-      Object.assign(deploy, { deploy_ssl_url: `https://${deploy.id}--${site.name}.netlify.app`, ssl_url: siteOut(site).ssl_url, url: siteOut(site).url }); site.deploys.unshift(deploy); if (branch === "main") site.live = deploy; return [200, { id: id().slice(0, 24), deploy_id: deploy.id }];
+      Object.assign(deploy, { deploy_ssl_url: `https://${deploy.id}--${site.name}.netlify.app`, ssl_url: siteOut(site).ssl_url, url: siteOut(site).url }); site.deploys.unshift(deploy); if (branch === "main") site.live = deploy; deploy.build_id = id().slice(0, 24); return [200, { id: deploy.build_id, deploy_id: deploy.id }];
     }
     if (part === "/deploys") return [200, site.deploys.map(({ files, ...deploy }) => ({ ...deploy, file_count: files.size }))];
+    const one = part.match(/^\/deploys\/([^/]+)(\/restore)?$/), chosen = one && site.deploys.find((deploy) => deploy.id === one[1]);
+    if (chosen) { if (one[2]) { site.live = chosen; chosen.published_at = new Date().toISOString(); } const { files, ...rest } = chosen; return [200, { ...rest, file_count: files.size }]; }
     if (part === "/ssl") return [200, { state: "issued" }];
     return no(404, `the pretend Netlify has no ${method} ${part}`);
   }

@@ -1,6 +1,8 @@
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient } from "../_shared/database-client.ts";
 import { withTwoStep } from "../_shared/two-step.ts";
 import { serverKeyIfSet } from "../_shared/database-keys.ts";
+import { buildLimitReason } from "../_shared/build-limit.ts";
+import { noted } from "../_shared/noted.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -275,7 +277,7 @@ Deno.serve(async (request) => {
   }
 
   const transitionAt = new Date().toISOString();
-  const transitionResult = await supabase
+  const transitionResult = await guardAdmin
     .from("production_launch_requests")
     .update({
       status: "launching",
@@ -301,7 +303,7 @@ Deno.serve(async (request) => {
     );
   }
 
-  await supabase
+  await noted("project deployments", guardAdmin
     .from("project_deployments")
     .update({
       status: "building",
@@ -310,7 +312,7 @@ Deno.serve(async (request) => {
       error_message: null,
     })
     .eq("id", launch.deployment_record_id)
-    .eq("status", "queued");
+    .eq("status", "queued"));
 
   const reservation = await guardAdmin.rpc("nxq_reserve_netlify_build", {
     target_client_id: launch.client_id,
@@ -320,9 +322,10 @@ Deno.serve(async (request) => {
     target_metadata: { production_launch_request_id: launch.id, expected_commit_sha: productionCommitSha },
   });
   if (reservation.error) {
-    await supabase.from("production_launch_requests").update({ status: "prepared", execution_started_at: null, error_message: reservation.error.message }).eq("id", launch.id).eq("status", "launching");
-    await supabase.from("project_deployments").update({ status: "queued", started_at: null, error_message: reservation.error.message }).eq("id", launch.deployment_record_id).eq("status", "building");
-    return jsonResponse({ error: reservation.error.message }, 409);
+    await noted("production launch requests", guardAdmin.from("production_launch_requests").update({ status: "prepared", execution_started_at: null, error_message: reservation.error.message }).eq("id", launch.id).eq("status", "launching"));
+    await noted("project deployments", guardAdmin.from("project_deployments").update({ status: "queued", started_at: null, error_message: reservation.error.message }).eq("id", launch.deployment_record_id).eq("status", "building"));
+    const limit = buildLimitReason(reservation.error.message);
+    return jsonResponse({ error: limit ? `${limit} You can change that under Netlify build limit. Nothing was started.` : reservation.error.message }, 409);
   }
 
   const buildUrl = new URL(
@@ -346,16 +349,16 @@ Deno.serve(async (request) => {
     const message = error instanceof Error ? error.message : "Unknown Netlify network error.";
     const completedAt = new Date().toISOString();
 
-    await supabase
+    await noted("production launch requests", guardAdmin
       .from("production_launch_requests")
       .update({ status: "failed", error_message: message, execution_completed_at: completedAt })
       .eq("id", launch.id)
-      .eq("status", "launching");
+      .eq("status", "launching"));
 
-    await supabase
+    await noted("project deployments", guardAdmin
       .from("project_deployments")
       .update({ status: "failed", error_message: message, completed_at: completedAt })
-      .eq("id", launch.deployment_record_id);
+      .eq("id", launch.deployment_record_id));
 
     return jsonResponse({ error: `Netlify production build request failed: ${message}` }, 502);
   }
@@ -372,16 +375,16 @@ Deno.serve(async (request) => {
     const message = `Netlify production build request failed with HTTP ${buildResponse.status}.`;
     const completedAt = new Date().toISOString();
 
-    await supabase
+    await noted("production launch requests", guardAdmin
       .from("production_launch_requests")
       .update({ status: "failed", error_message: message, execution_completed_at: completedAt })
       .eq("id", launch.id)
-      .eq("status", "launching");
+      .eq("status", "launching"));
 
-    await supabase
+    await noted("project deployments", guardAdmin
       .from("project_deployments")
       .update({ status: "failed", error_message: message, completed_at: completedAt })
-      .eq("id", launch.deployment_record_id);
+      .eq("id", launch.deployment_record_id));
 
     return jsonResponse({ error: message, netlify: buildData }, 502);
   }
@@ -392,21 +395,21 @@ Deno.serve(async (request) => {
     const message = "Netlify accepted the production build request but did not return a build ID.";
     const completedAt = new Date().toISOString();
 
-    await supabase
+    await noted("production launch requests", guardAdmin
       .from("production_launch_requests")
       .update({ status: "failed", error_message: message, execution_completed_at: completedAt })
       .eq("id", launch.id)
-      .eq("status", "launching");
+      .eq("status", "launching"));
 
-    await supabase
+    await noted("project deployments", guardAdmin
       .from("project_deployments")
       .update({ status: "failed", error_message: message, completed_at: completedAt })
-      .eq("id", launch.deployment_record_id);
+      .eq("id", launch.deployment_record_id));
 
     return jsonResponse({ error: message, netlify: buildData }, 502);
   }
 
-  const saveResult = await supabase
+  const saveResult = await guardAdmin
     .from("production_launch_requests")
     .update({
       netlify_build_id: buildId,
@@ -429,10 +432,10 @@ Deno.serve(async (request) => {
     );
   }
 
-  await supabase
+  await noted("project deployments", guardAdmin
     .from("project_deployments")
     .update({ netlify_deploy_id: deployId, status: "building" })
-    .eq("id", launch.deployment_record_id);
+    .eq("id", launch.deployment_record_id));
 
   return jsonResponse({
     ok: true,

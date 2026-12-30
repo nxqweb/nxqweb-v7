@@ -1,7 +1,7 @@
 // design-client-site: a signed-in, paying CLIENT describes their website, picks one of three ideas, and Claude draws their home page from zero in a sealed room (_shared/drawing-room.mjs). The steps are in _shared/ai-designer-steps.mjs.
 // Nothing is built or published here. Every AI call and every drawing is held against the client's monthly allowance first (draft 54) and settled at its real cost. Switched OFF by default (503).
 // Settings and the order to switch it on: docs/drafts/functions/design-client-site/README.md.
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient } from "../_shared/database-client.ts";
 import { parse } from "npm:acorn@8.17.0";
 import { aiSettings, resolveAi } from "../_shared/ai-provider.ts";
 import { anthropicHeaders, anthropicOutput, anthropicPayload } from "../_shared/anthropic-messages.ts";

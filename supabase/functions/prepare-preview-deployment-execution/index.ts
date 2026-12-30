@@ -1,6 +1,7 @@
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient } from "../_shared/database-client.ts";
 import { withTwoStep } from "../_shared/two-step.ts";
 import { serverKeyIfSet } from "../_shared/database-keys.ts";
+import { noted } from "../_shared/noted.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -50,6 +51,8 @@ Deno.serve(async (request) => {
       autoRefreshToken: false,
     },
   });
+  // The tables of a launch only take writes from the server itself (migration 184), so saving never uses the caller's own login.
+  const guardAdmin = createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } });
 
   const accessToken = authorization.replace(/^Bearer\s+/i, "");
   const userResult = await withTwoStep(request, supabase.auth.getUser(accessToken));
@@ -181,7 +184,7 @@ Deno.serve(async (request) => {
     );
   }
 
-  const deploymentResult = await supabase
+  const deploymentResult = await guardAdmin
     .from("project_deployments")
     .insert({
       deployment_config_id: previewRequest.deployment_config_id,
@@ -208,7 +211,7 @@ Deno.serve(async (request) => {
   }
 
   const preparedAt = new Date().toISOString();
-  const updateResult = await supabase
+  const updateResult = await guardAdmin
     .from("preview_deployment_requests")
     .update({
       execution_status: "prepared",
@@ -224,7 +227,7 @@ Deno.serve(async (request) => {
     .maybeSingle();
 
   if (updateResult.error || !updateResult.data) {
-    await supabase.from("project_deployments").delete().eq("id", deploymentResult.data.id);
+    await noted("project deployments", guardAdmin.from("project_deployments").delete().eq("id", deploymentResult.data.id));
 
     return jsonResponse(
       {

@@ -1,4 +1,4 @@
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient } from "../_shared/database-client.ts";
 import { constantTimeEqual } from "../_shared/constant-time-equal.ts";
 import { runDueDeletions } from "../_shared/data-deletion.mjs";
 import { serverKey } from "../_shared/database-keys.ts";

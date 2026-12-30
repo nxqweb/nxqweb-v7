@@ -25,7 +25,7 @@ const checks = [
   ["HTML is not cached while hashed assets are immutable", netlify.includes("no-cache, no-store, must-revalidate") && netlify.includes("max-age=31536000, immutable")],
   ["Production source maps are disabled", vite.includes("sourcemap: false")],
   ["Browser Supabase configuration never previews the public key", !supabaseClient.includes("anonKeyPreview") && !supabaseClient.includes("supabaseDebug")],
-  ["All Edge functions use deterministic npm Supabase imports", edgeFiles.every((file) => !file.includes("https://esm.sh/") && (!file.includes("createClient") || file.includes('from "npm:@supabase/supabase-js@2"')))],
+  ["All Edge functions use deterministic npm Supabase imports", edgeFiles.every((file) => !file.includes("https://esm.sh/") && (!file.includes("createClient") || file.includes('from "../_shared/database-client.ts"'))) && read("supabase/functions/_shared/database-client.ts").includes('from "npm:@supabase/supabase-js@2"')],
   ["Edge check uses the locked local Deno binary and offline node modules", edgeCheck.includes("node_modules") && edgeCheck.includes('"--node-modules-dir=manual"') && edgeCheck.includes('"--no-config"')],
   ["Deno and jose are locked developer dependencies", pkg.includes('"deno"') && pkg.includes('"jose"')],
   ["Frontend security audit covers credentials browser sinks direct writes CSP CORS and bundles", ["credential-shaped","dangerous HTML","direct Supabase table mutations","Content-Security-Policy","Wildcard CORS","Production bundle"].every((value) => securityAudit.includes(value))],

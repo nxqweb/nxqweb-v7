@@ -1,4 +1,4 @@
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient } from "../_shared/database-client.ts";
 import { requirePublicHttpsUrl } from "../_shared/outbound-security.ts";
 import { constantTimeEqual } from "../_shared/constant-time-equal.ts";
 import { classifyHealthStatus } from "../_shared/provider-health-status.mjs";

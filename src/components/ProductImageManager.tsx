@@ -5,6 +5,7 @@ import { shrinkPhoto } from "../lib/photoShrink";
 import { checkUpload, MAX_STORE_PHOTO_BYTES, sendStorePhoto, storePhotoWords } from "../lib/storePhotoUpload";
 import { StorePhotoChecks } from "./StorePhotoChecks";
 import { isMainLogin } from "../lib/staffAccess";
+import { whyNot } from "../lib/whyNot";
 
 type ProductImageManagerProps = {
   productId: string;
@@ -91,7 +92,7 @@ export function ProductImageManager({ productId }: ProductImageManagerProps) {
     });
 
     if (result.error) {
-      setError("Product photo changes could not be saved. The previous image order and list were left unchanged.");
+      setError(whyNot(result.error, "Product photo changes could not be saved. The previous image order and list were left unchanged."));
       return false;
     }
 

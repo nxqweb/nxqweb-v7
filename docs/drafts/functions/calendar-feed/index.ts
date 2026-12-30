@@ -1,6 +1,6 @@
 // calendar-feed: the private calendar link of one business, read by a calendar app (which cannot sign in, so the long secret in the address is the key).
 // Draft, NOT in supabase/functions: see README.md in this folder. Read-only; it answers the same "not found" for a wrong, ended or malformed link.
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient } from "../_shared/database-client.ts";
 import { calendarFile, eventsFrom, tokenFromPath } from "./core.ts";
 import { serverKeyIfSet } from "../_shared/database-keys.ts";
 

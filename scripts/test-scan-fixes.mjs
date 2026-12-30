@@ -62,7 +62,7 @@ check("PLANTED BUG caught: the chat refresh replaces typed setup answers", plant
 check("PLANTED BUG caught: storage access can crash the tour", plant(3, "function readTutorialDone(): boolean { try {", "function readTutorialDone(): boolean { {").tourStorageSafe === false);
 check("PLANTED BUG caught: Rewards shows figures after a failed load", plant(4, "{loaded && !loadFailed ? <>", "{loaded ? <>").rewardsNoFalseZero === false);
 check("PLANTED BUG caught: a location add-on is added without asking", plant(6, 'window.confirm("Add the paid location add-on?', '("Add the paid location add-on?').billingConfirms === false);
-check("PLANTED BUG caught: raw database text is shown again", plant(9, 'setError("The location add-on could not be enabled right now. Nothing was changed. Please try again or contact us.")', "setError(result.error.message)").noRawErrors === false);
+check("PLANTED BUG caught: raw database text is shown again", plant(9, 'setError(whyNot(result.error, "The location add-on could not be enabled right now. Nothing was changed. Please try again or contact us."))', "setError(result.error.message)").noRawErrors === false);
 check("PLANTED BUG caught: the order note has no length limit", plant(7, "maxLength={2000}", "").storeInputsLimited === false);
 check("PLANTED BUG caught: arrow keys flip photos while choosing an option", plant(8, 'closest("input, select, textarea")) return;', 'closest("nothing")) return;').dialogArrows === false);
 check("PLANTED BUG caught: migration 274 stops remembering variants", plant(10, "seen_variants := seen_variants || variant_uuid;", "").d09 === false);

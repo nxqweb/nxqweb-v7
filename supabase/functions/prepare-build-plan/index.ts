@@ -1,4 +1,4 @@
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient } from "../_shared/database-client.ts";
 import type { DynamicDatabase } from "../_shared/dynamic-database.ts";
 import { REVIEWS_LABEL, parseReviews } from "../_shared/reviews.mjs";
 import { SERVICE_DETAILS_LABEL, parseServiceDetails } from "../_shared/service-pages.mjs";

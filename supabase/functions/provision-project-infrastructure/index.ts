@@ -1,4 +1,4 @@
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient } from "../_shared/database-client.ts";
 import { SignJWT, importPKCS8 } from "npm:jose@6";
 import { constantTimeEqual } from "../_shared/constant-time-equal.ts";
 import { ensureNetlifyBuildsStopped } from "../_shared/netlify-builds.ts";

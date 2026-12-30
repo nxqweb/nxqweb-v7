@@ -2,7 +2,7 @@ diff --git a/supabase/functions/ingest-stripe-webhook/index.ts b/supabase/functi
 index a27804b..9ae7cf0 100644
 --- a/supabase/functions/ingest-stripe-webhook/index.ts
 +++ b/supabase/functions/ingest-stripe-webhook/index.ts
-@@ -2,6 +2,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
+@@ -2,6 +2,7 @@ import { createClient } from "../_shared/database-client.ts";
  import type { DynamicDatabase } from "../_shared/dynamic-database.ts";
  import { applyReferralCreditToDraftInvoice } from "../_shared/referral-invoice-credit.ts";
  import type { CreditDeps, StripeInvoiceObject } from "../_shared/referral-invoice-credit.ts";

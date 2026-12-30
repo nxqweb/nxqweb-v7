@@ -1,4 +1,4 @@
-import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
+import { createClient, type SupabaseClient } from "../_shared/database-client.ts";
 import { pagePathOnly } from "../_shared/analytics-path.ts";
 import { serverKey } from "../_shared/database-keys.ts";
 

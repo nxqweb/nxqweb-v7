@@ -28,7 +28,7 @@ fs.writeFileSync(path.join(place, "package.json"), '{"type":"module"}');
 fs.cpSync("supabase/functions/_shared", path.join(place, "_shared"), { recursive: true });
 fs.mkdirSync(path.join(place, "hook"));
 const source = fs.readFileSync("supabase/functions/ingest-stripe-webhook/index.ts", "utf8");
-fs.writeFileSync(path.join(place, "hook/index.ts"), source.replace('import { createClient } from "npm:@supabase/supabase-js@2";', "const createClient:any=(globalThis as any).pretendClient;"));
+fs.writeFileSync(path.join(place, "hook/index.ts"), source.replace('import { createClient } from "../_shared/database-client.ts";', "const createClient:any=(globalThis as any).pretendClient;"));
 const secret = "pretend-signing-words";
 const env = { NXQ_BILLING_ENABLED: "true", STRIPE_WEBHOOK_SECRET: secret, SUPABASE_URL: "https://mock.supabase.co", SUPABASE_SERVICE_ROLE_KEY: "pretend" };
 let handler; let db;

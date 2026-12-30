@@ -1,4 +1,4 @@
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient } from "../_shared/database-client.ts";
 import { withTwoStep } from "../_shared/two-step.ts";
 import { serverKeyIfSet } from "../_shared/database-keys.ts";
 
@@ -32,6 +32,8 @@ Deno.serve(async (request) => {
     global: { headers: { Authorization: authorization } },
     auth: { persistSession: false, autoRefreshToken: false },
   });
+  // The tables of a launch only take writes from the server itself (migration 184), so saving never uses the caller's own login.
+  const guardAdmin = createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } });
 
   const accessToken = authorization.replace(/^Bearer\s+/i, "");
   const userResult = await withTwoStep(request, supabase.auth.getUser(accessToken));
@@ -145,7 +147,7 @@ Deno.serve(async (request) => {
   }
 
   const refreshedAt = new Date().toISOString();
-  const updateResult = await supabase
+  const updateResult = await guardAdmin
     .from("production_launch_requests")
     .update({ prepared_at: refreshedAt, prepared_by: userResult.data.user.id, error_message: null })
     .eq("id", launch.id)

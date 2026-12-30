@@ -1,4 +1,4 @@
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient } from "../_shared/database-client.ts";
 import { requirePublicHttpsUrl, validatedRedirectTarget } from "../_shared/outbound-security.ts";
 import { withTwoStep } from "../_shared/two-step.ts";
 import { serverKey } from "../_shared/database-keys.ts";

@@ -3,6 +3,7 @@ import { ArrowLeft, CircleAlert, Phone, RefreshCcw, Target } from "lucide-react"
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
 import { PlacePick } from "../components/PlacePick";
 import { isMainLogin, mayChange } from "../lib/staffAccess";
+import { whyNot } from "../lib/whyNot";
 
 type Lead = {
   id: string;
@@ -95,7 +96,7 @@ export function ClientBusinessLeads() {
     setBusyId("");
 
     if (result.error) {
-      setError("That lead status could not be updated. The previous status was kept.");
+      setError(whyNot(result.error, "That lead status could not be updated. The previous status was kept."));
       return;
     }
 

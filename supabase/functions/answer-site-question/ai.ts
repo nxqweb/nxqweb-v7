@@ -1,6 +1,6 @@
 // Connects the AI rules (./ai-core.ts) to the real database and the real AI. OFF unless SITE_ASSISTANT_AI_ENABLED is "true".
 // Settings and the order to switch it on: docs/drafts/functions/site-assistant-ai/README.md.
-import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
+import type { SupabaseClient } from "../_shared/database-client.ts";
 import { aiAnswer, aiCall, resolveFeatureAi } from "../_shared/ai-provider.ts";
 import { anthropicOutput } from "../_shared/anthropic-messages.ts";
 import { answerWithAi, DEFAULT_MODEL, makePass, type AiAnswer, type AiDeps, type Called, type SiteContext } from "./ai-core.ts";

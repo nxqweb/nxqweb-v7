@@ -1,4 +1,4 @@
-﻿import { createClient } from "npm:@supabase/supabase-js@2";
+﻿import { createClient } from "../_shared/database-client.ts";
 
 import { requirePublicHttpsUrl, validatedRedirectTarget } from "../_shared/outbound-security.ts";
 import { withTwoStep } from "../_shared/two-step.ts";
@@ -394,7 +394,7 @@ Deno.serve(async (request) => {
       : "audit_passed"
     : "audit_blocked";
 
-  const updateResult = await supabase
+  const updateResult = await guardAdmin
     .from("production_launch_requests")
     .update({
       production_branch: productionBranch,

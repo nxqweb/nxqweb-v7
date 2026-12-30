@@ -2,7 +2,7 @@
 -- Every client that already is in it is copied until there are 2,000; then the busy tables get the rows of about a year. One store, one booking page and one website are made far bigger than the rest.
 set client_min_messages = warning;
 begin;
-do $$ begin if current_database() !~ '^nxq_walk_' then raise exception 'this only runs on the throwaway database of local-stack.mjs'; end if; end $$;
+do $$ begin if to_regclass('net.sent') is null then raise exception 'this only runs on the throwaway database of local-stack.mjs'; end if; end $$; -- only the stand-in has that table
 set session_replication_role = replica;
 select setseed(0.42);
 

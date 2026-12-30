@@ -15,6 +15,7 @@ import { isMainLogin, mayChange } from "../lib/staffAccess";
 import { packingSlip, type PackingSlipData } from "../lib/packingSlip";
 import { mostOrders, orderStep, readOrders, showWords, type OrdersPage, type OrdersShown } from "../lib/orderPages";
 import "../styles/list-finder.css";
+import { whyNot } from "../lib/whyNot";
 
 type OrderItem = {
   id: string;
@@ -195,7 +196,7 @@ export function ClientCommerceOrders() {
     if (!supabase || busy) return;
     setBusy("create"); setError(""); setMessage("");
     const result = await supabase.rpc("create_my_commerce_test_order");
-    if (result.error) setError("The practice order could not be created. Nothing was charged and no customer was contacted.");
+    if (result.error) setError(/product variant/i.test(result.error.message) ? "Add a product first, then you can try a practice order." : /available unit/i.test(result.error.message) ? "Nothing in your store is in stock right now. Add stock to a product first." : "The practice order could not be created. Nothing was charged and no customer was contacted.");
     else {
       const payload = result.data as { order_number?: string } | null;
       setMessage(`${payload?.order_number || "Practice order"} created. Nothing was charged and no customer was contacted.`);
@@ -210,7 +211,7 @@ export function ClientCommerceOrders() {
     if (!confirmed) return;
     setBusy(`pay-${order.id}`); setError(""); setMessage("");
     const result = await supabase.rpc("confirm_my_direct_payment_order", { order_uuid: order.id });
-    if (result.error) setError("Payment status could not be confirmed. The previous order and inventory state were left unchanged.");
+    if (result.error) setError(whyNot(result.error, "Payment status could not be confirmed. The previous order and inventory state were left unchanged."));
     else {
       setMessage(`${order.order_number} marked paid after your confirmation. Inventory was updated from the recorded order items.`);
       await loadOrders();

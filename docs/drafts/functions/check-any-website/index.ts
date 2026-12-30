@@ -1,7 +1,7 @@
 // check-any-website: the free website check on our public site. A visitor types an address, this opens that site's front page once and answers with plain facts.
 // No AI and no cost per check. The address and the report are never written down: only counters with scrambled names, which the clean-up removes after two days.
 // Draft, NOT in supabase/functions yet: see README.md in this folder ("Adopting"), every step is gated.
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient } from "../_shared/database-client.ts";
 import { visitorFingerprintSource } from "../_shared/visitor-address.mjs";
 import { checkWebsite, OUR_NAME } from "../_shared/website-check.mjs";
 import { serverKey } from "../_shared/database-keys.ts";

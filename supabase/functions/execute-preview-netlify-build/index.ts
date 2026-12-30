@@ -1,6 +1,8 @@
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient } from "../_shared/database-client.ts";
 import { withTwoStep } from "../_shared/two-step.ts";
 import { serverKeyIfSet } from "../_shared/database-keys.ts";
+import { buildLimitReason } from "../_shared/build-limit.ts";
+import { noted } from "../_shared/noted.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -216,8 +218,9 @@ Deno.serve(async (request) => {
     target_preview_request_id: previewRequest.id,
   });
   if (paidAuthorization.error) {
+    const limit = buildLimitReason(paidAuthorization.error.message);
     return jsonResponse(
-      { ok: false, error: "Preview execution was blocked by server-side usage or deployment limits. No external call was made." },
+      { ok: false, error: limit ? `${limit} You can change that under Netlify build limit. Nothing was started.` : "Preview execution was blocked by server-side usage or deployment limits. No external call was made." },
       409
     );
   }
@@ -261,7 +264,7 @@ Deno.serve(async (request) => {
   }
 
   const transitionAt = new Date().toISOString();
-  const transitionResult = await supabase
+  const transitionResult = await guardAdmin
     .from("preview_deployment_requests")
     .update({
       execution_status: "executing",
@@ -286,11 +289,11 @@ Deno.serve(async (request) => {
     );
   }
 
-  await supabase
+  await noted("project deployments", guardAdmin
     .from("project_deployments")
     .update({ status: "building", started_at: transitionAt, error_message: null })
     .eq("id", previewRequest.execution_deployment_id)
-    .eq("status", "queued");
+    .eq("status", "queued"));
 
   const buildUrl = new URL(
     `https://api.netlify.com/api/v1/sites/${encodeURIComponent(config.netlify_site_id)}/builds`
@@ -313,16 +316,16 @@ Deno.serve(async (request) => {
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unknown Netlify network error.";
 
-    await supabase
+    await noted("preview deployment requests", guardAdmin
       .from("preview_deployment_requests")
       .update({ execution_status: "failed", execution_error: message })
       .eq("id", previewRequest.id)
-      .eq("execution_status", "executing");
+      .eq("execution_status", "executing"));
 
-    await supabase
+    await noted("project deployments", guardAdmin
       .from("project_deployments")
       .update({ status: "failed", error_message: message, completed_at: new Date().toISOString() })
-      .eq("id", previewRequest.execution_deployment_id);
+      .eq("id", previewRequest.execution_deployment_id));
 
     return jsonResponse({ error: `Netlify build request failed: ${message}` }, 502);
   }
@@ -339,16 +342,16 @@ Deno.serve(async (request) => {
   if (!buildResponse.ok) {
     const message = `Netlify build request failed with HTTP ${buildResponse.status}.`;
 
-    await supabase
+    await noted("preview deployment requests", guardAdmin
       .from("preview_deployment_requests")
       .update({ execution_status: "failed", execution_error: message })
       .eq("id", previewRequest.id)
-      .eq("execution_status", "executing");
+      .eq("execution_status", "executing"));
 
-    await supabase
+    await noted("project deployments", guardAdmin
       .from("project_deployments")
       .update({ status: "failed", error_message: message, completed_at: new Date().toISOString() })
-      .eq("id", previewRequest.execution_deployment_id);
+      .eq("id", previewRequest.execution_deployment_id));
 
     return jsonResponse({ error: message, netlify: buildData }, 502);
   }
@@ -359,21 +362,21 @@ Deno.serve(async (request) => {
   if (!buildId) {
     const message = "Netlify accepted the request but did not return a build ID.";
 
-    await supabase
+    await noted("preview deployment requests", guardAdmin
       .from("preview_deployment_requests")
       .update({ execution_status: "failed", execution_error: message })
       .eq("id", previewRequest.id)
-      .eq("execution_status", "executing");
+      .eq("execution_status", "executing"));
 
-    await supabase
+    await noted("project deployments", guardAdmin
       .from("project_deployments")
       .update({ status: "failed", error_message: message, completed_at: new Date().toISOString() })
-      .eq("id", previewRequest.execution_deployment_id);
+      .eq("id", previewRequest.execution_deployment_id));
 
     return jsonResponse({ error: message, netlify: buildData }, 502);
   }
 
-  const saveRequestResult = await supabase
+  const saveRequestResult = await guardAdmin
     .from("preview_deployment_requests")
     .update({
       netlify_build_id: buildId,
@@ -398,10 +401,10 @@ Deno.serve(async (request) => {
     );
   }
 
-  await supabase
+  await noted("project deployments", guardAdmin
     .from("project_deployments")
     .update({ netlify_deploy_id: deployId, status: "building" })
-    .eq("id", previewRequest.execution_deployment_id);
+    .eq("id", previewRequest.execution_deployment_id));
 
   return jsonResponse({
     ok: true,

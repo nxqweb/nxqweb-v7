@@ -1,4 +1,4 @@
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient } from "../_shared/database-client.ts";
 import { anthropicOutput, anthropicPayload } from "../_shared/anthropic-messages.ts";
 import { aiAnswer, aiCall, aiSettings, resolveAi } from "../_shared/ai-provider.ts";
 import { sanitizeAuditFinding, validateOutreachDraft } from "../_shared/outreach-compliance.ts";

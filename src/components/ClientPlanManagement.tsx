@@ -9,6 +9,7 @@ import {
 } from "../lib/productCatalog";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
 import { formatStatus, formatUsd } from "../lib/format";
+import { whyNot } from "../lib/whyNot";
 
 type CurrentPlan = {
   clientId: string;
@@ -260,7 +261,7 @@ export function ClientPlanManagement() {
     setSubmitting(false);
 
     if (result.error) {
-      setError("Your plan change request could not be sent right now. Nothing was changed. Please try again shortly.");
+      setError(whyNot(result.error, "Your plan change request could not be sent right now. Nothing was changed. Please try again shortly."));
       return;
     }
 

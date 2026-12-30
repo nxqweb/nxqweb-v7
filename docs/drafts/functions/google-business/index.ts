@@ -1,7 +1,7 @@
 // google-business: a signed-in CLIENT connects their own Google Business Profile, compares it with their confirmed details, and sends changes they approved.
 // The client is worked out from the sign-in, never from the request. Switched OFF by default (503).
 // Draft, NOT in supabase/functions: see README.md in this folder ("Adopting"), every step is gated.
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient } from "../_shared/database-client.ts";
 import { handle, type Deps, type State } from "./core.ts";
 import type { Facts, HoursRow, Request as GoogleRequest, Settings } from "./google.ts";
 import { serverKey } from "../_shared/database-keys.ts";

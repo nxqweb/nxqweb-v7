@@ -1,6 +1,7 @@
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient } from "../_shared/database-client.ts";
 import { withTwoStep } from "../_shared/two-step.ts";
 import { serverKeyIfSet } from "../_shared/database-keys.ts";
+import { noted } from "../_shared/noted.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -228,16 +229,16 @@ Deno.serve(async (request) => {
 
   if (buildDone && buildError) {
     const completedAt = new Date().toISOString();
-    await supabase
+    await noted("production launch requests", guardAdmin
       .from("production_launch_requests")
       .update({ status: "failed", error_message: buildError, execution_completed_at: completedAt })
       .eq("id", launch.id)
-      .eq("status", "launching");
-    await supabase
+      .eq("status", "launching"));
+    await noted("project deployments", guardAdmin
       .from("project_deployments")
       .update({ status: "failed", error_message: buildError, completed_at: completedAt })
       .eq("id", deployment.id)
-      .eq("status", "building");
+      .eq("status", "building"));
 
     return jsonResponse({
       ok: true,
@@ -292,7 +293,7 @@ Deno.serve(async (request) => {
   if (failedStates.has(deployState.toLowerCase()) || deployError) {
     const message = deployError || `Netlify deploy ended with state ${deployState}.`;
     const completedAt = new Date().toISOString();
-    await supabase
+    await noted("production launch requests", guardAdmin
       .from("production_launch_requests")
       .update({
         status: "failed",
@@ -301,8 +302,8 @@ Deno.serve(async (request) => {
         netlify_deploy_id: deployId,
       })
       .eq("id", launch.id)
-      .eq("status", "launching");
-    await supabase
+      .eq("status", "launching"));
+    await noted("project deployments", guardAdmin
       .from("project_deployments")
       .update({
         status: "failed",
@@ -311,7 +312,7 @@ Deno.serve(async (request) => {
         netlify_deploy_id: deployId,
       })
       .eq("id", deployment.id)
-      .eq("status", "building");
+      .eq("status", "building"));
 
     return jsonResponse({
       ok: true,
@@ -349,7 +350,7 @@ Deno.serve(async (request) => {
     }
 
     const completedAt = publishedAt;
-    await supabase
+    await noted("production launch requests", guardAdmin
       .from("production_launch_requests")
       .update({
         status: "published",
@@ -359,8 +360,8 @@ Deno.serve(async (request) => {
         published_url: productionPage.finalUrl || productionUrl,
       })
       .eq("id", launch.id)
-      .eq("status", "launching");
-    await supabase
+      .eq("status", "launching"));
+    await noted("project deployments", guardAdmin
       .from("project_deployments")
       .update({
         status: "published",
@@ -370,7 +371,7 @@ Deno.serve(async (request) => {
         deploy_url: productionPage.finalUrl || productionUrl,
       })
       .eq("id", deployment.id)
-      .eq("status", "building");
+      .eq("status", "building"));
 
     return jsonResponse({
       ok: true,
@@ -390,16 +391,16 @@ Deno.serve(async (request) => {
     });
   }
 
-  await supabase
+  await noted("production launch requests", guardAdmin
     .from("production_launch_requests")
     .update({ error_message: null, netlify_deploy_id: deployId })
     .eq("id", launch.id)
-    .eq("status", "launching");
-  await supabase
+    .eq("status", "launching"));
+  await noted("project deployments", guardAdmin
     .from("project_deployments")
     .update({ error_message: null, netlify_deploy_id: deployId })
     .eq("id", deployment.id)
-    .eq("status", "building");
+    .eq("status", "building"));
 
   return jsonResponse({
     ok: true,

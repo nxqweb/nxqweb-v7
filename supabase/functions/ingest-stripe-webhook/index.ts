@@ -1,4 +1,4 @@
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient } from "../_shared/database-client.ts";
 import type { DynamicDatabase } from "../_shared/dynamic-database.ts";
 import { applyReferralCreditToDraftInvoice } from "../_shared/referral-invoice-credit.ts";
 import type { CreditDeps, StripeInvoiceObject } from "../_shared/referral-invoice-credit.ts";

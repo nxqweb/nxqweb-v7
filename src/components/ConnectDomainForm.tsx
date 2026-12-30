@@ -2,6 +2,7 @@ import { useState } from "react";
 import { supabase } from "../lib/supabaseClient";
 import { HelpTerm } from "./HelpTerm";
 import { OptionalSection } from "./OptionalSection";
+import { whyNot } from "../lib/whyNot";
 
 function normalizeDomainInput(value: string) {
   return value.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/.*$/, "");
@@ -39,7 +40,7 @@ export function ConnectDomainForm({ onSaved }: { onSaved: () => Promise<void> | 
         requested_client_notes: notes.trim() || null,
         ownership_confirmed: ownershipConfirmed,
       });
-      if (result.error) return setError("The domain could not be saved. Nothing about it was changed.");
+      if (result.error) return setError(whyNot(result.error, "The domain could not be saved. Nothing about it was changed."));
       await onSaved();
     } catch {
       setError("The domain could not be saved. Nothing about it was changed.");

@@ -2,7 +2,7 @@
 // the bot check (when its key exists) and how much this visitor has already sent, writes down what it stopped, and hands a good visitor a one-use pass.
 // It never sees names, emails or messages: only which form, which page, the bot-check token and whether the hidden box was filled in.
 // Draft, NOT in supabase/functions yet: see README.md in this folder ("Adopting"), every step is gated.
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient } from "../_shared/database-client.ts";
 import { trustedVisitorAddress } from "../_shared/visitor-address.mjs";
 import { checkPublicForm, MAX_BODY_BYTES, type CheckResult, type Deps } from "./core.ts";
 import { serverKey } from "../_shared/database-keys.ts";

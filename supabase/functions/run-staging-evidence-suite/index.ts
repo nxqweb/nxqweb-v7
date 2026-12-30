@@ -1,4 +1,4 @@
-import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
+import { createClient, type SupabaseClient } from "../_shared/database-client.ts";
 import { SignJWT, importPKCS8 } from "npm:jose@6";
 import { normalizeGithubPrivateKey } from "../_shared/github-private-key.ts";
 import { constantTimeEqual } from "../_shared/constant-time-equal.ts";

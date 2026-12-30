@@ -1,9 +1,7 @@
 -- Sidecar test for 02. Runs in a rolled-back transaction with pgcrypto only in the extensions schema.
 begin;
 select set_config('request.jwt.claim.role', 'service_role', true);
-drop function if exists extensions.digest(text, text);
-drop function if exists extensions.digest(bytea, text);
-alter extension pgcrypto set schema extensions;
+do $$ begin if to_regprocedure('public.digest(text,text)') is not null or to_regprocedure('extensions.digest(text,text)') is null then raise exception 'pgcrypto is not where the hosted database has it'; end if; end $$;
 
 insert into public.nxq_sales_prospects(business_name, contact_email, state_region, email_validation_status, status)
   values ('Fixture Roofing', 'Owner@Fixture-Roofing.invalid', 'TX', 'valid', 'contacted'),
