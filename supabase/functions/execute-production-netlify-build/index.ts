@@ -1,10 +1,27 @@
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { createClient } from "../_shared/database-client.ts";
+import { withTwoStep } from "../_shared/two-step.ts";
+import { serverKeyIfSet } from "../_shared/database-keys.ts";
+import { buildLimitReason } from "../_shared/build-limit.ts";
+import { noted } from "../_shared/noted.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
+
+async function boundedProviderFetch(input: string, init: RequestInit = {}, timeoutMs = 15_000) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(input, { ...init, signal: controller.signal });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Provider network request failed.";
+    return new Response(message, { status: 599, statusText: "Provider Network Failure" });
+  } finally {
+    clearTimeout(timeout);
+  }
+}
 
 function jsonResponse(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -31,7 +48,7 @@ Deno.serve(async (request) => {
   if (request.method !== "POST") return jsonResponse({ error: "Method not allowed." }, 405);
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
-  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  const serviceRoleKey = serverKeyIfSet();
   const githubToken = Deno.env.get("NXQ_GITHUB_VERIFY_TOKEN");
   const netlifyToken = Deno.env.get("NXQ_NETLIFY_VERIFY_TOKEN");
   const authorization = request.headers.get("Authorization");
@@ -48,9 +65,12 @@ Deno.serve(async (request) => {
     global: { headers: { Authorization: authorization } },
     auth: { persistSession: false, autoRefreshToken: false },
   });
+  const guardAdmin = createClient(supabaseUrl, serviceRoleKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
 
   const accessToken = authorization.replace(/^Bearer\s+/i, "");
-  const userResult = await supabase.auth.getUser(accessToken);
+  const userResult = await withTwoStep(request, supabase.auth.getUser(accessToken));
   if (userResult.error || !userResult.data.user) {
     return jsonResponse({ error: "Invalid owner session." }, 401);
   }
@@ -194,14 +214,26 @@ Deno.serve(async (request) => {
     );
   }
 
-  const githubBranchResponse = await fetch(
+  const paidAuthorization = await guardAdmin.rpc("nxq_authorize_paid_capability", {
+    target_client_id: launch.client_id,
+    target_feature_key: "managed_website",
+    target_resources: { api_requests: 2, automation_jobs: 1 },
+    target_estimated_provider_cost_cents: 1,
+    target_idempotency_key: `production-execution:${launch.id}:provider-preflight`,
+    target_metadata: { production_launch_request_id: launch.id },
+  });
+  if (paidAuthorization.error || paidAuthorization.data?.allowed !== true) {
+    return jsonResponse({ error: "Production execution was blocked by server-side subscription, billing, usage, or margin controls. No external call was made." }, 409);
+  }
+
+  const githubBranchResponse = await boundedProviderFetch(
     `https://api.github.com/repos/${encodeURIComponent(config.github_owner)}/${encodeURIComponent(config.github_repo)}/branches/${encodeURIComponent(configuredProductionBranch)}`,
     {
       headers: {
         Authorization: `Bearer ${githubToken}`,
         Accept: "application/vnd.github+json",
         "X-GitHub-Api-Version": "2022-11-28",
-        "User-Agent": "NXQ-Web-Production-Executor",
+        "User-Agent": "Terium Web-Production-Executor",
       },
     }
   );
@@ -219,7 +251,7 @@ Deno.serve(async (request) => {
     return jsonResponse({ error: "GitHub production branch did not return a commit SHA. No build was triggered." }, 409);
   }
 
-  const netlifySiteResponse = await fetch(
+  const netlifySiteResponse = await boundedProviderFetch(
     `https://api.netlify.com/api/v1/sites/${encodeURIComponent(config.netlify_site_id)}`,
     { headers: { Authorization: `Bearer ${netlifyToken}` } }
   );
@@ -238,14 +270,14 @@ Deno.serve(async (request) => {
   if (netlifyProductionBranch && netlifyProductionBranch.toLowerCase() !== configuredProductionBranch.toLowerCase()) {
     return jsonResponse(
       {
-        error: `Netlify reports production branch ${netlifyProductionBranch}, but NXQ is configured for ${configuredProductionBranch}. No build was triggered.`,
+        error: `Netlify reports production branch ${netlifyProductionBranch}, but Terium is configured for ${configuredProductionBranch}. No build was triggered.`,
       },
       409
     );
   }
 
   const transitionAt = new Date().toISOString();
-  const transitionResult = await supabase
+  const transitionResult = await guardAdmin
     .from("production_launch_requests")
     .update({
       status: "launching",
@@ -271,7 +303,7 @@ Deno.serve(async (request) => {
     );
   }
 
-  await supabase
+  await noted("project deployments", guardAdmin
     .from("project_deployments")
     .update({
       status: "building",
@@ -280,18 +312,32 @@ Deno.serve(async (request) => {
       error_message: null,
     })
     .eq("id", launch.deployment_record_id)
-    .eq("status", "queued");
+    .eq("status", "queued"));
+
+  const reservation = await guardAdmin.rpc("nxq_reserve_netlify_build", {
+    target_client_id: launch.client_id,
+    target_project_id: launch.project_id,
+    target_build_kind: "manual_production",
+    target_reservation_key: `production-launch:${launch.id}:netlify:${productionCommitSha}`,
+    target_metadata: { production_launch_request_id: launch.id, expected_commit_sha: productionCommitSha },
+  });
+  if (reservation.error) {
+    await noted("production launch requests", guardAdmin.from("production_launch_requests").update({ status: "prepared", execution_started_at: null, error_message: reservation.error.message }).eq("id", launch.id).eq("status", "launching"));
+    await noted("project deployments", guardAdmin.from("project_deployments").update({ status: "queued", started_at: null, error_message: reservation.error.message }).eq("id", launch.deployment_record_id).eq("status", "building"));
+    const limit = buildLimitReason(reservation.error.message);
+    return jsonResponse({ error: limit ? `${limit} You can change that under Netlify build limit. Nothing was started.` : reservation.error.message }, 409);
+  }
 
   const buildUrl = new URL(
     `https://api.netlify.com/api/v1/sites/${encodeURIComponent(config.netlify_site_id)}/builds`
   );
   buildUrl.searchParams.set("branch", configuredProductionBranch);
   buildUrl.searchParams.set("clear_cache", "false");
-  buildUrl.searchParams.set("title", `NXQ owner-approved production build: ${configuredProductionBranch}`);
+  buildUrl.searchParams.set("title", `Terium owner-approved production build: ${configuredProductionBranch}`);
 
   let buildResponse: Response;
   try {
-    buildResponse = await fetch(buildUrl.toString(), {
+    buildResponse = await boundedProviderFetch(buildUrl.toString(), {
       method: "POST",
       headers: {
         Authorization: `Bearer ${netlifyToken}`,
@@ -303,22 +349,22 @@ Deno.serve(async (request) => {
     const message = error instanceof Error ? error.message : "Unknown Netlify network error.";
     const completedAt = new Date().toISOString();
 
-    await supabase
+    await noted("production launch requests", guardAdmin
       .from("production_launch_requests")
       .update({ status: "failed", error_message: message, execution_completed_at: completedAt })
       .eq("id", launch.id)
-      .eq("status", "launching");
+      .eq("status", "launching"));
 
-    await supabase
+    await noted("project deployments", guardAdmin
       .from("project_deployments")
       .update({ status: "failed", error_message: message, completed_at: completedAt })
-      .eq("id", launch.deployment_record_id);
+      .eq("id", launch.deployment_record_id));
 
     return jsonResponse({ error: `Netlify production build request failed: ${message}` }, 502);
   }
 
   const responseText = await buildResponse.text();
-  let buildData: Record<string, unknown> = {};
+  let buildData: Record<string, unknown>;
   try {
     buildData = responseText ? JSON.parse(responseText) : {};
   } catch {
@@ -329,16 +375,16 @@ Deno.serve(async (request) => {
     const message = `Netlify production build request failed with HTTP ${buildResponse.status}.`;
     const completedAt = new Date().toISOString();
 
-    await supabase
+    await noted("production launch requests", guardAdmin
       .from("production_launch_requests")
       .update({ status: "failed", error_message: message, execution_completed_at: completedAt })
       .eq("id", launch.id)
-      .eq("status", "launching");
+      .eq("status", "launching"));
 
-    await supabase
+    await noted("project deployments", guardAdmin
       .from("project_deployments")
       .update({ status: "failed", error_message: message, completed_at: completedAt })
-      .eq("id", launch.deployment_record_id);
+      .eq("id", launch.deployment_record_id));
 
     return jsonResponse({ error: message, netlify: buildData }, 502);
   }
@@ -349,21 +395,21 @@ Deno.serve(async (request) => {
     const message = "Netlify accepted the production build request but did not return a build ID.";
     const completedAt = new Date().toISOString();
 
-    await supabase
+    await noted("production launch requests", guardAdmin
       .from("production_launch_requests")
       .update({ status: "failed", error_message: message, execution_completed_at: completedAt })
       .eq("id", launch.id)
-      .eq("status", "launching");
+      .eq("status", "launching"));
 
-    await supabase
+    await noted("project deployments", guardAdmin
       .from("project_deployments")
       .update({ status: "failed", error_message: message, completed_at: completedAt })
-      .eq("id", launch.deployment_record_id);
+      .eq("id", launch.deployment_record_id));
 
     return jsonResponse({ error: message, netlify: buildData }, 502);
   }
 
-  const saveResult = await supabase
+  const saveResult = await guardAdmin
     .from("production_launch_requests")
     .update({
       netlify_build_id: buildId,
@@ -386,10 +432,10 @@ Deno.serve(async (request) => {
     );
   }
 
-  await supabase
+  await noted("project deployments", guardAdmin
     .from("project_deployments")
     .update({ netlify_deploy_id: deployId, status: "building" })
-    .eq("id", launch.deployment_record_id);
+    .eq("id", launch.deployment_record_id));
 
   return jsonResponse({
     ok: true,
@@ -403,6 +449,6 @@ Deno.serve(async (request) => {
     production_published: false,
     auto_publish_recorded_locked: true,
     note:
-      "A Netlify build was started from the configured production branch. NXQ has not confirmed or recorded the deploy as published. Publication status must be checked separately.",
+      "A Netlify build was started from the configured production branch. Terium has not confirmed or recorded the deploy as published. Publication status must be checked separately.",
   });
 });

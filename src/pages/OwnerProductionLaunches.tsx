@@ -1,3 +1,4 @@
+import { plainError } from "../lib/plainError";
 import { useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
@@ -11,6 +12,8 @@ import {
   XCircle,
 } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
+import { formatDateTimeShort as formatDateTime, formatStatus } from "../lib/format";
+import { everyRow } from "../lib/everyRow";
 
 type ClientRow = { id: string; business_name: string };
 type PreviewRow = {
@@ -99,13 +102,6 @@ type BuildStartResult = {
 const launchSelect =
   "id, deployment_config_id, project_id, client_id, preview_request_id, production_branch, production_url, status, audit_checked_at, audit_status, audit_details, critical_blockers, warnings, owner_decision_at, owner_decision_note, prepared_at, deployment_record_id, execution_started_at, execution_completed_at, netlify_build_id, netlify_deploy_id, published_url, error_message, created_at";
 
-function formatStatus(value: string) {
-  return value.replaceAll("_", " ");
-}
-function formatDateTime(value: string) {
-  return new Date(value).toLocaleString([], { dateStyle: "short", timeStyle: "short" });
-}
-
 export function OwnerProductionLaunches() {
   const [clients, setClients] = useState<ClientRow[]>([]);
   const [previews, setPreviews] = useState<PreviewRow[]>([]);
@@ -132,20 +128,20 @@ export function OwnerProductionLaunches() {
       return;
     }
     const [clientResult, previewResult, configResult, launchResult] = await Promise.all([
-      supabase.from("clients").select("id, business_name").order("business_name"),
+      everyRow((from, to) => supabase!.from("clients").select("id, business_name").order("business_name").order("id").range(from, to)),
       supabase
         .from("preview_deployment_requests")
         .select("id, deployment_config_id, project_id, client_id, source_branch, preview_url, execution_status, execution_completed_at")
         .eq("execution_status", "published")
         .order("execution_completed_at", { ascending: false }),
-      supabase
+      everyRow((from, to) => supabase!
         .from("project_deployment_configs")
-        .select("id, project_id, client_id, production_branch, production_url"),
+        .select("id, project_id, client_id, production_branch, production_url").order("id").range(from, to)),
       supabase.from("production_launch_requests").select(launchSelect).order("created_at", { ascending: false }),
     ]);
     const firstError = clientResult.error || previewResult.error || configResult.error || launchResult.error;
     if (firstError) {
-      setErrorMessage(firstError.message || "Unable to load production launch requests.");
+      setErrorMessage(plainError(firstError.message) || "Unable to load production launch requests.");
       setIsLoading(false);
       return;
     }
@@ -191,22 +187,12 @@ export function OwnerProductionLaunches() {
     setCreating(true);
     setErrorMessage("");
     setActionMessage("");
-    const result = await supabase
-      .from("production_launch_requests")
-      .insert({
-        deployment_config_id: preview.deployment_config_id,
-        project_id: preview.project_id,
-        client_id: preview.client_id,
-        preview_request_id: preview.id,
-        production_branch: config.production_branch,
-        production_url: config.production_url,
-        status: "audit_required",
-      })
-      .select(launchSelect)
-      .single();
+    const result = await supabase.rpc("owner_create_production_launch_request", {
+      target_preview_request_id: preview.id,
+    });
     setCreating(false);
     if (result.error) {
-      setErrorMessage(`Production launch request creation failed: ${result.error.message}`);
+      setErrorMessage(`Production launch request creation failed: ${plainError(result.error.message)}`);
       return;
     }
     setLaunches((current) => [result.data as LaunchRow, ...current]);
@@ -224,7 +210,7 @@ export function OwnerProductionLaunches() {
     });
     setAuditingId("");
     if (result.error) {
-      setErrorMessage(`Production launch audit failed: ${result.error.message}`);
+      setErrorMessage(`Production launch audit failed: ${plainError(result.error.message)}`);
       return;
     }
     const audit = result.data as AuditResult;
@@ -269,34 +255,17 @@ export function OwnerProductionLaunches() {
       setErrorMessage("A decision note is required.");
       return;
     }
-    const userResult = await supabase.auth.getUser();
-    if (userResult.error || !userResult.data.user) {
-      setErrorMessage(userResult.error?.message || "Unable to confirm the owner account.");
-      return;
-    }
     setDecidingId(launch.id);
     setErrorMessage("");
     setActionMessage("");
-    const result = await supabase
-      .from("production_launch_requests")
-      .update({
-        status: decision,
-        owner_decision_by: userResult.data.user.id,
-        owner_decision_at: new Date().toISOString(),
-        owner_decision_note: note.trim(),
-      })
-      .eq("id", launch.id)
-      .in(
-        "status",
-        decision === "approved_for_production"
-          ? ["audit_passed", "pending_owner_approval"]
-          : ["audit_passed", "audit_blocked", "pending_owner_approval", "audit_required"]
-      )
-      .select(launchSelect)
-      .single();
+    const result = await supabase.rpc("owner_decide_production_launch", {
+      target_launch_request_id: launch.id,
+      target_decision: decision,
+      target_note: note.trim(),
+    });
     setDecidingId("");
     if (result.error) {
-      setErrorMessage(`Production decision failed: ${result.error.message}`);
+      setErrorMessage(`Production decision failed: ${plainError(result.error.message)}`);
       return;
     }
     setLaunches((current) => current.map((item) => (item.id === launch.id ? (result.data as LaunchRow) : item)));
@@ -322,7 +291,7 @@ export function OwnerProductionLaunches() {
     setPreparingId("");
     if (result.error) {
       setErrorMessage(
-        `Production preparation failed: ${result.error.message}. Run a fresh production launch audit and try again.`
+        `Production preparation failed: ${plainError(result.error.message)}. Run a fresh production launch audit and try again.`
       );
       return;
     }
@@ -362,7 +331,7 @@ export function OwnerProductionLaunches() {
         next.delete(launch.id);
         return next;
       });
-      setErrorMessage(`Preparation refresh failed: ${result.error.message}. No production build was started.`);
+      setErrorMessage(`Preparation refresh failed: ${plainError(result.error.message)}. No production build was started.`);
       return;
     }
     const refreshed = result.data as RefreshPreparationResult;
@@ -413,7 +382,7 @@ export function OwnerProductionLaunches() {
       return next;
     });
     if (result.error) {
-      setErrorMessage(`Production build start failed: ${result.error.message}. Do not click again until this error is reviewed.`);
+      setErrorMessage(`Production build start failed: ${plainError(result.error.message)}. Do not click again until this error is reviewed.`);
       return;
     }
     const execution = result.data as BuildStartResult;
@@ -485,7 +454,7 @@ export function OwnerProductionLaunches() {
           {isLoading ? <div className="empty-state">Loading production launch requests...</div> : null}
           {!isLoading && launches.length === 0 ? <div className="empty-state">No production launch requests yet.</div> : null}
 
-          <div className="owner-message-list">
+          <div aria-label="Launch approval queue" className="owner-message-list" role="region" tabIndex={0}>
             {launches.map((launch) => {
               const preview = previews.find((item) => item.id === launch.preview_request_id);
               const preparationFresh = freshPreparationIds.has(launch.id);
@@ -632,4 +601,3 @@ export function OwnerProductionLaunches() {
     </main>
   );
 }
-

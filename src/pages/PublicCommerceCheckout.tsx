@@ -1,7 +1,11 @@
+import { publicError } from "../lib/plainError";
 import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
 import { ArrowLeft, CheckCircle2, Minus, Plus, ShieldCheck, ShoppingCart, Trash2 } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
+import { checkPublicForm, withFormPass } from "../lib/formGuard";
+import { formatMoneyIn as formatMoney } from "../lib/format";
+import { StoreCredit } from "../components/StoreCredit";
 
 type CheckoutVariant = {
   id: string;
@@ -51,10 +55,6 @@ type CheckoutResult = {
   message?: string;
 };
 
-function formatMoney(value: number, currency = "USD") {
-  return new Intl.NumberFormat("en-US", { style: "currency", currency }).format(Number(value || 0));
-}
-
 function createIdempotencyKey() {
   if (typeof crypto !== "undefined" && "randomUUID" in crypto) return crypto.randomUUID();
   return `checkout-${Date.now()}-${Math.random().toString(36).slice(2)}`;
@@ -80,7 +80,7 @@ export function PublicCommerceCheckout() {
   const [customerNote, setCustomerNote] = useState("");
   const [idempotencyKey, setIdempotencyKey] = useState(createIdempotencyKey);
 
-  useEffect(() => { void loadCheckout(); }, []);
+  useEffect(() => { void loadCheckout(); }, []); // eslint-disable-line react-hooks/exhaustive-deps -- initial checkout bootstrap only
 
   async function loadCheckout() {
     setLoading(true);
@@ -96,7 +96,7 @@ export function PublicCommerceCheckout() {
       return;
     }
     const result = await supabase.rpc("get_public_protected_commerce_checkout", { store_slug_input: storeSlug });
-    if (result.error) setError(result.error.message);
+    if (result.error) setError(publicError(result.error, "The checkout could not be loaded right now. Please try again in a moment."));
     else setData(result.data as CheckoutData);
     setLoading(false);
   }
@@ -141,7 +141,9 @@ export function PublicCommerceCheckout() {
     setError("");
     setSuccess(null);
 
-    const result = await supabase.rpc("create_public_protected_commerce_checkout", {
+    const guard = await checkPublicForm("order", storeSlug);
+    if (!guard.allowed) { setSubmitting(false); setError(guard.message); return; }
+    const result = await withFormPass(supabase.rpc("create_public_protected_commerce_checkout", {
       store_slug_input: storeSlug,
       idempotency_key_input: idempotencyKey,
       checkout_payload: {
@@ -164,11 +166,11 @@ export function PublicCommerceCheckout() {
           quantity: line.quantity,
         })),
       },
-    });
+    }), guard.pass);
 
     setSubmitting(false);
     if (result.error) {
-      setError(result.error.message);
+      setError(publicError(result.error, "Your order could not be placed right now, and nothing was charged. Please try again in a moment."));
       return;
     }
 
@@ -257,6 +259,7 @@ export function PublicCommerceCheckout() {
           </>
         ) : null}
       </section>
+      <StoreCredit />
     </main>
   );
 }

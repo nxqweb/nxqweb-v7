@@ -1,0 +1,43 @@
+/* "Tell us about your products" on the Products page: one big box, draft cards to check, then photos. */
+.product-talk-words { min-height: 200px; font-size: 1.05rem; line-height: 1.6; resize: vertical; }
+.product-talk .product-talk-hearing { min-height: 1.6em; margin: 8px 0; color: var(--nxq-muted, #a9acb7); font-style: italic; overflow-wrap: anywhere; }
+.product-talk-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-top: 8px; }
+.product-talk-actions > button { width: auto; min-height: 52px; margin: 0; }
+.product-talk-actions > .wide-btn { flex: 1 1 220px; }
+.product-talk-mic { flex: 1 1 180px; justify-content: center; font-weight: 700; }
+.product-talk-mic.is-on { border-color: #f87171; box-shadow: 0 0 0 3px rgba(248, 113, 113, .35); }
+.product-talk .product-talk-hint { margin: 12px 0 0; font-size: .85rem; }
+
+.product-talk-review { display: grid; gap: 16px; margin-top: 32px; }
+.product-talk-review h3 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 1.25rem; scroll-margin-top: 96px; }
+.product-talk-review h3:focus { outline: none; }
+.product-talk-review > p { margin: 0; }
+.product-talk-card { display: grid; gap: 12px; min-width: 0; padding: 16px; border: 1px solid var(--nxq-glass-border, rgba(226, 232, 240, .2)); border-radius: 20px; }
+.product-talk-card label { display: grid; align-content: start; gap: 6px; min-width: 0; font-weight: 600; }
+.product-talk-card label small { font-weight: 400; color: var(--nxq-muted, #a9acb7); }
+.product-talk-card .auth-input { width: 100%; min-width: 0; min-height: 44px; margin: 0; font-weight: 400; }
+.product-talk-main { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+.product-talk .product-talk-ask { margin: 0; padding-left: 12px; border-left: 3px solid var(--nxq-gold, #f7c948); font-size: .92rem; }
+.product-talk-options { display: grid; gap: 8px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.product-talk-options legend { margin-bottom: 6px; padding: 0; font-weight: 600; }
+.product-talk-options label { gap: 2px; }
+.product-talk-options > div { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) 44px; align-items: end; gap: 8px; }
+.product-talk-fact { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) 44px; gap: 8px; margin-top: 8px; }
+.product-talk-options .icon-btn, .product-talk-fact .icon-btn { width: 44px; min-width: 44px; min-height: 44px; margin: 0; padding: 0; justify-content: center; }
+.product-talk-more summary { display: flex; align-items: center; min-height: 44px; cursor: pointer; font-weight: 600; }
+.product-talk-more > label { margin-top: 12px; }
+.product-talk-card-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.product-talk-card-actions .icon-btn { min-height: 44px; margin: 0; }
+.product-talk-saved { display: grid; gap: 12px; }
+.product-talk-saved > p { margin: 0; }
+.product-talk-photo { display: flex; gap: 8px; width: 100%; min-height: 48px; margin: 0 0 8px; text-align: left; }
+.product-talk-photo span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.product-talk-photo em { color: var(--nxq-muted, #a9acb7); font-style: normal; font-size: .85rem; }
+
+/* On a phone the name of a choice or fact gets its own line, so a price is never cut off. */
+@media (max-width: 560px) {
+  .product-talk-options > div { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 44px; padding-bottom: 12px; border-bottom: 1px solid var(--nxq-glass-border, rgba(226, 232, 240, .2)); }
+  .product-talk-options > div > label:first-child { grid-column: 1 / -1; }
+  .product-talk-fact { grid-template-columns: minmax(0, 1fr) 44px; }
+  .product-talk-fact > input:first-child { grid-column: 1 / -1; }
+}

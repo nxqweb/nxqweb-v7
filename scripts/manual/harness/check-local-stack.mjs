@@ -1,0 +1,44 @@
+// Does the local copy really keep to the hosted database's rules? Run it after a change to local-stack.mjs, hosted-rules.mjs or pretend-login.mjs, with the stack running.
+import { createClient } from "@supabase/supabase-js";
+import { patientFetch } from "../../../supabase/functions/_shared/patient-fetch.mjs";
+import { appCode } from "./pretend-login.mjs";
+const api = process.env.STACK_URL || "http://127.0.0.1:54321"; const keys = await (await fetch(`${api}/walk/keys`)).json();
+let failed = 0; const check = (name, ok, detail = "") => { console.log(`${ok ? "PASS" : "FAIL"}  ${name}${ok ? "" : ` ${detail}`}`); if (!ok) failed += 1; };
+const sql = async (q) => { const r = await fetch(`${api}/walk/sql`, { method: "POST", body: JSON.stringify({ sql: q }) }); const t = await r.json(); if (!r.ok) throw new Error(t.message); return t; };
+const open = (key = keys.open) => createClient(api, key, { auth: { persistSession: false, autoRefreshToken: false }, global: { fetch: patientFetch() } });
+const mail = async (to) => (await (await fetch(`${api}/walk/mail?to=${encodeURIComponent(to)}`)).json()).at(-1);
+const click = async (link) => new URLSearchParams(new URL((await fetch(link, { redirect: "manual" })).headers.get("location")).hash.slice(1));
+const stamp = Date.now().toString(36), email = `rules-${stamp}@synthetic.invalid`, password = "a-long-password-1";
+
+await sql(`create or replace function public.walk_slow(n int) returns text language plpgsql as $$ begin perform pg_sleep(n); return 'done'; end $$; create or replace function public.walk_no_where() returns void language plpgsql security definer set search_path = public as $$ begin update clients set updated_at = updated_at; end $$; grant execute on function public.walk_slow(int), public.walk_no_where() to anon, authenticated, service_role; notify pgrst, 'reload schema';`);
+await new Promise((resolve) => setTimeout(resolve, 1500));
+const anon = open(), server = open(keys.server);
+check("a visitor's question is cut off after 3 seconds", (await anon.rpc("walk_slow", { n: 4 })).error?.code === "57014");
+check("a server function gets 8 seconds", (await server.rpc("walk_slow", { n: 4 })).data === "done" && (await server.rpc("walk_slow", { n: 9 })).error?.code === "57014");
+check("a change without WHERE is refused, inside a function too", /requires a WHERE clause/.test((await server.rpc("walk_no_where")).error?.message || ""));
+await sql("drop function public.walk_slow(int); drop function public.walk_no_where();");
+check("our own functions and tables do not belong to an all-powerful user", (await sql("select count(*) from pg_proc p join pg_roles r on r.oid = p.proowner where p.pronamespace = 'public'::regnamespace and r.rolsuper and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e')")) === "0" && (await sql("select count(*) from pg_class c join pg_roles r on r.oid = c.relowner where c.relnamespace = 'public'::regnamespace and c.relkind in ('r','v') and r.rolsuper")) === "0");
+check("words are sorted the way people do", (await sql("select string_agg(w, ',' order by w) from (values ('Zoe'),('anna'),('Émile'),('Bob')) x(w)")) === "anna,Bob,Émile,Zoe");
+check("files are not deleted by SQL", /Direct deletion/.test(await sql("delete from storage.objects where false").then(() => "", (error) => error.message)));
+
+const made = await anon.auth.signUp({ email, password, options: { data: { business_name: "Rules Check" } } });
+check("a new login is not signed in yet", !made.error && made.data.session === null && made.data.user?.identities.length === 1, JSON.stringify(made.error));
+check("and can't sign in before the email is confirmed", (await anon.auth.signInWithPassword({ email, password })).error?.code === "email_not_confirmed");
+check("a second email within a minute is refused", (await anon.auth.resend({ type: "signup", email })).error?.code === "over_email_send_rate_limit");
+const letter = await mail(email); check("the link signs in", Boolean((await click(letter.link)).get("access_token"))); check("and works once", (await click(letter.link)).get("error_code") === "otp_expired");
+check("signing up again with a known address says nothing about it", await anon.auth.signUp({ email, password }).then((again) => !again.error && again.data.user.identities.length === 0));
+const me = await anon.auth.signInWithPassword({ email, password }); check("then the password works", Boolean(me.data.session), JSON.stringify(me.error));
+check("the same password again is refused", (await anon.auth.updateUser({ password })).error?.code === "same_password");
+const next = `new-${email}`; await anon.auth.updateUser({ email: next }); check("a new address needs a yes from both", /Confirmation link accepted/.test((await click((await mail(next)).link)).get("message") || "") && (await click((await mail(email)).link)).get("type") === "email_change" && (await anon.auth.getUser()).data.user.email === next);
+const factor = (await anon.auth.mfa.enroll({ factorType: "totp", friendlyName: "phone" })).data;
+check("a wrong two-step code is refused, the right one taken", (await anon.auth.mfa.challengeAndVerify({ factorId: factor.id, code: "000000" })).error?.code === "mfa_verification_failed" && !(await anon.auth.mfa.challengeAndVerify({ factorId: factor.id, code: appCode(factor.totp.secret) })).error);
+check("the session now counts as two-step", (await anon.auth.mfa.getAuthenticatorAssuranceLevel()).data.currentLevel === "aal2");
+check("a file of a kind the folder does not take is refused", /not supported/.test((await server.storage.from("client-files").upload(`x/${stamp}.exe`, new Blob(["x"], { type: "application/x-msdownload" }), { contentType: "application/x-msdownload" })).error?.message || ""));
+check("a file too big is refused", /maximum allowed size/.test((await server.storage.from("commerce-product-images").upload(`x/${stamp}.png`, new Blob([new Uint8Array(9 * 1024 * 1024)], { type: "image/png" }), { contentType: "image/png" })).error?.message || ""));
+await server.storage.from("client-files").upload(`x/${stamp}.txt`, new Blob(["hi"], { type: "text/plain" }), { contentType: "text/plain" });
+check("somebody else's file is not found", Boolean((await anon.storage.from("client-files").download(`x/${stamp}.txt`)).error) && (await (await server.storage.from("client-files").download(`x/${stamp}.txt`)).data.text()) === "hi");
+check("and is deleted only by who may", (await anon.storage.from("client-files").remove([`x/${stamp}.txt`])).data?.length === 0 && (await server.storage.from("client-files").remove([`x/${stamp}.txt`])).data?.length === 1);
+await anon.auth.signOut(); check("after logging out everywhere the session is over", (await anon.auth.setSession({ access_token: me.data.session.access_token, refresh_token: me.data.session.refresh_token })).error !== null);
+await fetch(`${api}/walk/tick`); check("every timer left a line in the history", (await sql("select count(distinct jobid) = (select count(*) from cron.job where active) from cron.job_run_details")) === "t", await sql("select string_agg(distinct return_message, '; ') from cron.job_run_details where status = 'failed'"));
+const failedTimers = await sql("select string_agg(distinct j.jobname || ': ' || d.return_message, E'\\n') from cron.job_run_details d join cron.job j using (jobid) where d.status = 'failed'"); check("and none of them failed", !failedTimers, failedTimers);
+if (failed) { console.error(`${failed} check(s) failed.`); process.exit(1); } console.log("The local copy keeps to the hosted rules.");

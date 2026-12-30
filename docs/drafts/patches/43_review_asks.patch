@@ -1,0 +1,43 @@
+diff --git a/src/lib/reviewAsksConfig.ts b/src/lib/reviewAsksConfig.ts
+index 46c9549..bfd8ef4 100644
+--- a/src/lib/reviewAsksConfig.ts
++++ b/src/lib/reviewAsksConfig.ts
+@@ -1,5 +1,6 @@
+-// The ONE switch for the "Who to ask" list on the Reviews page. It is OFF (null) because its database functions only exist in draft 43 (docs/drafts/migrations).
+-// While it is null nothing is read and the Reviews page looks exactly as before. After draft 43 is a real, applied migration, docs/drafts/patches/43_review_asks.patch turns it on.
++// The ONE switch for the "Who to ask" list on the Reviews page. ON: its database functions are live. Set it back to null to hide the list again.
++import { createReviewAsksApi } from "./reviewAsksGateway";
+ import type { ReviewAsksApi } from "./reviewAsks";
++import { isSupabaseConfigured, supabase } from "./supabaseClient";
+ 
+-export const reviewAsksApi: ReviewAsksApi | null = null;
++export const reviewAsksApi: ReviewAsksApi | null = isSupabaseConfigured && supabase ? createReviewAsksApi(supabase) : null;
+diff --git a/src/lib/reviewAsksGateway.ts b/src/lib/reviewAsksGateway.ts
+new file mode 100644
+index 0000000..37211c7
+--- /dev/null
++++ b/src/lib/reviewAsksGateway.ts
+@@ -0,0 +1,23 @@
++// The real connection for "Who to ask" on the Reviews page. scripts/test-parked-patches.mjs checks these call and argument names against the SQL.
++import type { SupabaseClient } from "@supabase/supabase-js";
++import { reviewAsksFromRow, type ReviewAsksApi } from "./reviewAsks";
++
++export function createReviewAsksApi(client: SupabaseClient): ReviewAsksApi {
++  return {
++    async load() {
++      const result = await client.rpc("list_my_review_asks");
++      if (result.error) throw new Error(result.error.message);
++      return reviewAsksFromRow(result.data);
++    },
++    async mark(appointmentId, mark) {
++      const result = await client.rpc("mark_my_review_ask", {
++        appointment_uuid: appointmentId,
++        outcome_value: mark?.outcome ?? null,
++        channel_value: mark?.outcome === "asked" ? mark.channel : null,
++        reason_value: mark?.outcome === "left_out" ? mark.reason : null,
++      });
++      if (result.error) throw new Error(result.error.message);
++      return reviewAsksFromRow(result.data);
++    },
++  };
++}

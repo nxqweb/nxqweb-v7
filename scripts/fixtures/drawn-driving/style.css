@@ -1,0 +1,70 @@
+@font-face{font-family:Overpass;font-weight:400;src:url("./overpass-latin-400-normal.woff2")}
+@font-face{font-family:Overpass;font-weight:700;src:url("./overpass-latin-700-normal.woff2")}
+@font-face{font-family:Overpass;font-weight:900;src:url("./overpass-latin-900-normal.woff2")}
+:root{--paint:#f4efe2;--ink:#23211e;--yellow:#f6bd2b;--sign:#0b6b48;--pad:clamp(20px,5vw,84px)}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:40px}
+body{margin:0;background:#5b5752;color:var(--paint);font:400 19px/1.5 Overpass,sans-serif;overflow-x:clip}
+#world{position:relative;overflow:clip}
+#ground,#canopy{position:absolute;inset:0;pointer-events:none}
+#ground canvas,#canopy canvas{position:absolute;left:0;display:block}
+#car{position:absolute;left:0;top:0;will-change:transform;pointer-events:none}
+#car canvas{position:absolute}
+header{position:absolute;z-index:5;inset:0 0 auto;padding:26px var(--pad);display:flex;justify-content:space-between;align-items:flex-start}
+.sign{display:block;background:var(--sign);color:#fff;text-decoration:none;padding:11px 18px 8px;border-radius:9px;box-shadow:inset 0 0 0 2px var(--sign),inset 0 0 0 4px #fff,14px 16px 10px rgba(20,16,30,.32);line-height:1.05}
+.sign b{display:block;font-weight:900;font-size:25px;letter-spacing:-.01em}.sign span{font-weight:700;font-size:16px}
+nav{display:flex;gap:28px;align-items:center;padding-top:9px}
+nav a{color:var(--paint);text-decoration:none;font-weight:700;font-size:17px}nav a:hover{text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:6px}
+nav .go{background:var(--yellow);color:var(--ink);padding:11px 18px 8px;border-radius:5px}nav .go:hover{text-decoration:none;background:#ffd052}
+main{position:relative;z-index:3}
+section{position:relative}
+h1,h2,p{margin:0}
+.paint{font-weight:900;text-transform:uppercase;color:var(--paint);transform:scaleY(1.45);transform-origin:0 0;letter-spacing:-.012em;-webkit-mask:var(--wear) 0 0/512px;mask:var(--wear) 0 0/512px}
+#top{height:max(100vh,calc(330px + 28.8vw))}
+h1{position:absolute;left:var(--pad);top:148px;width:62vw;font-size:clamp(44px,7.1vw,112px);line-height:.93}
+.lead{position:absolute;left:var(--pad);top:calc(196px + 28.8vw);width:460px;font-size:22px;line-height:1.42}
+.note{position:absolute;width:min(430px,38vw)}
+.note h2{font-weight:900;font-size:clamp(30px,3.3vw,46px);line-height:1.04;letter-spacing:-.02em;margin-bottom:16px;text-wrap:balance}
+.note p+p{margin-top:12px}
+.lot1{height:1180px}.lot1 .note{left:var(--pad);top:400px}
+.street{height:880px}.street .note{color:var(--ink);left:var(--pad);top:220px;width:min(390px,33vw)}
+.parking{height:900px}.parking .note{color:var(--ink);right:var(--pad);top:270px;width:min(460px,38vw)}
+.round{height:980px}.round .note{right:var(--pad);top:330px;width:min(330px,26vw);color:#fbf8e6}
+.lake{height:980px}.lake .note{left:var(--pad);top:330px;width:min(400px,32vw);color:#fbf8e6}
+#prices{height:820px}#prices h2{position:absolute;left:var(--pad);top:120px;font-size:clamp(56px,7vw,100px);line-height:1}
+.bays{list-style:none;margin:0;padding:0;position:absolute;left:var(--pad);top:340px;width:min(800px,62vw);display:grid;grid-template-columns:repeat(3,1fr)}
+.bays li{height:350px;padding:30px 20px 0 26px;font-size:18px;line-height:1.35}
+.bays b{display:block;font-size:clamp(46px,5.2vw,74px);line-height:1;margin-bottom:62px}
+.bays span{display:block}
+#ines{height:680px}.reserved{position:absolute;left:var(--pad);top:120px;width:330px;height:420px;display:grid;place-items:center;text-align:center}
+.reserved span{font-size:44px;line-height:.95;color:var(--yellow);transform-origin:50% 50%}
+#ines .note{left:calc(var(--pad) + 390px);top:170px;width:min(410px,34vw)}
+#call{height:1180px}
+.lay{filter:drop-shadow(20px 24px 12px rgba(20,16,30,.42)) drop-shadow(1px 2px 1px rgba(20,16,30,.4))}
+.ticket{position:absolute;left:calc(var(--pad) + 4vw);top:90px;width:430px;background:#fbf6dd;color:var(--ink);padding:34px 34px 26px;transform:rotate(-2.2deg);-webkit-mask:radial-gradient(circle 6px at 50% 0,#0000 98%,#000) 0 0/22px 100%;mask:radial-gradient(circle 6px at 50% 0,#0000 98%,#000) 0 0/22px 100%}
+.ticket h2{font-weight:900;font-size:40px;line-height:1;letter-spacing:-.02em;padding-top:8px}
+.ticket p{margin:6px 0 18px}
+.ticket label{display:block;font-weight:700;font-size:16px;margin-bottom:14px}
+input:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #1f6fe0;outline-offset:3px}
+fieldset{border:0;margin:20px 0;padding:0}legend{font-weight:700;font-size:16px;padding:0;margin-bottom:4px}
+fieldset label{display:flex;align-items:center;gap:10px;min-height:38px;cursor:pointer}input[type=radio]{width:20px;height:20px;accent-color:var(--sign);margin:0 0 4px}
+button{width:100%;min-height:56px;border:0;border-radius:5px;background:var(--sign);color:#fff;font:900 20px/1 Overpass;padding-top:5px;cursor:pointer}button:hover{background:#08553a}
+.ticket small{display:block;margin-top:16px;font-size:15px;line-height:1.4}
+@media(max-width:760px){
+ body{font-size:18px}header{padding:16px 16px}nav a:not(.go){display:none}nav{padding:0}nav .go{padding:15px 16px 11px}.sign b{font-size:21px}
+ #top{height:max(100svh,740px)}h1{left:20px;top:108px;width:calc(100% - 36px);font-size:11.1vw;transform:scaleY(1.9)}
+ .lead{left:20px;right:auto;top:auto;bottom:26px;width:auto;max-width:none;padding-right:20px;font-size:18px}
+ .note,.lot1 .note,.street .note,.parking .note,.round .note,.lake .note{left:30%;right:20px;width:auto;top:110px}.note h2{font-size:31px;margin-bottom:12px}
+ .lot1{height:620px}.street{height:560px}.parking{height:960px}.round{height:860px}.lake{height:840px}
+ .round .note{top:560px}.lake .note{top:90px}
+ #prices{height:920px}#prices h2{left:30%;top:60px;font-size:60px}.bays{left:30%;right:16px;width:auto;top:190px;grid-template-columns:1fr}.bays li{height:220px;padding:22px 0 0 18px}.bays b{font-size:58px;margin-bottom:42px}
+ #ines{height:860px}.reserved{left:30%;top:50px;width:240px;height:310px}#ines .note{left:30%;top:410px;width:auto}
+ #call{height:1420px}.ticket{left:14px;right:14px;width:auto;top:290px;padding:30px 24px 22px}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+.ticket input,.ticket textarea{display:block;font:400 20px Overpass!important;color:var(--ink)!important;background:#fff!important;border:0!important;border-bottom:2px solid var(--ink)!important;border-radius:0!important}
+.ticket a{color:inherit;font-weight:700}
+.bays a{color:inherit;text-decoration-thickness:2px;text-underline-offset:4px}
+.reserved figure{margin:0;width:100%;height:100%}.reserved figure+figure{display:none}.reserved img{width:100%;height:100%;object-fit:cover}
+footer{position:absolute;left:var(--pad);bottom:22px;color:#f4efe2;font-size:16px;display:flex;gap:24px;flex-wrap:wrap}footer p{margin:0}footer a{color:inherit;margin-right:16px}
+#ines .note:first-child{left:var(--pad)}

@@ -1,0 +1,12 @@
+/* Payment receipt (client Billing page). While printing a receipt, it is the only thing on the paper. */
+.receipt-sheet { border: 1px solid currentColor; border-radius: 12px; margin-top: 16px; max-width: 520px; padding: 20px; }
+.receipt-sheet dl { margin: 12px 0 16px; }
+.receipt-sheet dl > div { display: flex; gap: 16px; justify-content: space-between; padding: 6px 0; }
+.receipt-sheet dd { margin: 0; overflow-wrap: anywhere; text-align: right; }
+@media print {
+  body:has(.receipt-sheet) * { visibility: hidden; }
+  body:has(.receipt-sheet) { background: #fff !important; }
+  body .receipt-sheet, body .receipt-sheet * { color: #000 !important; visibility: visible; }
+  body .receipt-sheet { background: #fff; border: 0; left: 0; margin: 0; max-width: none; position: absolute; top: 0; width: 100%; }
+  body .receipt-sheet .receipt-print { display: none; }
+}

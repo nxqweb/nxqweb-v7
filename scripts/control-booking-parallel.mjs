@@ -1,0 +1,41 @@
+// CONTROL RUN for scripts/sql/local-full-schema/regression/315_booking_parallel_slots.test.sql. Needs local Postgres 16 (run with NXQ_LOCAL_PG_OS_USER=postgres), like the full-schema test.
+// It breaks ONE rule in migration 315 at a time, runs the full-schema test, and demands that migration 315's own test goes red. The file is always restored afterwards. NEVER interrupt it (it edits the file it tests).
+import fs from "node:fs";
+import { spawnSync } from "node:child_process";
+
+const file = "supabase/migrations/315_booking_parallel_slots.sql";
+const original = fs.readFileSync(file, "utf8");
+// Superseded 2026-12-17: migration 316 replaces get_public_booking_slots, submit_public_booking_request and set_my_booking_parallel_slots, so planted bugs in those three functions as written in 315 can no
+// longer change the outcome. The same behaviours (free list, request form, setter limit, lowering refusal, one business only) are planted in scripts/control-booking-pending.mjs against 316.
+const mutants = [
+  ["confirming only ever tries the first place", `(case when p_staff_profile_id is null and req.staff_profile_id is null then ws.parallel_slots else 1 end)`, `1`],
+  ["every place is the same calendar (lane 2 is lane 1)", `case when p_lane <= 1 then p_workspace else md5(p_workspace::text || ':lane:' || p_lane::text)::uuid end`, `p_workspace`],
+  ["a named person's appointment goes to a shared place", `else res end,\n              req.requested_start_at`, `else public.nxq_booking_lane(ws.id, lane) end,\n              req.requested_start_at`],
+  ["the busy list for one place disappears", `where w.parallel_slots = 1 and w.public_slug`, `where w.parallel_slots = 2 and w.public_slug`],
+  ["the busy list shows ranges where only one place is taken", `>= (select max(n) from r)`, `>= 1`],
+  ["the lane helper is open to clients", `revoke all on function public.nxq_booking_lane(uuid, integer) from public, anon, authenticated;`, ``],
+  ["visitors can set the number", `revoke all on function public.set_my_booking_parallel_slots(integer) from public, anon;`, ``],
+];
+const runAll = () => spawnSync("node", ["scripts/test-local-full-schema.mjs"], { encoding: "utf8", env: { ...process.env, NXQ_LOCAL_PG_OS_USER: process.env.NXQ_LOCAL_PG_OS_USER || "postgres" }, maxBuffer: 64 * 1024 * 1024 });
+const testOk = (out) => /PASS regression 315_booking_parallel_slots\.test\.sql/.test(out);
+
+let bad = 0;
+try {
+  const base = runAll();
+  const baseOut = `${base.stdout}${base.stderr}`;
+  console.log(testOk(baseOut) ? "PASS  untouched migration: its test is green" : "FAIL  untouched draft: its test is not green");
+  if (!testOk(baseOut)) bad += 1;
+  const only = process.argv.slice(2);
+  for (const [name, from, to] of mutants.filter(([n]) => !only.length || only.some((o) => n.includes(o)))) {
+    const count = original.split(from).length - 1;
+    if (count !== 1) { bad += 1; console.log(`FAIL  mutant cannot be built (text found ${count} times): ${name}`); continue; }
+    fs.writeFileSync(file, original.replace(from, () => to));
+    const res = runAll();
+    const out = `${res.stdout}${res.stderr}`;
+    if (testOk(out)) { bad += 1; console.log(`FAIL  test stayed green when: ${name}`); } else console.log(`PASS  test went red when: ${name}`);
+  }
+} finally {
+  fs.writeFileSync(file, original);
+}
+console.log(bad ? `\n${bad} control problem(s).` : `\nControl run passed: all ${process.argv.length > 2 ? "selected" : mutants.length} mutants caught.`);
+process.exit(bad ? 1 : 0);

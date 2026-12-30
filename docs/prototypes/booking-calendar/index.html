@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Booking calendar sketch</title>
+<style>
+:root{--bg:#f6f5f2;--card:#fff;--ink:#1d1b18;--muted:#5f5a52;--line:#e0dbd0;--accent:#2b5fd9;--accent-ink:#fff;--ok:#17653a;--bad:#a8231b;--buf:#d8d3c6;--r0:#dfe8ff;--r1:#d5f0e6;--r2:#f0e0f7;--r0b:#2b5fd9;--r1b:#17785a;--r2b:#8a3fa8}
+@media (prefers-color-scheme:dark){:root{--bg:#161513;--card:#201f1c;--ink:#f1eee8;--muted:#b0aa9f;--line:#37342e;--accent:#8fb0ff;--accent-ink:#10131c;--ok:#74d6a0;--bad:#ff9d95;--buf:#4a463d;--r0:#25324f;--r1:#1e3a31;--r2:#38243f;--r0b:#8fb0ff;--r1b:#6fd4b0;--r2b:#d9a5ee}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+.wrap{max-inline-size:1100px;margin-inline:auto;padding:16px}
+h1{font-size:1.35rem;margin:0 0 4px}
+.note{color:var(--muted);margin:0 0 14px;font-size:.92rem}
+.banner{background:var(--card);border:1px dashed var(--line);border-radius:10px;padding:8px 12px;margin-block-end:14px;font-size:.9rem}
+.layout{display:grid;gap:16px;grid-template-columns:minmax(0,300px) minmax(0,1fr)}
+@media (max-width:760px){.layout{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
+.card h2{font-size:1rem;margin:0 0 8px}
+button,select{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--card);border-radius:8px;padding:8px 12px;min-block-size:44px}
+button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+button[aria-pressed="true"]{outline:2px solid var(--accent)}
+button:focus-visible,select:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+select{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:8px;min-block-size:44px;max-inline-size:100%}
+.req{border-block-end:1px solid var(--line);padding-block:10px}
+.req:last-child{border-block-end:0}
+.req b{display:block}
+.req small{color:var(--muted)}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-block-start:8px;align-items:center}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-block-end:10px}
+.days{display:none;gap:6px;margin-block-end:8px;flex-wrap:wrap}
+@media (max-width:760px){.days{display:flex}}
+.cal{display:grid;grid-template-columns:44px repeat(5,minmax(0,1fr));gap:0;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.col{position:relative;border-inline-start:1px solid var(--line);block-size:488px}
+.col h3{margin:0;block-size:28px;font-size:.8rem;text-align:center;line-height:28px;background:var(--bg);border-block-end:1px solid var(--line)}
+.hours{position:relative;block-size:488px;font-size:.72rem;color:var(--muted)}
+.hours span{position:absolute;inset-inline-end:4px;transform:translateY(-50%)}
+.grid{position:absolute;inset:28px 0 0 0;background:repeating-linear-gradient(to bottom,transparent 0,transparent 59px,var(--line) 59px,var(--line) 60px)}
+.buf{position:absolute;background:repeating-linear-gradient(45deg,var(--buf),var(--buf) 4px,transparent 4px,transparent 8px);border-radius:4px;opacity:.9}
+.appt{position:absolute;border-radius:6px;padding:2px 4px;font-size:.72rem;line-height:1.2;overflow:hidden;border-inline-start:4px solid;text-align:start;min-block-size:0;border-block:0;border-inline-end:0}
+.appt[data-r="0"]{background:var(--r0);border-color:var(--r0b)}
+.appt[data-r="1"]{background:var(--r1);border-color:var(--r1b)}
+.appt[data-r="2"]{background:var(--r2);border-color:var(--r2b)}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:.8rem;color:var(--muted);margin-block-start:8px}
+.sw{display:inline-block;inline-size:12px;block-size:12px;border-radius:3px;vertical-align:-1px;margin-inline-end:4px}
+.msg{margin-block:0 8px;font-weight:600}
+.msg:empty{display:none}
+.msg.ok{color:var(--ok)} .msg.bad{color:var(--bad)}
+@media (max-width:760px){
+  .cal{grid-template-columns:44px minmax(0,1fr)}
+  .col[data-hidden="true"]{display:none}
+}
+@media (prefers-reduced-motion:no-preference){.appt{transition:opacity .15s}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Bookings</h1>
+  <p class="note">Sketch of the portal's booking page. Everything here is invented sample data and lives only in this page.</p>
+  <div class="banner">Not connected to anything. The "taken" rule matches the parked draft 21: the same person cannot have two overlapping appointments, buffers count as busy, back-to-back is fine.</div>
+  <div class="msg" id="msg" role="status" aria-live="polite"></div>
+  <div class="layout">
+    <section class="card" aria-labelledby="rq"><h2 id="rq">New requests</h2><div id="reqs"></div></section>
+    <section class="card" aria-labelledby="wk">
+      <h2 id="wk">This week</h2>
+      <div class="chips" id="chips" role="group" aria-label="Show"></div>
+      <div class="days" id="days" role="group" aria-label="Day"></div>
+      <div class="cal" id="cal"></div>
+      <div class="legend"><span><i class="sw" style="background:var(--buf)"></i>buffer (busy, not shown to visitors as an appointment)</span><span id="legend2"></span></div>
+    </section>
+  </div>
+</div>
+<script>
+(function(){
+  var START=540, END=1020; // 09:00-17:00 in minutes
+  var people=[{id:'shop',name:'Whole shop'},{id:'ana',name:'Ana'},{id:'ben',name:'Ben'}];
+  var services={cut:{name:'Haircut',dur:60,bb:0,ba:0},colour:{name:'Colour',dur:60,bb:15,ba:30}};
+  var mon=new Date(); mon.setHours(0,0,0,0); mon.setDate(mon.getDate()-((mon.getDay()+6)%7));
+  var dayNames=['Mon','Tue','Wed','Thu','Fri'];
+  var dayLabel=function(i){var d=new Date(mon); d.setDate(mon.getDate()+i); return dayNames[i]+' '+d.getDate();};
+  var appts=[{id:1,day:1,start:600,svc:'cut',who:'ana',name:'Sample Visitor A',status:'confirmed'}];
+  var reqs=[
+    {id:11,day:1,start:630,svc:'cut',pref:'ana',name:'Sample Visitor B'},
+    {id:12,day:2,start:840,svc:'colour',pref:'shop',name:'Sample Visitor C'},
+    {id:13,day:3,start:540,svc:'cut',pref:'ben',name:'Sample Visitor D'}
+  ];
+  var openId=null, filter='all', activeDay=1, pick={};
+  var $=function(id){return document.getElementById(id);};
+  function t(m){var h=Math.floor(m/60),mm=m%60;return h+':'+(mm<10?'0':'')+mm;}
+  function blocked(a){var s=services[a.svc];return [a.start-s.bb,a.start+s.dur+s.ba];}
+  function say(text,kind){var m=$('msg');m.textContent=text;m.className='msg '+(kind||'');}
+  function conflict(day,start,svc,who,ignoreId){
+    var s=services[svc],lo=start-s.bb,hi=start+s.dur+s.ba;
+    return appts.some(function(a){if(a.status!=='confirmed'||a.id===ignoreId||a.day!==day||a.who!==who)return false;var b=blocked(a);return lo<b[1]&&b[0]<hi;});
+  }
+  function idx(who){return people.findIndex(function(p){return p.id===who;});}
+  function nameOf(who){return people[idx(who)].name;}
+  function renderReqs(){
+    var box=$('reqs'); box.textContent='';
+    if(!reqs.length){var p=document.createElement('p');p.className='note';p.textContent='No new requests.';box.appendChild(p);return;}
+    reqs.forEach(function(r){
+      var s=services[r.svc],d=document.createElement('div');d.className='req';
+      var b=document.createElement('b');b.textContent=s.name+' · '+dayLabel(r.day)+' '+t(r.start);d.appendChild(b);
+      var sm=document.createElement('small');sm.textContent=r.name+' · asked for '+nameOf(r.pref);d.appendChild(sm);
+      var ac=document.createElement('div');ac.className='actions';
+      if(openId===r.id){
+        var sel=document.createElement('select');sel.setAttribute('aria-label','Who is it with');
+        people.forEach(function(p){var o=document.createElement('option');o.value=p.id;o.textContent=p.name;sel.appendChild(o);});
+        sel.value=pick[r.id]||r.pref;sel.onchange=function(){pick[r.id]=sel.value;};
+        var ok=document.createElement('button');ok.className='primary';ok.textContent='Confirm';ok.onclick=function(){confirmReq(r,sel.value);};
+        var no=document.createElement('button');no.textContent='Back';no.onclick=function(){openId=null;renderReqs();};
+        ac.appendChild(sel);ac.appendChild(ok);ac.appendChild(no);
+      }else{
+        var c=document.createElement('button');c.className='primary';c.textContent='Confirm…';c.onclick=function(){openId=r.id;renderReqs();};
+        var x=document.createElement('button');x.textContent='Decline';x.onclick=function(){reqs=reqs.filter(function(q){return q!==r;});say('Declined. Nothing was booked.','');renderReqs();};
+        ac.appendChild(c);ac.appendChild(x);
+      }
+      d.appendChild(ac);box.appendChild(d);
+    });
+  }
+  function confirmReq(r,who){
+    if(conflict(r.day,r.start,r.svc,who,null)){say('That time is already taken for '+(who==='shop'?'the shop':nameOf(who))+'. Pick another person or ask the visitor for another time.','bad');return;}
+    appts.push({id:Date.now(),day:r.day,start:r.start,svc:r.svc,who:who,name:r.name,status:'confirmed'});
+    reqs=reqs.filter(function(q){return q!==r;});openId=null;
+    say('Confirmed: '+services[r.svc].name+' with '+nameOf(who)+', '+dayLabel(r.day)+' '+t(r.start)+'.','ok');
+    renderReqs();renderCal();
+  }
+  function renderChips(){
+    var c=$('chips');c.textContent='';
+    [{id:'all',name:'Everyone'}].concat(people).forEach(function(p){
+      var b=document.createElement('button');b.textContent=p.name;b.setAttribute('aria-pressed',String(filter===p.id));
+      b.onclick=function(){filter=p.id;renderChips();renderCal();};c.appendChild(b);
+    });
+    var d=$('days');d.textContent='';
+    dayNames.forEach(function(n,i){var b=document.createElement('button');b.textContent=dayLabel(i);b.setAttribute('aria-pressed',String(activeDay===i));b.onclick=function(){activeDay=i;renderChips();renderCal();};d.appendChild(b);});
+  }
+  function renderCal(){
+    var cal=$('cal');cal.textContent='';
+    var hrs=document.createElement('div');hrs.className='hours';
+    for(var h=START/60;h<=END/60;h++){var sp=document.createElement('span');sp.textContent=h+':00';sp.style.top=(28+(h*60-START))+'px';hrs.appendChild(sp);}
+    cal.appendChild(hrs);
+    for(var i=0;i<5;i++){
+      var col=document.createElement('div');col.className='col';col.dataset.hidden=String(i!==activeDay);
+      var h3=document.createElement('h3');h3.textContent=dayLabel(i);col.appendChild(h3);
+      var g=document.createElement('div');g.className='grid';col.appendChild(g);
+      var day=appts.filter(function(a){return a.day===i&&a.status==='confirmed'&&(filter==='all'||a.who===filter);}).sort(function(x,y){return x.start-y.start;});
+      var laneEnd=[];
+      day.forEach(function(a){var b=blocked(a),l=0;while(l<laneEnd.length&&laneEnd[l]>b[0])l++;laneEnd[l]=b[1];a._lane=l;});
+      var lanes=Math.max(1,laneEnd.length),w=100/lanes;
+      day.forEach(function(a){
+        var s=services[a.svc],k=idx(a.who),lane=a._lane;
+        var bf=document.createElement('div');bf.className='buf';
+        var b=blocked(a);bf.style.top=(b[0]-START)+'px';bf.style.height=(b[1]-b[0])+'px';bf.style.insetInlineStart=(lane*w)+'%';bf.style.width=w+'%';g.appendChild(bf);
+        var el=document.createElement('button');el.className='appt';el.dataset.r=String(k);
+        el.style.top=(a.start-START)+'px';el.style.height=s.dur+'px';el.style.insetInlineStart=(lane*w)+'%';el.style.width='calc('+w+'% - 2px)';
+        el.textContent=t(a.start)+' '+s.name+' · '+nameOf(a.who);
+        el.setAttribute('aria-label',s.name+' with '+nameOf(a.who)+', '+dayLabel(i)+' '+t(a.start)+'. Press to cancel.');
+        el.onclick=function(){if(window.confirm('Cancel this appointment? The time becomes free again.')){a.status='cancelled';say('Cancelled. That time is free again.','ok');renderCal();}};
+        g.appendChild(el);
+      });
+      cal.appendChild(col);
+    }
+    $('legend2').textContent='Press an appointment to cancel it.';
+  }
+  renderReqs();renderChips();renderCal();
+  window.__sketch={confirmReq:confirmReq,reqs:function(){return reqs;},count:function(){return appts.filter(function(a){return a.status==='confirmed';}).length;}};
+})();
+</script>
+</body>
+</html>

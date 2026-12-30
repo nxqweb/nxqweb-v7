@@ -1,0 +1,156 @@
+diff --git a/src/components/BookingManage.tsx b/src/components/BookingManage.tsx
+new file mode 100644
+index 00000000..8dde301a
+--- /dev/null
++++ b/src/components/BookingManage.tsx
+@@ -0,0 +1,61 @@
++import { useState } from "react";
++import type { ManageApi } from "../lib/bookingManage";
++import { cleanBookingCode, cleanBookingEmail, friendlyManageError, type ManageLookup } from "../lib/bookingManageRules";
++
++// A small section at the bottom of the public booking page: "Already asked? Check or cancel your request." Needs the request code and the email used.
++export function BookingManage({ api, slug }: { api: ManageApi; slug: string }) {
++  const [open, setOpen] = useState(false);
++  const [code, setCode] = useState("");
++  const [email, setEmail] = useState("");
++  const [result, setResult] = useState<ManageLookup | null>(null);
++  const [busy, setBusy] = useState(false);
++  const [message, setMessage] = useState("");
++  const [error, setError] = useState("");
++
++  async function find() {
++    setMessage(""); setError(""); setResult(null);
++    const c = cleanBookingCode(code); const e = cleanBookingEmail(email);
++    if (!c || !e) { setError("Enter the request code (it looks like BOOK-ABCDEF123456) and the email you used."); return; }
++    setBusy(true);
++    try {
++      const found = await api.lookup(slug, c, e);
++      if (!found.found) setError(friendlyManageError("could not find that booking"));
++      else setResult(found);
++    } catch (err) { setError(friendlyManageError(err instanceof Error ? err.message : "")); }
++    finally { setBusy(false); }
++  }
++
++  async function cancel() {
++    const c = cleanBookingCode(code); const e = cleanBookingEmail(email);
++    if (!c || !e || !window.confirm("Cancel this request? This cannot be undone.")) return;
++    setMessage(""); setError(""); setBusy(true);
++    try {
++      await api.cancel(slug, c, e);
++      setResult(await api.lookup(slug, c, e));
++      setMessage("Your request was cancelled. The business was not messaged; they will see it the next time they look.");
++    } catch (err) { setError(friendlyManageError(err instanceof Error ? err.message : "")); }
++    finally { setBusy(false); }
++  }
++
++  if (!open) return <p className="subtle"><button className="icon-btn" type="button" onClick={() => setOpen(true)}>Already sent a request? Check or cancel it</button></p>;
++  return (
++    <section className="panel panel-wide" data-testid="booking-manage" aria-labelledby="manage-title">
++      <h2 id="manage-title">Check or cancel your request</h2>
++      <p className="subtle">Enter the request code you were given and the email you used.</p>
++      <label className="auth-label" htmlFor="manage-code"><span>Request code</span></label>
++      <input id="manage-code" className="auth-input" autoComplete="off" maxLength={30} value={code} disabled={busy} onChange={(ev) => setCode(ev.target.value)} />
++      <label className="auth-label" htmlFor="manage-email"><span>Email</span></label>
++      <input id="manage-email" className="auth-input" type="email" autoComplete="email" maxLength={254} value={email} disabled={busy} onChange={(ev) => setEmail(ev.target.value)} />
++      <button className="wide-btn" type="button" disabled={busy} onClick={() => void find()}>{busy ? "Working..." : "Find my request"}</button>
++      {result && result.found ? (
++        <div data-testid="booking-manage-result" role="status">
++          <p><strong>{result.service || "Your request"}</strong> on {new Date(result.startsAt).toLocaleString(undefined, { dateStyle: "full", timeStyle: "short", timeZone: result.timezone })}</p>
++          <p>Status: <strong>{result.statusLabel}</strong></p>
++          {result.canCancel ? <button className="icon-btn" type="button" disabled={busy} onClick={() => void cancel()}>Cancel this request</button> : <p className="subtle">This one cannot be cancelled here. Please contact the business.</p>}
++        </div>
++      ) : null}
++      {message ? <p className="subtle" role="status">{message}</p> : null}
++      {error ? <p className="auth-error" role="alert">{error}</p> : null}
++    </section>
++  );
++}
+diff --git a/src/lib/bookingGateway.ts b/src/lib/bookingGateway.ts
+index fc66a69f..06c61506 100644
+--- a/src/lib/bookingGateway.ts
++++ b/src/lib/bookingGateway.ts
+@@ -4,6 +4,7 @@ import type { HoursPeriod } from "./bookingTime";
+ import type { AppointmentsApi } from "./bookingAppointments";
+ import type { ParallelSlotsApi } from "./bookingParallel";
+ import type { StaffApi } from "./bookingStaff";
++import type { ManageApi } from "./bookingManage";
+ 
+ export type BookingService = { serviceKey: string; name: string; durationMinutes: number; active: boolean };
+ export type BookingPage = {
+@@ -22,6 +23,8 @@ export type PublicBookingGateway = {
+   loadPage: (slug: string) => Promise<BookingPage | null>;
+   // Optional: the start times (UTC milliseconds) still free in a date range of at most 14 days. Absent until migration 309 is applied and the switch in bookingConfig.ts is on.
+   freeTimes?: (slug: string, serviceKey: string, dateFrom: string, dateTo: string) => Promise<number[]>;
++  // Optional: visitors look up and cancel their own request (draft 31). Absent until the migration is applied.
++  manage?: ManageApi;
+   submit: (input: { slug: string; serviceKey: string; startIso: string; name: string; email: string; phone: string; notes: string; idempotencyKey: string; website: string }) => Promise<{ requestCode: string; status: string }>;
+ };
+ export type OwnerBookingGateway = {
+diff --git a/src/lib/bookingManage.ts b/src/lib/bookingManage.ts
+new file mode 100644
+index 00000000..b3933a86
+--- /dev/null
++++ b/src/lib/bookingManage.ts
+@@ -0,0 +1,22 @@
++// Visitor "manage my booking" (draft 31): look up a request by code and email, and cancel it. Nothing here confirms, charges or messages anyone.
++import type { SupabaseClient } from "@supabase/supabase-js";
++import { parseLookup, type ManageLookup } from "./bookingManageRules";
++
++export type ManageApi = {
++  lookup: (slug: string, code: string, email: string) => Promise<ManageLookup>;
++  cancel: (slug: string, code: string, email: string) => Promise<void>;
++};
++
++export function createManageApi(client: SupabaseClient): ManageApi {
++  return {
++    async lookup(slug, code, email) {
++      const result = await client.rpc("lookup_my_public_booking", { p_slug: slug, p_code: code, p_email: email });
++      if (result.error) throw new Error(result.error.message);
++      return parseLookup(result.data);
++    },
++    async cancel(slug, code, email) {
++      const result = await client.rpc("cancel_my_public_booking", { p_slug: slug, p_code: code, p_email: email });
++      if (result.error) throw new Error(result.error.message);
++    },
++  };
++}
+diff --git a/src/lib/bookingSupabaseGateway.ts b/src/lib/bookingSupabaseGateway.ts
+index 93873e88..0b95e947 100644
+--- a/src/lib/bookingSupabaseGateway.ts
++++ b/src/lib/bookingSupabaseGateway.ts
+@@ -6,6 +6,7 @@ import { createFreeTimesFetcher } from "./bookingFree";
+ import { createAppointmentsApi } from "./bookingAppointments";
+ import { createParallelSlotsApi } from "./bookingParallel";
+ import { createStaffApi } from "./bookingStaff";
++import { createManageApi } from "./bookingManage";
+ 
+ function check<T>(result: { data: T; error: { message: string } | null }): T {
+   if (result.error) throw new Error(result.error.message);
+@@ -15,6 +16,7 @@ function check<T>(result: { data: T; error: { message: string } | null }): T {
+ export function createPublicBookingGateway(client: SupabaseClient, options: { freeTimes?: boolean } = {}): PublicBookingGateway {
+   return {
+     ...(options.freeTimes ? { freeTimes: createFreeTimesFetcher(client) } : {}),
++    manage: createManageApi(client),
+     async loadPage(slug) { return pageFromRow(check(await client.rpc("get_public_booking_page", { slug_value: slug }))); },
+     async submit(input) {
+       const data = check(await client.rpc("submit_public_booking_request", {
+diff --git a/src/pages/PublicBooking.tsx b/src/pages/PublicBooking.tsx
+index 174175af..3a2ab023 100644
+--- a/src/pages/PublicBooking.tsx
++++ b/src/pages/PublicBooking.tsx
+@@ -1,5 +1,6 @@
+ import { useEffect, useMemo, useRef, useState } from "react";
+ import { CalendarCheck } from "lucide-react";
++import { BookingManage } from "../components/BookingManage";
+ import { checkBookingRequest, friendlyBookingError, newIdempotencyKey, type BookingFieldErrors } from "../lib/bookingForm";
+ import { generateSlots } from "../lib/bookingTime";
+ import type { BookingPage, PublicBookingGateway } from "../lib/bookingGateway";
+@@ -163,6 +164,8 @@ export function PublicBooking({ slug, gateway }: { slug: string; gateway: Public
+           <button className="wide-btn" type="submit" disabled={busy}>{busy ? "Sending..." : "Send request"}</button>
+         </form>
+       )}
++
++      {gateway?.manage ? <BookingManage api={gateway.manage} slug={slug} /> : null}
+     </section></main>
+   );
+ }

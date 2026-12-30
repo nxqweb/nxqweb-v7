@@ -1,3 +1,4 @@
+import { plainError } from "../lib/plainError";
 import { useEffect, useMemo, useState } from "react";
 import { RefreshCcw, ShieldCheck, Users } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
@@ -22,7 +23,7 @@ export function OwnerCommerceReviews() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  useEffect(() => { void load(); }, []);
+  useEffect(() => { void load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps -- initial owner review load only
 
   async function load() {
     setLoading(true);
@@ -34,7 +35,7 @@ export function OwnerCommerceReviews() {
     }
 
     const result = await client.rpc("get_owner_commerce_reviews");
-    if (result.error) setError(`Commerce clients failed to load: ${result.error.message}`);
+    if (result.error) setError(`Commerce clients failed to load: ${plainError(result.error.message)}`);
     else setClients((result.data as CommerceClient[]) || []);
     setLoading(false);
   }
@@ -58,7 +59,7 @@ export function OwnerCommerceReviews() {
             <ShieldCheck size={20} />
             <div>
               <h2>Privacy-first management</h2>
-              <p className="subtle">Products, images, prices, categories, inventory, and normal edits remain client-managed. NXQ only surfaces account status and actions that require owner authority.</p>
+              <p className="subtle">Products, images, prices, categories, inventory, and normal edits remain client-managed. Terium only surfaces account status and actions that require owner authority.</p>
             </div>
           </div>
         </div>

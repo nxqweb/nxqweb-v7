@@ -54,7 +54,7 @@
   font-size: clamp(3rem, 6vw, 5.75rem);
   line-height: 0.92;
   letter-spacing: -0.055em;
-  overflow-wrap: normal;
+  overflow-wrap: break-word;
 }
 
 .portal-shell > .panel-title-row:first-child .subtle {

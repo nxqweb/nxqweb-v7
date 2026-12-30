@@ -1,0 +1,17 @@
+/* The page that explains Web Link (/web-link). Sits on the public look of agency/public.css. */
+.wlp-start { justify-content: center; margin-top: 32px; }
+.px-card.wlp-try { max-width: 820px; margin: 40px auto 0; text-align: left; }
+.px-card.wlp-try > * + * { margin-top: 18px; }
+.wlp-try p { margin-bottom: 0; }
+.wlp-choices { display: flex; flex-wrap: wrap; gap: 8px; }
+.wlp-choices button { min-height: 44px; padding: 8px 18px; border: 0; border-radius: 999px; background: var(--fill); color: var(--link); font: inherit; font-weight: 600; cursor: pointer; }
+.wlp-choices button:hover { background: var(--fill-strong); }
+.wlp-choices button[aria-pressed="true"] { background: var(--tint); color: var(--on-tint); }
+.wlp-try ul { margin: 10px 0 0; padding: 0; list-style: none; }
+.wlp-try li { padding: 12px 0; border-top: 1px solid var(--line); color: var(--ink); }
+.wlp-try strong { color: var(--ink); }
+.wlp-lines li { display: flex; align-items: flex-start; gap: 12px; }
+.wlp-lines svg { flex: none; margin-top: 3px; color: var(--green-ink); }
+.wlp-lines small { display: block; color: var(--ink-2); font-size: .92rem; }
+.wlp-lines .is-hidden, .wlp-lines .is-hidden svg { color: var(--ink-3); }
+.wlp-try .wlp-small { color: var(--ink-2); font-size: .95rem; }

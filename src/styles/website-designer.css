@@ -1,0 +1,52 @@
+/* "Design my website" (/client/design). Colors come from the agency tokens; every state is also a word. */
+.website-designer { display: grid; gap: 20px; }
+.website-designer .designer-panel { display: grid; gap: 20px; min-width: 0; margin: 0; }
+.website-designer .designer-panel > * { margin: 0; min-width: 0; }
+.website-designer h1 { font-size: clamp(1.9rem, 5vw, 3rem); line-height: 1.08; letter-spacing: -.025em; text-align: left; text-wrap: balance; }
+.website-designer h1:focus { outline: none; }
+.website-designer .designer-panel p { max-width: 64ch; margin: 0; text-align: left; }
+.website-designer .designer-panel > .wide-btn, .designer-row .wide-btn { width: auto; min-width: min(280px, 100%); justify-self: start; }
+
+.designer-steps { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 0; padding: 0; list-style: none; color: var(--ink-2); font-size: .95rem; }
+.designer-steps li { padding-block: 6px; border-bottom: 2px solid transparent; }
+.designer-steps .current { border-bottom-color: currentColor; color: var(--ink); font-weight: 600; }
+.designer-steps .done { color: var(--ink); }
+.designer-steps .done::before { content: "\2713\00a0"; }
+
+.talk-field { display: grid; gap: 8px; min-width: 0; }
+.talk-field > * { margin: 0; }
+.talk-field textarea { width: 100%; font-size: 1.05rem; line-height: 1.6; resize: vertical; }
+.talk-field-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.talk-field-mic { min-height: 44px; margin: 0; }
+.talk-field-mic.is-on { border-color: #d92d20; box-shadow: 0 0 0 3px rgba(217, 45, 32, .22); }
+.talk-field-hearing { flex: 1 1 200px; min-width: 0; color: var(--ink-2); font-style: italic; overflow-wrap: anywhere; }
+
+.designer-ideas { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: 12px; }
+.designer-idea-card { display: grid; gap: 10px; align-content: start; padding: 20px; border: 1px solid var(--line, rgba(0, 0, 0, .14)); border-radius: 16px; background: none; color: var(--ink); font: inherit; line-height: 1.5; text-align: left; cursor: pointer; }
+.designer-idea-card strong { font-size: 1.2rem; line-height: 1.25; }
+.designer-idea-card small { color: var(--ink-2); font-size: .92rem; }
+.designer-idea-card.active { border-color: var(--tint, #0071e3); box-shadow: inset 0 0 0 1px var(--tint, #0071e3); }
+.designer-idea-card:focus-visible, .design-pictures:focus-visible { outline: 3px solid var(--tint, #0071e3); outline-offset: 2px; }
+.designer-none { justify-self: start; }
+.website-designer .designer-idea { font-size: 1.1rem; line-height: 1.5; }
+.designer-progress { display: flex; align-items: center; gap: 14px; }
+.design-show { display: grid; gap: 14px; }
+.design-pictures { max-height: min(78vh, 860px); overflow-y: auto; border: 1px solid var(--line, rgba(0, 0, 0, .14)); border-radius: 14px; line-height: 0; }
+.design-pictures img { display: block; width: 100%; height: auto; }
+.design-pictures-phone { width: min(390px, 100%); justify-self: center; }
+
+.designer-working { display: flex; gap: 8px; }
+.designer-working i { width: 10px; height: 10px; border-radius: 50%; background: var(--tint, #0071e3); animation: designer-wait 1.4s ease-in-out infinite; }
+.designer-working i:nth-child(2) { animation-delay: .2s; }
+.designer-working i:nth-child(3) { animation-delay: .4s; }
+@keyframes designer-wait { 0%, 100% { opacity: .25; } 40% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .designer-working i { animation: none; } }
+
+.designer-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.designer-row > * { min-height: 48px; margin: 0; }
+.designer-change { display: grid; gap: 12px; justify-items: start; }
+.designer-change .talk-field { width: 100%; }
+.designer-sure { display: grid; gap: 14px; padding: 20px; border-radius: 16px; border: 1px solid var(--line, rgba(0, 0, 0, .14)); }
+.plan-limit p { margin: 0; line-height: 1.55; }
+.plan-limit form { gap: 14px; }
+@media (max-width: 480px) { .designer-steps { justify-content: space-between; gap: 6px 8px; font-size: .84rem; } .designer-steps .done::before { content: ""; } }

@@ -25,3 +25,14 @@ supabase/.temp/
 *.njsproj
 *.sln
 *.sw?
+
+.netlify/
+
+# Environment files (keep secrets out of the public repo; .env.example stays tracked)
+.env
+.env.*
+!.env.example
+supabase/.env*
+
+# The browser walk of the website designer makes this one itself
+scripts/manual/harness/drawn-pictures.json

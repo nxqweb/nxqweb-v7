@@ -1,0 +1,82 @@
+/* Agency pages, part 2: the design tokens. Light and dark share one set of names; every color on an agency page comes from here.
+   The look: calm grouped background, white (or graphite) cards, one blue for actions, system lettering, soft depth. */
+@font-face {
+  font-family: "Inter Agency";
+  src: url("../../assets/fonts/inter.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+:root[data-ui="agency"] {
+  background: none;
+  color-scheme: light;
+  /* Devices that ship San Francisco use their own copy of it; everybody else gets Inter (open license, served from this site). */
+  --font: -apple-system, BlinkMacSystemFont, "Inter Agency", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --radius-s: 10px;
+  --radius-m: 14px;
+  --radius-l: 20px;
+  --radius-xl: 28px;
+  --ease: cubic-bezier(.25, .1, .25, 1);
+  --spring: cubic-bezier(.32, .72, 0, 1);
+}
+
+:root[data-ui="agency"] body {
+  --bg: #f2f2f7;
+  --bg-plain: #ffffff;
+  --card: #ffffff;
+  --card-2: #f5f5f8;
+  --fill: rgba(118, 118, 128, .12);
+  --fill-strong: rgba(118, 118, 128, .2);
+  --line: rgba(60, 60, 67, .16);
+  --field-line: rgba(60, 60, 67, .6);
+  --ink: #1d1d1f;
+  --ink-2: #57575c;
+  --ink-3: #66666b;
+  --tint: #0071e3;
+  --tint-press: #0062c4;
+  --on-tint: #ffffff;
+  --link: #0062c4;
+  --tint-soft: rgba(0, 113, 227, .1);
+  --green: #34c759;  --green-ink: #1a6e33;  --green-soft: rgba(52, 199, 89, .14);
+  --orange: #ff9500; --orange-ink: #8a4b00; --orange-soft: rgba(255, 149, 0, .14);
+  --red: #ff3b30;    --red-ink: #c0000f;    --red-soft: rgba(255, 59, 48, .1);
+  --indigo: #5856d6; --teal: #30b0c7; --gray: #8e8e93;
+  --bar: rgba(249, 249, 251, .8);
+  --shadow: 0 1px 2px rgba(0, 0, 0, .03), 0 6px 20px rgba(0, 0, 0, .04);
+  --shadow-up: 0 2px 6px rgba(0, 0, 0, .05), 0 18px 48px rgba(0, 0, 0, .12);
+  background: var(--bg);
+  color: var(--ink);
+
+  /* Older names that component styles (setup wizard, Shield, charts, product talk, Google) already read. */
+  --nxq-text: var(--ink);
+  --nxq-muted: var(--ink-2);
+  --nxq-soft: var(--ink-3);
+  --nxq-gold: var(--tint);
+  --nxq-glass-border: var(--line);
+  --nxq-panel: var(--card);
+  --px-green: var(--green-ink);
+}
+
+:root[data-ui="agency"] body[data-nxq-theme="dark"] {
+  color-scheme: dark;
+  --bg: #000000;
+  --bg-plain: #000000;
+  --card: #1c1c1e;
+  --card-2: #2c2c2e;
+  --fill: rgba(118, 118, 128, .26);
+  --fill-strong: rgba(118, 118, 128, .4);
+  --line: rgba(84, 84, 88, .6);
+  --field-line: rgba(140, 140, 147, .8);
+  --ink: #f5f5f7;
+  --ink-2: #aeaeb2;
+  --ink-3: #a1a1a6;
+  --link: #6cb4ff;
+  --tint-soft: rgba(10, 132, 255, .2);
+  --green: #30d158;  --green-ink: #4fdc74;  --green-soft: rgba(48, 209, 88, .16);
+  --orange: #ff9f0a; --orange-ink: #ffb340; --orange-soft: rgba(255, 159, 10, .16);
+  --red: #ff453a;    --red-ink: #ff8a80;    --red-soft: rgba(255, 69, 58, .16);
+  --indigo: #5e5ce6; --teal: #40c8e0; --gray: #8e8e93;
+  --bar: rgba(22, 22, 24, .78);
+  --shadow: none;
+  --shadow-up: 0 18px 48px rgba(0, 0, 0, .6);
+}

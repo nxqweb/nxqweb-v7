@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { plainError } from "../lib/plainError";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ArrowLeft,
   CheckCircle2,
@@ -12,6 +13,10 @@ import {
   XCircle,
 } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
+import { formatDateTimeShort as formatDateTime, formatStatus } from "../lib/format";
+import { everyRow } from "../lib/everyRow";
+import { useShortList } from "../lib/shortList";
+import { ListFinder, ListMore } from "../components/ListFinder";
 
 type ClientRow = {
   id: string;
@@ -74,17 +79,6 @@ type VerificationResult = {
   note: string;
 };
 
-function formatStatus(value: string) {
-  return value.replaceAll("_", " ");
-}
-
-function formatDateTime(value: string) {
-  return new Date(value).toLocaleString([], {
-    dateStyle: "short",
-    timeStyle: "short",
-  });
-}
-
 function shortCommit(value: string | null) {
   return value ? value.slice(0, 8) : "None yet";
 }
@@ -125,12 +119,12 @@ export function OwnerDeployments() {
     }
 
     const [clientResult, projectResult, configResult, deploymentResult] = await Promise.all([
-      supabase.from("clients").select("id, business_name").order("business_name"),
-      supabase.from("projects").select("id, client_id, website_status"),
-      supabase
+      everyRow((from, to) => supabase!.from("clients").select("id, business_name").order("business_name").order("id").range(from, to)),
+      everyRow((from, to) => supabase!.from("projects").select("id, client_id, website_status").order("id").range(from, to)),
+      everyRow((from, to) => supabase!
         .from("project_deployment_configs")
         .select(deploymentConfigSelect)
-        .order("updated_at", { ascending: false }),
+        .order("updated_at", { ascending: false }).order("id").range(from, to)),
       supabase
         .from("project_deployments")
         .select(
@@ -144,7 +138,7 @@ export function OwnerDeployments() {
       clientResult.error || projectResult.error || configResult.error || deploymentResult.error;
 
     if (firstError) {
-      setErrorMessage(firstError.message || "Unable to load deployment data.");
+      setErrorMessage(plainError(firstError.message) || "Unable to load deployment data.");
       setIsLoading(false);
       return;
     }
@@ -170,16 +164,18 @@ export function OwnerDeployments() {
     [projects]
   );
 
-  const visibleConfigs = configs.filter(
-    (config) => !selectedClientId || config.client_id === selectedClientId
+  const visibleConfigs = useMemo(
+    () => configs.filter((config) => !selectedClientId || config.client_id === selectedClientId),
+    [configs, selectedClientId]
   );
+  const configText = useCallback((config: DeploymentConfigRow) => `${clientNameById.get(config.client_id) || ""} ${config.github_repo || ""} ${config.production_url || ""}`, [clientNameById]);
+  const configList = useShortList(visibleConfigs, configText);
 
   const visibleDeployments = deployments.filter(
     (deployment) => !selectedClientId || deployment.client_id === selectedClientId
   );
 
   const selectedProject = projects.find((project) => project.id === selectedProjectId) || null;
-  const selectedConfig = configs.find((config) => config.project_id === selectedProjectId) || null;
 
   function loadProjectIntoForm(projectId: string) {
     setSelectedProjectId(projectId);
@@ -244,30 +240,20 @@ export function OwnerDeployments() {
     setActionMessage("");
     setErrorMessage("");
 
-    const saveResult = await supabase
-      .from("project_deployment_configs")
-      .upsert(
-        {
-          project_id: selectedProject.id,
-          client_id: selectedProject.client_id,
-          github_owner: cleanGithubOwner || null,
-          github_repo: cleanGithubRepo || null,
-          production_branch: cleanProductionBranch,
-          netlify_site_id: cleanNetlifySiteId || null,
-          production_url: cleanProductionUrl || null,
-          auto_publish_locked: autoPublishLocked,
-          last_deployment_status: selectedConfig?.last_deployment_status || "not_configured",
-          last_deployed_commit: selectedConfig?.last_deployed_commit || null,
-        },
-        { onConflict: "project_id" }
-      )
-      .select(deploymentConfigSelect)
-      .single();
+    const saveResult = await supabase.rpc("owner_save_deployment_connection", {
+      target_project_id: selectedProject.id,
+      target_github_owner: cleanGithubOwner || null,
+      target_github_repo: cleanGithubRepo || null,
+      target_production_branch: cleanProductionBranch,
+      target_netlify_site_id: cleanNetlifySiteId || null,
+      target_production_url: cleanProductionUrl || null,
+      target_auto_publish_locked: autoPublishLocked,
+    });
 
     setIsSaving(false);
 
     if (saveResult.error) {
-      setErrorMessage(`Connection save failed: ${saveResult.error.message}`);
+      setErrorMessage(`Connection save failed: ${plainError(saveResult.error.message)}`);
       return;
     }
 
@@ -303,7 +289,7 @@ export function OwnerDeployments() {
     setVerifyingConfigId("");
 
     if (result.error) {
-      setErrorMessage(`Connection verification failed: ${result.error.message}`);
+      setErrorMessage(`Connection verification failed: ${plainError(result.error.message)}`);
       return;
     }
 
@@ -367,7 +353,7 @@ export function OwnerDeployments() {
           </div>
 
           <div className="message-filter-row">
-            <select
+            <select aria-label="Client project"
               className="message-filter-select"
               value={selectedProjectId}
               onChange={(event) => loadProjectIntoForm(event.target.value)}
@@ -398,8 +384,8 @@ export function OwnerDeployments() {
             <label htmlFor="production-url">Production URL</label>
             <input id="production-url" type="url" value={productionUrl} onChange={(event) => setProductionUrl(event.target.value)} placeholder="https://clientwebsite.com" disabled={!selectedProjectId} />
 
-            <label>
-              <input type="checkbox" checked={autoPublishLocked} onChange={(event) => setAutoPublishLocked(event.target.checked)} disabled={!selectedProjectId} />{" "}
+            <label style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 44 }}>
+              <input type="checkbox" checked={autoPublishLocked} onChange={(event) => setAutoPublishLocked(event.target.checked)} disabled={!selectedProjectId} />
               Auto publishing is locked
             </label>
 
@@ -414,7 +400,7 @@ export function OwnerDeployments() {
 
         <section className="panel">
           <div className="message-filter-row">
-            <select className="message-filter-select" value={selectedClientId} onChange={(event) => setSelectedClientId(event.target.value)}>
+            <select aria-label="Show one client" className="message-filter-select" value={selectedClientId} onChange={(event) => setSelectedClientId(event.target.value)}>
               <option value="">All clients</option>
               {clients.map((client) => (
                 <option key={client.id} value={client.id}>{client.business_name}</option>
@@ -425,8 +411,9 @@ export function OwnerDeployments() {
           {isLoading ? <div className="empty-state">Loading deployment records...</div> : null}
           {!isLoading && visibleConfigs.length === 0 ? <div className="empty-state">No deployment configuration records yet. This is expected until a project is connected.</div> : null}
 
-          <div className="owner-message-list">
-            {visibleConfigs.map((config) => {
+          <ListFinder label="Find a client, project or address" list={configList} />
+          <div aria-label="Connected projects" className="owner-message-list" role="region" tabIndex={0}>
+            {configList.shown.map((config) => {
               const project = projectById.get(config.project_id);
               const repository = config.github_owner && config.github_repo ? `${config.github_owner}/${config.github_repo}` : "Not connected";
               const verification = verificationByConfigId[config.id];
@@ -489,6 +476,7 @@ export function OwnerDeployments() {
               );
             })}
           </div>
+          <ListMore list={configList} />
         </section>
 
         <section className="panel">
@@ -499,7 +487,7 @@ export function OwnerDeployments() {
 
           {!isLoading && visibleDeployments.length === 0 ? <div className="empty-state">No preview or production deployment history yet.</div> : null}
 
-          <div className="owner-message-list">
+          <div aria-label="Recent deployment history" className="owner-message-list" role="region" tabIndex={0}>
             {visibleDeployments.map((deployment) => (
               <article className="owner-message-card" key={deployment.id}>
                 <div className="owner-message-top">

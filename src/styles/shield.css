@@ -1,0 +1,45 @@
+/* Shield tab. The state is always an icon plus words; color only supports it. */
+.nxq-shield-status {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+  margin-bottom: 16px;
+}
+.nxq-shield-status svg { flex-shrink: 0; margin-top: 4px; }
+.nxq-shield-status h2 { margin: 0 0 4px; }
+.nxq-shield-status p { margin: 0; color: var(--nxq-muted); }
+.nxq-shield-status.good svg, .nxq-shield-tag.good svg { color: #4ade80; }
+.nxq-shield-status.problem svg, .nxq-shield-tag.problem svg { color: #fbbf24; }
+.nxq-shield-status.waiting svg, .nxq-shield-tag.waiting svg { color: var(--nxq-muted); }
+
+.nxq-shield-page { display: grid; gap: 16px; }
+.nxq-shield-page a:not(.icon-btn) { color: inherit; text-decoration: underline; }
+.nxq-shield-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-self: end; }
+.nxq-shield-page .nxq-shield-actions { justify-self: start; }
+
+.nxq-shield-list { list-style: none; margin: 0 0 16px; padding: 0; }
+.nxq-shield-list li {
+  display: flex;
+  gap: 16px;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--nxq-glass-border, rgba(226, 232, 240, 0.2));
+}
+.nxq-shield-list li:last-child { border-bottom: 0; }
+.nxq-shield-list li > div { min-width: 0; color: var(--nxq-text); overflow-wrap: anywhere; }
+.nxq-shield-list span { display: block; color: var(--nxq-muted); font-size: 0.9rem; line-height: 1.5; }
+.nxq-shield-side { flex-shrink: 0; text-align: right; white-space: nowrap; }
+.nxq-shield-tag { display: flex; gap: 8px; align-items: center; }
+
+/* The bot check's own small box, only ever visible when it needs a tick. */
+.nxq-bot-check { position: fixed; left: 50%; bottom: 16px; z-index: 9999; transform: translateX(-50%); }
+
+body[data-nxq-theme="light"] .nxq-shield-status.good svg, body[data-nxq-theme="light"] .nxq-shield-tag.good svg { color: #15803d; }
+body[data-nxq-theme="light"] .nxq-shield-status.problem svg, body[data-nxq-theme="light"] .nxq-shield-tag.problem svg { color: #a15c00; }
+
+@media (max-width: 480px) {
+  .nxq-shield-actions { justify-self: start; }
+  .nxq-shield-list li { flex-direction: column; gap: 4px; }
+  .nxq-shield-side { display: flex; gap: 8px; align-items: center; text-align: left; white-space: normal; }
+}

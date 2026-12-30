@@ -1,4 +1,6 @@
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { createClient } from "../_shared/database-client.ts";
+import { withTwoStep } from "../_shared/two-step.ts";
+import { serverKeyIfSet } from "../_shared/database-keys.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -30,6 +32,19 @@ function staticCheck(ok: boolean, passMessage: string, failMessage: string): Saf
   };
 }
 
+async function timedFetch(input: string, init: RequestInit = {}, timeoutMs = 12_000) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(input, { ...init, signal: controller.signal });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Provider verification request failed.";
+    return new Response(message, { status: 599, statusText: "Provider Network Failure" });
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
 Deno.serve(async (request) => {
   if (request.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
@@ -40,7 +55,7 @@ Deno.serve(async (request) => {
   }
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
-  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  const serviceRoleKey = serverKeyIfSet();
   const githubToken = Deno.env.get("NXQ_GITHUB_VERIFY_TOKEN");
   const netlifyToken = Deno.env.get("NXQ_NETLIFY_VERIFY_TOKEN");
   const authorization = request.headers.get("Authorization");
@@ -64,9 +79,10 @@ Deno.serve(async (request) => {
       autoRefreshToken: false,
     },
   });
+  const guardAdmin = createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } });
 
   const accessToken = authorization.replace(/^Bearer\s+/i, "");
-  const userResult = await supabase.auth.getUser(accessToken);
+  const userResult = await withTwoStep(request, supabase.auth.getUser(accessToken));
 
   if (userResult.error || !userResult.data.user) {
     return jsonResponse({ error: "Invalid owner session." }, 401);
@@ -131,6 +147,17 @@ Deno.serve(async (request) => {
   const config = configResult.data;
   const sourceBranch = previewRequest.source_branch.trim();
   const productionBranch = (config.production_branch || "main").trim();
+  const paidAuthorization = await guardAdmin.rpc("nxq_authorize_paid_capability", {
+    target_client_id: previewRequest.client_id,
+    target_feature_key: "managed_website",
+    target_resources: { api_requests: 3 },
+    target_estimated_provider_cost_cents: 1,
+    target_idempotency_key: `preview-safety:${previewRequest.id}:${crypto.randomUUID()}`,
+    target_metadata: { preview_request_id: previewRequest.id },
+  });
+  if (paidAuthorization.error || paidAuthorization.data?.allowed !== true) {
+    return jsonResponse({ error: "Preview safety checks are blocked by subscription, billing, usage, or margin controls. No external call was made." }, 409);
+  }
 
   const checks: Record<string, SafetyCheck> = {
     owner_approval: staticCheck(
@@ -192,10 +219,10 @@ Deno.serve(async (request) => {
         Accept: "application/vnd.github+json",
         Authorization: `Bearer ${githubToken}`,
         "X-GitHub-Api-Version": "2022-11-28",
-        "User-Agent": "NXQ-Web-Preview-Safety-Guard",
+        "User-Agent": "Terium Web-Preview-Safety-Guard",
       };
 
-      const branchResponse = await fetch(
+      const branchResponse = await timedFetch(
         `https://api.github.com/repos/${encodeURIComponent(config.github_owner)}/${encodeURIComponent(config.github_repo)}/branches/${encodeURIComponent(sourceBranch)}`,
         { headers: githubHeaders }
       );
@@ -213,7 +240,7 @@ Deno.serve(async (request) => {
           };
 
       if (previewRequest.requested_commit_sha) {
-        const commitResponse = await fetch(
+        const commitResponse = await timedFetch(
           `https://api.github.com/repos/${encodeURIComponent(config.github_owner)}/${encodeURIComponent(config.github_repo)}/commits/${encodeURIComponent(previewRequest.requested_commit_sha)}`,
           { headers: githubHeaders }
         );
@@ -247,12 +274,12 @@ Deno.serve(async (request) => {
         message: "NXQ_NETLIFY_VERIFY_TOKEN is not configured.",
       };
     } else {
-      const siteResponse = await fetch(
+      const siteResponse = await timedFetch(
         `https://api.netlify.com/api/v1/sites/${encodeURIComponent(config.netlify_site_id)}`,
         {
           headers: {
             Authorization: `Bearer ${netlifyToken}`,
-            "User-Agent": "NXQ-Web-Preview-Safety-Guard",
+            "User-Agent": "Terium Web-Preview-Safety-Guard",
           },
         }
       );
@@ -275,7 +302,7 @@ Deno.serve(async (request) => {
   const checkedAt = new Date().toISOString();
   const safetyStatus = passed ? "passed" : "needs_attention";
 
-  const persistenceResult = await supabase
+  const persistenceResult = await guardAdmin
     .from("preview_deployment_requests")
     .update({
       safety_checked_at: checkedAt,
