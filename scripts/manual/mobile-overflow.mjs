@@ -3,7 +3,7 @@ import { createRequire } from "node:module";
 const require = createRequire(process.env.PW_FROM || "/node-tools/node_modules/");
 const { chromium } = require("playwright");
 const base = process.env.BASE_URL || "http://127.0.0.1:5199";
-const outDir = process.argv[2];
+const outDir = process.argv[2] || process.env.OUT; // no folder, no pictures
 const widths = (process.env.WIDTHS || "390,360").split(",").map(Number);
 const shotWidth = Number(process.env.SHOT_WIDTH || 390);
 const paths = ["/client", "/client/commerce", "/client/commerce/tutorial", "/client/commerce/setup", "/client/commerce/products", "/client/commerce/images", "/client/commerce/live", "/client/commerce/orders", "/client/commerce/readiness", "/client/commerce/inventory", "/client/commerce/catalog", "/client/settings"];
@@ -48,7 +48,7 @@ for (const width of widths) for (const path of paths) {
     return { vw, over, wide, small, h1: (document.querySelector("h1")?.textContent || "").slice(0, 40), redirected: location.pathname };
   });
   results.push({ width, path, ...info });
-  if (width === shotWidth) await page.screenshot({ path: `${outDir}/m-${path.replace(/\//g, "_")}.png`, fullPage: true });
+  if (outDir && width === shotWidth) await page.screenshot({ path: `${outDir}/m-${path.replace(/\//g, "_")}.png`, fullPage: true });
   await ctx.close();
 }
 await browser.close();
