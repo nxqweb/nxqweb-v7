@@ -1,6 +1,7 @@
 import { ChevronRight } from "lucide-react";
 import { arrivalWords, dayWords, daysWords, jobHref, jobToday, upper, type LateChain, type LinkJob, type LinkTab } from "../../lib/webLink";
 import { waitingForUs } from "../../lib/webLinkAsks";
+import { fixGroups } from "../../lib/webLinkFixes";
 import { HoldsUp } from "./LinkLate";
 import { GoLink, ToneChip } from "./linkParts";
 
@@ -10,6 +11,7 @@ const tabOf: Record<string, LinkTab> = { material: "materials", work: "companies
 export function LinkToday({ chain, job, now }: { chain: LateChain; job: LinkJob; now: Date }) {
   const { today, worries, next, arriving, moving, late, people, unanswered } = jobToday(job, now, chain);
   const asks = waitingForUs(job).length;
+  const { toFix, toCheck } = fixGroups(job.fixes), fixes = toFix.length + toCheck.length;
   const pushed = next ? chain.because(next.id) : null;
   const looksOnly = job.seat.side === "viewer";
   const href = (tab: LinkTab) => jobHref(job.job.id, tab);
@@ -18,6 +20,7 @@ export function LinkToday({ chain, job, now }: { chain: LateChain; job: LinkJob;
     { key: "late", tab: "materials" as const, label: "Late", value: String(late), note: late ? "Look at these first" : "Nothing is late", waits: late > 0 },
     { key: "people", tab: "companies" as const, label: "People on site today", value: String(people), note: unanswered ? `${unanswered} invited, not joined yet` : "From the planned days", waits: false },
     { key: "answers", tab: "questions" as const, label: "Questions for you", value: String(asks), note: asks ? "Somebody waits for you" : "Nobody waits for you", waits: asks > 0 },
+    { key: "fixes", tab: "fixes" as const, label: "On the fix list", value: String(fixes), note: fixes ? [toFix.length ? `${toFix.length} to fix` : "", toCheck.length ? `${toCheck.length} to check` : ""].filter(Boolean).join(", ") : "Nothing for you", waits: fixes > 0 },
   ];
   return (
     <>

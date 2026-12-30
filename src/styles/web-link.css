@@ -18,8 +18,8 @@ body[data-nxq-theme="light"] { --wl: #14538f; --wl-soft: rgba(20, 83, 143, .12);
 .wl-head > .wide-btn, .wl-new-job { width: auto; margin: 0; }
 .wl-head > :is(.wl-filters, .wl-find) { flex: 1 1 100%; margin-bottom: 0; }
 .wl-said > .auth-success { margin-bottom: 14px; background: linear-gradient(var(--green-soft), var(--green-soft)), var(--bg-plain); }
-.portal-shell :is(.wl-form, .wl-late, .wl-ask) .client-control-row > .wide-btn { flex: 0 0 auto; background: var(--tint); color: var(--on-tint); }
-.portal-shell :is(.wl-form, .wl-late, .wl-ask) .client-control-row > .wide-btn:hover { background: var(--tint-press); }
+.portal-shell :is(.wl-form, .wl-late, .wl-ask, .wl-head) .client-control-row > .wide-btn { flex: 0 0 auto; background: var(--tint); color: var(--on-tint); }
+.portal-shell :is(.wl-form, .wl-late, .wl-ask, .wl-head) .client-control-row > .wide-btn:hover { background: var(--tint-press); }
 @media (min-width: 761px) { :is(.wl-card, .wl-form, .wl-work, .wl-head, .wl-job-head, .wl-late, .wl-ask) .client-control-row, .wl-form.client-control-row { display: flex; flex-wrap: wrap; align-items: center; } .portal-shell :is(.wl-card, .wl-form, .wl-work, .wl-head, .wl-job-head, .wl-late, .wl-ask) .client-control-row > * { width: auto; } }
 .wl-head .client-control-row, .wl-job-head .client-control-row { margin: 0; width: auto; }
 .wl-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); gap: 12px; margin: 0 0 20px; padding: 0; list-style: none; }
@@ -190,3 +190,22 @@ body[data-nxq-theme="light"] { --wl: #14538f; --wl-soft: rgba(20, 83, 143, .12);
   .wl-bar .portal-tab { position: relative; }
   .wl-bar .portal-tab > .wl-dot { position: absolute; top: 6px; left: calc(50% + 10px); margin: 0; }
 }
+/* The fix list and the daily log. */
+.wl-head h2 + p { margin: 2px 0 0; }
+.wl-bar-line { flex: 1 1 100%; height: 8px; overflow: hidden; border-radius: 999px; background: var(--fill); }
+.wl-bar-line > span { display: block; height: 100%; border-radius: inherit; background: var(--green-ink); }
+.wl-group > .subtle { font-weight: 500; }
+.wl-talk, .wl-passed { display: grid; gap: 8px; margin: 12px 0 0; padding: 0; list-style: none; overflow-wrap: anywhere; }
+.wl-talk > li { padding: 10px 14px; border-radius: var(--radius-m); background: var(--fill); }
+.wl-talk p { margin: 0; white-space: pre-line; }
+.wl-talk small { color: var(--ink-2); font-size: .9rem; }
+.wl-card h4 { margin: 0; font-size: 1.12rem; }
+.wl-log-part { margin: 14px 0 0; overflow-wrap: anywhere; }
+.wl-log-part h5 { margin: 0; color: var(--ink-2); font-size: .9rem; font-weight: 600; letter-spacing: 0; text-transform: none; }
+.wl-log-part p { margin: 2px 0 0; white-space: pre-line; }
+.portal-shell .wl-form .wl-hints { margin: 0; }
+.wl-field > .icon-btn { justify-self: start; }
+.wl-day-seen { max-width: 460px; }
+.wl-head > .wl-pick-day { display: flex; flex: 1 1 100%; flex-wrap: wrap; align-items: end; margin: 0; }
+.wl-pick-day > .wl-field { flex: 0 1 220px; }
+@media (min-width: 761px) { .wl-bar .portal-tab.wl-tab-more { display: none; } }

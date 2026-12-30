@@ -9,8 +9,9 @@ One shared page for every company on the same job: materials, crews, deadlines. 
 | 3. Late warnings: what a late thing holds up, "Running late", "Got it" | built 2026-12-29, switched off |
 | 4. Buying only Web Link, and the owner's page for the switch and the number of jobs | built 2026-12-30, switched off |
 | 5a. Signing for deliveries, questions, changes both sides agree to | built 2026-12-30, switched off |
-| 5b. Daily log and fix list, then papers | next (papers only after the upload check is proven on staging) |
-| 6. Numbers, Monday summary, a page that explains it | later |
+| 5b. Daily log and fix list | built 2026-12-30, switched off |
+| 5c. Papers and photos | later, only after the upload check is proven on staging |
+| 6. Numbers, Monday summary, a page that explains it | next |
 | 7. A whole made-up job from start to end | last |
 
 ## Who sees what
@@ -18,9 +19,9 @@ One shared page for every company on the same job: materials, crews, deadlines. 
 | On the job as | Sees | Changes |
 |---|---|---|
 | The company running it | everything except what another company keeps to itself | everything it sees, who gets in |
-| Partner | what is shared with the job, everything of its own | its own lines, its own suppliers |
-| Supplier | the materials it was named for, the companies it brings them to, questions with them | status, promised date, where it left, distance, arrival, its answers. Never "it has arrived" |
-| Viewer (client, inspector) | the job, shared deadlines, questions with the company running it | only its own questions and answers, and a yes or no to a change sent to it |
+| Partner | what is shared with the job, everything of its own | its own lines, its own suppliers, its own daily log |
+| Supplier | the materials it was named for, the companies it brings them to, questions and things to fix with them | status, promised date, where it left, distance, arrival, its answers. Never "it has arrived" |
+| Viewer (client, inspector) | the job, shared deadlines, questions and things to fix with the company running it | only its own questions and answers, what it puts on the fix list, and a yes or no to a change sent to it |
 
 Every line says who may see it: the whole job, only the company running it, or only its own company. Only the company it belongs to can change that. A private note and a cost at a line go to nobody else, ever.
 
@@ -38,7 +39,7 @@ The test (`docs/drafts/migrations/92_web_link.test.sql`) puts a marker on every 
 
 ## The pages
 
-`/link` (jobs), `/link/company`, `/link/plan`, `/link/join`, and per job `/link/job/<id>` with today, materials, companies, schedule and changes. Shell and addresses: `src/pages/WebLink.tsx`. Screens: `src/components/weblink/`. Everything that thinks (what is late, arrival, three weeks ahead, which button a company gets): `src/lib/webLink.ts`. The way to the database: `src/lib/webLinkApi.ts`.
+`/link` (jobs), `/link/company`, `/link/plan`, `/link/join`, and per job `/link/job/<id>` with today, materials, companies, schedule, questions, fixes, log and changes. On a phone the row at the bottom holds five; what does not fit is behind More. Shell and addresses: `src/pages/WebLink.tsx`. Screens: `src/components/weblink/`. Everything that thinks (what is late, arrival, three weeks ahead, which button a company gets): `src/lib/webLink.ts`. The way to the database: `src/lib/webLinkApi.ts`.
 
 - With the switch off, `/link` is a page that does not exist, and nothing links to it.
 - The pages only leave out buttons that would be refused. The database decides.
@@ -72,6 +73,25 @@ The test (`docs/drafts/migrations/92_web_link.test.sql`) puts a marker on every 
 - What waits for an answer stands at the top of the job, on the list of jobs and as a dot at the tab. No email is sent.
 - The agreed total is our record of what both typed. It is not a contract, an invoice or a payment.
 
+## The fix list
+
+- One company puts something on the list for another one, or for itself (`link_fixes`): what is wrong, where, who fixes it, by when, urgent or not. The same pairs as for a question; only the company running the job and partners keep a list of their own. An inspector who only looks can give things to the company running the job.
+- **Who reads it:** the two it is between, and the company running the job, because that one hands everything over in the end. Other partners don't. A partner can keep a thing on its own list to itself.
+- **Who says what** (`link_fix_say`): the company that fixes it says "fixed" or "not ours" (with a reason). Only the one that found it says "good", "not good yet", takes it back or moves the day. Both can write a line. Everything said stays below it, with name and time. On an own list, fixed is the end.
+- Something open can be **handed on** to another company, mostly an own supplier. It becomes a second item, and only the company that handed it on and the one running the job see that the two belong together. The first one stays open until its own company says fixed.
+- Each answer carries the version that was on the screen, so nobody says "good" to something that changed in the meantime.
+- A company that goes off the job closes what is open with it.
+
+## The daily log
+
+- One page per company and day (`link_days`): weather, temperature, people, what got done, what held them up and the hours lost, visitors and inspections, and whether somebody was hurt or it was close. Partners and the company running the job keep one, suppliers and viewers don't.
+- **Until it is handed in only the company itself sees it.** Then it is read by the company running the job, by all partners too, or by nobody else, as the company picked. What happened with safety is only read by the company itself and the one running the job, whatever was picked; the page asks for no names and nothing about anybody's health.
+- Handed in, it stands: for one hour the company can open it again, later it can only add lines with their own name and time. A page handed in two or more days later says so.
+- Two colleagues on the same page: the second one gets the first one's words in before saving, and nothing typed is lost.
+- The page offers what the job knows already: own crews planned that day and deliveries the company signed for.
+- The company running the job reads who had work planned on a day and handed nothing in.
+- It does not replace an accident report or anything else the law asks for.
+
 ## Buying it
 
 A company needs no website and is no client in our lists: `public.clients` never hears of it. The company running a job needs a plan, everyone it invites is free. A plan is only a number: how many jobs it may run at the same time.
@@ -104,6 +124,6 @@ No tracking of a truck, a phone or a person, and nobody's email is read. Distanc
 
 - `delete_my_data` (draft 64) does not close a company here yet.
 - The step "check your email" after signing up was not tried: the local copy confirms by itself.
-- Never tried on a real phone. Only tried on a local database. Never tried with a real Stripe payment. Files are not part of it yet.
+- Never tried on a real phone. Only tried on a local database. Never tried with a real Stripe payment. Files and photos are not part of it yet, also not at the fix list and the daily log.
 - A company can't delete itself yet. The terms and privacy texts about Web Link show once it is on, and still wait for a lawyer like the rest of those pages.
 - No word on any page may say or hint that it is approved for government work.

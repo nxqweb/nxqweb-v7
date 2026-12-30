@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { BriefcaseBusiness, Building2, CalendarDays, CreditCard, HardHat, House, MessageCircleQuestion, Package, type LucideIcon } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { BriefcaseBusiness, Building2, CalendarDays, CreditCard, Ellipsis, HardHat, House, ListChecks, MessageCircleQuestion, NotebookPen, Package, type LucideIcon } from "lucide-react";
 import { appConfig } from "../lib/appConfig";
 import { jobHref, linkPlace, tabsFor, type LinkJob, type LinkMe, type LinkSide, type LinkTab } from "../lib/webLink";
 import { createLinkApi, takeLinkInvite } from "../lib/webLinkApi";
 import { waitingForUs } from "../lib/webLinkAsks";
+import { fixesForUs } from "../lib/webLinkFixes";
 import { supabase } from "../lib/supabaseClient";
 import { signOutToLogin } from "../lib/signOut";
 import { LinkCompanyPage } from "../components/weblink/LinkCompanyPage";
@@ -57,7 +58,7 @@ export function WebLink() {
   const starting = Boolean(code) || !state.company;
   return (
     <LinkGoProvider value={go}>
-      <LinkBar company={state.company?.name ?? ""} lead={state.me?.role === "lead"} news={state.plan_news === true} job={place.page === "job" && !starting ? { id: place.id, side: job?.seat.side ?? null, tab: place.tab, asks: job ? waitingForUs(job).length : 0 } : null} page={starting ? "" : place.page} />
+      <LinkBar company={state.company?.name ?? ""} lead={state.me?.role === "lead"} news={state.plan_news === true} job={place.page === "job" && !starting ? { id: place.id, side: job?.seat.side ?? null, tab: place.tab, waits: { questions: job ? waitingForUs(job).length : 0, fixes: job ? fixesForUs(job).length : 0 } } : null} page={starting ? "" : place.page} />
       <main className="nxq-page">
         {starting ? <LinkStart api={api} code={code} key={code} me={state} onDone={async (to) => { setCode(""); await load(); go(to); }} onNoCode={() => { setCode(""); go("/link"); }} />
           : place.page === "job" ? <LinkJobPage api={api} id={place.id} key={place.id} onSeen={setSeen} tab={place.tab} />
@@ -71,18 +72,26 @@ export function WebLink() {
 
 function Plain({ children }: { children: React.ReactNode }) { return <main className="nxq-page"><section className="portal-shell">{children}</section></main>; }
 
-const tabs: Record<Exclude<LinkTab, "changes">, { label: string; icon: LucideIcon }> = { today: { label: "Today", icon: House }, materials: { label: "Materials", icon: Package }, companies: { label: "Companies", icon: HardHat }, schedule: { label: "Schedule", icon: CalendarDays }, questions: { label: "Questions", icon: MessageCircleQuestion } };
+// On a phone a row of five fits. With more pages than that these stay in it, and the rest is behind More.
+const onPhone: LinkTab[] = ["today", "materials", "fixes", "log"];
+type BarTab = Exclude<LinkTab, "changes" | "more">;
+const tabs: Record<BarTab, { label: string; icon: LucideIcon }> = { today: { label: "Today", icon: House }, materials: { label: "Materials", icon: Package }, companies: { label: "Companies", icon: HardHat }, schedule: { label: "Schedule", icon: CalendarDays }, questions: { label: "Questions", icon: MessageCircleQuestion }, fixes: { label: "Fix list", icon: ListChecks }, log: { label: "Daily log", icon: NotebookPen } };
 
-function LinkBar({ company, lead, news, job, page }: { company: string; lead: boolean; news: boolean; job: { id: string; side: LinkSide | null; tab: LinkTab; asks: number } | null; page: string }) {
-  const shown = job?.side ? tabsFor(job.side).filter((tab) => tab !== "changes") : [];
+function LinkBar({ company, lead, news, job, page }: { company: string; lead: boolean; news: boolean; job: { id: string; side: LinkSide | null; tab: LinkTab; waits: Partial<Record<LinkTab, number>> } | null; page: string }) {
+  const shown = job?.side ? tabsFor(job.side).filter((tab): tab is BarTab => tab !== "changes" && tab !== "more") : [], long = shown.length > 4;
+  const behind = (tab: LinkTab) => long && !onPhone.includes(tab), waitsBehind = shown.reduce((sum, tab) => sum + (behind(tab) ? job?.waits[tab] ?? 0 : 0), 0);
   const here = job && job.side ? (tabsFor(job.side).includes(job.tab) ? job.tab : tabsFor(job.side)[0]) : null;
+  // On a small tablet the row slides sideways: the open page is always in it.
+  const row = useRef<HTMLElement>(null);
+  useEffect(() => { const open = row.current?.querySelector<HTMLElement>("[aria-current]"); if (row.current && open) row.current.scrollLeft += open.getBoundingClientRect().right - row.current.getBoundingClientRect().right; }, [here]);
   return (
     <header className="portal-bar portal-bar-client wl-bar">
       <div className="portal-bar-inner">
         <GoLink className="portal-bar-brand" to="/link"><span aria-hidden="true" className="wl-initial">{(company || appConfig.companyName).trim().charAt(0).toUpperCase()}</span><span className="wl-bar-name">{company || appConfig.companyName}</span><span className="wl-mark">Web Link</span></GoLink>
-        {company ? <nav aria-label="Your tabs" className="portal-tabs">
-          <GoLink className="portal-tab" current={page === "jobs"} to="/link"><BriefcaseBusiness aria-hidden="true" />Jobs</GoLink>
-          {job ? shown.map((tab) => { const { label, icon: Icon } = tabs[tab as Exclude<LinkTab, "changes">], waits = tab === "questions" && job.asks > 0; return <GoLink className="portal-tab" current={here === tab} key={tab} label={waits ? `${label}, ${job.asks} waiting for you` : undefined} to={jobHref(job.id, tab)}><Icon aria-hidden="true" />{label}{waits ? <span aria-hidden="true" className="wl-dot" /> : null}</GoLink>; })
+        {company ? <nav aria-label="Your tabs" className="portal-tabs" ref={row}>
+          <GoLink className={`portal-tab${long ? " portal-tab-rest" : ""}`} current={page === "jobs"} to="/link"><BriefcaseBusiness aria-hidden="true" />Jobs</GoLink>
+          {job ? <>{shown.map((tab) => { const { label, icon: Icon } = tabs[tab], waits = job.waits[tab] ?? 0; return <GoLink className={`portal-tab${behind(tab) ? " portal-tab-rest" : ""}`} current={here === tab} key={tab} label={waits ? `${label}, ${waits} waiting for you` : undefined} to={jobHref(job.id, tab)}><Icon aria-hidden="true" />{label}{waits ? <span aria-hidden="true" className="wl-dot" /> : null}</GoLink>; })}
+            {long ? <GoLink className="portal-tab wl-tab-more" current={here !== null && behind(here)} label={waitsBehind ? `More, ${waitsBehind} waiting for you` : undefined} to={jobHref(job.id, "more")}><Ellipsis aria-hidden="true" />More{waitsBehind ? <span aria-hidden="true" className="wl-dot" /> : null}</GoLink> : null}</>
             : <><GoLink className="portal-tab" current={page === "company"} to="/link/company"><Building2 aria-hidden="true" />Your company</GoLink>
               {lead ? <GoLink className="portal-tab" current={page === "plan"} label={news ? "Your plan, there is an offer" : undefined} to="/link/plan"><CreditCard aria-hidden="true" />Your plan{news ? <span aria-hidden="true" className="wl-dot" /> : null}</GoLink> : null}</>}
         </nav> : null}

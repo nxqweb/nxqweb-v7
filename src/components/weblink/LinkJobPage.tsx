@@ -6,14 +6,17 @@ import { JobForm } from "./LinkJobs";
 import { AsksWaiting, LinkAsks } from "./LinkAsks";
 import { LinkChanges } from "./LinkChanges";
 import { LinkCrews } from "./LinkCrews";
+import { FixesWaiting, LinkFixes } from "./LinkFixes";
 import { LateNews } from "./LinkLate";
+import { LinkLog } from "./LinkLog";
 import { LinkMaterials } from "./LinkMaterials";
+import { LinkMore } from "./LinkMore";
 import { LinkSchedule } from "./LinkSchedule";
 import { LinkToday } from "./LinkToday";
 import { useGo } from "./linkGo";
 import { GoLink } from "./linkParts";
 
-const tabNames: Record<LinkTab, string> = { today: "Today", materials: "Materials", companies: "Companies and crews", schedule: "Schedule", questions: "Questions and changes", changes: "What changed" };
+const tabNames: Record<LinkTab, string> = { today: "Today", materials: "Materials", companies: "Companies and crews", schedule: "Schedule", questions: "Questions and changes", fixes: "Fix list", log: "Daily log", changes: "What changed", more: "More" };
 
 /** One job. The answer of the database holds exactly what this company may see; every part below draws from it. */
 export function LinkJobPage({ api, id, tab, onSeen }: { api: LinkApi; id: string; tab: LinkTab; onSeen: (job: LinkJob | null) => void }) {
@@ -64,9 +67,9 @@ export function LinkJobPage({ api, id, tab, onSeen }: { api: LinkApi; id: string
       {changing ? <section className="panel panel-wide"><JobForm api={api} job={job.job} onClose={() => setChanging(false)} onSaved={async () => { setChanging(false); await changed("Saved."); }} /></section> : null}
       {error ? <div className="auth-error" role="alert">{error.message}</div> : null}
       <div aria-live="polite" className="wl-said" role="status">{said ? <div className="auth-success" data-testid="wl-said">{said}</div> : null}</div>
-      {here === allowed[0] ? <><AsksWaiting job={job} now={now} /><LateNews {...parts} /></> : null}
-      {here === "today" ? <LinkToday chain={chain} job={job} now={now} /> : here === "materials" ? <LinkMaterials {...parts} /> : here === "companies" ? <LinkCrews {...parts} onLeft={() => go("/link")} /> : here === "schedule" ? <LinkSchedule {...parts} /> : here === "questions" ? <LinkAsks {...parts} /> : <LinkChanges api={api} job={job} now={now} />}
-      {here !== "changes" && allowed.includes("changes") ? <p className="wl-foot"><GoLink className="icon-btn" to={jobHref(id, "changes")}>{tabNames.changes}</GoLink></p> : null}
+      {here === allowed[0] ? <><AsksWaiting job={job} now={now} /><FixesWaiting job={job} now={now} /><LateNews {...parts} /></> : null}
+      {here === "today" ? <LinkToday chain={chain} job={job} now={now} /> : here === "materials" ? <LinkMaterials {...parts} /> : here === "companies" ? <LinkCrews {...parts} onLeft={() => go("/link")} /> : here === "schedule" ? <LinkSchedule {...parts} /> : here === "questions" ? <LinkAsks {...parts} /> : here === "fixes" ? <LinkFixes {...parts} /> : here === "log" ? <LinkLog api={api} job={job} now={now} onChanged={changed} /> : here === "more" ? <LinkMore job={job} /> : <LinkChanges api={api} job={job} now={now} />}
+      {here !== "changes" && here !== "more" && allowed.includes("changes") ? <p className="wl-foot"><GoLink className="icon-btn" to={jobHref(id, "changes")}>{tabNames.changes}</GoLink></p> : null}
     </section>
   );
 }

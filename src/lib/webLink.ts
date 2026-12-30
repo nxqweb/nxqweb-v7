@@ -15,10 +15,18 @@ export type LinkLate = { kind: LinkKind; item_id: string; mine: boolean; was: Re
 export type LinkDelivery = { id: string; came_at: string; got: string | null; more_comes: boolean; rest_on: string | null; company?: string | null; mine?: boolean; signed_name?: string; signed_at?: string; ticket?: string | null; short?: boolean; damaged?: boolean; wrong?: boolean; words?: string | null; answer?: string | null; answer_agrees?: boolean | null; answered_name?: string | null; answered_at?: string | null; settled_name?: string | null; settled_at?: string | null };
 /** A question, or a change to what was agreed. mine: we sent it. for_us: we are asked. */
 export type LinkAsk = { id: string; kind: "question" | "change"; number: number; mine: boolean; for_us: boolean; from: string | null; to: string | null; shared: boolean; title: string; words: string | null; answer_by: string | null; cost: number | null; days: number | null; asked_name: string; asked_at: string; status: "open" | "answered" | "yes" | "no" | "back" | "dropped"; answer: string | null; answered_name: string | null; answered_at: string | null; about: { kind: LinkKind; id: string; name: string } | null };
+/** Something to put right. mine: we gave it. for_us: we fix it (both at once on our own list). talk: what each side said, oldest first; by says which side. passed_on: where we handed it on to. */
+export type LinkFixStatus = "open" | "fixed" | "not_ours" | "checked" | "back" | "dropped";
+export type LinkFixTalk = { says: "fixed" | "not_ours" | "checked" | "again" | "back" | "day" | "note"; by: "from" | "to"; name?: string; at: string; words?: string; day?: string };
+export type LinkFix = { id: string; number: number; mine: boolean; for_us: boolean; from: string | null; to: string | null; private: boolean; title: string; place: string | null; words: string | null; due_on: string | null; urgent: boolean; asked_name: string; asked_at: string; status: LinkFixStatus; talk: LinkFixTalk[]; version: number; about: { kind: LinkKind; id: string; name: string } | null; passed_on?: { id: string; to: string | null; status: LinkFixStatus }[]; passed_from?: string };
+/** One page of the daily log. hurt and safety are only there for our own pages and for the company running the job, seen_by and version only for our own. */
+export type LinkSky = "clear" | "cloudy" | "rain" | "storm" | "snow" | "wind" | "heat" | "cold";
+export type LinkDay = { id: string; day: string; company: string | null; mine: boolean; sky: LinkSky | null; temperature: string | null; people: number | null; done: string | null; held_up: string | null; hours_lost: number | null; visitors: string | null; written_name: string | null; signed_name: string | null; signed_at: string | null; added: { name: string | null; at: string; words: string }[]; hurt?: boolean; safety?: string | null; seen_by?: SeenBy; version?: number };
+export type LinkDays = { older: boolean; pages: LinkDay[] };
 export type LinkCompany = { id: string; name: string; side: LinkSide; mine: boolean; ask?: boolean; does?: string | null; status?: "invited" | "active"; contact_name?: string | null; contact_phone?: string | null; ours?: boolean; invite?: { id: string; email: string; expires_at: string } | null };
 export type LinkJobHead = { id: string; name: string; place: string | null; starts_on: string | null; ends_on: string | null; status: "planned" | "running" | "done" };
-export type LinkJob = { job: LinkJobHead & { version: number }; seat: { id: string; side: LinkSide; company_id: string; lead: boolean }; companies: LinkCompany[]; materials: LinkMaterial[]; work: LinkWork[]; deadlines: LinkDeadline[]; late: LinkLate[]; asks: LinkAsk[] };
-export type LinkJobRow = LinkJobHead & { side: LinkSide; runner: string | null; late_news: number; asks: number };
+export type LinkJob = { job: LinkJobHead & { version: number }; seat: { id: string; side: LinkSide; company_id: string; lead: boolean }; companies: LinkCompany[]; materials: LinkMaterial[]; work: LinkWork[]; deadlines: LinkDeadline[]; late: LinkLate[]; asks: LinkAsk[]; fixes: LinkFix[] };
+export type LinkJobRow = LinkJobHead & { side: LinkSide; runner: string | null; late_news: number; asks: number; fixes: number };
 export type LinkPerson = { id: string; name: string; role: "lead" | "member" };
 export type LinkMe = { on: boolean; plan_news?: boolean; me?: LinkPerson; company?: { id: string; name: string; trade: string | null; jobs_allowed: number; jobs_running: number } | null; people?: LinkPerson[]; invited?: { id: string; name: string; email: string; role: "lead" | "member"; expires_at: string }[] };
 export type LinkEvent = { id: number; at: string; company: string | null; person: string | null; mine: boolean; kind: "job" | "company" | LinkKind; item_id: string | null; what: "added" | "changed" | "removed" | "invited" | "joined" | "left" | "late" | "came" | "unsigned"; name: string; changes: { field: string; from?: unknown; to?: unknown }[] };
@@ -27,8 +35,8 @@ export type LinkEvent = { id: number; at: string; company: string | null; person
 export const sideWords: Record<LinkSide, { label: string; you: string; can: string }> = {
   runner: { label: "Runs the job", you: "You run this job", can: "Sees everything that is shared and decides who is on the job." },
   partner: { label: "Partner", you: "You are a partner", can: "Sees what is shared with the job. Adds its own materials, crews and dates." },
-  supplier: { label: "Supplier", you: "You are a supplier", can: "Sees only the materials it brings, and says when they arrive. Can ask and answer questions." },
-  viewer: { label: "Looks only", you: "You can look at it", can: "Sees the job and the shared dates. Can answer questions and say yes to a change. For a client or an inspector." },
+  supplier: { label: "Supplier", you: "You are a supplier", can: "Sees only the materials it brings, and says when they arrive. Can ask and answer questions, and put right what is on the fix list." },
+  viewer: { label: "Looks only", you: "You can look at it", can: "Sees the job and the shared dates. Can answer questions, say yes to a change and put things on the fix list. For a client or an inspector." },
 };
 export const materialWords: Record<MaterialStatus, string> = { needed: "Needed", ordered: "Ordered", making: "Being made or packed", on_the_way: "On the way", on_site: "On site", used: "Used", returned: "Sent back" };
 export const workWords: Record<WorkStatus, string> = { planned: "Planned", here: "Working now", waiting: "Waiting", done: "Done" };
@@ -288,7 +296,7 @@ export function jobToday(job: LinkJob, now: Date, chain = lateChain(job, now)) {
     unanswered: job.companies.filter((c) => c.status === "invited").length,
   };
 }
-const onSite = (w: LinkWork, day: string) => w.status !== "done" && Boolean(w.starts_on) && w.starts_on! <= day && (w.ends_on ?? w.starts_on!) >= day;
+export const onSite = (w: Pick<LinkWork, "status" | "starts_on" | "ends_on">, day: string) => w.status !== "done" && Boolean(w.starts_on) && w.starts_on! <= day && (w.ends_on ?? w.starts_on!) >= day;
 
 // ---- Three weeks ahead ----
 export type AheadItem = { key: string; kind: LinkKind; id: string; text: string; company: string | null; tone: Tone };
@@ -427,7 +435,7 @@ export function eventWords(e: LinkEvent, today: string): { title: string; lines:
 }
 
 // ---- Addresses inside Web Link ----
-export const linkTabs = ["today", "materials", "companies", "schedule", "questions", "changes"] as const;
+export const linkTabs = ["today", "materials", "companies", "schedule", "questions", "fixes", "log", "changes", "more"] as const;
 export type LinkTab = (typeof linkTabs)[number];
 export type LinkPlace = { page: "jobs" | "company" | "plan" | "join" } | { page: "job"; id: string; tab: LinkTab };
 export function linkPlace(pathname: string): LinkPlace {
@@ -436,4 +444,4 @@ export function linkPlace(pathname: string): LinkPlace {
   return { page: parts[0] === "company" || parts[0] === "plan" || parts[0] === "join" ? parts[0] : "jobs" };
 }
 export const jobHref = (id: string, tab: LinkTab = "today") => `/link/job/${id}${tab === "today" ? "" : `/${tab}`}`;
-export const tabsFor = (side: LinkSide): LinkTab[] => (side === "viewer" ? ["today", "schedule", "questions"] : side === "supplier" ? ["materials", "companies", "questions"] : [...linkTabs]);
+export const tabsFor = (side: LinkSide): LinkTab[] => (side === "viewer" ? ["today", "schedule", "questions", "fixes"] : side === "supplier" ? ["materials", "companies", "questions", "fixes"] : [...linkTabs]);

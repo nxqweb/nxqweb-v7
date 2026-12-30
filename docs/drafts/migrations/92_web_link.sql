@@ -1,4 +1,4 @@
--- DRAFT 92. Terium Web Link: one shared page for every company on the same job (materials, crews, deadlines). NOT applied, needs the owner's yes.
+-- DRAFT 92. Terium Web Link: one shared page for every company on the same job (materials, crews, deadlines, deliveries, questions, a fix list, a daily log). NOT applied, needs the owner's yes.
 -- OFF after applying: link_switch says off, and every company starts with 0 jobs of its own. No existing table, function or rule is changed.
 --
 -- The wall between companies, which is the point of this file
@@ -11,6 +11,7 @@
 --     viewer   the job itself and shared deadlines, nothing to change
 --   Each item says who may see it: 'job' (everybody but suppliers and viewers), 'runner' (own company and the one that runs the job) or 'own' (own company only).
 --   Private notes and costs are in a table of their own and only ever go to the company that wrote them, also when the item is shared.
+--   Something to fix is read by the two companies it is between and by the one that runs the job, never by the other partners. A page of the daily log is the company's own until it is handed in; what it says about safety goes no further than the one that runs the job.
 --   Another company's supplier is not named to the other partners, also not in the record or in a late message.
 --   A question or a change is between two companies. Nobody else reads it, the company that runs the job included, unless a question is opened to the job on purpose. What was wrong with a delivery is read by those who signed, whose material it is, who runs the job and who brought it.
 -- What is kept about people: a name, the company, a role, which terms they agreed to, and who changed what on a job. The name also stays at what somebody signed or said for the company (a delivery, a question, a yes or no), because the other company relies on it. No email address after an invitation is used, no place, no phone, no working hours of a person.
@@ -194,6 +195,40 @@ create table if not exists public.link_asks (
 create index if not exists link_asks_job_idx on public.link_asks(job_id, asked_at);
 create index if not exists link_asks_from_idx on public.link_asks(from_company);
 create index if not exists link_asks_to_idx on public.link_asks(to_company, status);
+-- Something that has to be put right, given by one company to another or to itself. The one that found it also says when it is good; the one that repairs it never does.
+create table if not exists public.link_fixes (
+  id uuid primary key default gen_random_uuid(),
+  job_id uuid not null references public.link_jobs(id) on delete cascade,
+  number integer not null, -- counted between these two companies, so it tells nobody how many others there are
+  from_company uuid references public.link_companies(id) on delete set null, to_company uuid references public.link_companies(id) on delete set null,
+  private boolean not null default false, -- on a company's own list only: the company running the job does not see it
+  title text not null check (length(btrim(title)) between 1 and 160 and title !~ '[<>]'), place text check (length(place) <= 160 and place !~ '[<>]'), words text check (length(words) <= 2000),
+  due_on date, urgent boolean not null default false,
+  about_kind text check (about_kind in ('material', 'work', 'deadline')), about_id uuid,
+  passed_from uuid references public.link_fixes(id) on delete set null, -- the company it was given to handed it on to another one; only that company and the one running the job are told
+  asked_name text not null, asked_at timestamptz not null default clock_timestamp(),
+  status text not null default 'open' check (status in ('open', 'fixed', 'not_ours', 'checked', 'back', 'dropped')), -- back: taken back. dropped: one of the two went off the job
+  talk jsonb not null default '[]'::jsonb, version integer not null default 1,
+  check (not private or from_company = to_company), check ((about_kind is null) = (about_id is null)), check (passed_from <> id)
+);
+create index if not exists link_fixes_job_idx on public.link_fixes(job_id, asked_at);
+create index if not exists link_fixes_from_idx on public.link_fixes(from_company, status);
+create index if not exists link_fixes_to_idx on public.link_fixes(to_company, status);
+create index if not exists link_fixes_passed_idx on public.link_fixes(passed_from);
+-- The daily log: one page per company and day. Only the company itself reads it until it is handed in; from then on it stands, and later words are added below with their own time.
+create table if not exists public.link_days (
+  id uuid primary key default gen_random_uuid(),
+  job_id uuid not null references public.link_jobs(id) on delete cascade, company_id uuid references public.link_companies(id) on delete set null,
+  day date not null, seen_by text not null default 'runner' check (seen_by in ('job', 'runner', 'own')),
+  sky text check (sky in ('clear', 'cloudy', 'rain', 'storm', 'snow', 'wind', 'heat', 'cold')), temperature text check (length(temperature) <= 40 and temperature !~ '[<>]'),
+  people integer check (people between 0 and 5000), done text check (length(done) <= 4000), held_up text check (length(held_up) <= 2000), hours_lost numeric(3, 1) check (hours_lost between 0 and 24),
+  visitors text check (length(visitors) <= 1000), hurt boolean not null default false, safety text check (length(safety) <= 2000), -- the last two: only the company itself and the one running the job
+  written_name text, signed_name text, signed_at timestamptz, added jsonb not null default '[]'::jsonb,
+  version integer not null default 1, created_at timestamptz not null default now(), updated_at timestamptz not null default now(),
+  unique (job_id, company_id, day), check (signed_at is null or length(btrim(done)) > 0)
+);
+create index if not exists link_days_job_idx on public.link_days(job_id, day desc);
+create index if not exists link_days_company_idx on public.link_days(company_id);
 -- What a company writes for itself at an item. Nobody else ever gets this, the company that runs the job included.
 create table if not exists public.link_notes (
   company_id uuid not null references public.link_companies(id) on delete cascade,
@@ -221,7 +256,7 @@ create index if not exists link_events_person_idx on public.link_events(person_i
 create index if not exists link_events_owner_idx on public.link_events(owner_id);
 
 do $$ declare t text; begin
-  foreach t in array array['link_switch', 'link_companies', 'link_people', 'link_jobs', 'link_seats', 'link_invites', 'link_materials', 'link_work', 'link_deadlines', 'link_notes', 'link_events', 'link_late_news', 'link_plans', 'link_deliveries', 'link_asks'] loop
+  foreach t in array array['link_switch', 'link_companies', 'link_people', 'link_jobs', 'link_seats', 'link_invites', 'link_materials', 'link_work', 'link_deadlines', 'link_notes', 'link_events', 'link_late_news', 'link_plans', 'link_deliveries', 'link_asks', 'link_fixes', 'link_days'] loop
     execute format('alter table public.%I enable row level security', t);
     execute format('revoke all on public.%I from public, anon, authenticated', t);
   end loop;
@@ -526,7 +561,8 @@ begin
   return (select coalesce(jsonb_agg(jsonb_build_object('id', j.id, 'name', j.name, 'place', j.place, 'starts_on', j.starts_on, 'ends_on', j.ends_on, 'status', j.status, 'side', s.side,
       'runner', (select r.name from public.link_seats r where r.job_id = j.id and r.side = 'runner'),
       'late_news', (select count(*) from jsonb_array_elements(public.nxq_link_late(s)) l where (l->>'for_us')::boolean and not (l->>'mine')::boolean and not (l->>'got')::boolean),
-      'asks', (select count(*) from public.link_asks a where a.job_id = j.id and a.to_company = s.company_id and a.status = 'open')) order by j.status = 'done', j.ends_on nulls last, j.created_at), '[]'::jsonb)
+      'asks', (select count(*) from public.link_asks a where a.job_id = j.id and a.to_company = s.company_id and a.status = 'open'),
+      'fixes', (select count(*) from public.link_fixes f where f.job_id = j.id and f.from_company <> f.to_company and ((f.to_company = s.company_id and f.status = 'open') or (f.from_company = s.company_id and f.status in ('fixed', 'not_ours'))))) order by j.status = 'done', j.ends_on nulls last, j.created_at), '[]'::jsonb)
     from public.link_seats s join public.link_jobs j on j.id = s.job_id where s.company_id = me.company_id and s.status = 'active');
 end;
 $$;
@@ -562,7 +598,7 @@ begin
           'after_id', (select a.id from public.link_deadlines a where a.id = d.after_id and public.nxq_link_sees(seat, 'deadline', a.company_id, a.seen_by))) || public.nxq_link_my_note(seat.company_id, d.id)
         order by d.due_on, d.created_at, d.id), '[]'::jsonb)
       from (select * from public.link_deadlines x where x.job_id = target_job and public.nxq_link_sees(seat, 'deadline', x.company_id, x.seen_by) order by x.due_on, x.created_at, x.id limit 1000) d),
-    'late', public.nxq_link_late(seat), 'asks', public.nxq_link_asks(seat));
+    'late', public.nxq_link_late(seat), 'asks', public.nxq_link_asks(seat), 'fixes', public.nxq_link_fixes(seat));
 end;
 $$;
 create or replace function public.nxq_link_company_name(target_job uuid, target_company uuid)
@@ -644,6 +680,24 @@ returns jsonb language sql stable security definer set search_path = public as $
       'about', case when a.about_id is not null then (select jsonb_build_object('kind', a.about_kind, 'id', a.about_id, 'name', l.name) from public.nxq_link_line(a.about_kind, a.about_id) l where public.nxq_link_sees(seat, a.about_kind, l.company_id, l.seen_by, l.supplier_id)) end)
     order by a.asked_at desc, a.id), '[]'::jsonb)
   from talk a left join names f on f.id = a.from_company left join names t on t.id = a.to_company;
+$$;
+-- The two companies it is between read it, and the one that runs the job, which has to hand everything over in the end. Nobody else, other partners included.
+create or replace function public.nxq_link_sees_fix(seat public.link_seats, f public.link_fixes)
+returns boolean language sql immutable set search_path = public as $$
+  select coalesce(f.job_id = seat.job_id and (f.from_company = seat.company_id or f.to_company = seat.company_id or (seat.side = 'runner' and not f.private)), false);
+$$;
+create or replace function public.nxq_link_fixes(seat public.link_seats)
+returns jsonb language sql stable security definer set search_path = public as $$
+  with seen as materialized (select * from public.link_fixes x where x.job_id = seat.job_id and public.nxq_link_sees_fix(seat, x) order by x.status in ('checked', 'back', 'dropped'), x.asked_at desc, x.id limit 3000),
+  names as materialized (select c.id, public.nxq_link_company_name(seat.job_id, c.id) as name from (select from_company as id from seen union select to_company from seen) c where c.id is not null),
+  handed as materialized (select x.passed_from, jsonb_agg(jsonb_build_object('id', x.id, 'to', n.name, 'status', x.status) order by x.asked_at, x.id) as list from seen x left join names n on n.id = x.to_company where x.passed_from is not null group by x.passed_from)
+  select coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'number', x.number, 'mine', x.from_company is not distinct from seat.company_id, 'for_us', x.to_company is not distinct from seat.company_id, 'from', f.name, 'to', t.name, 'private', x.private,
+      'title', x.title, 'place', x.place, 'words', x.words, 'due_on', x.due_on, 'urgent', x.urgent, 'asked_name', x.asked_name, 'asked_at', x.asked_at, 'status', x.status, 'talk', x.talk, 'version', x.version,
+      'about', case when x.about_id is not null then (select jsonb_build_object('kind', x.about_kind, 'id', x.about_id, 'name', l.name) from public.nxq_link_line(x.about_kind, x.about_id) l where public.nxq_link_sees(seat, x.about_kind, l.company_id, l.seen_by, l.supplier_id)) end)
+      || case when h.list is not null and (x.to_company = seat.company_id or seat.side = 'runner') then jsonb_build_object('passed_on', h.list) else '{}'::jsonb end
+      || case when x.passed_from is not null and (x.from_company = seat.company_id or seat.side = 'runner') then jsonb_build_object('passed_from', x.passed_from) else '{}'::jsonb end
+    order by x.status in ('checked', 'back', 'dropped'), x.asked_at desc, x.id), '[]'::jsonb)
+  from seen x left join names f on f.id = x.from_company left join names t on t.id = x.to_company left join handed h on h.passed_from = x.id;
 $$;
 create or replace function public.nxq_link_show_material(seat public.link_seats, m public.link_materials)
 returns jsonb language sql stable security definer set search_path = public as $$
@@ -978,6 +1032,138 @@ begin
 end;
 $$;
 
+-- ---- The fix list ----
+-- details: title, place, words, due_on, urgent, about_kind, about_id, passed_from; private only on a company's own list (to_seat is its own seat).
+create or replace function public.link_fix(target_job uuid, to_seat uuid, details jsonb)
+returns uuid language plpgsql security definer set search_path = public as $$
+declare seat public.link_seats%rowtype := public.nxq_link_seat(target_job); other public.link_seats%rowtype; given jsonb; f public.link_fixes%rowtype;
+begin
+  perform 1 from public.link_jobs where id = target_job for update;
+  select * into other from public.link_seats s where s.id = to_seat and s.job_id = target_job;
+  if other.id is null or not (public.nxq_link_may_ask(seat, other) or (other.id = seat.id and seat.side in ('runner', 'partner'))) then raise no_data_found using message = 'This company is not on the job, or has not joined yet.', hint = 'link_not_found'; end if;
+  given := public.nxq_link_given(details, array['title', 'place', 'words', 'due_on', 'urgent', 'about_kind', 'about_id', 'passed_from', 'private']);
+  if (select count(*) from public.link_fixes x where x.job_id = target_job and seat.company_id in (x.from_company, x.to_company)) >= 2000 then raise exception 'This list is full. Talk to us first.'; end if;
+  begin
+    f := jsonb_populate_record(null::public.link_fixes, given);
+    f.id := gen_random_uuid(); f.job_id := target_job; f.from_company := seat.company_id; f.to_company := other.company_id; f.private := coalesce(f.private, false); f.urgent := coalesce(f.urgent, false); f.status := 'open'; f.talk := '[]'::jsonb; f.version := 1; f.asked_at := clock_timestamp();
+    f.asked_name := (select p.name from public.link_people p where p.user_id = auth.uid());
+    f.number := 1 + coalesce((select max(x.number) from public.link_fixes x where x.job_id = target_job and ((x.from_company = f.from_company and x.to_company = f.to_company) or (x.from_company = f.to_company and x.to_company = f.from_company))), 0);
+    if f.private and other.id <> seat.id then raise exception using errcode = 'P0001', message = 'The company that has to fix it needs to see it.'; end if;
+    if f.about_id is not null and not exists (select 1 from public.nxq_link_line(f.about_kind, f.about_id) l where public.nxq_link_sees(seat, f.about_kind, l.company_id, l.seen_by, l.supplier_id) and public.nxq_link_on_job(f.about_kind, f.about_id, target_job)) then raise exception using errcode = 'P0001', message = 'This line is not on the job.'; end if;
+    if f.about_id is not null and not exists (select 1 from public.nxq_link_line(f.about_kind, f.about_id) l where public.nxq_link_sees(other, f.about_kind, l.company_id, l.seen_by, l.supplier_id)) then raise exception using errcode = 'P0001', message = 'The other company does not see this line. Send it without it.'; end if;
+    -- Handing on: only what was given to us by another company and is still open.
+    if f.passed_from is not null and not exists (select 1 from public.link_fixes x where x.id = f.passed_from and x.job_id = target_job and x.to_company = seat.company_id and x.from_company <> seat.company_id and x.from_company <> other.company_id and x.status = 'open') then raise exception using errcode = 'P0001', message = 'This can no longer be handed on.'; end if;
+    insert into public.link_fixes select f.*;
+  exception when check_violation or not_null_violation or invalid_text_representation or invalid_datetime_format or datetime_field_overflow or string_data_right_truncation then raise exception 'Please check the headline, the place and the day.'; end;
+  return f.id;
+end;
+$$;
+-- says: 'fixed' or 'not_ours' by the company it was given to; 'checked', 'again', 'back' or 'day' (a new day in new_day) by the one that gave it; 'note' by both. seen: the version on the screen.
+create or replace function public.link_fix_say(target_job uuid, target_fix uuid, seen integer, says text, words text default null, new_day date default null)
+returns boolean language plpgsql security definer set search_path = public as $$
+declare seat public.link_seats%rowtype := public.nxq_link_seat(target_job); f public.link_fixes%rowtype; said text := nullif(btrim(link_fix_say.words), ''); gives boolean; takes boolean; next text;
+begin
+  perform 1 from public.link_jobs where id = target_job for update;
+  select * into f from public.link_fixes x where x.id = target_fix and public.nxq_link_sees_fix(seat, x);
+  if f.id is null then raise no_data_found using message = 'This was not found.', hint = 'link_not_found'; end if;
+  if says is null or says not in ('fixed', 'not_ours', 'checked', 'again', 'back', 'day', 'note') then raise exception 'Choose what you want to say.'; end if;
+  gives := f.from_company is not distinct from seat.company_id; takes := f.to_company is not distinct from seat.company_id;
+  if not (case when says in ('fixed', 'not_ours') then takes when says = 'note' then gives or takes else gives end) then raise insufficient_privilege using message = 'This is not for your company to say.', hint = 'link_not_allowed'; end if;
+  if seen is distinct from f.version then raise exception using message = 'Somebody changed this a moment ago. Look at it again first.', hint = 'link_changed'; end if;
+  if f.status <> all (case says when 'fixed' then array['open'] when 'not_ours' then array['open'] when 'day' then array['open'] when 'again' then array['fixed', 'not_ours'] when 'checked' then array['open', 'fixed'] else array['open', 'fixed', 'not_ours'] end) then raise exception using message = 'This is not possible any more. Look at it again first.', hint = 'link_changed'; end if;
+  if says = 'not_ours' and gives then raise exception 'This is on your own list. Take it back instead.'; end if;
+  if said is null and says in ('not_ours', 'again', 'note') then raise exception 'Say in a few words what you mean.'; end if;
+  if length(said) > 1000 then raise exception 'This is too long. 1,000 characters are the most.'; end if;
+  if jsonb_array_length(f.talk) >= 200 then raise exception 'This has 200 messages. Take it back and start a new one.'; end if;
+  next := case says when 'day' then f.status when 'note' then f.status when 'again' then 'open' when 'fixed' then case when gives then 'checked' else 'fixed' end else says end; -- on a company's own list fixed is the end
+  update public.link_fixes x set status = next, version = x.version + 1, due_on = case when says = 'day' then new_day else x.due_on end,
+    talk = x.talk || jsonb_build_array(jsonb_strip_nulls(jsonb_build_object('says', says, 'by', case when gives then 'from' else 'to' end, 'name', (select p.name from public.link_people p where p.user_id = auth.uid()), 'at', clock_timestamp(), 'words', said, 'day', case when says = 'day' then new_day end))) where x.id = f.id;
+  return true;
+end;
+$$;
+
+-- ---- The daily log ----
+-- One day of our own company: start it, go on with it, hand it in. Two colleagues can write on the same day; the second one to save sees the first one's words before.
+create or replace function public.link_save_day(target_job uuid, target_day date, details jsonb, hand_in boolean default false)
+returns uuid language plpgsql security definer set search_path = public as $$
+declare seat public.link_seats%rowtype := public.nxq_link_seat(target_job); given jsonb; old public.link_days%rowtype; d public.link_days%rowtype; who text := (select p.name from public.link_people p where p.user_id = auth.uid());
+begin
+  if seat.side not in ('runner', 'partner') then raise insufficient_privilege using message = 'Your company does not keep a daily log here.', hint = 'link_not_allowed'; end if;
+  given := public.nxq_link_given(details, array['seen_by', 'sky', 'temperature', 'people', 'done', 'held_up', 'hours_lost', 'visitors', 'hurt', 'safety']);
+  if target_day is null or target_day > current_date + 1 then raise exception 'This day is still to come.'; end if; -- one day more, because the day starts earlier in other places
+  if target_day < current_date - 370 then raise exception 'This day is more than a year ago.'; end if;
+  perform 1 from public.link_jobs where id = target_job for update;
+  select * into old from public.link_days x where x.job_id = target_job and x.company_id = seat.company_id and x.day = target_day;
+  if old.signed_at is not null then raise exception using message = 'This day was handed in already. Add to it instead.', hint = 'link_changed'; end if;
+  if old.id is not null and details->>'version' is distinct from old.version::text then raise exception using message = 'Somebody of your company wrote on this day a moment ago. Look at it again first.', hint = 'link_changed'; end if;
+  if old.id is null then old.id := gen_random_uuid(); old.job_id := target_job; old.company_id := seat.company_id; old.day := target_day; old.seen_by := 'runner'; old.hurt := false; old.added := '[]'::jsonb; old.version := 0; old.created_at := now(); end if;
+  begin
+    d := jsonb_populate_record(old, given); d.seen_by := coalesce(d.seen_by, 'runner'); d.hurt := coalesce(d.hurt, false); d.version := old.version + 1; d.updated_at := now(); d.written_name := who;
+    if hand_in then
+      if d.done is null then raise exception using errcode = 'P0001', message = 'Say what got done, or that nobody was here.'; end if;
+      if d.hurt and d.safety is null then raise exception using errcode = 'P0001', message = 'Say in a few words what happened. No names.'; end if;
+      d.signed_name := who; d.signed_at := clock_timestamp();
+    end if;
+    delete from public.link_days x where x.id = d.id;
+    insert into public.link_days select d.*;
+  exception when check_violation or not_null_violation or invalid_text_representation or numeric_value_out_of_range or string_data_right_truncation then raise exception 'Please check the numbers and the length of what you typed.'; end;
+  return d.id;
+end;
+$$;
+-- One day of our own company, for the two functions below.
+create or replace function public.nxq_link_my_day(seat public.link_seats, target_page uuid)
+returns public.link_days language plpgsql stable security definer set search_path = public as $$
+declare d public.link_days%rowtype;
+begin
+  select * into d from public.link_days x where x.id = target_page and x.job_id = seat.job_id and x.company_id = seat.company_id;
+  if d.id is null then raise no_data_found using message = 'This day was not found.', hint = 'link_not_found'; end if;
+  return d;
+end;
+$$;
+-- A page that was only started goes away. One that was handed in can be opened again for an hour, as long as nothing was added.
+create or replace function public.link_day_back(target_job uuid, target_page uuid)
+returns boolean language plpgsql security definer set search_path = public as $$
+declare seat public.link_seats%rowtype := public.nxq_link_seat(target_job); d public.link_days%rowtype;
+begin
+  perform 1 from public.link_jobs where id = target_job for update;
+  d := public.nxq_link_my_day(seat, target_page);
+  if d.signed_at is null then delete from public.link_days x where x.id = d.id; return true; end if;
+  if d.signed_at < now() - interval '1 hour' or d.added <> '[]'::jsonb then raise exception 'This day stands now. Add to it instead.'; end if;
+  update public.link_days x set signed_at = null, signed_name = null, version = x.version + 1, updated_at = now() where x.id = d.id;
+  return true;
+end;
+$$;
+create or replace function public.link_add_to_day(target_job uuid, target_page uuid, words text)
+returns boolean language plpgsql security definer set search_path = public as $$
+declare seat public.link_seats%rowtype := public.nxq_link_seat(target_job); d public.link_days%rowtype; said text := nullif(btrim(link_add_to_day.words), '');
+begin
+  perform 1 from public.link_jobs where id = target_job for update;
+  d := public.nxq_link_my_day(seat, target_page);
+  if d.signed_at is null then raise exception 'This day is not handed in yet. Just change it.'; end if;
+  if said is null then raise exception 'Type what you want to add.'; end if;
+  if length(said) > 2000 then raise exception 'This is too long. 2,000 characters are the most.'; end if;
+  if jsonb_array_length(d.added) >= 50 then raise exception 'There are 50 additions on this day already.'; end if;
+  update public.link_days x set added = x.added || jsonb_build_array(jsonb_build_object('name', (select p.name from public.link_people p where p.user_id = auth.uid()), 'at', clock_timestamp(), 'words', said)), version = x.version + 1 where x.id = d.id;
+  return true;
+end;
+$$;
+-- The pages one seat may read, newest first, 14 days at a time. An unfinished page is only for its own company. What happened with safety: only for its own company and the one running the job.
+create or replace function public.link_days(target_job uuid, until date default null)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare seat public.link_seats%rowtype := public.nxq_link_seat(target_job);
+begin
+  if seat.side not in ('runner', 'partner') then return jsonb_build_object('pages', '[]'::jsonb, 'older', false); end if;
+  return (with seen as materialized (
+    select * from public.link_days x where x.job_id = target_job and (until is null or x.day <= until) and (x.company_id = seat.company_id or (x.signed_at is not null and (x.seen_by = 'job' or (seat.side = 'runner' and x.seen_by = 'runner'))))
+  ), last as materialized (select distinct s.day from seen s order by s.day desc limit 15), picked as materialized (select l.day from last l order by l.day desc limit 14)
+  select jsonb_build_object('older', (select count(*) from last) > 14, 'pages', coalesce((select jsonb_agg(jsonb_build_object('id', d.id, 'day', d.day, 'company', public.nxq_link_company_name(target_job, d.company_id), 'mine', d.company_id is not distinct from seat.company_id, 'sky', d.sky, 'temperature', d.temperature, 'people', d.people,
+      'done', d.done, 'held_up', d.held_up, 'hours_lost', d.hours_lost, 'visitors', d.visitors, 'written_name', d.written_name, 'signed_name', d.signed_name, 'signed_at', d.signed_at, 'added', d.added)
+      || case when seat.side = 'runner' or d.company_id = seat.company_id then jsonb_build_object('hurt', d.hurt, 'safety', d.safety) else '{}'::jsonb end
+      || case when d.company_id = seat.company_id then jsonb_build_object('seen_by', d.seen_by, 'version', d.version) else '{}'::jsonb end
+    order by d.day desc, d.company_id is distinct from seat.company_id, public.nxq_link_company_name(target_job, d.company_id), d.id) from seen d join picked p on p.day = d.day), '[]'::jsonb)));
+end;
+$$;
+
 -- What a company does on the job and whom to call. A company fills in its own line; the one that runs the job may say what each one does.
 create or replace function public.link_save_seat(target_job uuid, target_seat uuid, details jsonb)
 returns boolean language plpgsql security definer set search_path = public as $$
@@ -1011,6 +1197,9 @@ begin
   delete from public.link_notes x where x.job_id = target_job and x.company_id = s.company_id;
   delete from public.link_events x where x.job_id = target_job and x.owner_id = s.company_id and x.seen_by = 'own';
   update public.link_asks a set status = 'dropped' where a.job_id = target_job and a.status = 'open' and s.company_id in (a.from_company, a.to_company);
+  update public.link_fixes f set status = 'dropped', version = f.version + 1 where f.job_id = target_job and f.status in ('open', 'fixed', 'not_ours') and s.company_id in (f.from_company, f.to_company);
+  delete from public.link_fixes f where f.job_id = target_job and f.private and f.from_company = s.company_id;
+  delete from public.link_days d where d.job_id = target_job and d.company_id = s.company_id and (d.signed_at is null or d.seen_by = 'own');
   update public.link_seats set status = 'left', contact_name = null, contact_phone = null where id = s.id;
   return true;
 end;
