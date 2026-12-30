@@ -12,7 +12,7 @@
 --   Each item says who may see it: 'job' (everybody but suppliers and viewers), 'runner' (own company and the one that runs the job) or 'own' (own company only).
 --   Private notes and costs are in a table of their own and only ever go to the company that wrote them, also when the item is shared.
 --   Another company's supplier is not named to the other partners, also not in the record or in a late message.
--- What is kept about people: a name, the company, a role, and who changed what on a job. No email address after an invitation is used, no place, no phone, no working hours of a person.
+-- What is kept about people: a name, the company, a role, which terms they agreed to, and who changed what on a job. No email address after an invitation is used, no place, no phone, no working hours of a person.
 -- It has nothing to do with public.clients: a company can use only this, without a website, and a client's website data is never reachable from here, or the other way round.
 -- Needed later, with the screens: delete_my_data (draft 64) should also close a company here. A deleted login already takes its row and its name with it.
 -- Undo: update public.link_switch set is_on = false where only_row;
@@ -33,9 +33,22 @@ create table if not exists public.link_people (
   user_id uuid not null unique references auth.users(id) on delete cascade, -- one login works for one company, so there is never a question which one is meant
   name text not null check (length(btrim(name)) between 1 and 80 and name !~ '[<>]'),
   role text not null default 'member' check (role in ('lead', 'member')),
+  agreed_to text, -- which version of the terms this login agreed to when it was made; empty as long as the pages are a draft, or for a login made before
   created_at timestamptz not null default now()
 );
 create index if not exists link_people_company_idx on public.link_people(company_id);
+-- Buying: a company asks for a number of jobs, the owner answers with a price in words and a payment link, the company pays, the owner opens the jobs. What counts is jobs_allowed above; this is only the talk about it.
+create table if not exists public.link_plans (
+  company_id uuid primary key references public.link_companies(id) on delete cascade,
+  asked_by uuid references public.link_people(id) on delete set null, -- their login's email address is looked up when the owner reads it, never kept here
+  asked_jobs integer check (asked_jobs between 1 and 1000), asked_note text check (length(asked_note) <= 600 and asked_note !~ '[<>]'), asked_at timestamptz,
+  offer_jobs integer check (offer_jobs between 1 and 1000), offer_words text check (length(btrim(offer_words)) between 1 and 1000 and offer_words !~ '[<>]'),
+  offer_url text check (offer_url ~ '^https://buy\.stripe\.com/[A-Za-z0-9_]{6,120}$'), offered_at timestamptz,
+  said_paid_at timestamptz, stop_asked_at timestamptz, since timestamptz,
+  check ((asked_at is null) = (asked_jobs is null)), check ((offered_at is null) = (offer_jobs is null) and (offered_at is null) = (offer_words is null)),
+  check (offered_at is null or asked_at is not null), check (said_paid_at is null or offered_at is not null)
+);
+create index if not exists link_plans_asked_by_idx on public.link_plans(asked_by);
 create table if not exists public.link_jobs (
   id uuid primary key default gen_random_uuid(),
   company_id uuid not null references public.link_companies(id) on delete cascade,
@@ -170,7 +183,7 @@ create index if not exists link_events_person_idx on public.link_events(person_i
 create index if not exists link_events_owner_idx on public.link_events(owner_id);
 
 do $$ declare t text; begin
-  foreach t in array array['link_switch', 'link_companies', 'link_people', 'link_jobs', 'link_seats', 'link_invites', 'link_materials', 'link_work', 'link_deadlines', 'link_notes', 'link_events', 'link_late_news'] loop
+  foreach t in array array['link_switch', 'link_companies', 'link_people', 'link_jobs', 'link_seats', 'link_invites', 'link_materials', 'link_work', 'link_deadlines', 'link_notes', 'link_events', 'link_late_news', 'link_plans'] loop
     execute format('alter table public.%I enable row level security', t);
     execute format('revoke all on public.%I from public, anon, authenticated', t);
   end loop;
@@ -238,8 +251,14 @@ begin
     'me', jsonb_build_object('id', me.id, 'name', me.name, 'role', me.role),
     'company', jsonb_build_object('id', c.id, 'name', c.name, 'trade', c.trade, 'jobs_allowed', c.jobs_allowed, 'jobs_running', (select count(*) from public.link_jobs j where j.company_id = c.id and j.status <> 'done')),
     'people', (select jsonb_agg(jsonb_build_object('id', p.id, 'name', p.name, 'role', p.role) order by p.created_at, p.id) from public.link_people p where p.company_id = c.id),
-    'invited', case when me.role = 'lead' then (select coalesce(jsonb_agg(jsonb_build_object('id', i.id, 'name', i.name, 'email', i.email, 'role', i.role, 'expires_at', i.expires_at) order by i.created_at), '[]'::jsonb) from public.link_invites i where i.company_id = c.id and i.seat_id is null and i.expires_at > now()) else '[]'::jsonb end);
+    'invited', case when me.role = 'lead' then (select coalesce(jsonb_agg(jsonb_build_object('id', i.id, 'name', i.name, 'email', i.email, 'role', i.role, 'expires_at', i.expires_at) order by i.created_at), '[]'::jsonb) from public.link_invites i where i.company_id = c.id and i.seat_id is null and i.expires_at > now()) else '[]'::jsonb end,
+    'plan_news', me.role = 'lead' and exists (select 1 from public.link_plans l where l.company_id = c.id and l.offered_at is not null and l.said_paid_at is null));
 end;
+$$;
+-- Written down like at every other sign-up (migration 346): only something that looks like the date on the page.
+create or replace function public.nxq_link_terms()
+returns text language sql stable security definer set search_path = public as $$
+  select btrim(u.raw_user_meta_data->>'terms_version') from auth.users u where u.id = auth.uid() and btrim(u.raw_user_meta_data->>'terms_version') ~ '^[A-Z][a-z]{2,8} [0-9]{1,2}, 20[0-9]{2}$';
 $$;
 
 create or replace function public.nxq_link_confirmed_email()
@@ -262,7 +281,7 @@ begin
   if exists (select 1 from public.link_people where user_id = auth.uid()) then raise exception 'This login already belongs to a company.'; end if;
   begin
     insert into public.link_companies(name, trade) values (btrim(company_name), nullif(btrim(company_trade), '')) returning id into c;
-    insert into public.link_people(company_id, user_id, name, role) values (c, auth.uid(), btrim(my_name), 'lead');
+    insert into public.link_people(company_id, user_id, name, role, agreed_to) values (c, auth.uid(), btrim(my_name), 'lead', public.nxq_link_terms());
   exception when check_violation or not_null_violation then raise exception 'Type the name of your company and your own name, without < or >.'; end;
   return public.link_me();
 end;
@@ -394,7 +413,7 @@ begin
   select * into me from public.link_people where user_id = auth.uid();
   if i.seat_id is null then
     if me.id is not null then raise exception 'This login already belongs to a company. Leave it first, or ask for an invitation to another email address.'; end if;
-    begin insert into public.link_people(company_id, user_id, name, role) values (i.company_id, auth.uid(), coalesce(nullif(btrim(my_name), ''), left(i.name, 80)), i.role);
+    begin insert into public.link_people(company_id, user_id, name, role, agreed_to) values (i.company_id, auth.uid(), coalesce(nullif(btrim(my_name), ''), left(i.name, 80)), i.role, public.nxq_link_terms());
     exception when check_violation then raise exception 'Type your name without < or >.'; end;
     return jsonb_build_object('job_id', null);
   end if;
@@ -796,17 +815,125 @@ begin
 end;
 $$;
 
--- ---- The owner: the switch, and how many jobs a company may run. Never what is on a job. ----
-create or replace function public.owner_link()
+-- ---- Buying. Only a lead asks, reads the price and says it is paid. No amount is stored: the price is in the owner's words and on the payment page. ----
+create or replace function public.link_plan()
 returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare me public.link_people%rowtype := public.nxq_link_me(true); l public.link_plans%rowtype; c public.link_companies%rowtype;
 begin
-  if not exists (select 1 from public.owner_users where auth_user_id = auth.uid()) then raise exception 'Owner access required.'; end if;
-  return jsonb_build_object('on', (select is_on from public.link_switch where only_row), 'companies', (select coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'name', c.name, 'jobs_allowed', c.jobs_allowed,
-    'jobs_running', (select count(*) from public.link_jobs j where j.company_id = c.id and j.status <> 'done'), 'people', (select count(*) from public.link_people p where p.company_id = c.id), 'created_at', c.created_at) order by c.jobs_allowed desc, c.created_at desc), '[]'::jsonb)
-    from (select * from public.link_companies order by jobs_allowed desc, created_at desc limit 500) c));
+  select * into c from public.link_companies where id = me.company_id; select * into l from public.link_plans where company_id = me.company_id;
+  return jsonb_build_object('jobs_allowed', c.jobs_allowed, 'jobs_running', (select count(*) from public.link_jobs j where j.company_id = c.id and j.status <> 'done'),
+    'asked', case when l.asked_at is not null then jsonb_build_object('jobs', l.asked_jobs, 'note', l.asked_note, 'at', l.asked_at) end,
+    'offer', case when l.offered_at is not null then jsonb_build_object('jobs', l.offer_jobs, 'words', l.offer_words, 'url', l.offer_url, 'at', l.offered_at) end,
+    'said_paid_at', l.said_paid_at, 'stop_asked_at', l.stop_asked_at, 'reference', 'link-' || c.id);
 end;
 $$;
-create or replace function public.owner_save_link(turn_on boolean default null, target_company uuid default null, target_jobs integer default null)
+-- A line for the owner, in the same place as the news about clients. A flood of made-up companies must not become a flood of emails; the owner's page always shows everything.
+create or replace function public.nxq_link_tell_owner(company uuid, template text, title text, words text)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if (select count(*) from public.notification_deliveries n where n.template_key = template and n.channel = 'in_app' and n.created_at > now() - interval '1 hour') >= 10
+    or exists (select 1 from public.notification_deliveries n where n.template_key = template and n.metadata->>'link_company' = company::text and n.created_at > now() - interval '1 hour') then return; end if;
+  insert into public.notification_deliveries(channel, recipient_kind, template_key, subject, body, priority, metadata)
+  values ('in_app', 'owner', template, title, (select c.name from public.link_companies c where c.id = company) || ' ' || words, 'high', jsonb_build_object('link_company', company));
+exception when others then return; -- the ask itself is worth more than the message about it
+end;
+$$;
+create or replace function public.link_ask_plan(jobs integer, note text default null)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare me public.link_people%rowtype := public.nxq_link_me(true); allowed integer;
+begin
+  select jobs_allowed into allowed from public.link_companies where id = me.company_id for update;
+  if jobs is null or jobs not between 1 and 1000 then raise exception 'Type how many jobs, from 1 to 1000.'; end if;
+  if jobs = allowed then raise exception 'You can already run this many jobs.'; end if;
+  if exists (select 1 from public.link_plans where company_id = me.company_id and said_paid_at is not null) then raise exception using message = 'You said you paid. We look at that first.', hint = 'link_paid'; end if;
+  begin
+    insert into public.link_plans as l (company_id, asked_by, asked_jobs, asked_note, asked_at) values (me.company_id, me.id, jobs, nullif(btrim(note), ''), now())
+    on conflict (company_id) do update set asked_by = excluded.asked_by, asked_jobs = excluded.asked_jobs, asked_note = excluded.asked_note, asked_at = excluded.asked_at,
+      offer_jobs = null, offer_words = null, offer_url = null, offered_at = null, stop_asked_at = null;
+  exception when check_violation then raise exception 'Please write a shorter note, without < or >.'; end;
+  perform public.nxq_link_tell_owner(me.company_id, 'account_owner_link_asked', 'A company wants to buy Web Link', 'asks for ' || jobs || case when jobs = 1 then ' running job.' else ' running jobs.' end);
+  return public.link_plan();
+end;
+$$;
+-- No longer interested, or "I have paid" was pressed by mistake. The second only takes that word back; the offer stays.
+create or replace function public.link_take_back()
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare me public.link_people%rowtype := public.nxq_link_me(true); l public.link_plans%rowtype;
+begin
+  select * into l from public.link_plans where company_id = me.company_id for update;
+  if l.said_paid_at is not null then update public.link_plans set said_paid_at = null where company_id = me.company_id;
+  else update public.link_plans set asked_by = null, asked_jobs = null, asked_note = null, asked_at = null, offer_jobs = null, offer_words = null, offer_url = null, offered_at = null where company_id = me.company_id; end if;
+  return public.link_plan();
+end;
+$$;
+-- offered: when the offer on the screen was made, so nobody says yes to a price that changed in the meantime.
+create or replace function public.link_said_paid(offered timestamptz)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare me public.link_people%rowtype := public.nxq_link_me(true); l public.link_plans%rowtype;
+begin
+  select * into l from public.link_plans where company_id = me.company_id for update;
+  if l.offered_at is null then raise exception 'There is no offer to pay for yet.'; end if;
+  if offered is distinct from l.offered_at then raise exception using message = 'The offer changed a moment ago. Look at it again first.', hint = 'link_changed'; end if;
+  if l.said_paid_at is null then
+    update public.link_plans set said_paid_at = now(), asked_by = me.id where company_id = me.company_id;
+    perform public.nxq_link_tell_owner(me.company_id, 'account_owner_link_paid', 'A Web Link company says they paid', 'says they paid. Check the payment, then open their jobs on your Web Link page.');
+  end if;
+  return public.link_plan();
+end;
+$$;
+create or replace function public.link_stop_plan(stop boolean default true)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare me public.link_people%rowtype := public.nxq_link_me(true);
+begin
+  if stop is null then raise exception 'Nothing to save.'; end if;
+  if not exists (select 1 from public.link_companies where id = me.company_id and jobs_allowed > 0) then raise exception 'There is no plan to stop.'; end if;
+  insert into public.link_plans as l (company_id, asked_by, stop_asked_at) values (me.company_id, me.id, case when stop then now() end)
+  on conflict (company_id) do update set stop_asked_at = case when stop then coalesce(l.stop_asked_at, now()) end, asked_by = case when stop then me.id else l.asked_by end;
+  if stop then perform public.nxq_link_tell_owner(me.company_id, 'account_owner_link_stop', 'A Web Link company wants to stop', 'wants to stop their plan. Stop their payment first, then end the plan on your Web Link page.'); end if;
+  return public.link_plan();
+end;
+$$;
+
+-- ---- The owner: the switch, what companies ask for, and how many jobs each may run. Never what is on a job, and an email address only of a company that waits for an answer. ----
+create or replace function public.owner_link(find text default null)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare needle text := lower(btrim(coalesce(find, '')));
+begin
+  if not exists (select 1 from public.owner_users where auth_user_id = auth.uid()) then raise exception 'Owner access required.'; end if;
+  return jsonb_build_object('on', (select is_on from public.link_switch where only_row), 'total', (select count(*) from public.link_companies), 'paying', (select count(*) from public.link_companies where jobs_allowed > 0),
+    'waiting', (select coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'name', c.name, 'trade', c.trade, 'jobs_allowed', c.jobs_allowed, 'jobs_running', (select count(*) from public.link_jobs j where j.company_id = c.id and j.status <> 'done'),
+        'email', (select u.email from public.link_people p join auth.users u on u.id = p.user_id where p.company_id = c.id order by (p.id = l.asked_by) desc nulls last, p.role = 'lead' desc, p.created_at, p.id limit 1),
+        'asked_jobs', l.asked_jobs, 'asked_note', l.asked_note, 'asked_at', l.asked_at, 'offer_jobs', l.offer_jobs, 'offer_words', l.offer_words, 'offer_url', l.offer_url, 'offered_at', l.offered_at, 'said_paid_at', l.said_paid_at, 'stop_asked_at', l.stop_asked_at)
+        order by l.said_paid_at nulls last, l.stop_asked_at nulls last, l.offered_at is not null, l.asked_at), '[]'::jsonb)
+      from (select * from public.link_plans where asked_at is not null or stop_asked_at is not null order by said_paid_at nulls last, stop_asked_at nulls last, offered_at is not null, asked_at limit 200) l join public.link_companies c on c.id = l.company_id),
+    'companies', (select coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'name', c.name, 'trade', c.trade, 'jobs_allowed', c.jobs_allowed, 'since', (select l.since from public.link_plans l where l.company_id = c.id),
+      'jobs_running', (select count(*) from public.link_jobs j where j.company_id = c.id and j.status <> 'done'), 'people', (select count(*) from public.link_people p where p.company_id = c.id), 'created_at', c.created_at) order by c.jobs_allowed desc, c.created_at desc, c.id), '[]'::jsonb)
+    from (select * from public.link_companies where needle = '' or position(needle in lower(name)) > 0 order by jobs_allowed desc, created_at desc, id limit 100) c));
+end;
+$$;
+-- How many companies wait for the owner: for the owner's first page.
+create or replace function public.owner_link_waiting()
+returns integer language plpgsql stable security definer set search_path = public as $$
+begin
+  if not exists (select 1 from public.owner_users where auth_user_id = auth.uid()) then raise exception 'Owner access required.'; end if;
+  return (select count(*) from public.link_plans where (asked_at is not null and offered_at is null) or said_paid_at is not null or stop_asked_at is not null);
+end;
+$$;
+-- asked: when the ask on the screen was made, so an answer never lands on another question.
+create or replace function public.owner_answer_link(target_company uuid, asked timestamptz, target_jobs integer, words text, pay_url text default null)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare l public.link_plans%rowtype;
+begin
+  if not exists (select 1 from public.owner_users where auth_user_id = auth.uid()) then raise exception 'Owner access required.'; end if;
+  select * into l from public.link_plans where company_id = target_company for update;
+  if l.asked_at is null or asked is distinct from l.asked_at then raise exception using message = 'This company changed or took back its question. Look at it again first.', hint = 'link_changed'; end if;
+  begin update public.link_plans set offer_jobs = coalesce(target_jobs, 0), offer_words = coalesce(btrim(words), ''), offer_url = nullif(btrim(pay_url), ''), offered_at = now(), said_paid_at = null where company_id = target_company;
+  exception when check_violation then raise exception 'Type a number of jobs from 1 to 1000 and an answer without < or >. A payment link starts with https://buy.stripe.com/.'; end;
+  return public.owner_link();
+end;
+$$;
+-- settled: when the ask was made that this number answers. That ask is done then; a newer one stays. A wish to stop is only done when the number is 0, or when the company takes it back.
+create or replace function public.owner_save_link(turn_on boolean default null, target_company uuid default null, target_jobs integer default null, settled timestamptz default null)
 returns jsonb language plpgsql security definer set search_path = public as $$
 begin
   if not exists (select 1 from public.owner_users where auth_user_id = auth.uid()) then raise exception 'Owner access required.'; end if;
@@ -815,13 +942,16 @@ begin
     if target_jobs is null or target_jobs not between 0 and 1000 then raise exception 'Type a number from 0 to 1000.'; end if;
     update public.link_companies set jobs_allowed = target_jobs where id = target_company;
     if not found then raise exception 'This company was not found.'; end if;
+    insert into public.link_plans as l (company_id, since) values (target_company, case when target_jobs > 0 then now() end)
+    on conflict (company_id) do update set since = case when target_jobs > 0 then coalesce(l.since, now()) end, stop_asked_at = case when target_jobs > 0 then l.stop_asked_at end;
+    update public.link_plans set asked_by = null, asked_jobs = null, asked_note = null, asked_at = null, offer_jobs = null, offer_words = null, offer_url = null, offered_at = null, said_paid_at = null where company_id = target_company and asked_at = settled;
   end if;
   return public.owner_link();
 end;
 $$;
 
 do $$ declare f record; begin
-  for f in select p.oid::regprocedure as sig, p.proname from pg_proc p where p.pronamespace = 'public'::regnamespace and (p.proname like 'link\_%' or p.proname like 'nxq\_link\_%' or p.proname in ('owner_link', 'owner_save_link')) loop
+  for f in select p.oid::regprocedure as sig, p.proname from pg_proc p where p.pronamespace = 'public'::regnamespace and (p.proname like 'link\_%' or p.proname like 'nxq\_link\_%' or p.proname in ('owner_link', 'owner_link_waiting', 'owner_answer_link', 'owner_save_link')) loop
     execute format('revoke all on function %s from public, anon, authenticated', f.sig);
     if f.proname not like 'nxq\_%' then execute format('grant execute on function %s to authenticated', f.sig); end if;
   end loop;

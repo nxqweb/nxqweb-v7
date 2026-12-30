@@ -92,6 +92,7 @@ const OwnerLaunchReadiness = named(() => import("./pages/OwnerLaunchReadiness"),
 const OwnerReadyToOpen = named(() => import("./pages/OwnerReadyToOpen"), "OwnerReadyToOpen");
 const OwnerPlanChanges = named(() => import("./pages/OwnerPlanChanges"), "OwnerPlanChanges");
 const OwnerStoreLook = named(() => import("./pages/OwnerStoreLook"), "OwnerStoreLook");
+const OwnerWebLink = named(() => import("./pages/OwnerWebLink"), "OwnerWebLink");
 const OwnerReceptionist = named(() => import("./pages/OwnerReceptionist"), "OwnerReceptionist");
 const OwnerBackgrounds = named(() => import("./pages/OwnerBackgrounds"), "OwnerBackgrounds");
 const OwnerNetlifyBudget = named(() => import("./pages/OwnerNetlifyBudget"), "OwnerNetlifyBudget");
@@ -157,6 +158,7 @@ function PageRoutes() {
   if (path === "/owner/plan-changes") return <OwnerProtectedRoute><OwnerPlanChanges /></OwnerProtectedRoute>;
   if (path === "/owner/store-look") return <OwnerProtectedRoute><OwnerStoreLook /></OwnerProtectedRoute>;
   if (path === "/owner/receptionist") return <OwnerProtectedRoute><OwnerReceptionist /></OwnerProtectedRoute>;
+  if (path === "/owner/web-link") return <OwnerProtectedRoute><OwnerWebLink /></OwnerProtectedRoute>;
   if (path === "/owner/backgrounds") return <OwnerProtectedRoute><OwnerBackgrounds /></OwnerProtectedRoute>;
   if (path === "/owner/netlify-budget") return <OwnerProtectedRoute><OwnerNetlifyBudget /></OwnerProtectedRoute>;
   if (path === "/owner/client-lifecycle") return <OwnerProtectedRoute><OwnerClientLifecycle /></OwnerProtectedRoute>;

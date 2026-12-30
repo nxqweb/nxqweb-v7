@@ -19,6 +19,7 @@ export function LinkJobs({ api, me, onMe }: { api: LinkApi; me: LinkMe; onMe: ()
   return (
     <section className="portal-shell">
       <div className="panel-title"><BriefcaseBusiness size={22} /><div><h1>Your jobs</h1><p className="subtle">Every job {me.company?.name} is on. Open one to see what comes today and what is late.</p></div></div>
+      {me.plan_news ? <p className="notice-card" data-testid="wl-offer-here">We answered you: <GoLink to="/link/plan">look at your offer</GoLink>.</p> : null}
       {error ? <div className="auth-error" role="alert">{error} <button className="icon-btn" onClick={() => void load()} type="button">Try again</button></div> : null}
       {!jobs && !error ? <div className="empty-state" role="status">Loading…</div> : null}
       {mayStart && !adding ? <button className="wide-btn wl-new-job" onClick={() => setAdding(true)} type="button"><Plus size={18} /> Start a job</button> : null}
@@ -27,7 +28,7 @@ export function LinkJobs({ api, me, onMe }: { api: LinkApi; me: LinkMe; onMe: ()
       {jobs?.length ? <ul className="wl-cards" data-testid="wl-jobs">{jobs.map((job) => (
         <li key={job.id}><GoLink className="panel wl-job" to={jobHref(job.id, tabsFor(job.side)[0])}><span><strong>{job.name}</strong><small>{[job.place, upper(spanWords(job.starts_on, job.ends_on, today))].filter(Boolean).join(" · ")}</small><small>{job.side === "runner" ? sideWords.runner.label : `${sideWords[job.side].label} for ${job.runner ?? "another company"}`}</small></span>{job.late_news ? <span className="wl-chip is-late" data-testid="wl-job-late">{job.late_news} running late</span> : null}<span className={`wl-chip${job.status === "done" ? " is-done" : ""}`}>{jobWords[job.status]}</span><ChevronRight aria-hidden="true" size={20} /></GoLink></li>
       ))}</ul> : null}
-      {jobs && !mayStart && me.me?.role === "lead" ? <p className="notice-card" data-testid="wl-no-own-jobs">{allowed ? "All jobs of your plan are running. Mark one as done to start another." : <>Joining a job you are invited to is free. To run jobs of your own, <a href="/contact">talk to us</a>.</>}</p> : null}
+      {jobs && !mayStart && me.me?.role === "lead" ? <p className="notice-card" data-testid="wl-no-own-jobs">{allowed ? <>All jobs of your plan are running. Mark one as done to start another, or <GoLink to="/link/plan">change your plan</GoLink>.</> : running ? <>You have no plan now. The jobs you already run stay open. To start another, <GoLink to="/link/plan">choose a plan</GoLink>.</> : <>Joining a job you are invited to is free. To run jobs of your own, <GoLink to="/link/plan">choose a plan</GoLink>.</>}</p> : null}
     </section>
   );
 }

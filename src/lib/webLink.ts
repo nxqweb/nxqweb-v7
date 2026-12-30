@@ -16,7 +16,7 @@ export type LinkJobHead = { id: string; name: string; place: string | null; star
 export type LinkJob = { job: LinkJobHead & { version: number }; seat: { id: string; side: LinkSide; company_id: string; lead: boolean }; companies: LinkCompany[]; materials: LinkMaterial[]; work: LinkWork[]; deadlines: LinkDeadline[]; late: LinkLate[] };
 export type LinkJobRow = LinkJobHead & { side: LinkSide; runner: string | null; late_news: number };
 export type LinkPerson = { id: string; name: string; role: "lead" | "member" };
-export type LinkMe = { on: boolean; me?: LinkPerson; company?: { id: string; name: string; trade: string | null; jobs_allowed: number; jobs_running: number } | null; people?: LinkPerson[]; invited?: { id: string; name: string; email: string; role: "lead" | "member"; expires_at: string }[] };
+export type LinkMe = { on: boolean; plan_news?: boolean; me?: LinkPerson; company?: { id: string; name: string; trade: string | null; jobs_allowed: number; jobs_running: number } | null; people?: LinkPerson[]; invited?: { id: string; name: string; email: string; role: "lead" | "member"; expires_at: string }[] };
 export type LinkEvent = { id: number; at: string; company: string | null; person: string | null; mine: boolean; kind: "job" | "company" | LinkKind; item_id: string | null; what: "added" | "changed" | "removed" | "invited" | "joined" | "left" | "late"; name: string; changes: { field: string; from?: unknown; to?: unknown }[] };
 
 // ---- Words ----
@@ -417,11 +417,11 @@ export function eventWords(e: LinkEvent, today: string): { title: string; lines:
 // ---- Addresses inside Web Link ----
 export const linkTabs = ["today", "materials", "companies", "schedule", "changes"] as const;
 export type LinkTab = (typeof linkTabs)[number];
-export type LinkPlace = { page: "jobs" | "company" | "join" } | { page: "job"; id: string; tab: LinkTab };
+export type LinkPlace = { page: "jobs" | "company" | "plan" | "join" } | { page: "job"; id: string; tab: LinkTab };
 export function linkPlace(pathname: string): LinkPlace {
   const parts = pathname.replace(/\/+$/, "").split("/").slice(2);
   if (parts[0] === "job" && /^[0-9a-f-]{36}$/i.test(parts[1] ?? "")) return { page: "job", id: parts[1], tab: linkTabs.find((tab) => tab === parts[2]) ?? "today" };
-  return { page: parts[0] === "company" || parts[0] === "join" ? parts[0] : "jobs" };
+  return { page: parts[0] === "company" || parts[0] === "plan" || parts[0] === "join" ? parts[0] : "jobs" };
 }
 export const jobHref = (id: string, tab: LinkTab = "today") => `/link/job/${id}${tab === "today" ? "" : `/${tab}`}`;
 export const tabsFor = (side: LinkSide): LinkTab[] => (side === "viewer" ? ["today", "schedule"] : side === "supplier" ? ["materials", "companies"] : [...linkTabs]);

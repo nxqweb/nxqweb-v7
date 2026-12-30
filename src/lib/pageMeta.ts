@@ -51,7 +51,7 @@ const pageNames: Record<string, string> = {
   "/owner/commerce-usage": "Commerce usage", "/owner/deployments": "Builds and deployments", "/owner/exceptions": "Exceptions", "/owner/files": "Client files", "/owner/growth": "Growth",
   "/owner/launch-readiness": "Launch readiness", "/owner/login": "Owner log in", "/owner/netlify-budget": "Build limit", "/owner/outreach-card": "Outreach card",
   "/owner/plan-changes": "Plan changes", "/owner/preview-requests": "Preview requests", "/owner/product-families": "Product families", "/owner/production-launches": "Production launches",
-  "/owner/production-status": "Production status", "/owner/providers": "Provider health", "/owner/ready-to-open": "Ready to open", "/owner/receptionist": "AI receptionist (owner)",
+  "/owner/production-status": "Production status", "/owner/providers": "Provider health", "/owner/ready-to-open": "Ready to open", "/owner/receptionist": "AI receptionist (owner)", "/owner/web-link": "Web Link (owner)",
   "/owner/sales": "Sales", "/owner/security": "Security", "/owner/store-look": "Store look", "/owner/storefront-provisioning": "Storefront provisioning",
 };
 

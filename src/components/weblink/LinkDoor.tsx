@@ -4,7 +4,9 @@ import { appConfig } from "../../lib/appConfig";
 import { authLinkNote } from "../../lib/authLinkNote";
 import { authReason } from "../../lib/authMessages";
 import { authBotCheck } from "../../lib/botCheck";
+import { signupTermsData, signupTermsProblem, termsVersion } from "../../lib/signupTerms";
 import { isSupabaseConfigured, supabase } from "../../lib/supabaseClient";
+import { SignupTerms } from "../SignupTerms";
 
 /** Logging in, or making a login. Nothing here creates a Terium client: a company can use Web Link without a website. */
 export function LinkDoor({ invited, onIn }: { invited: boolean; onIn: () => void }) {
@@ -12,6 +14,7 @@ export function LinkDoor({ invited, onIn }: { invited: boolean; onIn: () => void
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState(authLinkNote === "expired" ? "That email link has run out or was already used. If you confirmed your email before, just log in." : "");
+  const [agreed, setAgreed] = useState(false);
   const [busy, setBusy] = useState(false);
   async function send(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -19,9 +22,11 @@ export function LinkDoor({ invited, onIn }: { invited: boolean; onIn: () => void
     if (!isSupabaseConfigured || !supabase) { setError("Logging in is not possible right now. Please try again later."); return; }
     if (!mail || !password) { setError("Type your email address and a password."); return; }
     if (mode === "new" && password.length < 10) { setError("The password needs at least 10 characters."); return; }
+    const terms = mode === "new" ? signupTermsProblem(agreed) : "";
+    if (terms) { setError(terms); return; }
     setBusy(true); setError("");
     if (mode === "new") {
-      const made = await supabase.auth.signUp({ email: mail, password, options: { ...(await authBotCheck()), emailRedirectTo: `${window.location.origin}/link` } });
+      const made = await supabase.auth.signUp({ email: mail, password, options: { ...(await authBotCheck()), emailRedirectTo: `${window.location.origin}/link`, data: signupTermsData(agreed) } });
       setBusy(false);
       if (made.error) setError(authReason(made.error, "We could not make the login right now. Please try again shortly."));
       else if (made.data.session) onIn(); else setMode("sent");
@@ -46,7 +51,9 @@ export function LinkDoor({ invited, onIn }: { invited: boolean; onIn: () => void
           <input autoComplete="email" className="auth-input" id="wl-email" onChange={(event) => setEmail(event.target.value)} type="email" value={email} />
           <label className="auth-label" htmlFor="wl-password">{mode === "new" ? "Choose a password" : "Password"}</label>
           <input autoComplete={mode === "new" ? "new-password" : "current-password"} className="auth-input" id="wl-password" onChange={(event) => setPassword(event.target.value)} placeholder={mode === "new" ? "At least 10 characters" : undefined} type="password" value={password} />
+          {mode === "new" ? <SignupTerms agreed={agreed} disabled={busy} onChange={setAgreed} /> : null}
           <button className="primary-btn auth-submit" disabled={busy} type="submit">{busy ? "One moment..." : mode === "new" ? "Make my login" : "Log in"}<ArrowRight size={18} /></button>
+          {mode === "new" ? <p className="auth-note">A login costs nothing, and no website is needed.{termsVersion() ? null : <> How we work and handle your data: <a href="/terms">Terms</a> and <a href="/privacy">Privacy</a>.</>}</p> : null}
           <p className="auth-note">{mode === "new" ? "Already have a login?" : "New here?"} <button className="icon-btn" onClick={() => { setMode(mode === "new" ? "in" : "new"); setError(""); }} type="button">{mode === "new" ? "Log in" : "Make a login"}</button></p>
           {mode === "in" ? <p className="auth-note"><a href="/portal/forgot-password">Forgot your password?</a></p> : null}
         </form>

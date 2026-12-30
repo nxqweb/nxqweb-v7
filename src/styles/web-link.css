@@ -18,9 +18,9 @@ body[data-nxq-theme="light"] { --wl: #14538f; --wl-soft: rgba(20, 83, 143, .12);
 .wl-head > .wide-btn, .wl-new-job { width: auto; margin: 0; }
 .wl-head > :is(.wl-filters, .wl-find) { flex: 1 1 100%; margin-bottom: 0; }
 .wl-said > .auth-success { margin-bottom: 14px; background: linear-gradient(var(--green-soft), var(--green-soft)), var(--bg-plain); }
-.portal-shell :is(.wl-form, .wl-late) .client-control-row > .wide-btn { flex: 0 0 auto; background: var(--tint); color: var(--on-tint); }
-.portal-shell :is(.wl-form, .wl-late) .client-control-row > .wide-btn:hover { background: var(--tint-press); }
-@media (min-width: 761px) { :is(.wl-card, .wl-form, .wl-work, .wl-head, .wl-job-head, .wl-late) .client-control-row, .wl-form.client-control-row { display: flex; flex-wrap: wrap; align-items: center; } .portal-shell :is(.wl-card, .wl-form, .wl-work, .wl-head, .wl-job-head, .wl-late) .client-control-row > * { width: auto; } }
+.portal-shell :is(.wl-form, .wl-late, .wl-ask) .client-control-row > .wide-btn { flex: 0 0 auto; background: var(--tint); color: var(--on-tint); }
+.portal-shell :is(.wl-form, .wl-late, .wl-ask) .client-control-row > .wide-btn:hover { background: var(--tint-press); }
+@media (min-width: 761px) { :is(.wl-card, .wl-form, .wl-work, .wl-head, .wl-job-head, .wl-late, .wl-ask) .client-control-row, .wl-form.client-control-row { display: flex; flex-wrap: wrap; align-items: center; } .portal-shell :is(.wl-card, .wl-form, .wl-work, .wl-head, .wl-job-head, .wl-late, .wl-ask) .client-control-row > * { width: auto; } }
 .wl-head .client-control-row, .wl-job-head .client-control-row { margin: 0; width: auto; }
 .wl-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); gap: 12px; margin: 0 0 20px; padding: 0; list-style: none; }
 .portal-shell .wl-tile.panel { display: grid; gap: 4px; align-content: start; height: 100%; margin: 0; padding: 16px; }
@@ -137,3 +137,29 @@ body[data-nxq-theme="light"] { --wl: #14538f; --wl-soft: rgba(20, 83, 143, .12);
   .wl-filters .icon-btn { flex: none; }
   .portal-shell .wl-card.panel { padding: 16px; }
 }
+/* Choosing a plan, and the owner's page about it. */
+.wl-dot { display: inline-block; width: 8px; height: 8px; margin-left: 6px; border-radius: 50%; background: var(--orange-ink); }
+.wl-sizes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 12px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.wl-sizes legend { margin-bottom: 8px; padding: 0; color: var(--ink-2); }
+.wl-size { display: flex; align-items: flex-start; gap: 12px; min-height: 64px; padding: 14px 16px; border: 1px solid var(--line-strong, var(--line)); border-radius: var(--radius-m); cursor: pointer; }
+.wl-size:has(input:checked) { border-color: var(--wl); background: var(--wl-soft); box-shadow: inset 0 0 0 1px var(--wl); }
+.wl-size:has(input:focus-visible) { outline: 3px solid var(--tint); outline-offset: 2px; }
+.wl-size input { flex: none; width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--wl); }
+.wl-size :is(strong, small) { display: block; }
+.wl-size small { color: var(--ink-2); font-size: .9rem; }
+.portal-shell .wl-owner-head { margin: 28px 0 14px; }
+.wl-owner-chips { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.wl-owner-words { white-space: pre-line; }
+.wl-owner-find { margin: 0 0 8px; }
+.portal-shell .wl-owner-find .client-control-row { display: flex; flex-wrap: wrap; margin: 0; }
+.portal-shell .wl-owner-find .auth-input { flex: 1 1 240px; min-width: 0; margin: 0; }
+.portal-shell .wl-owner-find .icon-btn { flex: 0 0 auto; width: auto; }
+.wl-ask > h2 { margin: 0 0 8px; }
+.wl-ask > p { margin: 8px 0 0; }
+.wl-ask > .wl-own { margin: 12px 0; }
+.portal-shell .wl-ask > .client-control-row { margin-top: 16px; }
+.portal-shell .empty-state + .panel { margin-top: 20px; }
+.wl-owner-mail { overflow-wrap: anywhere; }
+.wl-owner-mail a { display: inline-flex; align-items: center; min-height: 44px; }
+.portal-shell .wl-owner-jobs { display: flex; flex-wrap: nowrap; align-items: center; }
+.portal-shell .wl-owner-jobs .auth-input { width: 84px; margin: 0; text-align: right; }

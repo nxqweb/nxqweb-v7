@@ -13,6 +13,7 @@ import {
 import { chooseTheme, currentTheme, type Theme } from "../lib/theme";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
 import { OwnerOverviewGraph } from "../components/OwnerOverviewGraph";
+import { OwnerLinkWaiting } from "../components/OwnerLinkWaiting";
 import { OwnerProblemReports } from "../components/OwnerProblemReports";
 import { formatDateTimeShort as formatDateTime, formatStatus, formatUsdWhole as formatMoney } from "../lib/format";
 import { setupFieldsFromNotes } from "../lib/aiDesk";
@@ -950,6 +951,7 @@ function parseBuildPlanSections(buildPlan: Record<string, unknown>) {
 
         {errorMessage ? <div className="notice-card error">{errorMessage}</div> : null}
         {actionMessage ? <div className="notice-card success">{actionMessage}</div> : null}
+        <OwnerLinkWaiting />
 
         <div className="owner-grid">
           <section className="panel panel-large owner-approval-panel" style={{ display: ownerView === "aps" ? undefined : "none" }}>

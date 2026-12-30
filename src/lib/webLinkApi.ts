@@ -1,12 +1,13 @@
 // Web Link's way to the database: the link_ functions of draft 92. Their refusals are written for people, so they are shown as they are.
 import type { LinkEvent, LinkJob, LinkJobRow, LinkKind, LinkMe } from "./webLink.ts";
+import type { LinkPlan, OwnerLinkView } from "./webLinkPlan.ts";
 
 export type LinkAnswer<T> = { ok: true; value: T } | { ok: false; message: string; hint: string };
 type Failure = { code?: string; message: string; hint?: string | null };
 type Db = { rpc: (name: string, args?: Record<string, unknown>) => PromiseLike<{ data: unknown; error: Failure | null }> };
 const failed = "That did not work right now. Nothing was changed. Please try again.";
 const notLoaded = "This could not be loaded right now. Check your connection and try again.";
-const reads = new Set(["link_me", "link_jobs", "link_job", "link_history", "link_read_invite"]);
+const reads = new Set(["link_me", "link_jobs", "link_job", "link_history", "link_read_invite", "link_plan", "owner_link", "owner_link_waiting"]);
 
 const isObject = (value: unknown): value is Record<string, unknown> => Boolean(value) && typeof value === "object" && !Array.isArray(value);
 /** null when the answer is not a job, so a broken answer never looks like an empty job. */
@@ -15,6 +16,8 @@ export function readJob(value: unknown): LinkJob | null {
 }
 const list = <T>(value: unknown) => (Array.isArray(value) ? value as T[] : null);
 const readMe = (value: unknown) => (isObject(value) && typeof value.on === "boolean" ? value as unknown as LinkMe : null);
+const readPlan = (value: unknown) => (isObject(value) && typeof value.jobs_allowed === "number" && typeof value.reference === "string" ? value as unknown as LinkPlan : null);
+const readOwner = (value: unknown) => (isObject(value) && typeof value.on === "boolean" && Array.isArray(value.waiting) && Array.isArray(value.companies) ? value as unknown as OwnerLinkView : null);
 const done = () => true as const;
 const id = (value: unknown) => (typeof value === "string" ? value : null);
 export type FreshInvite = { code: string; expires_at: string };
@@ -57,6 +60,17 @@ export function createLinkApi(client: Db) {
     saveSeat: (job: string, seat: string, details: Record<string, unknown>) => ask("link_save_seat", { target_job: job, target_seat: seat, details }, done),
     leave: (job: string, seat: string | null) => ask("link_leave_job", { target_job: job, target_seat: seat }, done),
     history: (job: string, before: number | null) => ask("link_history", { target_job: job, before_id: before }, list<LinkEvent>),
+    plan: () => ask("link_plan", undefined, readPlan),
+    askPlan: (jobs: number, note: string) => ask("link_ask_plan", { jobs, note: note || null }, readPlan),
+    takeBack: () => ask("link_take_back", undefined, readPlan),
+    saidPaid: (offered: string) => ask("link_said_paid", { offered }, readPlan),
+    stopPlan: (stop: boolean) => ask("link_stop_plan", { stop }, readPlan),
+    // The owner's side: refused for everybody else by the database.
+    owner: (find = "") => ask("owner_link", { find: find || null }, readOwner),
+    ownerWaiting: () => ask("owner_link_waiting", undefined, (value) => (typeof value === "number" ? value : null)),
+    ownerAnswer: (company: string, asked: string, jobs: number, words: string, url: string) => ask("owner_answer_link", { target_company: company, asked, target_jobs: jobs, words, pay_url: url || null }, readOwner),
+    ownerSwitch: (on: boolean) => ask("owner_save_link", { turn_on: on }, readOwner),
+    ownerJobs: (company: string, jobs: number, settled: string | null = null) => ask("owner_save_link", { target_company: company, target_jobs: jobs, settled }, readOwner),
   };
 }
 export type LinkApi = ReturnType<typeof createLinkApi>;

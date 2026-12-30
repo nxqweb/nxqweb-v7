@@ -7,8 +7,8 @@ One shared page for every company on the same job: materials, crews, deadlines. 
 | 1. The wall between companies, with the data behind the pages | draft 92, waits for the owner's yes |
 | 2. Pages for phone and computer | built 2026-12-29, switched off |
 | 3. Late warnings: what a late thing holds up, "Running late", "Got it" | built 2026-12-29, switched off |
-| 4. Buying only Web Link, and the owner's page for the switch and the number of jobs | next |
-| 5. Deliveries, questions and changes, papers, daily log | later (papers only after the upload check is proven on staging) |
+| 4. Buying only Web Link, and the owner's page for the switch and the number of jobs | built 2026-12-30, switched off |
+| 5. Deliveries, questions and changes, papers, daily log | next (papers only after the upload check is proven on staging) |
 | 6. Numbers, Monday summary, a page that explains it | later |
 | 7. A whole made-up job from start to end | last |
 
@@ -37,7 +37,7 @@ The test (`docs/drafts/migrations/92_web_link.test.sql`) puts a marker on every 
 
 ## The pages
 
-`/link` (jobs), `/link/company`, `/link/join`, and per job `/link/job/<id>` with today, materials, companies, schedule and changes. Shell and addresses: `src/pages/WebLink.tsx`. Screens: `src/components/weblink/`. Everything that thinks (what is late, arrival, three weeks ahead, which button a company gets): `src/lib/webLink.ts`. The way to the database: `src/lib/webLinkApi.ts`.
+`/link` (jobs), `/link/company`, `/link/plan`, `/link/join`, and per job `/link/job/<id>` with today, materials, companies, schedule and changes. Shell and addresses: `src/pages/WebLink.tsx`. Screens: `src/components/weblink/`. Everything that thinks (what is late, arrival, three weeks ahead, which button a company gets): `src/lib/webLink.ts`. The way to the database: `src/lib/webLinkApi.ts`.
 
 - With the switch off, `/link` is a page that does not exist, and nothing links to it.
 - The pages only leave out buttons that would be refused. The database decides.
@@ -53,6 +53,23 @@ The test (`docs/drafts/migrations/92_web_link.test.sql`) puts a marker on every 
 - **What it holds up** (`lateChain` in `src/lib/webLink.ts`): material, the work that waits for it, the work that starts after that, the date it has to be ready for, the date after that. Free days in between swallow a delay. Counted in calendar days, only along lines the company sees, so two companies can see different ends of the same chain. An unknown delay warns only what comes within two weeks.
 - No email and no text message is sent. It shows inside Web Link.
 
+## Buying it
+
+A company needs no website and is no client in our lists: `public.clients` never hears of it. The company running a job needs a plan, everyone it invites is free. A plan is only a number: how many jobs it may run at the same time.
+
+1. A lead makes a login at `/link`, types the company and asks for a number of jobs at `/link/plan`.
+2. The owner reads it at `/owner/web-link` (with an email address to write to) and answers in words, with a Stripe payment link if there is one. **The price stands only in that answer and on the payment page. No page and no table names one.**
+3. The company pays and presses "I have paid". That opens nothing by itself.
+4. The owner checks the money and opens the jobs. The payment page gets `link-<company id>` as its reference, so the payment says whose it is.
+
+- Only leads see the plan and the price. An answer lands only on the question the owner had on the screen, and nobody says "paid" to an offer that changed in the meantime.
+- A company that changes to another number pays through a new link: end the old monthly payment in Stripe, both pages say so.
+- Stopping: the company asks, the owner ends the payment in Stripe and then the plan. Jobs that run stay open until they are marked as done, for everybody on them; a new one does not start.
+- The owner can also type a number by hand, for a trial. The owner never sees what is on a job.
+- The owner gets a message for each question, payment and stop (at most ten an hour of each kind). The emails for them need the functions deploy; the page and the line on the owner's first page don't.
+- By hand for now: Stripe does not switch a plan on or off by itself, and a payment that fails later has to be seen in Stripe.
+- Test: `scripts/manual/web-link-plan-e2e.mjs` plays both sides in a real browser.
+
 ## What it does not keep
 
 No tracking of a truck, a phone or a person, and nobody's email is read. Distance and arrival are typed or worked out from the distance, and marked as a guess. Once an invitation is used, its email address is gone.
@@ -61,11 +78,13 @@ No tracking of a truck, a phone or a person, and nobody's email is read. Distanc
 
 1. Draft 92. Afterwards it is off and every company may run 0 jobs.
 2. `webLinkOn` to true, with a site publish.
-3. The owner turns it on (`owner_save_link`, no page for it before part 4) and says how many jobs a company may run. Joining somebody else's job is always free.
+3. The owner turns it on at `/owner/web-link` and answers the companies that ask. Joining somebody else's job is always free.
+4. For the emails about it: the next functions deploy (`_shared/notification-email.ts`).
 
 ## Not done or not proven
 
 - `delete_my_data` (draft 64) does not close a company here yet.
 - The step "check your email" after signing up was not tried: the local copy confirms by itself.
-- Never tried on a real phone. Only tried on a local database. Files, two-step sign-in for companies and billing are not part of it yet.
+- Never tried on a real phone. Only tried on a local database. Never tried with a real Stripe payment. Files are not part of it yet.
+- A company can't delete itself yet. The terms and privacy texts about Web Link show once it is on, and still wait for a lawyer like the rest of those pages.
 - No word on any page may say or hint that it is approved for government work.
