@@ -1,11 +1,27 @@
 import { ChevronRight } from "lucide-react";
-import { arrivalWords, dayWords, daysWords, jobHref, jobToday, upper, type LateChain, type LinkJob, type LinkTab } from "../../lib/webLink";
+import { arrivalWords, countedTo, dayOf, dayWords, daysWords, jobHref, jobToday, tabsFor, upper, type LateChain, type LinkJob, type LinkTab } from "../../lib/webLink";
 import { waitingForUs } from "../../lib/webLinkAsks";
 import { fixGroups } from "../../lib/webLinkFixes";
 import { HoldsUp } from "./LinkLate";
 import { GoLink, ToneChip } from "./linkParts";
 
 const tabOf: Record<string, LinkTab> = { material: "materials", work: "companies", deadline: "schedule" };
+
+/** What a job that is done says at the top of every page, and on its first page where to go from here. */
+export function JobIsDone({ first, job, now }: { first: boolean; job: LinkJob; now: Date }) {
+  const today = dayOf(now), tabs = tabsFor(job.seat.side), mayOpen = job.seat.side === "runner" && job.seat.lead;
+  const since = job.job.done_at ? `This job was marked as done ${dayWords(countedTo(job, today), today)}.` : "This job is done.";
+  if (!first) return <p className="notice-card" data-testid="wl-done">{since} Its materials, work and dates stay as they are.</p>;
+  const links = [{ tab: "fixes", label: "Fix list" }, { tab: "questions", label: "Questions and changes" }, { tab: "numbers", label: "Numbers" }, { tab: "week", label: "One week on one page" }] as const;
+  return (
+    <section aria-labelledby="wl-done" className="panel panel-wide" data-testid="wl-done">
+      <h2 id="wl-done">This job is done</h2>
+      <p>{since} Its materials, work and dates stay as they are, for everybody to read. If something has to be put right, the fix list, questions and changes still work.</p>
+      {mayOpen ? <p className="subtle">Something is missing? Open it again: "Change the job", then "Where it stands". It then counts as a running job of your plan again.</p> : null}
+      <div className="client-control-row">{links.filter((link) => tabs.includes(link.tab)).map((link) => <GoLink className="icon-btn" key={link.tab} to={jobHref(job.job.id, link.tab)}>{link.label}</GoLink>)}</div>
+    </section>
+  );
+}
 
 /** The start of a job: what comes today, what is late, what waits. */
 export function LinkToday({ chain, job, now }: { chain: LateChain; job: LinkJob; now: Date }) {

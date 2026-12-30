@@ -1,6 +1,6 @@
 // The numbers of a job and its week on one page. Everything is worked out from what the database already lets this company read, so nobody gets a number about something they may not see.
 // Rules and words without a clock or a network of their own. Tested in scripts/test-web-link.mjs.
-import { addDays, comesOn, dayOf, daysBetween, daysWords, dayWords, hasProblem, isHere, jobToday, upper, type LinkAsk, type LinkDay, type LinkDeadline, type LinkDelivery, type LinkJob, type LinkMaterial, type LinkWeek, type LinkWorry } from "./webLink.ts";
+import { addDays, comesOn, countedTo, dayOf, daysBetween, daysWords, dayWords, hasProblem, isDone, isHere, jobToday, upper, type LinkAsk, type LinkDay, type LinkDeadline, type LinkDelivery, type LinkJob, type LinkMaterial, type LinkWeek, type LinkWorry } from "./webLink.ts";
 import { agreedChanges, costWords, gone, shiftWords } from "./webLinkAsks.ts";
 import { dayFacts, hoursWords } from "./webLinkDays.ts";
 import { fixCount, isOver } from "./webLinkFixes.ts";
@@ -17,7 +17,7 @@ export function middle(list: number[]): number | null {
 // ---- Did it come when it was promised? ----
 /** came is null while it is still out although its day is over: that counts as late already, or a supplier would only look bad once it delivers. */
 export type Punctual = { material: LinkMaterial; delivery: LinkDelivery | null; by: string; day: string; promised: string | null; needed: string | null; late: number | null; afterNeeded: boolean };
-const nobody = "No company named";
+const nobody = "Without a company named";
 export function deliveries(job: LinkJob, today: string): Punctual[] {
   const names = new Map(job.companies.map((company) => [company.id, company.name])), out: Punctual[] = [];
   const line = (material: LinkMaterial, delivery: LinkDelivery | null, day: string, promised: string | null, needed: string | null) => {
@@ -71,8 +71,9 @@ export const answerWords = ({ oursTake, theirsTake }: Answers) => [theirsTake ==
 // ---- Changes and the fix list ----
 export function changeTotal(job: Pick<LinkJob, "asks">) {
   const all = agreedChanges(job);
-  return { count: sum(all.map((one) => one.count)), cost: sum(all.map((one) => one.cost)), days: sum(all.map((one) => one.days)), open: all.some((one) => one.unknownCost || one.unknownDays) };
+  return { count: sum(all.map((one) => one.count)), cost: sum(all.map((one) => one.cost)), days: sum(all.map((one) => one.days)), open: all.some((one) => one.unknownCost || one.unknownDays), openDays: all.some((one) => one.unknownDays) };
 }
+export const changeWords = ({ count, days, open, openDays: noDays }: ReturnType<typeof changeTotal>) => [times(count, "change"), days ? movedWords(days) : noDays ? "" : "no days more", open ? (noDays ? "the days are not all known yet" : "the money is not all known yet") : ""].filter(Boolean).join(", ");
 export function fixNumbers(job: Pick<LinkJob, "fixes">, today: string) {
   const good = job.fixes.filter((f) => f.status === "checked" && !f.passed_from);
   return { ...fixCount(job.fixes), late: job.fixes.filter((f) => !isOver(f) && f.due_on && f.due_on < today).length, takes: middle(good.map((f) => { const end = f.talk.filter((t) => t.says === "checked" || t.says === "fixed").at(-1); return end ? age(f.asked_at, end.at) : 0; })) };
@@ -94,7 +95,7 @@ export type WeekLine = { key: string; text: string; note: string };
 export type WeekPage = { from: string; to: string; running: boolean; short: string[]; done: WeekLine[]; came: WeekLine[]; reached: WeekLine[]; log: { day: string; facts: string; words: WeekLine[] }[]; first: LinkWorry[]; changes: WeekLine[]; waiting: WeekLine[]; fixes: string; hurt: number; ahead: WeekLine[] | null };
 /** Weeks that can be looked at: this one, and back to the start of the job, or half a year. */
 export function weekChoices(job: LinkJob, now: Date): string[] {
-  const today = dayOf(now), last = mondayOf(today), start = [mondayOf(job.job.starts_on && job.job.starts_on < today ? job.job.starts_on : addDays(today, -7)), addDays(last, -175)].sort()[1], out: string[] = [];
+  const today = dayOf(now), last = mondayOf(countedTo(job, today)), start = [mondayOf(job.job.starts_on && job.job.starts_on < today ? job.job.starts_on : addDays(today, -7)), addDays(last, -175)].sort()[1], out: string[] = [];
   for (let monday = last; monday >= start || out.length < 2; monday = addDays(monday, -7)) out.push(monday);
   return out;
 }
@@ -133,7 +134,7 @@ export function weekPage(job: LinkJob, pages: LinkDay[], monday: string, now: Da
   const judged = handOut ? [] : all.filter((one) => within(one.day) && one.late !== null), kept = judged.filter((one) => one.late === 0).length;
   const put = handOut ? 0 : job.fixes.filter((f) => within(on(f.asked_at)) && !f.passed_from).length, good = handOut ? 0 : job.fixes.filter((f) => !f.passed_from && f.talk.some((t) => (t.says === "checked" || (f.mine && f.for_us && t.says === "fixed")) && within(on(t.at)))).length, left = job.fixes.filter((f) => !isOver(f)).length;
   // How things stand now, and what comes next, belong on the newest page only: for an older week nobody knows any more how it looked then.
-  const newest = monday >= addDays(current, -7), from = monday === current ? today : addDays(monday, 7);
+  const newest = !isDone(job) && monday >= addDays(current, -7), from = monday === current ? today : addDays(monday, 7);
   const ahead = !newest ? null : [
     ...dates.filter((d) => !d.done_on && within(d.due_on, from, nextTo)).map((d) => ({ day: d.due_on, key: `d${d.id}`, text: `Due: ${d.name}`, note: note(date(d.due_on), who(d.company)) })),
     ...materials.filter((m) => !isHere(m) && within(comesOn(m), from, nextTo)).map((m) => ({ day: comesOn(m)!, key: `m${m.id}`, text: `Arrives: ${m.name}`, note: note(date(comesOn(m)!), m.amount) })),
@@ -147,7 +148,7 @@ export function weekPage(job: LinkJob, pages: LinkDay[], monday: string, now: Da
     lost ? `${upper(hoursWords(lost))} lost.` : "",
   ].filter(Boolean);
   return {
-    from: monday, to: sunday, running: monday === current, short, done, came, reached, log, ahead, first: handOut || !newest ? [] : jobToday(job, now).worries,
+    from: monday, to: sunday, running: monday === current && !isDone(job), short, done, came, reached, log, ahead, first: handOut || !newest ? [] : jobToday(job, now).worries,
     changes: changes.map((a) => ({ key: a.id, text: a.title, note: note((a.mine ? a.to : a.from) ?? gone, `money: ${costWords(a.cost).toLowerCase()}`, `time: ${shiftWords(a.days).toLowerCase()}`) })), waiting: newest ? waiting.map((a) => ({ key: a.id, text: a.title, note: note(a.for_us ? "waits for you" : `waits for ${a.to ?? gone}`, `open for ${daysWords(openDays(a, now))}`) })) : [],
     fixes: put || good || (newest && left && !handOut) ? [put ? `${put} new` : "", good ? `${good} checked and good` : "", newest && left ? `${left} still open` : ""].filter(Boolean).join(", ") : "",
     hurt: handOut ? 0 : read.filter((page) => page.hurt).length,

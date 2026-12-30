@@ -16,7 +16,7 @@ const part = (name) => `src/components/weblink/${name}.tsx`, screens = fs.readdi
 const proof = {
   materials: () => has("src/lib/webLink.ts", 'label: "How much"', 'label: "Needed on site by"', 'label: "Who brings it"', 'label: "Miles to the site"', "export function guessArrival"),
   late: () => inDb("function public.link_say_late(") && has(part("LinkLate"), "HoldsUp") && has("src/lib/webLink.ts", "export function lateChain"),
-  crews: () => has("src/lib/webLink.ts", "export function lookAhead(job: LinkJob, now: Date, weeks = 3)", 'label: "How many people"') && inDb("'contact_name', s.contact_name, 'contact_phone', s.contact_phone"),
+  crews: () => has("src/lib/webLink.ts", "export function lookAhead(job: LinkJob, now: Date, weeks = 3", 'label: "How many people"') && inDb("'contact_name', s.contact_name, 'contact_phone', s.contact_phone"),
   sign: () => inDb("function public.link_sign(", "function public.link_answer_delivery(", "'signed_name', d.signed_name", "'short', d.short, 'damaged', d.damaged"),
   changes: () => inDb("function public.link_answer(") && has("src/lib/webLinkAsks.ts", 'label: "Agreed by both"'),
   fixes: () => inDb("function public.link_fix_say(") && has("src/lib/webLinkFixes.ts", 'if (f.mine && !own && f.status === "fixed") steps.push("checked");'),

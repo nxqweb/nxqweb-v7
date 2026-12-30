@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { NotebookPen, Plus } from "lucide-react";
 import { formatDateTimeShort } from "../../lib/format";
-import { addDays, dayOf, dayWords, seenByChoices, upper, type LinkDay, type LinkDays, type LinkJob, type SeenBy } from "../../lib/webLink";
+import { addDays, countedTo, dayOf, dayWords, seenByChoices, upper, type LinkDay, type LinkDays, type LinkJob, type SeenBy } from "../../lib/webLink";
 import { addLines, byDay, dayDetails, dayFacts, dayHints, dayMerge, dayStart, hoursWords, lateWritten, missingPages, openUntil, skyWords, type DayForm } from "../../lib/webLinkDays";
 import type { LinkApi } from "../../lib/webLinkApi";
 import { ToneChip } from "./linkParts";
 
 /** The daily log: what happened on site, one page per company and day. Read from its own place in the database, because a long job has thousands of pages. */
 export function LinkLog({ api, job, now, onChanged }: { api: LinkApi; job: LinkJob; now: Date; onChanged: (said: string) => Promise<void> }) {
-  const today = dayOf(now), jobId = job.job.id;
+  const today = dayOf(now), last = countedTo(job, dayOf(now)), jobId = job.job.id;
   const [log, setLog] = useState<LinkDays | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -40,6 +40,7 @@ export function LinkLog({ api, job, now, onChanged }: { api: LinkApi; job: LinkJ
   async function write(day: string) {
     if (!day) { setError("Pick a day."); return; }
     if (day > today) { setError("This day is still to come."); return; }
+    if (day > last) { setError(`The job was done ${dayWords(last, today)}. Pick that day or an earlier one.`); return; }
     setBusy(true); setError("");
     const page = await ourPage(day);
     setBusy(false);
@@ -56,9 +57,9 @@ export function LinkLog({ api, job, now, onChanged }: { api: LinkApi; job: LinkJ
   return (
     <>
       <div className="panel wl-head"><h2>Daily log</h2>
-        {log && !writing ? <div className="client-control-row">{todays?.signed_at ? null : <button className="wide-btn" disabled={busy} onClick={() => void write(today)} type="button"><NotebookPen aria-hidden="true" size={18} /> {todays ? "Go on with today's page" : "Write today's page"}</button>}
-          <button className="icon-btn" disabled={busy} onClick={() => { setError(""); setOther(other === null ? yesterday : null); }} type="button">Another day</button></div> : null}
-        {other !== null && !writing ? <form className="wl-form wl-pick-day" noValidate onSubmit={(event) => { event.preventDefault(); void write(other); }}><div className="wl-field"><label className="auth-label" htmlFor="wl-log-day">Which day</label><input className="auth-input" id="wl-log-day" max={today} onChange={(event) => setOther(event.target.value)} type="date" value={other} /></div><button className="icon-btn" disabled={busy} type="submit">Open this day</button></form> : null}
+        {log && !writing ? <div className="client-control-row">{todays?.signed_at || last < today ? null : <button className="wide-btn" disabled={busy} onClick={() => void write(today)} type="button"><NotebookPen aria-hidden="true" size={18} /> {todays ? "Go on with today's page" : "Write today's page"}</button>}
+          <button className="icon-btn" disabled={busy} onClick={() => { setError(""); setOther(other === null ? (last < yesterday ? last : yesterday) : null); }} type="button">Another day</button></div> : null}
+        {other !== null && !writing ? <form className="wl-form wl-pick-day" noValidate onSubmit={(event) => { event.preventDefault(); void write(other); }}><div className="wl-field"><label className="auth-label" htmlFor="wl-log-day">Which day</label><input className="auth-input" id="wl-log-day" max={last} onChange={(event) => setOther(event.target.value)} type="date" value={other} /></div><button className="icon-btn" disabled={busy} type="submit">Open this day</button></form> : null}
       </div>
       {error ? <div className="auth-error" role="alert">{error}{log ? null : <> <button className="icon-btn" onClick={() => void load()} type="button">Try again</button></>}</div> : null}
       {writing ? <section className="panel panel-wide"><h3>{upper(dayWords(writing.day, today))}</h3><DayWrite api={api} day={writing.day} job={job} key={writing.day} look={() => ourPage(writing.day)} onClose={() => setWriting(null)} onDone={done} page={writing.page} today={today} /></section> : null}

@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { changedFields, fieldValue, formProblem, keepTyped, lineFields, lineRight, type LinkField, type LinkJob, type LinkKind } from "../../lib/webLink";
+import { changedFields, fieldValue, formProblem, keepTyped, lineFields, rightAt, type LinkField, type LinkJob, type LinkKind } from "../../lib/webLink";
 import type { LinkApi } from "../../lib/webLinkApi";
 
 type Line = { id: string; mine: boolean; bring?: boolean; version: number; note?: string | null; cost?: number | null; name: string };
@@ -24,7 +24,7 @@ export function LineForm({ api, job, kind, line, onDone, onClose, onStale }: { a
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState(false);
-  const right = line ? lineRight(job.seat.side, line) : "all";
+  const right = line ? rightAt(job, line) : "all";
   const us = job.companies.find((company) => company.mine)?.name ?? "your company";
   const mayWrite = right !== "none";
 

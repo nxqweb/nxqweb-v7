@@ -12,7 +12,7 @@ One shared page for every company on the same job: materials, crews, deadlines. 
 | 5b. Daily log and fix list | built 2026-12-30, switched off |
 | 5c. Papers and photos | later, only after the upload check is proven on staging |
 | 6. Numbers, one week on one page, a page that explains it | built 2026-12-30, switched off |
-| 7. A whole made-up job from start to end | next, the last one |
+| 7. A whole made-up job from start to end, and what it showed | played 2026-12-30, all fixed, switched off |
 
 ## Who sees what
 
@@ -45,7 +45,7 @@ The test (`docs/drafts/migrations/92_web_link.test.sql`) puts a marker on every 
 - The pages only leave out buttons that would be refused. The database decides.
 - A form that is open while somebody else saves takes in their news and keeps what was typed.
 - An arrival worked out from the distance always says "estimate". A time somebody typed is never replaced.
-- Tests: `scripts/test-web-link.mjs` (offline), `scripts/manual/web-link-e2e.mjs` (six made-up companies in a real browser against a local database).
+- Tests: `scripts/test-web-link.mjs` (offline), `scripts/manual/web-link-e2e.mjs` (six made-up companies in a real browser against a local database) and `scripts/manual/web-link-story.mjs` (one job over nine weeks, day by day, with a load that comes late).
 
 ## Running late
 
@@ -53,7 +53,18 @@ The test (`docs/drafts/migrations/92_web_link.test.sql`) puts a marker on every 
 - **Who reads it:** exactly who sees the line. A supplier of another partner is "A supplier", in the message and in the record. A message goes away by itself when the thing is here or done, is on time again, gets another supplier, or is opened to more companies (it was not written for them).
 - **At the top of the job** it stands only for companies it touches, until one person there presses "Got it" (`link_got_it`). "Got it" counts for the company, not the person, and only for the message that was on the screen. We don't record who merely opened a page.
 - **What it holds up** (`lateChain` in `src/lib/webLink.ts`): material, the work that waits for it, the work that starts after that, the date it has to be ready for, the date after that. Free days in between swallow a delay. Counted in calendar days, only along lines the company sees, so two companies can see different ends of the same chain. An unknown delay warns only what comes within two weeks.
+- **When a crew moves,** what it waits for is needed later, or sooner, by the same days (`link_save`). Only materials of the same company that are not here yet, and not when another crew needs them before that. The record says so. Without this everybody went on reading "too late" about a day that was gone.
+- A line that is later than first planned stops standing under "Look at this first" once the company knows it and nothing waits for it: it is the new plan.
 - No email and no text message is sent. It shows inside Web Link.
+
+## When a job is done
+
+The company running it marks it as done under "Change the job". The page says first what is still open.
+
+- **Its plan stands** (`nxq_link_open_job`): no new or changed materials, work or dates, nothing signed for or said to be late, for everybody. Without that, a plan for one job would be enough for any number of them.
+- **What comes after the work goes on:** the fix list, questions and changes, settling a problem with a delivery, private notes, inviting and removing companies, reading everything. The last pages of the daily log can still be written, up to the day the job was marked as done.
+- The numbers and the weeks stop at that day. Nothing in it is late any more.
+- It frees its place in the plan. A lead can open it again if there is a place, and the day it was done is forgotten.
 
 ## Signing for what came
 
@@ -142,6 +153,7 @@ No tracking of a truck, a phone or a person, and nobody's email is read. Distanc
 
 ## Not done or not proven
 
+- A job can't be copied: the next one with the same companies starts empty, and they are invited again (their login and company stay).
 - `delete_my_data` (draft 64) does not close a company here yet.
 - The step "check your email" after signing up was not tried: the local copy confirms by itself.
 - Never tried on a real phone. Only tried on a local database. Never tried with a real Stripe payment. The week was printed to a PDF by the test browser, never on a real printer. Files and photos are not part of it yet, also not at the fix list and the daily log.

@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { FileText } from "lucide-react";
-import { dayOf, dayWords, daysWords, jobHref, upper, type LinkJob, type LinkWeek } from "../../lib/webLink";
+import { countedTo, dayOf, dayWords, daysWords, jobHref, upper, type LinkJob, type LinkWeek } from "../../lib/webLink";
 import type { LinkApi } from "../../lib/webLinkApi";
 import { between, costWords } from "../../lib/webLinkAsks";
 import { hoursWords } from "../../lib/webLinkDays";
-import { answerWords, answers, bySupplier, changeTotal, deliveries, enough, fixNumbers, lastDate, movedDates, movedWords, openDays, times, weekRows, weekWords, type SupplierRow } from "../../lib/webLinkNumbers";
+import { answerWords, answers, bySupplier, changeTotal, changeWords, deliveries, enough, fixNumbers, lastDate, movedDates, movedWords, openDays, times, weekRows, weekWords, type SupplierRow } from "../../lib/webLinkNumbers";
 import { GoLink, ToneChip } from "./linkParts";
 
 /** How the job is doing, in numbers this company may read. The week by week part comes from the daily log and has its own place in the database. */
@@ -14,14 +14,15 @@ export function LinkNumbers({ api, job, now }: { api: LinkApi; job: LinkJob; now
   const [error, setError] = useState("");
   const load = useCallback(async () => { const found = await api.weeks(jobId); if (found.ok) { setWeeks(found.value); setError(""); } else setError(found.message); }, [api, jobId]);
   useEffect(() => { void load(); }, [load, now]);
-  const all = deliveries(job, today), rows = bySupplier(all), judged = rows.reduce((sum, row) => sum + row.judged, 0), kept = rows.reduce((sum, row) => sum + row.asPromised, 0), out = rows.reduce((sum, row) => sum + row.stillOut, 0);
-  const dates = movedDates(job, today), last = lastDate(dates), moved = dates.filter((one) => one.days !== 0).sort((a, b) => Math.abs(b.days) - Math.abs(a.days));
-  const talk = answers(job, now), changes = changeTotal(job), fixes = fixNumbers(job, today), weekly = weekRows(weeks ?? [], today), most = Math.max(...weekly.map((week) => week.hours_lost), 1);
+  const upTo = countedTo(job, today); // the numbers of a job that is done stand still
+  const all = deliveries(job, upTo), rows = bySupplier(all), judged = rows.reduce((sum, row) => sum + row.judged, 0), kept = rows.reduce((sum, row) => sum + row.asPromised, 0), out = rows.reduce((sum, row) => sum + row.stillOut, 0);
+  const dates = movedDates(job, upTo), last = lastDate(dates), moved = dates.filter((one) => one.days !== 0).sort((a, b) => Math.abs(b.days) - Math.abs(a.days));
+  const talk = answers(job, now), changes = changeTotal(job), fixes = fixNumbers(job, today), weekly = weekRows(weeks ?? [], upTo), most = Math.max(...weekly.map((week) => week.hours_lost), 1);
   const tiles = [
     { key: "came", label: "Came as promised", value: judged ? `${kept} of ${judged}` : "None yet", note: out ? `${out} still out and late` : judged ? "Counted from the first promise" : "Counts once something was due" },
     { key: "last", label: "Last date of the plan", value: last ? movedWords(last.days) : "No date yet", note: last ? `${last.deadline.name}, ${last.deadline.done_on ? "done" : "now"} ${dayWords(last.now, today)}` : "Add it under Schedule" },
     { key: "asks", label: "Waiting for an answer", value: String(talk.open.length), note: talk.oldest === null ? "Nothing open" : talk.oldest ? `The oldest for ${daysWords(talk.oldest)}` : "All from today" },
-    { key: "changes", label: "Changes you agreed to", value: changes.count ? costWords(changes.cost) : "None", note: changes.count ? `${times(changes.count, "change")}, ${changes.days ? movedWords(changes.days) : "no days more"}${changes.open ? ", not all known yet" : ""}` : "Nothing on top of the plan" },
+    { key: "changes", label: "Changes you agreed to", value: changes.count ? costWords(changes.cost) : "None", note: changes.count ? changeWords(changes) : "Nothing on top of the plan" },
     { key: "fixes", label: "Fix list done", value: fixes.all ? `${fixes.good} of ${fixes.all}` : "Empty", note: fixes.late ? `${fixes.late} past their day` : fixes.takes === null ? "Nothing checked yet" : fixes.takes ? `Fixed after about ${daysWords(fixes.takes)}` : "Mostly fixed the same day" },
   ];
   return (
@@ -51,7 +52,7 @@ export function LinkNumbers({ api, job, now }: { api: LinkApi; job: LinkJob; now
 }
 
 function Supplier({ row }: { row: SupplierRow }) {
-  const facts = [row.daysLate ? `Late ones by about ${daysWords(row.daysLate)}` : "", row.stillOut ? `${row.stillOut} still out` : "", row.afterNeeded ? `${row.afterNeeded} after the day it was needed` : "", row.problems ? `${times(row.problems, "delivery", "deliveries")} with something wrong` : "", row.judged && !enough(row) ? "too few to judge" : ""].filter(Boolean).join(", ");
+  const facts = [row.daysLate ? `Late by about ${daysWords(row.daysLate)}` : "", row.stillOut ? `${row.stillOut} still out` : "", row.afterNeeded ? `${row.afterNeeded} came too late for the work` : "", row.problems ? `${times(row.problems, "delivery", "deliveries")} with something wrong` : "", row.judged && !enough(row) ? "too few to judge" : ""].filter(Boolean).join(", ");
   return (
     <li className="wl-number-row"><span><strong>{row.name}</strong><small>{upper(facts) || "Nothing late, nothing wrong"}</small></span><b>{row.judged ? `${row.asPromised} of ${row.judged} as promised` : "No day to compare with"}</b>
       {row.judged ? <span aria-hidden="true" className="wl-bar-line"><span style={{ width: `${(row.asPromised / row.judged) * 100}%` }} /></span> : null}</li>

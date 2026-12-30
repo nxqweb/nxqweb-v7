@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Printer } from "lucide-react";
-import { addDays, dayOf, jobHref, upper, type LinkDay, type LinkJob } from "../../lib/webLink";
+import { addDays, dayOf, isDone, jobHref, upper, type LinkDay, type LinkJob } from "../../lib/webLink";
 import type { LinkApi } from "../../lib/webLinkApi";
 import { times, weekChoices, weekPage, weekWords, type WeekLine } from "../../lib/webLinkNumbers";
 import { GoLink, ToneChip } from "./linkParts";
@@ -8,7 +8,7 @@ import { GoLink, ToneChip } from "./linkParts";
 /** One week on one page: for the boss, or for the client. Nothing is sent and nothing is kept, it is printed or saved as a PDF by the browser. */
 export function LinkWeekPage({ api, job, now }: { api: LinkApi; job: LinkJob; now: Date }) {
   const today = dayOf(now), jobId = job.job.id, choices = useMemo(() => weekChoices(job, now), [job, now]);
-  const [monday, setMonday] = useState(choices[1]);
+  const [monday, setMonday] = useState(choices[isDone(job) ? 0 : 1]);
   const [handOut, setHandOut] = useState(false);
   const [words, setWords] = useState("");
   const [log, setLog] = useState<{ monday: string; pages: LinkDay[] } | null>(null);

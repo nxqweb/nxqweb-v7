@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { HardHat, Phone, UserPlus } from "lucide-react";
-import { dayOf, daysWords, dayWords, isHere, lateNews, lineRight, sideWords, spanWords, upper, workTone, workWords, type LateChain, type LinkCompany, type LinkJob, type LinkSide, type LinkWork } from "../../lib/webLink";
+import { dayOf, daysWords, dayWords, isDone, isHere, lateNews, rightAt, sideWords, spanWords, upper, workSteps, workTone, workWords, type LateChain, type LinkCompany, type LinkJob, type LinkSide, type LinkWork } from "../../lib/webLink";
 import type { LinkApi } from "../../lib/webLinkApi";
 import { LineForm } from "./LineForm";
 import { HoldsUp, LateNote, RunningLate } from "./LinkLate";
@@ -25,7 +25,7 @@ export function LinkCrews({ api, chain, job, now, open, onChanged, onLeft, onSta
     <>
       <div className="panel wl-head"><h2>{side === "supplier" ? "Who you work with" : "Companies and crews"}</h2>
         <div className="client-control-row">
-          {side === "runner" || side === "partner" ? adding ? null : <button className="wide-btn" onClick={() => { setAdding(true); setEditing(""); }} type="button"><HardHat size={18} /> Add work</button> : null}
+          {(side === "runner" || side === "partner") && !isDone(job) ? adding ? null : <button className="wide-btn" onClick={() => { setAdding(true); setEditing(""); }} type="button"><HardHat size={18} /> Add work</button> : null}
           {mayInvite && !inviting ? <button className="icon-btn" onClick={() => { setInviting(true); setFresh(null); }} type="button"><UserPlus size={16} /> {side === "runner" ? "Invite a company" : "Invite your supplier"}</button> : null}
         </div>
       </div>
@@ -96,10 +96,18 @@ function Company({ api, children, company, job, onChanged, onFresh, onLeft }: { 
 }
 
 function Work({ api, chain, editing, job, now, onDone, onEdit, today, w, onStale }: { api: LinkApi; chain: LateChain; now: Date; onStale: () => Promise<void>; editing: boolean; job: LinkJob; onDone: (said: string) => Promise<void>; onEdit: (on: boolean) => void; today: string; w: LinkWork }) {
-  const right = lineRight(job.seat.side, w);
+  const right = rightAt(job, w);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  async function step(to: LinkWork["status"]) {
+    setBusy(true); setError("");
+    const saved = await api.save("work", job.job.id, w.id, { status: to, version: w.version });
+    setBusy(false);
+    if (saved.ok) await onDone(`${w.name}: ${workWords[to].toLowerCase()}.`); else { setError(saved.message); if (saved.hint) await onStale(); }
+  }
   const waits = job.materials.find((m) => m.id === w.waits_for);
   const after = job.work.find((other) => other.id === w.after_id), due = job.deadlines.find((d) => d.id === w.due_id);
-  const { tone, why, told } = workTone(w, today, lateNews(job, w.id));
+  const { tone, why, told } = isDone(job) ? { tone: "fine" as const, why: "", told: false } : workTone(w, today, lateNews(job, w.id));
   const pushed = w.status === "done" ? null : chain.because(w.id);
   return (
     <li id={w.id} data-testid="wl-work">
@@ -113,7 +121,8 @@ function Work({ api, chain, editing, job, now, onDone, onEdit, today, w, onStale
       <LateNote id={w.id} job={job} now={now} />
       <HoldsUp held={chain.held("work", w.id)} />
       {w.note && !editing ? <p className="wl-own"><strong>Your note:</strong> {w.note}</p> : null}
-      {editing ? <LineForm api={api} job={job} kind="work" line={w} onClose={() => onEdit(false)} onDone={onDone} onStale={onStale} /> : <div className="client-control-row"><RunningLate api={api} job={job} kind="work" line={w} now={now} onDone={onDone} onStale={onStale} /></div>}
+      {error ? <div className="auth-error" role="alert">{error}</div> : null}
+      {editing ? <LineForm api={api} job={job} kind="work" line={w} onClose={() => onEdit(false)} onDone={onDone} onStale={onStale} /> : <div className="client-control-row">{workSteps(w, right, today).map((one) => <button aria-label={`${one.label}: ${w.name}`} className="icon-btn" disabled={busy} key={one.to} onClick={() => void step(one.to)} type="button">{one.label}</button>)}<RunningLate api={api} job={job} kind="work" line={w} now={now} onDone={onDone} onStale={onStale} /></div>}
     </li>
   );
 }

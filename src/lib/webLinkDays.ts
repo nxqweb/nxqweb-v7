@@ -1,5 +1,5 @@
 // The daily log: one page per company and day. Rules and words without a clock or a network of their own. Tested in scripts/test-web-link.mjs. Who may read what is decided in the database.
-import { dayOf, daysBetween, daysWords, onSite, timeWords, type LinkDay, type LinkJob, type LinkSky, type SeenBy } from "./webLink.ts";
+import { countedTo, dayOf, daysBetween, daysWords, onSite, timeWords, type LinkDay, type LinkJob, type LinkSky, type SeenBy } from "./webLink.ts";
 
 export const skyWords: Record<LinkSky, string> = { clear: "Clear", cloudy: "Cloudy", rain: "Rain", storm: "Storm", snow: "Snow or ice", wind: "Strong wind", heat: "Very hot", cold: "Very cold" };
 export type DayForm = { sky: string; temperature: string; people: string; done: string; held_up: string; hours_lost: string; visitors: string; hurt: boolean; safety: string; seen_by: SeenBy };
@@ -43,7 +43,7 @@ export function byDay(pages: LinkDay[]): { day: string; pages: LinkDay[] }[] {
 }
 /** For the company running the job: partners that had people planned for a day and handed nothing in. Today is not over yet, so it is not asked about. */
 export function missingPages(job: LinkJob, pages: LinkDay[], day: string, today: string): string[] {
-  if (job.seat.side !== "runner" || day >= today) return [];
+  if (job.seat.side !== "runner" || day >= today || day > countedTo(job, today)) return [];
   const here = new Set(pages.filter((page) => page.day === day).map((page) => page.company));
   const partners = new Set(job.companies.filter((company) => company.side === "partner" && company.status === "active").map((company) => company.name));
   return [...new Set(job.work.filter((w) => !w.mine && partners.has(w.company) && w.starts_on && w.starts_on <= day && (w.ends_on ?? w.starts_on) >= day && !here.has(w.company)).map((w) => w.company))].sort();

@@ -26,7 +26,7 @@ export type LinkDays = { older: boolean; pages: LinkDay[] };
 /** The daily log of one week in numbers. people and hours_lost are added up over companies and days. */
 export type LinkWeek = { monday: string; days: number; pages: number; people: number; hours_lost: number };
 export type LinkCompany = { id: string; name: string; side: LinkSide; mine: boolean; ask?: boolean; does?: string | null; status?: "invited" | "active"; contact_name?: string | null; contact_phone?: string | null; ours?: boolean; invite?: { id: string; email: string; expires_at: string } | null };
-export type LinkJobHead = { id: string; name: string; place: string | null; starts_on: string | null; ends_on: string | null; status: "planned" | "running" | "done" };
+export type LinkJobHead = { id: string; name: string; place: string | null; starts_on: string | null; ends_on: string | null; status: "planned" | "running" | "done"; done_at?: string | null };
 export type LinkJob = { job: LinkJobHead & { version: number }; seat: { id: string; side: LinkSide; company_id: string; lead: boolean }; companies: LinkCompany[]; materials: LinkMaterial[]; work: LinkWork[]; deadlines: LinkDeadline[]; late: LinkLate[]; asks: LinkAsk[]; fixes: LinkFix[] };
 export type LinkJobRow = LinkJobHead & { side: LinkSide; runner: string | null; late_news: number; asks: number; fixes: number };
 export type LinkPerson = { id: string; name: string; role: "lead" | "member" };
@@ -43,6 +43,8 @@ export const sideWords: Record<LinkSide, { label: string; you: string; can: stri
 export const materialWords: Record<MaterialStatus, string> = { needed: "Needed", ordered: "Ordered", making: "Being made or packed", on_the_way: "On the way", on_site: "On site", used: "Used", returned: "Sent back" };
 export const workWords: Record<WorkStatus, string> = { planned: "Planned", here: "Working now", waiting: "Waiting", done: "Done" };
 export const jobWords: Record<LinkJobHead["status"], string> = { planned: "Planned", running: "Running", done: "Done" };
+/** A job with a first day still to come is not running yet, whatever was picked when it was typed in. */
+export const jobState = (job: Pick<LinkJobHead, "status" | "starts_on">, today: string) => (job.status === "running" && job.starts_on && job.starts_on > today ? "Not started yet" : jobWords[job.status]);
 /** Who may see a line, in the words of the company that owns it. The company running the job has nobody above it, so it gets two choices. */
 export const seenByChoices = (side: LinkSide, runner: string): { value: SeenBy; label: string }[] => [
   { value: "job", label: "Shared with the job" }, ...(side === "runner" ? [] : [{ value: "runner" as const, label: `Only ${runner} and us` }]), { value: "own", label: "Only our company" },
@@ -81,6 +83,16 @@ export function arrivalWords(m: Pick<LinkMaterial, "arrives_at" | "arrives_guess
   if (!m.arrives_at) return "";
   const day = dayOf(new Date(m.arrives_at));
   return `${m.arrives_guess ? "about " : ""}${timeWords(m.arrives_at)}${day === today ? " today" : `, ${dayWords(day, today)}`}${m.arrives_guess ? " (estimate)" : ""}`;
+}
+
+// ---- A job that is done: its plan stays as it is, and nothing in it is late any more. Questions, changes and the fix list go on. The database refuses the rest. ----
+export const isDone = (job: Pick<LinkJob, "job">) => job.job.status === "done";
+/** The day up to which the job is counted: today, or the day it was marked as done. */
+export const countedTo = (job: Pick<LinkJob, "job">, today: string) => { const end = isDone(job) && job.job.done_at ? dayOf(new Date(job.job.done_at)) : today; return end < today ? end : today; };
+/** What was never finished, for the moment before a job is marked as done. */
+export function leftOpen(job: LinkJob): string {
+  const n = (count: number, one: string, many: string) => (count ? `${count} ${count === 1 ? one : many}` : "");
+  return [n(job.materials.filter((m) => !isHere(m)).length, "material that is not here", "materials that are not here"), n(job.work.filter((w) => w.status !== "done").length, "piece of work", "pieces of work"), n(job.deadlines.filter((d) => !d.done_on).length, "date", "dates"), n(job.materials.filter((m) => openProblem(m)).length, "problem with a delivery", "problems with deliveries")].filter(Boolean).join(", ");
 }
 
 // ---- What is late, and what is going to be ----
@@ -126,6 +138,7 @@ export type Held = { kind: "work" | "deadline"; id: string; name: string; compan
 const unsureDays = 14; // a delay nobody can count yet warns what comes within two weeks after, not the handover in three months
 export type LateChain = { held: (kind: LinkKind, id: string) => Held[]; because: (id: string) => { days: number | null; cause: string; kind: LinkKind; id: string } | null };
 export function lateChain(job: LinkJob, now: Date): LateChain {
+  if (isDone(job)) return { held: () => [], because: () => null };
   const today = dayOf(now);
   const news = new Map(job.late.map((n) => [n.item_id, n]));
   const materials = new Map(job.materials.map((m) => [m.id, m])), work = new Map(job.work.map((w) => [w.id, w])), dates = new Map(job.deadlines.map((d) => [d.id, d]));
@@ -251,6 +264,13 @@ export function ifLate(job: LinkJob, kind: LinkKind, line: LinkMaterial | LinkWo
   const swap = <T extends { id: string }>(list: T[]) => list.map((x) => (x.id === line.id ? { ...x, ...details } : x));
   return lateChain({ ...job, materials: swap(job.materials), work: swap(job.work), deadlines: swap(job.deadlines), late: [...job.late.filter((n) => n.item_id !== line.id), news] }, now).held(kind, line.id);
 }
+/** What has to come later too when a crew starts later: the same rule as in the database, said before anybody is told. */
+export function neededLater(job: LinkJob, w: LinkWork, details: Record<string, unknown>): string[] {
+  const starts = typeof details.starts_on === "string" ? details.starts_on : null;
+  if (!starts || !w.starts_on || starts <= w.starts_on) return [];
+  return job.materials.filter((m) => m.company === w.company && m.mine === w.mine && m.needed_by && !isHere(m) && (m.id === w.waits_for || m.holds_up === w.id)
+    && !job.work.some((o) => o.id !== w.id && o.status !== "done" && (o.waits_for === m.id || o.id === m.holds_up) && (!o.starts_on || o.starts_on < starts))).map((m) => m.name);
+}
 /** One late message in words. */
 export function lateWords(job: LinkJob, news: LinkLate, now: Date): { title: string; when: string } | null {
   const today = dayOf(now), list: { id: string; name: string }[] = news.kind === "material" ? job.materials : news.kind === "work" ? job.work : job.deadlines;
@@ -272,21 +292,24 @@ export const openProblem = (m: Pick<LinkMaterial, "came">) => m.came?.find((d) =
 export const problemWords = (d: LinkDelivery) => upper([d.short ? "something is missing" : "", d.damaged ? "something is broken" : "", d.wrong ? "not what was ordered" : ""].filter(Boolean).join(", "));
 
 // ---- The start of a job ----
+/** Later than first planned, but this company knows it and nothing waits for it: that is the new plan, not a worry. */
+const newPlan = (n: LinkLate | undefined, told: boolean | undefined, holds: Held[]) => Boolean(told && n && !n.day_open && !holds.length && (n.mine || n.got || !n.for_us));
 export type LinkWorry = { key: string; kind: LinkKind; id: string; title: string; why: string; tone: Tone; holds: Held[] };
 export function jobToday(job: LinkJob, now: Date, chain = lateChain(job, now)) {
   const today = dayOf(now);
   const news = new Map(job.late.map((n) => [n.item_id, n]));
   const worries: LinkWorry[] = [];
   // Something that comes in time for its own day and still holds up a crew is a worry too.
-  for (const m of job.materials) { const { tone, why } = materialTone(m, now, news.get(m.id)), holds = chain.held("material", m.id); if (tone === "late" || tone === "risk" || holds.length) worries.push({ key: `m${m.id}`, kind: "material", id: m.id, title: m.name, why: why || `Comes ${dayWords(comesOn(m) ?? today, today)}`, tone: tone === "late" ? "late" : "risk", holds }); }
+  for (const m of job.materials) { const { tone, why, told } = materialTone(m, now, news.get(m.id)), holds = chain.held("material", m.id); if (newPlan(news.get(m.id), told, holds)) continue; if (tone === "late" || tone === "risk" || holds.length) worries.push({ key: `m${m.id}`, kind: "material", id: m.id, title: m.name, why: why || `Comes ${dayWords(comesOn(m) ?? today, today)}`, tone: tone === "late" ? "late" : "risk", holds }); }
   // What came short or broken stays a worry until the side that took it says it is settled.
   for (const m of job.materials) { const bad = openProblem(m); if (bad && !worries.some((w) => w.id === m.id)) worries.push({ key: `p${m.id}`, kind: "material", id: m.id, title: m.name, why: problemWords(bad), tone: "risk", holds: [] }); }
   for (const d of job.deadlines) { const tone = deadlineTone(d, today); if (tone === "late") worries.push({ key: `d${d.id}`, kind: "deadline", id: d.id, title: d.name, why: `Was due ${dayWords(d.due_on, today)}`, tone, holds: chain.held("deadline", d.id) }); }
   for (const w of job.work) {
-    const { tone, why } = workTone(w, today, news.get(w.id)), what = w.status === "waiting" ? job.materials.find((m) => m.id === w.waits_for) : null;
-    if (w.status !== "waiting" && tone !== "late" && tone !== "risk") continue;
-    worries.push({ key: `w${w.id}`, kind: "work", id: w.id, title: w.name, why: why || (what && !isHere(what) ? `${w.company} waits for ${what.name}` : `${w.company} is waiting`), tone: tone === "late" ? "late" : "risk", holds: chain.held("work", w.id) });
+    const { tone, why, told } = workTone(w, today, news.get(w.id)), holds = chain.held("work", w.id), what = w.status === "waiting" ? job.materials.find((m) => m.id === w.waits_for) : null;
+    if (w.status !== "waiting" && ((tone !== "late" && tone !== "risk") || newPlan(news.get(w.id), told, holds))) continue;
+    worries.push({ key: `w${w.id}`, kind: "work", id: w.id, title: w.name, why: why || (what && !isHere(what) ? `${w.company} waits for ${what.name}` : `${w.company} is waiting`), tone: tone === "late" ? "late" : "risk", holds });
   }
+  if (isDone(job)) worries.length = 0;
   worries.sort((a, b) => Number(b.tone === "late") - Number(a.tone === "late") || b.holds.length - a.holds.length);
   const open = job.deadlines.filter((d) => !d.done_on && d.due_on >= today).sort((a, b) => a.due_on.localeCompare(b.due_on));
   return {
@@ -303,23 +326,25 @@ export const onSite = (w: Pick<LinkWork, "status" | "starts_on" | "ends_on">, da
 // ---- Three weeks ahead ----
 export type AheadItem = { key: string; kind: LinkKind; id: string; text: string; company: string | null; tone: Tone };
 export type AheadDay = { day: string; people: number; items: AheadItem[] };
-export function lookAhead(job: LinkJob, now: Date, weeks = 3): AheadDay[][] {
+export function lookAhead(job: LinkJob, now: Date, weeks = 3, chain = lateChain(job, now)): AheadDay[][] {
   const today = dayOf(now);
   const news = new Map(job.late.map((n) => [n.item_id, n]));
+  const calm = (kind: LinkKind, id: string, { tone, told }: { tone: Tone; told?: boolean }): Tone => (newPlan(news.get(id), told, told ? chain.held(kind, id) : []) ? "fine" : tone);
+  const crews = new Map(job.work.map((w) => [w.id, calm("work", w.id, workTone(w, today, news.get(w.id)))]));
   const monday = addDays(today, -((noon(today).getDay() + 6) % 7));
   return Array.from({ length: weeks }, (_, week) => Array.from({ length: 7 }, (_, n) => {
     const day = addDays(monday, week * 7 + n);
     const items: AheadItem[] = [];
     for (const d of job.deadlines) if (d.due_on === day) items.push({ key: `d${d.id}`, kind: "deadline", id: d.id, text: d.name, company: d.company, tone: deadlineTone(d, today) });
     for (const m of job.materials) if (!isHere(m)) {
-      const { tone } = materialTone(m, now, news.get(m.id));
+      const tone = calm("material", m.id, materialTone(m, now, news.get(m.id)));
       const comes = comesOn(m);
       if (comes === day) items.push({ key: `a${m.id}`, kind: "material", id: m.id, text: `Arrives: ${m.name}`, company: m.company, tone });
       if (m.needed_by === day && comes !== day) items.push({ key: `n${m.id}`, kind: "material", id: m.id, text: `Needed: ${m.name}`, company: m.company, tone });
     }
     for (const w of job.work) if (w.status !== "done") {
-      if (w.starts_on === day) items.push({ key: `s${w.id}`, kind: "work", id: w.id, text: w.ends_on === day || !w.ends_on ? w.name : `Starts: ${w.name}`, company: w.company, tone: workTone(w, today, news.get(w.id)).tone });
-      else if (w.ends_on === day) items.push({ key: `e${w.id}`, kind: "work", id: w.id, text: `Ends: ${w.name}`, company: w.company, tone: workTone(w, today, news.get(w.id)).tone });
+      if (w.starts_on === day) items.push({ key: `s${w.id}`, kind: "work", id: w.id, text: w.ends_on === day || !w.ends_on ? w.name : `Starts: ${w.name}`, company: w.company, tone: crews.get(w.id)! });
+      else if (w.ends_on === day) items.push({ key: `e${w.id}`, kind: "work", id: w.id, text: `Ends: ${w.name}`, company: w.company, tone: crews.get(w.id)! });
     }
     return { day, people: job.work.filter((w) => onSite(w, day)).reduce((sum, w) => sum + (w.people ?? 0), 0), items };
   }));
@@ -330,6 +355,16 @@ export type LineRight = "all" | "bring" | "none";
 export function lineRight(side: LinkSide, line: { mine: boolean; bring?: boolean }): LineRight {
   if (side === "runner" || (line.mine && side === "partner")) return "all";
   return line.bring && side !== "viewer" ? "bring" : "none";
+}
+/** The same for a line on its job: a job that is done has nothing left to change. */
+export const rightAt = (job: Pick<LinkJob, "job" | "seat">, line: { mine: boolean; bring?: boolean }): LineRight => (isDone(job) ? "none" : lineRight(job.seat.side, line));
+/** One press for a crew: it has started, it is done. A start in the future is not offered, that is what "Change" is for. */
+export function workSteps(w: LinkWork, right: LineRight, today: string): { to: WorkStatus; label: string }[] {
+  if (right !== "all" || w.status === "done") return [];
+  const start = { to: "here" as const, label: "Work has started" }, end = { to: "done" as const, label: "It is done" };
+  if (w.status === "here") return [end];
+  if (w.starts_on && w.starts_on > today) return [];
+  return (lastDay(w) ?? "9") <= today ? [start, end] : [start];
 }
 /** The one next step of a material, for its big button. A supplier never says that something has arrived. */
 export function nextStep(m: LinkMaterial, right: LineRight): { to: MaterialStatus; label: string } | null {
@@ -350,7 +385,7 @@ const road: LinkField[] = [
   { key: "miles", label: "Miles to the site", type: "number", hint: "We work out the arrival from this and call it an estimate." }, { key: "arrives_at", label: "Arrives at", type: "time", hint: "Type it if you know it better." },
 ];
 export function lineFields(kind: LinkKind, job: LinkJob, line: { id: string; mine: boolean; bring?: boolean } | null): LinkField[] {
-  const right = line ? lineRight(job.seat.side, line) : "all";
+  const right = line ? rightAt(job, line) : "all";
   const runner = job.companies.find((c) => c.side === "runner")?.name ?? "the company running the job";
   const seen: LinkField[] = !line || line.mine ? [{ key: "seen_by", label: "Who may see it", type: "choice", options: seenByChoices(job.seat.side, runner) }] : [];
   if (kind === "material" && right === "bring") return [
@@ -426,7 +461,7 @@ export function eventWords(e: LinkEvent, today: string): { title: string; lines:
   const verb = { added: "added", changed: "changed", removed: "removed", invited: "invited", joined: "joined the job", left: "is off the job", late: "says that", came: "signed for", unsigned: "took back the signature for" }[e.what];
   const who = e.company ?? (e.person ? "Somebody" : "A supplier"); // a supplier of another partner is not named
   const title = e.what === "joined" || e.what === "left" ? `${e.name} ${verb}` : e.what === "late" ? `${who} ${verb} ${e.name} is running late` : `${who} ${verb} ${e.name}`;
-  const lines = e.changes.filter((c) => fieldWords[c.field] !== "").map((c) => {
+  const lines = e.changes.filter((c) => fieldWords[c.field] !== "" && !(e.what === "came" && !("to" in c))).map((c) => {
     if (c.field === "more_comes") return c.to === true ? "More is still to come" : "That was all of it";
     if (c.field === "day_open") return "The new day is not known yet";
     const what = upper(fieldWords[c.field] ?? c.field.replaceAll("_", " "));

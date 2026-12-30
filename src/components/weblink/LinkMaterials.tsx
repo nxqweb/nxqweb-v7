@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { MessageCircleQuestion, PackagePlus, Search, Truck } from "lucide-react";
-import { arrivalWords, dayOf, dayWords, guessArrival, isHere, jobHref, lateNews, lineRight, materialTone, materialWords, nextStep, type LateChain, type LinkJob, type LinkMaterial } from "../../lib/webLink";
+import { arrivalWords, dayOf, dayWords, guessArrival, isDone, isHere, jobHref, lateNews, lineRight, materialTone, materialWords, nextStep, rightAt, type LateChain, type LinkJob, type LinkMaterial } from "../../lib/webLink";
 import type { LinkApi } from "../../lib/webLinkApi";
 import { LineForm } from "./LineForm";
 import { HoldsUp, LateNote, RunningLate } from "./LinkLate";
@@ -17,7 +17,7 @@ export function LinkMaterials({ api, chain, job, now, open, onChanged, onStale }
   const [editing, setEditing] = useState(open);
   const [count, setCount] = useState(60);
   const side = job.seat.side;
-  const fits = (m: LinkMaterial, which: Show) => which === "all" || (which === "open" ? !isHere(m) : which === "here" ? m.status === "on_site" : which === "road" ? m.status === "on_the_way" : ["late", "risk"].includes(materialTone(m, now, lateNews(job, m.id)).tone));
+  const fits = (m: LinkMaterial, which: Show) => which === "all" || (which === "open" ? !isHere(m) : which === "here" ? m.status === "on_site" : which === "road" ? m.status === "on_the_way" : !isDone(job) && ["late", "risk"].includes(materialTone(m, now, lateNews(job, m.id)).tone));
   const many = job.materials.length > 4;
   const words = find.trim().toLowerCase();
   const list = job.materials.filter((m) => (!many || fits(m, show)) && (!words || [m.name, m.company, m.amount, m.spot].some((text) => text?.toLowerCase().includes(words))));
@@ -30,7 +30,7 @@ export function LinkMaterials({ api, chain, job, now, open, onChanged, onStale }
     <>
       <div className="panel wl-head">
         <h2>{side === "supplier" ? "What you bring" : "Materials"}</h2>
-        {side !== "supplier" && !adding ? <button className="wide-btn" onClick={() => { setAdding(true); setEditing(""); }} type="button"><PackagePlus size={18} /> Add a material</button> : null}
+        {side !== "supplier" && !isDone(job) && !adding ? <button className="wide-btn" onClick={() => { setAdding(true); setEditing(""); }} type="button"><PackagePlus size={18} /> Add a material</button> : null}
         {many ? filters : null}
       </div>
       {adding ? <section className="panel panel-wide"><h3>A new material</h3><LineForm api={api} job={job} kind="material" line={null} onClose={() => setAdding(false)} onDone={finish} /></section> : null}
@@ -50,8 +50,8 @@ function Material({ api, chain, editing, job, m, now, onDone, onEdit, onStale }:
   const [signing, setSigning] = useState(false);
   const [error, setError] = useState("");
   const today = dayOf(now);
-  const { tone, why, told } = materialTone(m, now, lateNews(job, m.id));
-  const right = lineRight(job.seat.side, m);
+  const { tone, why, told } = isDone(job) ? { tone: "fine" as const, why: "", told: false } : materialTone(m, now, lateNews(job, m.id));
+  const right = rightAt(job, m);
   const step = nextStep(m, right);
   const brings = job.companies.find((company) => company.id === m.supplier_id);
   const waits = job.work.find((work) => work.id === m.holds_up) ?? job.work.find((work) => work.waits_for === m.id && work.status !== "done");
@@ -67,7 +67,7 @@ function Material({ api, chain, editing, job, m, now, onDone, onEdit, onStale }:
     m.status === "on_the_way" && (m.miles !== null || m.left_from) ? ["On the road", [m.miles !== null ? `${m.miles} miles` : "", m.left_from ? `from ${m.left_from}` : ""].filter(Boolean).join(" ")] : null,
     m.spot ? ["Where on site", m.spot] : null,
     brings ? ["Brought by", brings.mine ? "you" : brings.name] : null,
-    waits ? ["Waiting for it", `${waits.name} (${waits.company})`] : null,
+    waits && !isHere(m) ? ["Waiting for it", `${waits.name} (${waits.company})`] : null,
   ].filter((fact): fact is [string, string] => Boolean(fact));
   return (
     <li className={`panel wl-card is-${tone}`} data-testid="wl-material" id={m.id}>
@@ -76,7 +76,7 @@ function Material({ api, chain, editing, job, m, now, onDone, onEdit, onStale }:
       <LateNote id={m.id} job={job} now={now} />
       <HoldsUp held={chain.held("material", m.id)} />
       {facts.length ? <dl className="wl-facts">{facts.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl> : null}
-      <Came api={api} job={job} m={m} now={now} onDone={async (said) => { setError(""); await onDone(said); }} onRefused={async (message) => { setError(message); await onStale(); }} takes={right === "all"} />
+      <Came api={api} job={job} m={m} now={now} onDone={async (said) => { setError(""); await onDone(said); }} onRefused={async (message) => { setError(message); await onStale(); }} takes={lineRight(job.seat.side, m) === "all"} />
       {m.note && !editing ? <p className="wl-own"><strong>Your note:</strong> {m.note}</p> : null}
       {error ? <div className="auth-error" role="alert">{error}</div> : null}
       {editing ? <LineForm api={api} job={job} kind="material" line={m} onClose={() => onEdit(false)} onDone={onDone} onStale={onStale} /> : leaving ? <Leaving busy={busy} m={m} onClose={() => setLeaving(false)} onSend={(details) => void go(details, `${m.name} is on the way.`)} /> : signing ? <SignFor api={api} job={job} m={m} onClose={() => setSigning(false)} onDone={async (said) => { setSigning(false); await onDone(said); }} onStale={onStale} /> : (

@@ -1,42 +1,12 @@
 // Buying only Web Link, in a real browser against the local back end (scripts/manual/README.md): a company without a website signs up, asks for a plan, reads the owner's answer, pays on a made-up payment page, runs jobs and stops.
 // The owner answers on /owner/web-link. Draft 92 has to be in that database. The switch in src/lib/webLinkConfig.ts stays off in the code; this check turns it on only inside its own browsers.
 // Start: OUT=/tmp/wl node scripts/manual/web-link-plan-e2e.mjs
-import fs from "node:fs";
-import { createRequire } from "node:module";
-const require = createRequire(process.env.PW_FROM || "/node-tools/node_modules/");
-let pw; try { pw = require("playwright"); } catch { pw = createRequire(import.meta.url)("playwright"); }
-const app = process.env.BASE_URL || "http://127.0.0.1:5199", api = process.env.STACK_URL || "http://127.0.0.1:54321", out = process.env.OUT; if (out) fs.mkdirSync(out, { recursive: true });
-const axe = process.env.AXE; // path of axe.min.js, optional
-let failures = 0;
-const ok = (name, cond, detail = "") => { if (cond) console.log(`PASS  ${name}`); else { failures += 1; console.log(`FAIL  ${name} ${detail}`); } };
-const sql = async (q) => { const r = await fetch(`${api}/walk/sql`, { method: "POST", body: JSON.stringify({ sql: q }) }); const t = await r.json(); if (!r.ok) throw new Error(t.message); return t; };
-const stamp = Date.now().toString(36), password = "a-long-password-1";
-const browser = await pw.chromium.launch(); const errors = [];
+import { app, ok, sql, stamp, person, settle, look, login, text, play } from "./harness/web-link-people.mjs";
 
-async function person(name, width = 1280) {
-  const context = await browser.newContext({ viewport: { width, height: 900 }, deviceScaleFactor: 2, permissions: ["clipboard-read", "clipboard-write"] }); context.setDefaultTimeout(10000);
-  await context.route("**/src/lib/webLinkConfig.ts*", async (r) => { const real = await r.fetch(); const text = await real.text(); if (!/webLinkOn\s*=\s*false/.test(text)) throw new Error("The switch was not found"); await r.fulfill({ response: real, body: text.replace(/webLinkOn\s*=\s*false/, "webLinkOn = true") }); });
-  const page = await context.newPage(); page.on("pageerror", (e) => errors.push(`${name}: ${e.message}`)); page.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource/.test(m.text())) errors.push(`${name}: ${m.text().slice(0, 200)}`); });
-  return Object.assign(page, { who: name, email: `${name}-${stamp}@synthetic.invalid` });
-}
-const settle = (page) => page.waitForLoadState("networkidle").then(() => page.waitForTimeout(250));
-async function look(page, name) {
-  await settle(page);
-  const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth); ok(`${name}: nothing sticks out sideways`, wide <= 0, `${wide}px`);
-  if (out) await page.screenshot({ path: `${out}/${name}.png`, fullPage: true });
-  if (axe) { await page.addScriptTag({ path: axe }).catch(() => page.evaluate(fs.readFileSync(axe, "utf8"))); const found = await page.evaluate(async () => (await window.axe.run(document, { runOnly: ["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa", "best-practice"] })).violations.map((v) => `${v.id}: ${v.nodes.slice(0, 3).map((n) => n.target.join(" ")).join(" | ")}`)); ok(`${name}: the accessibility scan is clean`, found.length === 0, found.join("\n      ")); }
-}
-async function login(page, isNew) {
-  await page.getByTestId("wl-door").waitFor();
-  if (isNew && await page.getByRole("button", { name: "Make a login" }).isVisible().catch(() => false)) await page.getByRole("button", { name: "Make a login" }).click();
-  await page.locator("#wl-email").fill(page.email); await page.locator("#wl-password").fill(password); await page.locator(".auth-submit").click(); await settle(page);
-  if (await page.getByTestId("wl-sent").isVisible().catch(() => false)) { await sql(`update auth.users set email_confirmed_at = now() where email = '${page.email}'`); await page.getByRole("button", { name: "Log in" }).click(); await login(page, false); }
-}
-const text = async (page) => { await settle(page); return page.locator("#main-content").innerText(); };
 const press = async (page, name, exact = true) => { await page.getByRole("button", { name, exact }).click(); await settle(page); };
 const card = (page, name) => page.getByRole("article", { name });
 
-try {
+await play(async () => {
   // The owner turns it on. (Only this local copy: the login is made here and put on the owner's list.)
   await sql("update public.link_switch set is_on = false where only_row");
   const boss = await person("boss"); await boss.goto(`${app}/link`); await login(boss, true); await sql(`insert into public.owner_users(auth_user_id) select id from auth.users where email = '${boss.email}'`);
@@ -92,7 +62,4 @@ try {
   await mate.goto(`${app}/owner/web-link`); await mate.waitForTimeout(1500); ok("the owner's page is closed to companies", !(await mate.getByTestId("owner-link-switch").isVisible()));
   await mate.goto(`${app}/link`); await boss.evaluate(() => localStorage.setItem("nxq-look", "light")); await boss.reload(); await boss.getByTestId("owner-link-switch").waitFor(); await look(boss, "plan-owner-light"); await buyer.evaluate(() => localStorage.setItem("nxq-look", "light")); await buyer.goto(`${app}/link/plan`); await buyer.getByTestId("wl-choose").waitFor(); await buyer.setViewportSize({ width: 1280, height: 900 }); await look(buyer, "plan-light");
   await press(boss, "Turn it off"); await press(boss, "Yes, turn it off"); await buyer.reload(); await buyer.getByTestId("wl-closed").waitFor(); ok("off locks everybody out", true); await press(boss, "Turn it on"); await press(boss, "Yes, turn it on");
-} catch (error) { failures += 1; console.log(`FAIL  stopped: ${error.message.slice(0, 900)}`); if (out) for (const [n, c] of browser.contexts().entries()) for (const p of c.pages()) await p.screenshot({ path: `${out}/stop-${n}.png` }).catch(() => {}); }
-ok("no errors in any browser", errors.length === 0, errors.slice(0, 5).join("\n      "));
-await browser.close();
-console.log(failures ? `${failures} FAILED` : "ALL PASSED"); process.exit(failures ? 1 : 0);
+});

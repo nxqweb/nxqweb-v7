@@ -1,7 +1,7 @@
 import { useId, useState } from "react";
 import { Check, Clock, Megaphone } from "lucide-react";
 import { formatDateTimeShort } from "../../lib/format";
-import { heldWords, ifLate, isFinished, jobHref, lateDetails, lateNews, lateStart, lateWords, lineRight, onRoad, unreadLate, type Held, type LateChain, type LateForm, type LinkDeadline, type LinkJob, type LinkKind, type LinkLate, type LinkMaterial, type LinkTab, type LinkWork } from "../../lib/webLink";
+import { heldWords, ifLate, isFinished, jobHref, lateDetails, lateNews, lateStart, lateWords, neededLater, onRoad, rightAt, unreadLate, type Held, type LateChain, type LateForm, type LinkDeadline, type LinkJob, type LinkKind, type LinkLate, type LinkMaterial, type LinkTab, type LinkWork } from "../../lib/webLink";
 import type { LinkApi } from "../../lib/webLinkApi";
 import { GoLink } from "./linkParts";
 
@@ -30,10 +30,11 @@ export function RunningLate({ api, job, kind, line, now, onDone, onStale }: { ap
   const [why, setWhy] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  if (job.seat.side === "viewer" || lineRight(job.seat.side, line) === "none" || isFinished(kind, line)) return null;
+  if (job.seat.side === "viewer" || rightAt(job, line) === "none" || isFinished(kind, line)) return null;
   if (!open) return <button aria-label={`Running late: ${line.name}`} className="icon-btn" onClick={() => setOpen(true)} type="button"><Clock aria-hidden="true" size={16} /> Running late</button>;
   const checked = picked ? lateDetails(line, form, now) : null;
   const held = checked && "details" in checked ? ifLate(job, kind, line, checked.details, now) : [];
+  const later = kind === "work" && checked && "details" in checked ? neededLater(job, line as LinkWork, checked.details) : [];
   const pick = (label: string, later: { days?: number; minutes?: number } | null) => { setPicked(label); setError(""); setForm(later ? lateStart(kind, line, new Date(), later) : {}); };
   async function send(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -58,6 +59,7 @@ export function RunningLate({ api, job, kind, line, now, onDone, onStale }: { ap
         <div className="wl-field" key={key}><label className="auth-label" htmlFor={`${id}-${key}`}>{names[key]}</label><input className="auth-input" id={`${id}-${key}`} onChange={(event) => { setPicked("other"); setForm({ ...form, [key]: event.target.value }); }} type={key === "arrives_at" ? "datetime-local" : "date"} value={form[key] ?? ""} /></div>))}</div> : null}
       <div className="wl-field"><label className="auth-label" htmlFor={`${id}-why`}>Why, in a few words</label><input aria-describedby={`${id}-why-hint`} autoComplete="off" className="auth-input" id={`${id}-why`} maxLength={300} onChange={(event) => setWhy(event.target.value)} type="text" value={why} /><small className="subtle" id={`${id}-why-hint`}>Everybody who can see this line reads it. You can leave it empty.</small></div>
       {checked && "details" in checked ? held.length ? <HoldsUp held={held} title="This would hold up" /> : <p className="subtle">{job.seat.side === "supplier" ? "The company you bring it to sees what it holds up." : "It moves nothing else that you can see on this job."}</p> : null}
+      {later.length ? <p className="subtle" data-testid="wl-needed-later">{later.length > 3 ? `${later.slice(0, 3).join(", ")} and ${later.length - 3} more are` : `${later.join(" and ")} ${later.length === 1 ? "is" : "are"}`} then needed that much later too.</p> : null}
       <div className="client-control-row"><button className="wide-btn" disabled={busy} type="submit"><Megaphone aria-hidden="true" size={18} /> {busy ? "Telling them..." : "Tell everybody"}</button><button className="icon-btn" disabled={busy} onClick={() => { setOpen(false); setError(""); }} type="button">Not now</button></div>
     </form>
   );

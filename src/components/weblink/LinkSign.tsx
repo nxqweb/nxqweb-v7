@@ -1,7 +1,7 @@
 import { useId, useState } from "react";
 import { Check, PackageCheck } from "lucide-react";
 import { formatDateTimeShort } from "../../lib/format";
-import { dayOf, hasProblem, problemWords, type LinkDelivery, type LinkJob, type LinkMaterial } from "../../lib/webLink";
+import { isDone, dayOf, hasProblem, problemWords, type LinkDelivery, type LinkJob, type LinkMaterial } from "../../lib/webLink";
 import { cameWords, deliverySteps, signDetails, signStart, type SignForm } from "../../lib/webLinkAsks";
 import type { LinkApi } from "../../lib/webLinkApi";
 import { ToneChip } from "./linkParts";
@@ -60,7 +60,7 @@ function Delivery({ api, d, job, m, newest, now, takes, onDone, onRefused }: { a
   const [words, setWords] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const steps = deliverySteps(d, newest, takes, m.bring);
+  const steps = deliverySteps(d, newest && !isDone(job), takes, m.bring);
   const bad = hasProblem(d);
   async function run(work: ReturnType<LinkApi["unsign"]>, said: string) {
     setBusy(true); setError("");
